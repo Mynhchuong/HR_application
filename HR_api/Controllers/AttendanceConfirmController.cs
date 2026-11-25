@@ -137,7 +137,10 @@ public class AttendanceConfirmController : ControllerBase
                 return Ok(new { success = false, message = "Dữ liệu chấm công hôm nay chưa chốt (ERP đồng bộ lại vân tay vào sáng hôm sau) — vui lòng xác nhận từ ngày mai trở đi" });
 
             var item = await _svc.GetMyDayAsync(empcd, workDate);
-            if (item == null) return Ok(new { success = false, message = "Ngày này không thiếu chấm công trên ERP" });
+            if (item == null)
+                return Ok(new { success = false, message = await _svc.IsBusinessTripAsync(empcd, workDate)
+                    ? "Ngày này bạn đi công tác — không cần xác nhận chấm công"
+                    : "Ngày này không thiếu chấm công trên ERP" });
             return Ok(new { success = true, data = item });
         }
         catch (Exception ex)

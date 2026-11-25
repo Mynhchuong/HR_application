@@ -327,7 +327,7 @@ public class HomeMyCalendarService
             WHERE A.EMPCD = :EMPCD
               AND A.DAT BETWEEN :D_FROM AND :D_TO
               AND A.REASON IS NOT NULL
-              AND NVL(CF.CONFIRM_STATUS, 'MISSING') != 'CONFIRMED'";
+              AND NVL(CF.CONFIRM_STATUS, 'MISSING') != 'CONFIRMED'" + AttendanceConfirmService.NotBusinessTripSqlFilter;
 
         var rows = await _oracleService.ExecuteQueryAsync(sql, r => new
         {

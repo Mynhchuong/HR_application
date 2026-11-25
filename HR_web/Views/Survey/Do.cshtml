@@ -73,7 +73,7 @@ else
          data-survey-type="@Model.Survey.SURVEY_TYPE"
          data-lang="@Model.Survey.LANG"
          data-total="@questions.Count"
-         data-mascot="/assets/img/icons/@mascotName">
+         data-mascot="@Url.Content("~/assets/img/icons/" + mascotName)">
 
         <!-- ── Header ── -->
         <header class="survey-header">

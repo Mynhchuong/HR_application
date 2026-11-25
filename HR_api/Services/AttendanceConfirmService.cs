@@ -24,6 +24,32 @@ public class AttendanceConfirmService
     private const string ValidReasonSqlFilter =
         "UPPER(TRIM(A.REASON)) IN ('NOT TIME IN','NOT TIME OUT','NOT TIME IN AND NOT TIME OUT')";
 
+    // Đi CÔNG TÁC ĐÃ DUYỆT thì không cần chấm công (yêu cầu 2026-11-25) — loại ngày có công tác ở ERP (EFM410
+    // LEAVECD='CT', HR nhập thẳng) HOẶC đơn công tác trên app đã duyệt / được sắp lịch (APPROVED/ASSIGNED). Đơn đang chờ
+    // duyệt vẫn phải khai (user chốt: "công tác duyệt rồi"); duyệt xong thì ngày đó tự biến mất vì danh sách tính sống.
+    // Dữ liệu thật 01/09–25/11/2026: 14 ngày công tác đã duyệt đang nằm trong danh sách xác nhận.
+    // Dùng alias A = HRMS.ADD_TIME. Public để HomeMyCalendarService dùng chung.
+    public const string NotBusinessTripSqlFilter = @"
+              AND NOT EXISTS (SELECT 1 FROM HRMS.EFM410 CTL WHERE CTL.EMPCD = A.EMPCD AND CTL.FR_DAT = TRUNC(A.DAT) AND CTL.LEAVECD = 'CT')
+              AND NOT EXISTS (SELECT 1 FROM HRMS.HR_LEAVE_REQUEST CTQ JOIN HRMS.HR_REQUEST CTR ON CTR.REQUEST_ID = CTQ.REQUEST_ID
+                               WHERE CTQ.EMPCD = A.EMPCD AND CTQ.LEAVE_TYPE = 'CT' AND CTR.STATUS IN ('APPROVED','ASSIGNED')
+                                 AND TRUNC(A.DAT) BETWEEN TRUNC(CTQ.FROM_DATE) AND TRUNC(CTQ.TO_DATE))";
+
+    /// <summary>Ngày <paramref name="workDate"/> nhân viên có đi công tác ĐÃ DUYỆT không (ERP hoặc đơn app APPROVED/ASSIGNED).</summary>
+    public async Task<bool> IsBusinessTripAsync(string empcd, DateTime workDate)
+    {
+        var n = await _oracleService.ExecuteQueryAsync(@"
+            SELECT (SELECT COUNT(*) FROM HRMS.EFM410 L WHERE L.EMPCD = :E1 AND L.FR_DAT = :D1 AND L.LEAVECD = 'CT')
+                 + (SELECT COUNT(*) FROM HRMS.HR_LEAVE_REQUEST Q JOIN HRMS.HR_REQUEST R ON R.REQUEST_ID = Q.REQUEST_ID
+                     WHERE Q.EMPCD = :E2 AND Q.LEAVE_TYPE = 'CT' AND R.STATUS IN ('APPROVED','ASSIGNED')
+                       AND :D2 BETWEEN TRUNC(Q.FROM_DATE) AND TRUNC(Q.TO_DATE)) AS C
+              FROM DUAL",
+            r => Convert.ToInt32(r["C"]),
+            new OracleParameter("E1", empcd), new OracleParameter("D1", OracleDbType.Date) { Value = workDate.Date },
+            new OracleParameter("E2", empcd), new OracleParameter("D2", OracleDbType.Date) { Value = workDate.Date });
+        return n.FirstOrDefault() > 0;
+    }
+
     // Cùng logic với ClassifyReason (C#) nhưng viết dạng SQL để lọc được trực tiếp trong WHERE.
     private const string MissingTypeSqlExpr =
         "CASE WHEN UPPER(TRIM(A.REASON)) = 'NOT TIME IN' THEN 'IN' WHEN UPPER(TRIM(A.REASON)) = 'NOT TIME OUT' THEN 'OUT' ELSE 'BOTH' END";
@@ -101,7 +127,7 @@ public class AttendanceConfirmService
             LEFT JOIN HRMS.HR_ATT_CONFIRM CF ON CF.EMPCD = A.EMPCD AND TRUNC(CF.WORK_DATE) = TRUNC(A.DAT)";
 
         string whereSql = @"
-            WHERE " + ValidReasonSqlFilter + @"
+            WHERE " + ValidReasonSqlFilter + NotBusinessTripSqlFilter + @"
               AND (B.RETDAT IS NULL OR B.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
               AND (:DID_FLAG IS NULL OR B.DEPTCD = :DID_VAL)
               AND (:LID_FLAG IS NULL OR B.LINECD = :LID_VAL)
@@ -486,7 +512,7 @@ public class AttendanceConfirmService
             JOIN HRMS.EAM410 C ON C.DEPTCD = B.DEPTCD AND C.LINECD = B.LINECD AND C.WORKCD = B.WORKCD
             LEFT JOIN HRMS.EBM100 S ON S.SHIFTCD = A.SHIFTCD
             LEFT JOIN HRMS.HR_ATT_CONFIRM CF ON CF.EMPCD = A.EMPCD AND TRUNC(CF.WORK_DATE) = TRUNC(A.DAT)
-            WHERE A.EMPCD = :EMPCD AND TRUNC(A.DAT) = :WORK_DATE AND " + ValidReasonSqlFilter + @" AND ROWNUM = 1";
+            WHERE A.EMPCD = :EMPCD AND TRUNC(A.DAT) = :WORK_DATE AND " + ValidReasonSqlFilter + NotBusinessTripSqlFilter + @" AND ROWNUM = 1";
 
         var rows = await _oracleService.ExecuteQueryAsync(sql, r =>
         {
@@ -582,7 +608,7 @@ public class AttendanceConfirmService
             LEFT JOIN HRMS.HR_ATT_CONFIRM CF ON CF.EMPCD = A.EMPCD AND TRUNC(CF.WORK_DATE) = TRUNC(A.DAT)
             WHERE A.EMPCD = :EMPCD
               AND A.DAT BETWEEN :D_FROM AND :D_TO
-              AND " + ValidReasonSqlFilter + @"
+              AND " + ValidReasonSqlFilter + NotBusinessTripSqlFilter + @"
               AND NVL(CF.CONFIRM_STATUS,'MISSING') IN ('MISSING','PENDING_WORKER','REJECTED')
             ORDER BY A.DAT DESC";
 
@@ -628,6 +654,9 @@ public class AttendanceConfirmService
         // tránh công nhân xác nhận nhầm 1 giờ tạm rồi tối đó ERP đổi lại giờ thật gây lệch dữ liệu.
         if (workDate.Date >= DateTime.Today)
             return Fail(req.EMPCD, req.WORK_DATE, "Dữ liệu chấm công hôm nay chưa chốt (ERP đồng bộ lại vân tay vào sáng hôm sau) — vui lòng xác nhận từ ngày mai trở đi");
+
+        if (await IsBusinessTripAsync(req.EMPCD, workDate))
+            return Fail(req.EMPCD, req.WORK_DATE, "Ngày này bạn đi công tác — không cần xác nhận chấm công");
 
         var shift = await _shiftLookup.GetShiftForDateAsync(req.EMPCD, workDate);
         bool isNightShift = shift != null && int.TryParse(shift.STIME, out var st) && int.TryParse(shift.ETIME, out var et) && st > et;
@@ -751,6 +780,8 @@ public class AttendanceConfirmService
 
         if (existing == null) return Fail("", null, "Không tìm thấy yêu cầu xác nhận");
         if (existing.STATUS == "PENDING_WORKER") return Fail(existing.EMPCD, null, "Nhân viên chưa khai giờ, chưa thể xác nhận");
+        if (await IsBusinessTripAsync(existing.EMPCD, existing.WorkDate))
+            return Fail(existing.EMPCD, null, "Ngày này nhân viên đi công tác — không cần xác nhận chấm công");
 
         bool inScope = (await _oracleService.ExecuteQueryAsync(@"
             SELECT 1 X FROM HRMS.ECM100 EC
@@ -834,6 +865,9 @@ public class AttendanceConfirmService
             },
             new OracleParameter("ID", confirmId))).FirstOrDefault();
 
+        if (existing != null && await IsBusinessTripAsync(existing.EMPCD, existing.WorkDate))
+            return Fail(existing.EMPCD, null, "Ngày này nhân viên đi công tác — không cần làm lại xác nhận chấm công");
+
         if (existing == null) return Fail("", null, "Không tìm thấy bản ghi");
         if (existing.STATUS != "CONFIRMED") return Fail(existing.EMPCD, null, "Chỉ áp dụng cho bản ghi đã xác nhận");
 
@@ -888,6 +922,13 @@ public class AttendanceConfirmService
             {
                 res.failed++;
                 res.results.Add(new AttendanceConfirmActionResult { EMPCD = empcd, WORK_DATE = workDate.ToString("yyyy-MM-dd"), OK = false, MESSAGE = "Dữ liệu hôm nay chưa chốt, chưa thể gửi yêu cầu xác nhận" });
+                return;
+            }
+
+            if (await IsBusinessTripAsync(empcd, workDate))
+            {
+                res.failed++;
+                res.results.Add(new AttendanceConfirmActionResult { EMPCD = empcd, WORK_DATE = workDate.ToString("yyyy-MM-dd"), OK = false, MESSAGE = "Ngày này nhân viên đi công tác — không cần xác nhận chấm công" });
                 return;
             }
 

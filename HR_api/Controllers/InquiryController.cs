@@ -395,6 +395,14 @@ public class InquiryController : ControllerBase
                 "DELETE FROM HRMS.HR_INQUIRY_MSG WHERE INQUIRY_ID = :ID",
                 new OracleParameter("ID", id));
 
+            // Bảng phụ thêm sau (bản nháp, phòng phối hợp, đã đọc theo người xem, log nhắc hạn) — trước đây sót lại
+            // dòng mồ côi. Bảng nào chưa tạo trên DB thì bỏ qua.
+            foreach (var t in new[] { "HR_INQUIRY_DRAFT", "HR_INQUIRY_COOP", "HR_INQUIRY_READER", "HR_INQUIRY_REMIND_LOG" })
+            {
+                try { await _db.ExecuteNonQueryAsync($"DELETE FROM HRMS.{t} WHERE INQUIRY_ID = :ID", new OracleParameter("ID", id)); }
+                catch { }
+            }
+
             int rows = await _db.ExecuteNonQueryAsync(
                 "DELETE FROM HRMS.HR_INQUIRY WHERE ID = :ID",
                 new OracleParameter("ID", id));
@@ -656,7 +664,9 @@ public class InquiryController : ControllerBase
                 },
                 new OracleParameter("ID", id))).FirstOrDefault();
             if (c == null) return Ok(new { success = false, message = "Không tìm thấy hội thoại" });
-            return Ok(new { success = true, data = c });
+            // Phòng phối hợp đang hiệu lực (2026-11-25) — web dùng để cho người các phòng này xem/trả lời
+            var coopDepts = await InquiryCoopController.ActiveCoopNamesAsync(_db, id);
+            return Ok(new { success = true, data = c, coopDepts });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
@@ -1097,7 +1107,10 @@ public class InquiryController : ControllerBase
                        -- phải tra role phòng ban theo SENDER_CD (yêu cầu 2026-11-12).
                        -- LEFT JOIN nên DB chưa chạy script dept-role thì chỉ ra NULL, không vỡ.
                        -- Không có role phòng ban thì lấy role chính (vd Admin, HR).
-                       NVL(dr.ROLE_NAME, sr.ROLE_NAME) AS SENDER_ROLE
+                       -- SENDER_DEPT (2026-11-25): phòng người trả lời LÚC GỬI (nhiều phòng cùng trả lời 1 hội thoại);
+                       -- tin cũ chưa có thì tra theo role hiện tại như trước.
+                       -- Tin công nhân không mang nhãn phòng (công nhân có role phòng ban vẫn là người phản ánh)
+                       CASE WHEN m.SENDER_TYPE = 'HR' THEN NVL(m.SENDER_DEPT, NVL(dr.ROLE_NAME, sr.ROLE_NAME)) END AS SENDER_ROLE
                 FROM HRMS.HR_INQUIRY_MSG m
                 LEFT JOIN HRMS.HR_INQUIRY_ATTACH a ON a.MSG_ID = m.ID
                 LEFT JOIN HRMS.HR_USERS su      ON su.EMPCD = m.SENDER_CD
@@ -1165,6 +1178,10 @@ public class InquiryController : ControllerBase
                 list.Add(rr.Dto);
             }
 
+            // Màu nhãn theo phòng (Cài đặt trả lời) — chưa chạy script thì để trống, giao diện tự chọn màu mặc định
+            var deptColor = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            try { foreach (var c in await InquiryCoopController.LoadReplyCfgAsync(_db)) deptColor[c.name] = c.color; } catch { }
+
             // Group theo MSG_ID để gộp attachments
             var messages = rawRows
                 .GroupBy(r => r.MsgId)
@@ -1179,6 +1196,7 @@ public class InquiryController : ControllerBase
                         SenderCd   = first.SenderCd,
                         SenderName = first.SenderName,
                         SenderRole = first.SenderRole,
+                        SenderColor = first.SenderType == "HR" && first.SenderRole != null && deptColor.TryGetValue(first.SenderRole, out var clr) ? clr : null,
                         MsgType    = first.MsgType,
                         Content    = first.Content,
                         IsReadHr   = first.IsReadHr,
@@ -1293,7 +1311,8 @@ public class InquiryController : ControllerBase
             }
 
             // Lock conversation nếu HR/Admin gửi lần đầu (ASSIGNED_TO IS NULL)
-            if ((isHr || isAdmin) && string.IsNullOrEmpty(conv.AssignedTo))
+            // NoLock (2026-11-25): phòng PHỐI HỢP trả lời — không giữ hội thoại (người phụ trách vẫn là phòng chính)
+            if ((isHr || isAdmin) && string.IsNullOrEmpty(conv.AssignedTo) && !req.NoLock)
             {
                 string lockEmpCd   = req.EmpCd   ?? "";
                 string lockName    = req.AssignedName ?? req.SenderName ?? "";
@@ -1346,10 +1365,10 @@ public class InquiryController : ControllerBase
             await _db.ExecuteNonQueryAsync(@"
                 INSERT INTO HRMS.HR_INQUIRY_MSG
                     (INQUIRY_ID, SENDER_TYPE, SENDER_CD, SENDER_NAME, MSG_TYPE, CONTENT,
-                     IS_READ_HR, IS_READ_EMP, IS_DELETED, SENT_DT)
+                     IS_READ_HR, IS_READ_EMP, IS_DELETED, SENT_DT, SENDER_DEPT)
                 VALUES
                     (:INQ_ID, :SENDER_TYPE, :SENDER_CD, :SENDER_NAME, :MSG_TYPE, :CONTENT,
-                     :IS_READ_HR, :IS_READ_EMP, 0, SYSDATE)",
+                     :IS_READ_HR, :IS_READ_EMP, 0, SYSDATE, :SENDER_DEPT)",
                 new OracleParameter("INQ_ID",      req.InquiryId),
                 new OracleParameter("SENDER_TYPE", senderTypeForDb),
                 new OracleParameter("SENDER_CD",   (object?)req.EmpCd      ?? DBNull.Value),
@@ -1357,7 +1376,8 @@ public class InquiryController : ControllerBase
                 new OracleParameter("MSG_TYPE",    msgType),
                 new OracleParameter("CONTENT",     (object?)req.Content    ?? DBNull.Value),
                 new OracleParameter("IS_READ_HR",  isHr || isAdmin ? 1 : 0),   // HR tự đọc tin mình gửi
-                new OracleParameter("IS_READ_EMP", !isHr && !isAdmin ? 1 : 0));// EMP tự đọc tin mình gửi
+                new OracleParameter("IS_READ_EMP", !isHr && !isAdmin ? 1 : 0),// EMP tự đọc tin mình gửi
+                new OracleParameter("SENDER_DEPT", (object?)(senderTypeForDb == "EMP" ? null : req.SenderDept) ?? DBNull.Value));
 
             // Lấy MSG_ID vừa insert — filter thêm SENDER_TYPE + SENDER_CD để tránh race condition
             var msgIds = await _db.ExecuteQueryAsync(@"
@@ -1474,12 +1494,18 @@ public class InquiryController : ControllerBase
                         var (tVi, bVi, tEn, bEn) = await notiHelper.GetTemplateAsync("INQUIRY_EMP_MSG", ph);
                         if (!string.IsNullOrEmpty(capAssigned))
                         {
-                            await notiHelper.SendNotificationAsync(new SendNotificationRequest
-                            {
-                                TITLE = tVi, BODY = bVi, TITLE_EN = tEn, BODY_EN = bEn,
-                                NOTI_TYPE = "EMPCD", TARGET_VAL = capAssigned,
-                                LINK_ACTION = $"inquiry/{capInquiryId}", CREATED_BY = capCreatedBy
-                            });
+                            // Người phụ trách (phòng chính) + người các phòng PHỐI HỢP (2026-11-25) — phòng phối hợp không
+                            // giữ hội thoại nên trước đây không ai bên đó biết công nhân vừa nhắn thêm.
+                            var targets = new List<string> { capAssigned };
+                            foreach (var e in await GetCoopNotifyEmpCdsAsync(capInquiryId))
+                                if (!targets.Contains(e)) targets.Add(e);
+                            foreach (var empCd in targets)
+                                await notiHelper.SendNotificationAsync(new SendNotificationRequest
+                                {
+                                    TITLE = tVi, BODY = bVi, TITLE_EN = tEn, BODY_EN = bEn,
+                                    NOTI_TYPE = "EMPCD", TARGET_VAL = empCd,
+                                    LINK_ACTION = $"inquiry/{capInquiryId}", CREATED_BY = capCreatedBy
+                                });
                         }
                         else
                         {
@@ -1506,7 +1532,7 @@ public class InquiryController : ControllerBase
                 catch { }
             });
 
-            bool justLocked = (isHr || isAdmin) && string.IsNullOrEmpty(conv.AssignedTo);
+            bool justLocked = (isHr || isAdmin) && string.IsNullOrEmpty(conv.AssignedTo) && !req.NoLock;
             return Ok(new { success = true, msgId, justLocked });
         }
         catch (Exception ex)
@@ -1997,10 +2023,18 @@ public class InquiryController : ControllerBase
             // picRoles == null → không giới hạn (CSR). Có giá trị → chỉ PIC thuộc các phòng đó; chưa phân loại (PIC NULL) bị ẩn.
             var picNames = picRoles == null ? null
                 : picRoles.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct().Take(10).ToArray();
+            bool coopOk = picNames is { Length: > 0 } && await CoopTableAvailableAsync();
             string wherePic = picNames == null ? ""
                 : picNames.Length == 0 ? "AND 1 = 0"
-                : "AND i.PIC_DEPT_ROLE_ID IN (SELECT ID FROM HRMS.HR_DEPT_ROLES WHERE ROLE_NAME IN ("
-                  + string.Join(",", picNames.Select((_, k) => ":PICR" + k)) + "))";
+                // Phòng chính HOẶC phòng phối hợp đang hiệu lực (HR_INQUIRY_COOP, 2026-11-25)
+                : "AND (i.PIC_DEPT_ROLE_ID IN (SELECT ID FROM HRMS.HR_DEPT_ROLES WHERE ROLE_NAME IN ("
+                  + string.Join(",", picNames.Select((_, k) => ":PICR" + k)) + "))"
+                  + (coopOk
+                      ? " OR EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_COOP cp JOIN HRMS.HR_DEPT_ROLES cd ON cd.ID = cp.DEPT_ROLE_ID"
+                        + " WHERE cp.INQUIRY_ID = i.ID AND cp.STATUS = 'ACTIVE' AND cd.ROLE_NAME IN ("
+                        + string.Join(",", picNames.Select((_, k) => ":PICC" + k)) + "))"
+                      : "")
+                  + ")";
             bool draftOk = await DraftTableAvailableAsync();
             string draftSel = draftOk
                 ? ", (SELECT COUNT(*) FROM HRMS.HR_INQUIRY_DRAFT dd WHERE dd.INQUIRY_ID = i.ID AND dd.STATUS = 'PENDING') AS DRAFT_PENDING"
@@ -2078,6 +2112,8 @@ public class InquiryController : ControllerBase
             if (!string.IsNullOrEmpty(empCd))      parameters.Add(new OracleParameter("EMPCD",     "%" + empCd + "%"));
             if (picNames is { Length: > 0 })
                 for (int k = 0; k < picNames.Length; k++) parameters.Add(new OracleParameter("PICR" + k, picNames[k]));
+            if (coopOk)
+                for (int k = 0; k < picNames!.Length; k++) parameters.Add(new OracleParameter("PICC" + k, picNames[k]));
             if (!string.IsNullOrEmpty(search))
             {
                 string like = "%" + search + "%";
@@ -2119,6 +2155,8 @@ public class InquiryController : ControllerBase
             if (!string.IsNullOrEmpty(empCd))      countParams.Add(new OracleParameter("EMPCD",     "%" + empCd + "%"));
             if (picNames is { Length: > 0 })
                 for (int k = 0; k < picNames.Length; k++) countParams.Add(new OracleParameter("PICR" + k, picNames[k]));
+            if (coopOk)
+                for (int k = 0; k < picNames!.Length; k++) countParams.Add(new OracleParameter("PICC" + k, picNames[k]));
             if (!string.IsNullOrEmpty(search))
             {
                 string like = "%" + search + "%";
@@ -2369,9 +2407,11 @@ public class InquiryController : ControllerBase
                        i.CHAT_TYPE, i.EMPCD, i.EMP_NAME,
                        i.CLOSED_BY_NAME, i.CLOSED_BY_TYPE, i.CLOSE_NOTE,
                        i.MSG_COUNT, i.ASSIGNED_TO, i.ASSIGNED_NAME, i.RATING, i.RATING_NOTE,
-                       CASE WHEN i.LOCKED_DT IS NOT NULL
-                            THEN ROUND((i.LOCKED_DT - i.INST_DT) * 24 * 60, 1)
-                       END AS RESPONSE_MIN,
+                       -- Phản hồi sau bao lâu = tin trả lời ĐẦU TIÊN của bất kỳ phòng nào (khớp Dashboard). Trước đây lấy
+                       -- LOCKED_DT, nhưng phòng phối hợp (2026-11-25) trả lời không giữ hội thoại → trống/sai nếu họ trả lời trước.
+                       NVL((SELECT ROUND((MIN(hm.SENT_DT) - i.INST_DT) * 24 * 60, 1) FROM HRMS.HR_INQUIRY_MSG hm
+                             WHERE hm.INQUIRY_ID = i.ID AND hm.SENDER_TYPE = 'HR' AND hm.IS_DELETED = 0),
+                           CASE WHEN i.LOCKED_DT IS NOT NULL THEN ROUND((i.LOCKED_DT - i.INST_DT) * 24 * 60, 1) END) AS RESPONSE_MIN,
                        (SELECT B.DEPTNM FROM HRMS.ECM100 EC JOIN HRMS.EAM410 B
                           ON B.DEPTCD = EC.DEPTCD AND B.LINECD = EC.LINECD AND B.WORKCD = EC.WORKCD
                         WHERE EC.EMPCD = i.EMPCD AND ROWNUM = 1) AS DEPT_NAME,
@@ -2451,6 +2491,25 @@ public class InquiryController : ControllerBase
                 new OracleParameter("START_DT", startDt.Date),
                 new OracleParameter("END_DT",   endDt.Date));
 
+            // Phòng phối hợp (2026-11-25) ghi kèm sau phòng chính: "HR (+ Căn tin)" — không thêm cột để giữ bố cục Excel
+            if (rows.Count > 0 && await CoopTableAvailableAsync())
+            {
+                var coop = await _db.ExecuteQueryAsync(@"
+                    SELECT C.INQUIRY_ID, D.ROLE_NAME FROM HRMS.HR_INQUIRY_COOP C
+                      JOIN HRMS.HR_DEPT_ROLES D ON D.ID = C.DEPT_ROLE_ID
+                      JOIN HRMS.HR_INQUIRY I ON I.ID = C.INQUIRY_ID
+                     WHERE C.STATUS = 'ACTIVE' AND C.DEPT_ROLE_ID <> NVL(I.PIC_DEPT_ROLE_ID, -1)
+                       AND TRUNC(I.INST_DT) >= :START_DT AND TRUNC(I.INST_DT) < :END_DT
+                     ORDER BY C.ID",
+                    r => (Id: Convert.ToInt64(r["INQUIRY_ID"]), Name: r["ROLE_NAME"]?.ToString() ?? ""),
+                    new OracleParameter("START_DT", startDt.Date),
+                    new OracleParameter("END_DT",   endDt.Date));
+                var byId = coop.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => string.Join(", ", g.Select(x => x.Name == "Canteen" ? "Căn tin" : x.Name)));
+                foreach (var row in rows)
+                    if (byId.TryGetValue(row.Id, out var names))
+                        row.PicName = (string.IsNullOrEmpty(row.PicName) ? "Chưa gán" : (row.PicName == "Canteen" ? "Căn tin" : row.PicName)) + " (+ " + names + ")";
+            }
+
             return Ok(new
             {
                 success = true,
@@ -2493,9 +2552,14 @@ public class InquiryController : ControllerBase
             }
 
             var rows = await _db.ExecuteQueryAsync(@"
-                SELECT m.INQUIRY_ID, m.SENDER_TYPE, m.SENDER_NAME, m.MSG_TYPE, m.CONTENT, m.SENT_DT
+                SELECT m.INQUIRY_ID, m.SENDER_TYPE, m.SENDER_NAME, m.MSG_TYPE, m.CONTENT, m.SENT_DT,
+                       -- phòng người trả lời (nhiều phòng cùng trả lời, 2026-11-25) — tin cũ tra theo role hiện tại
+                       CASE WHEN m.SENDER_TYPE = 'HR' THEN NVL(m.SENDER_DEPT, NVL(dr.ROLE_NAME, sr.ROLE_NAME)) END AS SENDER_DEPT
                 FROM HRMS.HR_INQUIRY_MSG m
                 JOIN HRMS.HR_INQUIRY i ON i.ID = m.INQUIRY_ID
+                LEFT JOIN HRMS.HR_USERS su      ON su.EMPCD = m.SENDER_CD
+                LEFT JOIN HRMS.HR_DEPT_ROLES dr ON dr.ID = su.DEPT_ROLE_ID
+                LEFT JOIN HRMS.HR_ROLES sr      ON sr.ID = su.ROLE_ID
                 WHERE TRUNC(i.INST_DT) >= :START_DT AND TRUNC(i.INST_DT) < :END_DT
                   AND m.IS_DELETED = 0
                 ORDER BY m.INQUIRY_ID, m.SENT_DT, m.ID",
@@ -2506,7 +2570,8 @@ public class InquiryController : ControllerBase
                     senderName = r["SENDER_NAME"]?.ToString(),
                     msgType    = r["MSG_TYPE"]?.ToString() ?? "TEXT",
                     content    = r["CONTENT"]?.ToString(),
-                    sentDt     = r["SENT_DT"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["SENT_DT"])
+                    sentDt     = r["SENT_DT"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["SENT_DT"]),
+                    senderDept = r["SENDER_DEPT"] == DBNull.Value ? null : r["SENDER_DEPT"]?.ToString()
                 },
                 new OracleParameter("START_DT", startDt.Date),
                 new OracleParameter("END_DT",   endDt.Date));
@@ -3278,6 +3343,26 @@ public class InquiryController : ControllerBase
         return ok;
     }
 
+    // Bảng phòng phối hợp (Scripts/create_inquiry_coop.sql) — dò 60 giây/lần tới khi có
+    private static volatile bool _coopTable;
+    private static DateTime _coopNextProbeUtc = DateTime.MinValue;
+    private async Task<bool> CoopTableAvailableAsync()
+    {
+        if (_coopTable) return true;
+        if (DateTime.UtcNow < _coopNextProbeUtc) return false;
+        bool ok;
+        try
+        {
+            var n = await _db.ExecuteQueryAsync(
+                "SELECT COUNT(*) AS C FROM ALL_TABLES WHERE OWNER = 'HRMS' AND TABLE_NAME = 'HR_INQUIRY_COOP'",
+                r => Convert.ToInt32(r["C"]));
+            ok = n.FirstOrDefault() > 0;
+        }
+        catch { ok = false; }
+        if (ok) _coopTable = true; else _coopNextProbeUtc = DateTime.UtcNow.AddSeconds(60);
+        return ok;
+    }
+
     private const string DraftCols = @"ID, INQUIRY_ID, AUTHOR_CD, AUTHOR_NAME, AUTHOR_ROLE, CONTENT, FILES_JSON, REFS_JSON, STATUS,
                        FINAL_CONTENT, REVIEWER_CD, REVIEWER_NAME, REVIEW_NOTE, FINAL_MSG_ID, CREATED_DT, REVIEWED_DT";
 
@@ -3492,6 +3577,22 @@ public class InquiryController : ControllerBase
 
     // Người nhận thông báo khi NV nhắn vào hội thoại chưa có người phụ trách (2026-11-06): Admin + CSR (người phân loại)
     // + phòng PIC của hội thoại (HR/GA...). Phòng khác KHÔNG nhận vì không được xem hội thoại đó.
+    // Người thuộc các phòng phối hợp đang hiệu lực của hội thoại (không gồm Admin/CSR)
+    private async Task<List<string>> GetCoopNotifyEmpCdsAsync(long inquiryId)
+    {
+        try
+        {
+            var coop = await InquiryCoopController.ActiveCoopNamesAsync(_db, inquiryId);
+            if (coop.Count == 0) return new();
+            var inRoles = await DeptRoleHelper.EmpcdInRolesSqlAsync(_db, coop.ToArray());
+            return await _db.ExecuteQueryAsync($@"
+                SELECT U.EMPCD FROM HRMS.HR_USERS U
+                WHERE U.IS_ACTIVE = 1 AND U.EMPCD IN ({inRoles})",
+                r => r["EMPCD"]?.ToString() ?? "");
+        }
+        catch { return new(); }
+    }
+
     private async Task<List<string>> GetInquiryNotifyEmpCdsAsync(long inquiryId)
     {
         try
@@ -3504,6 +3605,8 @@ public class InquiryController : ControllerBase
 
             var roles = new List<string> { "Admin", "CSR" };
             if (!string.IsNullOrEmpty(pic) && !roles.Contains(pic)) roles.Add(pic);
+            foreach (var c in await InquiryCoopController.ActiveCoopNamesAsync(_db, inquiryId))   // phòng phối hợp
+                if (!roles.Contains(c)) roles.Add(c);
 
             var inRoles = await DeptRoleHelper.EmpcdInRolesSqlAsync(_db, roles.ToArray());
             return await _db.ExecuteQueryAsync($@"

@@ -257,6 +257,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Chủ đề hội thoại",      Url = "~/AdminInquiry/Topics",        Icon = "topic",           Group = "chat" },
                     new SideMenuItem { Title = "Email nhắc hạn",        Url = "~/AdminInquiry/RemindEmails",  Icon = "forward_to_inbox", Group = "chat" },
                     new SideMenuItem { Title = "Câu trả lời mẫu",       Url = "~/HrInquiry/CannedReplies",    Icon = "quickreply",      Group = "chat" },
+                    new SideMenuItem { Title = "Cài đặt trả lời",       Url = "~/HrInquiry/ReplySettings",    Icon = "admin_panel_settings",            Group = "chat" },
                     new SideMenuItem { Title = "Đóng hội thoại hàng loạt", Url = "~/HrInquiry/BulkClose",     Icon = "playlist_add_check", Group = "chat" },
                     new SideMenuItem { Title = "Báo cáo & Dashboard",     Url = "~/AdminInquiry/Report",        Icon = "bar_chart",       Group = "chat" },
 
@@ -330,6 +331,8 @@ public static class SideMenuBuilder
                     new() { Title = "Khoá đổi món",      Url = "~/MealLock/Index",            Icon = "lock_clock"    },
                     new() { Title = "Phiếu Bánh",       Url = "~/CanteenBread/BreadQuota",  Icon = "bakery_dining" },
                     new() { Title = "Log Đổi Món",      Url = "~/CanteenBread/ChangeLog",   Icon = "history"       },
+                    // Căn tin trả lời phản ánh về món ăn (2026-11-25) — bản nháp chờ CSR duyệt (Cài đặt trả lời)
+                    new() { Title = "Phản ánh món ăn",  Url = "~/HrInquiry/Index",          Icon = "forum", BadgeId = "sideHrInqBadge" },
                 ]
             },
 

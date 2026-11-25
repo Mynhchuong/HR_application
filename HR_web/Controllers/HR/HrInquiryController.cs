@@ -13,42 +13,108 @@ namespace HR_web.Controllers.HR;
 /// Chỉ đóng được conversation mà mình đang phụ trách (ASSIGNED_TO = empCd).
 /// Không có quyền Unlock.
 /// </summary>
-[Authorize(Roles = "HR,CSR,GA")]
+// Ai vào được: phòng được bật "trả lời Hộp thư" trong Cài đặt trả lời (HR/CSR/GA/Canteen…, 2026-11-25) — kiểm ở
+// OnActionExecutionAsync vì danh sách phòng đọc từ DB, không gắn cứng được vào [Authorize(Roles=...)].
+[Authorize]
 public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseController
 {
     private readonly AiCsrService _aiCsr;
     public HrInquiryController(InquiryService inquiry, AiCsrService aiCsr) : base(inquiry) { _aiCsr = aiCsr; }
 
-    // "IsHr" = bất kỳ phòng nào được xử lý hội thoại (HR, CSR, GA).
-    private bool IsHr => CurrentUser.HasAnyRole("HR", "CSR", "GA");
+    // ── Cài đặt trả lời theo phòng (API Inquiry/reply-cfg), cache 60 giây ──────────────────────────
+    public sealed record ReplyCfg(int Id, string Name, bool CanReply, bool SendDirect, string Color);
+    private static readonly List<ReplyCfg> DefaultCfg = new()
+    {   // dùng khi chưa chạy script / API lỗi — đúng như trước khi có trang cài đặt
+        new(1, "HR", true, true, "#2563eb"), new(2, "CSR", true, true, "#7c3aed"), new(4, "GA", true, false, "#0d9488")
+    };
+    private static List<ReplyCfg>? _cfgCache;
+    private static DateTime _cfgAt = DateTime.MinValue;
+    private List<ReplyCfg> _cfg = DefaultCfg;
 
-    // CSR thấy + phân loại TẤT CẢ; HR/GA chỉ thấy hội thoại CSR đã giao (PIC) cho phòng mình (yêu cầu 2026-11-06).
+    private async Task<List<ReplyCfg>> LoadCfgAsync(bool force = false)
+    {
+        if (!force && _cfgCache != null && DateTime.UtcNow - _cfgAt < TimeSpan.FromSeconds(60)) return _cfgCache;
+        try
+        {
+            var o = JObject.Parse(await _inquiry.GetReplyCfgRawAsync());
+            if (o["success"]?.Value<bool>() == true && o["data"] is JArray arr && arr.Count > 0)
+            {
+                _cfgCache = arr.Select(x => new ReplyCfg(x["id"]!.Value<int>(), x["name"]?.Value<string>() ?? "",
+                    x["canReply"]?.Value<bool>() == true, x["sendDirect"]?.Value<bool>() == true,
+                    x["color"]?.Value<string>() ?? "#64748b")).ToList();
+                _cfgAt = DateTime.UtcNow;
+                return _cfgCache;
+            }
+        }
+        catch { }
+        return _cfgCache ?? DefaultCfg;
+    }
+
+    public override async Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context,
+                                                      Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
+    {
+        _cfg = await LoadCfgAsync();
+        if (!IsHr)
+        {
+            bool ajax = Request.Headers["X-Requested-With"] == "XMLHttpRequest" || Request.Method != "GET"
+                        || (Request.Headers.Accept.ToString().Contains("application/json"));
+            context.Result = ajax ? Json(new { success = false, message = "Không có quyền" }) : Forbid();
+            return;
+        }
+        await base.OnActionExecutionAsync(context, next);
+    }
+
+    // Các phòng của người đang đăng nhập được trả lời Hộp thư (role chính hoặc role phòng ban)
+    private List<string> MyDepts => _cfg.Where(c => c.CanReply && CurrentUser.HasRole(c.Name)).Select(c => c.Name).ToList();
+
+    // "IsHr" = bất kỳ phòng nào được xử lý hội thoại (theo Cài đặt trả lời).
+    private bool IsHr => MyDepts.Count > 0 || IsCsr;
+
+    // CSR thấy + phân loại TẤT CẢ; các phòng khác chỉ thấy hội thoại mình là phòng chính hoặc phòng phối hợp.
     private bool IsCsr => CurrentUser.HasRole("CSR");
 
     // Tên các phòng của người xem dùng để lọc theo PIC; null = không giới hạn (CSR).
-    private string? ScopePicRoles => IsCsr ? null
-        : string.Join(",", new[] { "HR", "GA" }.Where(r => CurrentUser.HasRole(r)));
+    private string? ScopePicRoles => IsCsr ? null : string.Join(",", MyDepts);
 
-    // Chặn xem/trả lời/đóng hội thoại không thuộc phòng mình (đi thẳng bằng URL/ID). CSR luôn được.
-    private async Task<bool> CanAccessInquiryAsync(long id)
+    // Phòng chính + phòng phối hợp của 1 hội thoại (null = không tìm thấy)
+    private async Task<(string? Pic, List<string> Coop)?> CaseScopeAsync(long id)
     {
-        if (IsCsr) return true;
         try
         {
             var o = JObject.Parse(await _inquiry.GetCaseInfoRawAsync(id));
-            var pic = o["data"]?["picDeptName"]?.Value<string>();
-            return !string.IsNullOrEmpty(pic) && CurrentUser.HasRole(pic);
+            if (o["success"]?.Value<bool>() != true) return null;
+            var coop = (o["coopDepts"] as JArray)?.Select(x => x.Value<string>() ?? "").Where(x => x != "").ToList() ?? new();
+            return (o["data"]?["picDeptName"]?.Value<string>(), coop);
         }
-        catch { return false; }
+        catch { return null; }
     }
+
+    // Người này trả lời hội thoại với tư cách phòng nào: CSR → "CSR"; thuộc phòng chính → phòng chính;
+    // thuộc phòng phối hợp → phòng đó; không thuộc phòng nào của hội thoại → null (không có quyền).
+    private async Task<(string? Dept, bool IsPrimary, string? Pic)> ActingAsync(long id)
+    {
+        var sc = await CaseScopeAsync(id);
+        if (sc == null) return (IsCsr ? "CSR" : null, IsCsr, null);
+        var (pic, coop) = sc.Value;
+        if (IsCsr) return ("CSR", true, pic);
+        var mine = MyDepts;
+        if (!string.IsNullOrEmpty(pic) && mine.Contains(pic)) return (pic, true, pic);
+        var c = coop.FirstOrDefault(mine.Contains);
+        return (c, false, pic);
+    }
+
+    // Chặn xem/trả lời/đóng hội thoại không thuộc phòng mình (đi thẳng bằng URL/ID). CSR luôn được.
+    private async Task<bool> CanAccessInquiryAsync(long id) => IsCsr || (await ActingAsync(id)).Dept != null;
     private const string NoAccessMsg = "Hội thoại này không thuộc phòng của bạn";
 
     // Chỉ CSR được phân loại case (yêu cầu 2026-11-06: "chỉ có csr mới dc phân loại thôi") — HR/GA/... chỉ xử lý.
     private bool CanClassify => IsCsr;
 
-    // Gửi thẳng cho công nhân không qua bản nháp: CSR và HR (yêu cầu 2026-11-12: "hr nhắn tin trả lời ko cần csr duyệt").
-    // GA vẫn soạn bản nháp chờ CSR duyệt.
-    private bool CanSendDirect => IsCsr || CurrentUser.HasRole("HR");
+    // Gửi thẳng cho công nhân hay soạn bản nháp chờ CSR duyệt — theo Cài đặt trả lời của phòng (CSR luôn gửi thẳng).
+    private bool SendDirectFor(string? dept) => IsCsr || _cfg.Any(c => c.Name == dept && c.SendDirect);
+
+    // Thiết lập dùng chung toàn công ty (Hỏi AI, câu trả lời mẫu): giữ như trước — HR/CSR/GA; phòng mới (vd Căn tin) chỉ trả lời.
+    private bool CanManageShared => CurrentUser.HasAnyRole("HR", "CSR", "GA");
 
     // Vai trò xử lý hộp thư ("HR" | "CSR") — role chính HOẶC role dept. KHÔNG dùng RoleName thô: sau khi
     // đổi role chính của HR về Worker, RoleName = "Worker" sẽ làm sai câu trả lời mẫu và vi phạm
@@ -64,6 +130,8 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     {
         if (!IsHr) return Forbid();
         ViewBag.IsCsr = IsCsr;
+        // Căn tin không bật/tắt "Hỏi AI" của toàn công ty
+        ViewBag.HideAiToggle = !IsCsr && !CurrentUser.HasAnyRole("HR", "GA");
         return View();
     }
 
@@ -174,7 +242,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> SetAiConfig([FromBody] SetAiConfigRequest req)
     {
-        if (!IsHr) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanManageShared) return Json(new { success = false, message = "Không có quyền" });
         var payload = new { enabled = req?.Enabled ?? true, actorEmpCd = CurrentUser!.EmpCd };
         return Content(await _aiCsr.SetConfigRawAsync(payload), "application/json");
     }
@@ -213,7 +281,11 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
         ViewBag.IsAiSource   = isAi;
         ViewBag.CanClassify  = CanClassify;
         ViewBag.IsCsr        = IsCsr;
-        ViewBag.CanSendDirect = CanSendDirect;
+        // Trả lời với tư cách phòng nào (phòng chính / phối hợp) — gửi thẳng hay bản nháp theo Cài đặt trả lời
+        var acting = isAi ? ("CSR", true, (string?)null) : await ActingAsync(id);
+        ViewBag.ActingDept    = acting.Item1;
+        ViewBag.IsPrimaryDept = acting.Item2;
+        ViewBag.CanSendDirect = SendDirectFor(acting.Item1);
 
         if (isAi)
         {
@@ -414,15 +486,17 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
             finalFiles = MoveFilesToFinal(req.Files!, no, DateTime.Now.Year.ToString());
         }
 
-        // GA (không phải CSR/HR): KHÔNG gửi thẳng cho công nhân — lưu thành BẢN NHÁP chờ CSR duyệt/sửa (2026-11-06).
-        if (!CanSendDirect)
+        // Phòng không được gửi thẳng (mặc định GA, Canteen — Cài đặt trả lời): lưu thành BẢN NHÁP chờ CSR duyệt/sửa.
+        var (actDept, actPrimary, _) = await ActingAsync(req.InquiryId);
+        if (actDept == null) return Json(new { success = false, message = NoAccessMsg });
+        if (!SendDirectFor(actDept))
         {
             var created = await _inquiry.DraftPostRawAsync("Inquiry/draft/create", new
             {
                 inquiryId  = req.InquiryId,
                 authorCd   = CurrentUser!.EmpCd,
                 authorName = CurrentUser.FullName,
-                authorRole = "GA",
+                authorRole = actDept,
                 content    = hasContent ? req.Content : null,
                 filesJson  = finalFiles.Count > 0 ? JsonConvert.SerializeObject(finalFiles) : null,
                 refsJson   = hasRefs ? JsonConvert.SerializeObject(req.Refs) : null
@@ -447,7 +521,11 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
             assignedName: CurrentUser.FullName,
             content:      req.Content,
             files:      finalFiles.Count > 0 ? finalFiles : null,
-            refs:       req.Refs?.Count > 0 ? req.Refs : null);
+            refs:       req.Refs?.Count > 0 ? req.Refs : null,
+            // Phòng phối hợp: trả lời được mà không giữ hội thoại của người phụ trách phòng chính
+            skipLockCheck: !actPrimary,
+            senderDept: actDept,
+            noLock: !actPrimary);
 
         return Json(result);
     }
@@ -522,7 +600,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     // ─────────────────────────────────────────────────────────────────────────
     public IActionResult CannedReplies()
     {
-        if (!IsHr) return Forbid();
+        if (!CanManageShared) return Forbid();
         return View("~/Views/AdminInquiry/CannedReplies.cshtml");
     }
 
@@ -537,7 +615,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     [HttpPost]
     public async Task<IActionResult> SaveCannedReply([FromBody] HrCannedReplySaveRequest req)
     {
-        if (!IsHr) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanManageShared) return Json(new { success = false, message = "Không có quyền" });
         if (req == null || string.IsNullOrWhiteSpace(req.Title) || string.IsNullOrWhiteSpace(req.Content))
             return Json(new { success = false, message = "Thiếu tiêu đề hoặc nội dung" });
 
@@ -558,7 +636,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     [HttpPost]
     public async Task<IActionResult> DeleteCannedReply([FromBody] HrCannedReplyDeleteRequest req)
     {
-        if (!IsHr) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanManageShared) return Json(new { success = false, message = "Không có quyền" });
         if (req == null || req.Id <= 0) return Json(new { success = false, message = "Thiếu ID" });
 
         var payload = new { id = req.Id, actorEmpCd = CurrentUser?.EmpCd };
@@ -630,7 +708,10 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     {
         if (!IsHr) return Json(new { success = false, message = "Không có quyền" });
         if (req.InquiryId <= 0) return Json(new { success = false, message = "Thiếu ID hội thoại" });
-        if (!await CanAccessInquiryAsync(req.InquiryId)) return Json(new { success = false, message = NoAccessMsg });
+        var closeActing = await ActingAsync(req.InquiryId);
+        if (closeActing.Dept == null) return Json(new { success = false, message = NoAccessMsg });
+        if (!closeActing.IsPrimary)
+            return Json(new { success = false, message = "Phòng phối hợp không đóng được hội thoại — phòng phụ trách chính hoặc CSR đóng" });
 
         // Kiểm tra ownership trước khi gọi API (API không validate phía HR)
         var conv = await _inquiry.GetMessagesAsync(req.InquiryId);
@@ -651,6 +732,100 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
             closeNote:  req.CloseNote);
 
         return Json(result);
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // CÀI ĐẶT TRẢ LỜI THEO PHÒNG (chỉ CSR) — phòng nào được vào Hộp thư trả lời, gửi thẳng hay phải CSR duyệt
+    // GET /HrInquiry/ReplySettings  (yêu cầu 2026-11-25: "thêm 1 page để csr muốn cho ai duyệt ai được gửi thẳng")
+    // ─────────────────────────────────────────────────────────────────────────
+    public IActionResult ReplySettings()
+    {
+        if (!IsCsr) return Forbid();
+        return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetReplySettings()
+    {
+        if (!IsCsr) return Json(new { success = false, message = "Chỉ CSR" });
+        return Content(await _inquiry.GetReplyCfgRawAsync(), "application/json");
+    }
+
+    public class ReplySettingItem { public int Id { get; set; } public bool CanReply { get; set; } public bool SendDirect { get; set; } public string? Color { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveReplySettings([FromBody] List<ReplySettingItem> items)
+    {
+        if (!IsCsr) return Json(new { success = false, message = "Chỉ CSR" });
+        var raw = await _inquiry.SaveReplyCfgRawAsync(new { items, updtId = CurrentUser!.EmpCd });
+        await LoadCfgAsync(force: true);
+        return Content(raw, "application/json");
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // PHÒNG PHỐI HỢP — nhiều phòng cùng trả lời 1 hội thoại (yêu cầu 2026-11-25)
+    //   CSR: ráp thẳng / duyệt / từ chối / gỡ.  Người phòng phụ trách chính: gửi yêu cầu thêm phòng cho CSR duyệt.
+    // ─────────────────────────────────────────────────────────────────────────
+    [HttpGet]
+    public async Task<IActionResult> Coop(long id)
+    {
+        var acting = await ActingAsync(id);
+        if (acting.Dept == null) return Json(new { success = false, message = NoAccessMsg });
+        var o = JObject.Parse(await _inquiry.GetCoopRawAsync(id));
+        return Json(new
+        {
+            success = o["success"]?.Value<bool>() == true,
+            data = o["data"],
+            isCsr = IsCsr,
+            isPrimary = acting.IsPrimary,
+            pic = acting.Pic,
+            // Phòng có thể ráp thêm: bật trả lời, không phải phòng chính, không phải CSR
+            depts = _cfg.Where(c => c.CanReply && c.Name != "CSR" && c.Name != acting.Pic)
+                        .Select(c => new { id = c.Id, name = c.Name, color = c.Color }),
+            colors = _cfg.ToDictionary(c => c.Name, c => c.Color)
+        });
+    }
+
+    public class CoopAddRequest { public long InquiryId { get; set; } public int DeptRoleId { get; set; } public string? Note { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddCoop([FromBody] CoopAddRequest req)
+    {
+        var acting = await ActingAsync(req.InquiryId);
+        if (acting.Dept == null) return Json(new { success = false, message = NoAccessMsg });
+        if (!IsCsr && !acting.IsPrimary)
+            return Json(new { success = false, message = "Chỉ phòng phụ trách chính hoặc CSR được thêm phòng" });
+        return Content(await _inquiry.AddCoopRawAsync(req.InquiryId, new
+        {
+            deptRoleId = req.DeptRoleId, byCd = CurrentUser!.EmpCd, byName = CurrentUser.FullName,
+            note = req.Note, asRequest = !IsCsr   // không phải CSR → thành yêu cầu chờ CSR duyệt
+        }), "application/json");
+    }
+
+    public class CoopDecideReq { public long Id { get; set; } public bool Approve { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DecideCoop([FromBody] CoopDecideReq req)
+    {
+        if (!IsCsr) return Json(new { success = false, message = "Chỉ CSR được duyệt" });
+        return Content(await _inquiry.DecideCoopRawAsync(req.Id,
+            new { approve = req.Approve, byCd = CurrentUser!.EmpCd, byName = CurrentUser.FullName }), "application/json");
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RemoveCoop([FromBody] IdRequest req)
+    {
+        if (!IsCsr) return Json(new { success = false, message = "Chỉ CSR được gỡ phòng" });
+        return Content(await _inquiry.RemoveCoopRawAsync(req.Id,
+            new { byCd = CurrentUser!.EmpCd, byName = CurrentUser.FullName }), "application/json");
+    }
+
+    // GET /HrInquiry/PendingCoop — yêu cầu thêm phòng đang chờ CSR duyệt (danh sách Hộp thư hiện cho CSR)
+    [HttpGet]
+    public async Task<IActionResult> PendingCoop()
+    {
+        if (!IsCsr) return Json(new { success = true, data = Array.Empty<object>() });
+        return Content(await _inquiry.GetPendingCoopRawAsync(), "application/json");
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -690,12 +865,17 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
 
             string? authorCd   = d["authorCd"]?.Value<string>();
             string? authorName = d["authorName"]?.Value<string>();
+            string? authorDept = d["authorRole"]?.Value<string>();
+            // Người soạn thuộc phòng phối hợp (không phải phòng chính) → gửi mà không giữ hội thoại
+            var pic = (await CaseScopeAsync(inquiryId))?.Pic;
+            bool coopAuthor = !string.IsNullOrEmpty(authorDept) && !string.IsNullOrEmpty(pic) && authorDept != pic;
             var res = await _inquiry.SendAsync(
                 inquiryId: inquiryId, empCd: authorCd, anonToken: null,
                 senderType: "HR", senderName: authorName,
                 content: d["finalContent"]?.Value<string>(),
                 files: files.Count > 0 ? files : null, refs: refs.Count > 0 ? refs : null,
-                assignedName: authorName, skipLockCheck: true);
+                assignedName: authorName, skipLockCheck: true,
+                senderDept: authorDept, noLock: coopAuthor);
 
             if (!res.success)
             {

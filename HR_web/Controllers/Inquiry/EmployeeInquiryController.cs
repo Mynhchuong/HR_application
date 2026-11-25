@@ -215,7 +215,7 @@ public class EmployeeInquiryController : InquiryBaseController
         {
             if (m.SenderType == "EMP" || m.SenderType == "AI") continue;
             m.SenderCd   = null;
-            m.SenderName = m.SenderType == "SYS" ? null : (string.IsNullOrWhiteSpace(m.SenderRole) ? "HR" : m.SenderRole);
+            m.SenderName = m.SenderType == "SYS" ? null : HR_web.Helpers.InquiryDeptLabel.Label(m.SenderRole);
         }
     }
 

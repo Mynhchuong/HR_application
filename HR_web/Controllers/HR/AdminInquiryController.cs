@@ -1531,7 +1531,14 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
 
             var lines = msgsOfChat.Select(m =>
             {
-                string who = m.senderType switch { "EMP" => "Nhân viên", "HR" => "HR/CSR", "SYS" => "Hệ thống", _ => m.senderType };
+                // Tin phòng ban ghi đúng phòng (HR / CSR / GA / Căn tin…) — nhiều phòng cùng trả lời 1 hội thoại (2026-11-25)
+                string who = m.senderType switch
+                {
+                    "EMP" => "Nhân viên",
+                    "HR"  => string.IsNullOrEmpty(m.senderDept) ? "HR/CSR" : HR_web.Helpers.InquiryDeptLabel.Label(m.senderDept),
+                    "SYS" => "Hệ thống",
+                    _     => m.senderType
+                };
                 return $"[{MsgStamp(m)}] {who}: {MsgBody(m)}";
             });
             // 2 ô tách riêng: chỉ tin NV / chỉ tin HR-CSR. KHÔNG ghi tên người gửi vào đây — tên người gửi dùng

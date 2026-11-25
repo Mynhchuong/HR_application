@@ -133,14 +133,16 @@ public class InquiryService
         List<InquiryFileInfo>? files = null,
         List<InquiryRefInfo>?  refs  = null,
         string? assignedName = null,
-        bool    skipLockCheck = false)
+        bool    skipLockCheck = false,
+        string? senderDept = null,
+        bool    noLock = false)
     {
         try
         {
             var payload = new
             {
                 inquiryId, empCd, anonToken,
-                senderType, senderName, assignedName, content, skipLockCheck,
+                senderType, senderName, assignedName, content, skipLockCheck, senderDept, noLock,
                 files = files ?? new List<InquiryFileInfo>(),
                 refs  = refs  ?? new List<InquiryRefInfo>()
             };
@@ -460,6 +462,25 @@ public class InquiryService
         try
         {
             var res = await _api.PutAsync_Raw($"Inquiry/{id}/case-info", payload);
+            if (res?.IsSuccessStatusCode == true) return await res.Content.ReadAsStringAsync();
+            return "{\"success\":false,\"message\":\"Lỗi kết nối server\"}";
+        }
+        catch (Exception ex) { return "{\"success\":false,\"message\":\"" + ex.Message.Replace("\"","'") + "\"}"; }
+    }
+
+    // ── Nhiều phòng cùng trả lời + cài đặt duyệt theo phòng (API: InquiryCoopController, 2026-11-25) ──
+    public Task<string> GetReplyCfgRawAsync()               => GetRawOrFailAsync("Inquiry/reply-cfg");
+    public Task<string> GetCoopRawAsync(long inquiryId)     => GetRawOrFailAsync($"Inquiry/{inquiryId}/coop");
+    public Task<string> GetPendingCoopRawAsync()            => GetRawOrFailAsync("Inquiry/coop/pending");
+    public Task<string> AddCoopRawAsync(long inquiryId, object payload) => DraftPostRawAsync($"Inquiry/{inquiryId}/coop", payload);
+    public Task<string> DecideCoopRawAsync(long coopId, object payload) => DraftPostRawAsync($"Inquiry/coop/{coopId}/decide", payload);
+    public Task<string> RemoveCoopRawAsync(long coopId, object payload) => DraftPostRawAsync($"Inquiry/coop/{coopId}/remove", payload);
+
+    public async Task<string> SaveReplyCfgRawAsync(object payload)
+    {
+        try
+        {
+            var res = await _api.PutAsync_Raw("Inquiry/reply-cfg", payload);
             if (res?.IsSuccessStatusCode == true) return await res.Content.ReadAsStringAsync();
             return "{\"success\":false,\"message\":\"Lỗi kết nối server\"}";
         }

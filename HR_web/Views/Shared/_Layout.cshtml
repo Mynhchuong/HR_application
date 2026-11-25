@@ -983,6 +983,14 @@
                 function(d) { return (d.data || []).reduce(function(s, i) { return s + (i.unreadHr || 0); }, 0); });
                 </text>
             }
+            else if (layoutUser.HasRole("Canteen"))
+            {
+                // Căn tin (2026-11-25): chỉ hội thoại món ăn CSR giao/ráp cho căn tin — số chưa đọc ở mục "Phản ánh món ăn"
+                <text>
+            loadBadge('@Url.Action("GetList","HrInquiry")?status=OPEN&pageSize=100', ['sideHrInqBadge'],
+                function(d) { return (d.data || []).reduce(function(s, i) { return s + (i.unreadHr || 0); }, 0); });
+                </text>
+            }
             else if (mobileRole == "Admin")
             {
                 <text>

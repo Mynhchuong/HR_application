@@ -1,0 +1,99 @@
+@{
+    ViewData["Title"] = "Cài đặt trả lời";
+}
+@* Cài đặt trả lời Hộp thư theo phòng — chỉ CSR (yêu cầu 2026-11-25): phòng nào được vào trả lời, gửi thẳng cho công nhân
+   hay phải soạn bản nháp chờ CSR duyệt, màu nhãn phòng trong khung chat. Lưu ở HR_INQUIRY_REPLY_CFG. *@
+<style>
+    .rs-wrap { max-width: 760px; margin: 0 auto; }
+    .rs-card { background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(15,23,42,.06); overflow: hidden; }
+    .rs-head { padding: 1rem 1.2rem .6rem; }
+    .rs-head h5 { margin: 0; font-weight: 800; color: #0f172a; }
+    .rs-head p { margin: .3rem 0 0; font-size: .82rem; color: #64748b; line-height: 1.5; }
+    .rs-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: .9rem; align-items: center; padding: .75rem 1.2rem; border-top: 1px solid #f1f5f9; }
+    .rs-row.hd { font-size: .7rem; font-weight: 800; color: #64748b; text-transform: uppercase; letter-spacing: .03em; padding-top: .5rem; padding-bottom: .5rem; background: #f8fafc; }
+    .rs-name { display: flex; align-items: center; gap: .5rem; font-weight: 800; color: #0f172a; }
+    .rs-tag { padding: 2px 10px; border-radius: 999px; color: #fff; font-size: .74rem; font-weight: 800; }
+    .rs-sub { display: block; font-size: .72rem; font-weight: 600; color: #94a3b8; }
+    .rs-mode { font-size: .78rem; font-weight: 700; min-width: 150px; }
+    .rs-mode.direct { color: #15803d; } .rs-mode.draft { color: #b45309; } .rs-mode.off { color: #94a3b8; }
+    .rs-row input[type=color] { width: 2.2rem; height: 2rem; border: 1px solid #e2e8f0; border-radius: 8px; padding: 2px; background: #fff; }
+    .rs-foot { display: flex; justify-content: flex-end; gap: .5rem; padding: .9rem 1.2rem; border-top: 1px solid #f1f5f9; }
+    @@media (max-width: 576px) {
+        .rs-row { grid-template-columns: 1fr auto; row-gap: .4rem; }
+        .rs-row.hd { display: none; }
+        .rs-mode { grid-column: 1 / -1; min-width: 0; }
+    }
+</style>
+
+<div class="rs-wrap px-2 py-3">
+    @Html.AntiForgeryToken()
+    <div class="rs-card">
+        <div class="rs-head">
+            <h5><span class="material-symbols-rounded me-1" style="vertical-align:-4px">rule</span>Cài đặt trả lời Hộp thư</h5>
+            <p>Phòng nào được vào trả lời phản ánh của công nhân, và tin trả lời được <b>gửi thẳng</b> hay phải soạn <b>bản nháp chờ CSR duyệt</b>.
+               Phòng chỉ thấy hội thoại CSR giao cho phòng mình (phòng chính) hoặc ráp vào (phòng phối hợp). CSR luôn gửi thẳng.</p>
+        </div>
+        <div class="rs-row hd"><span>Phòng</span><span>Được trả lời</span><span>Gửi thẳng</span><span>Màu nhãn</span></div>
+        <div id="rsBody"><div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></div></div>
+        <div class="rs-foot">
+            <button type="button" class="btn btn-sm btn-primary mb-0" id="rsSave" onclick="rsSave()">Lưu cài đặt</button>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const RS_URL = { get: '@Url.Action("GetReplySettings","HrInquiry")', save: '@Url.Action("SaveReplySettings","HrInquiry")' };
+const rsEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const rsLabel = n => n === 'Canteen' ? 'Căn tin' : n;
+let rsData = [];
+
+function rsMode(x) {
+    if (!x.canReply) return '<span class="rs-mode off">Không vào Hộp thư</span>';
+    return x.sendDirect ? '<span class="rs-mode direct">✓ Gửi thẳng cho công nhân</span>'
+                        : '<span class="rs-mode draft">⏳ Bản nháp — CSR duyệt</span>';
+}
+function rsRender() {
+    document.getElementById('rsBody').innerHTML = rsData.map((x, i) => {
+        const csr = x.name === 'CSR';
+        const dis = csr ? 'disabled' : '';
+        return `<div class="rs-row" data-i="${i}">
+            <div class="rs-name"><span class="rs-tag" style="background:${rsEsc(x.color)}">${rsEsc(rsLabel(x.name))}</span>
+                <span>${rsMode(x)}${csr ? '<span class="rs-sub">CSR luôn trả lời + duyệt, không tắt được</span>' : ''}</span></div>
+            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-k="canReply" ${x.canReply ? 'checked' : ''} ${dis} aria-label="Được trả lời"></div>
+            <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-k="sendDirect" ${x.sendDirect ? 'checked' : ''} ${dis || (!x.canReply ? 'disabled' : '')} aria-label="Gửi thẳng"></div>
+            <input type="color" data-k="color" value="${rsEsc(x.color)}" ${dis} aria-label="Màu nhãn">
+        </div>`;
+    }).join('');
+    document.querySelectorAll('#rsBody [data-k]').forEach(el => el.addEventListener('input', e => {
+        const x = rsData[+e.target.closest('.rs-row').dataset.i];
+        x[e.target.dataset.k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+        if (!x.canReply) x.sendDirect = false;
+        rsRender();
+    }));
+}
+async function rsLoad() {
+    try {
+        const d = await (await fetch(RS_URL.get)).json();
+        if (!d.success) { document.getElementById('rsBody').innerHTML = `<div class="text-danger text-center py-4">${rsEsc(d.message || 'Lỗi')}</div>`; return; }
+        rsData = d.data || [];
+        rsRender();
+    } catch { document.getElementById('rsBody').innerHTML = '<div class="text-danger text-center py-4">Lỗi kết nối</div>'; }
+}
+async function rsSave() {
+    const btn = document.getElementById('rsSave'); btn.disabled = true;
+    try {
+        const res = await fetch(RS_URL.save, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value },
+            body: JSON.stringify(rsData.map(x => ({ id: x.id, canReply: x.canReply, sendDirect: x.sendDirect, color: x.color })))
+        });
+        const d = await res.json();
+        window.showToast?.(d.success ? 'Đã lưu cài đặt' : (d.message || 'Lưu thất bại'), d.success ? 'success' : 'error');
+        if (d.success) rsLoad();
+    } catch { window.showToast?.('Lỗi kết nối', 'error'); }
+    finally { btn.disabled = false; }
+}
+rsLoad();
+</script>
+}

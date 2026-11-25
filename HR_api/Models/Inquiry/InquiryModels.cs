@@ -31,6 +31,8 @@ public class InquirySendRequest
     public List<InquiryFileInfo> Files { get; set; } = new();
     public List<InquiryRefInfo>  Refs  { get; set; } = new();   // trích dẫn Policy/Guide (HR/Admin only)
     public bool    SkipLockCheck { get; set; }                  // chỉ web đặt khi CSR duyệt bản nháp: bỏ qua luật "1 người phụ trách" (không chuyển lock)
+    public string? SenderDept   { get; set; }                   // phòng người trả lời lúc gửi (HR/CSR/GA/Canteen…) — nhãn màu trong chat
+    public bool    NoLock       { get; set; }                   // phòng phối hợp trả lời: không giữ (lock) hội thoại
 }
 
 public class InquiryRefInfo
@@ -189,6 +191,8 @@ public class InquiryMsgDto
     /// <summary>Chức vụ người gửi (HR | CSR | GA...) — tra từ HR_USERS.DEPT_ROLE_ID theo SENDER_CD.
     /// null khi người gửi là công nhân, tin hệ thống, hoặc DB chưa có cột dept role.</summary>
     public string? SenderRole  { get; set; }
+    /// <summary>Màu nhãn phòng (Cài đặt trả lời) — chỉ tin của phòng ban.</summary>
+    public string? SenderColor { get; set; }
     public string  MsgType     { get; set; } = "TEXT";
     public string? Content     { get; set; }
     public bool    IsReadHr    { get; set; }

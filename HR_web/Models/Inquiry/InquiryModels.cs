@@ -70,6 +70,7 @@ public class InquiryMsgDto
     public string?   SenderCd    { get; set; }
     public string?   SenderName  { get; set; }
     public string?   SenderRole  { get; set; }
+    public string?   SenderColor { get; set; }   // màu nhãn phòng (Cài đặt trả lời)
     public string    MsgType     { get; set; } = "TEXT";
     public string?   Content     { get; set; }
     public bool      IsReadHr    { get; set; }
@@ -323,6 +324,7 @@ public class InquiryReportMsgRow
     public string    msgType    { get; set; } = "TEXT";
     public string?   content    { get; set; }
     public DateTime? sentDt     { get; set; }
+    public string?   senderDept { get; set; }   // phòng người trả lời (HR/CSR/GA/Canteen…)
 }
 
 public class InquiryReportMessagesResponse

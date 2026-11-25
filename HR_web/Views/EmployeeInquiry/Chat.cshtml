@@ -110,7 +110,8 @@
                 <div>
                     @if (msg.SenderType != "SYS" && msg.SenderType != "EMP" && !string.IsNullOrEmpty(msg.SenderName))
                     {
-                        <div class="msg-sender-name vni-font">@displayName</div>
+                        @* Nhãn phòng có màu (HR / Căn tin / GA / CSR…) — nhiều phòng cùng trả lời thì công nhân phân biệt được *@
+                        <div class="msg-sender-name"><span class="msg-dept" style="--dc:@HR_web.Helpers.InquiryDeptLabel.Color(msg.SenderColor)">@displayName</span></div>
                     }
                     @if (msg.SenderType == "SYS")
                     {

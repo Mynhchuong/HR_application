@@ -287,8 +287,16 @@ window.InquiryChat = (function () {
         const showName = cls !== 'sys';
         const displayName = m.senderName
             || (m.senderType === cfg.mySide ? '' : (cfg.defaultTheirsName || (m.senderType === 'EMP' ? 'Nhân viên' : 'HR')));
-        const nameRow = (showName && displayName)
-            ? `<div class="msg-sender-name vni-font">${esc(displayName)}</div>` : '';
+        // Nhãn phòng có màu (nhiều phòng cùng trả lời 1 hội thoại, 2026-11-25). Công nhân chỉ thấy nhãn phòng;
+        // HR thấy tên người + nhãn phòng. Nhãn để ngoài vùng font VNI.
+        const deptColor = /^#[0-9a-f]{6}$/i.test(m.senderColor || '') ? m.senderColor : '#64748b';
+        const deptName  = m.senderRole === 'Canteen' ? 'Căn tin' : m.senderRole;
+        const deptTag   = (m.senderType === 'HR' && m.senderRole)
+            ? `<span class="msg-dept" style="--dc:${deptColor}">${esc(deptName)}</span>` : '';
+        const nameRow = (cfg.mySide === 'EMP' && deptTag)
+            ? `<div class="msg-sender-name">${deptTag}</div>`
+            : (showName && displayName)
+                ? `<div class="msg-sender-name"><span class="vni-font">${esc(displayName)}</span>${deptTag}</div>` : '';
 
         const isMine = m.senderType === cfg.mySide
             && (cfg.mySide === 'EMP' || m.senderCd === cfg.myEmpCd);

@@ -82,6 +82,11 @@ html, body { height: 100%; }
 }
 .msg-row.mine   .msg-sender-name { text-align: right; padding-right: .5rem; }
 .msg-row.theirs .msg-sender-name { padding-left: .5rem; }
+/* Nhãn phòng trả lời (HR / Căn tin / GA / CSR…) — màu theo Cài đặt trả lời */
+.msg-dept { display: inline-block; margin-left: .35rem; padding: 1px 8px; border-radius: 999px; font-size: .66rem; font-weight: 800;
+            line-height: 1.5; color: #fff; background: var(--dc, #64748b); font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+            vertical-align: 1px; letter-spacing: .01em; }
+.msg-sender-name > .msg-dept:first-child { margin-left: 0; }
 
 /* Constrain the message column (everything next to avatar) */
 .msg-row > div:not(.msg-avatar) { max-width: 75%; min-width: 0; }

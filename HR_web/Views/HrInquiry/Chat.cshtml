@@ -18,7 +18,7 @@
     // chỉ chặn ô soạn của CSR / chat AI; HR/GA vẫn soạn được (CSR duyệt mới là cổng gửi thật).
     bool isCsrView   = ViewBag.IsCsr is true;
     // CSR là cổng duyệt nên KHÔNG bị khóa ô soạn khi chat đang do người soạn (HR/GA) phụ trách: CSR vẫn phải sửa được bản nháp.
-    // Gửi tin trực tiếp (không qua bản nháp) khi chat đang do người khác giữ vẫn bị API từ chối như cũ.
+    // Từ 2026-12-01 CSR nhắn trực tiếp cũng được (không chặn vì người khác đang xử lý), người phụ trách giữ nguyên.
     bool lockedForMe = isLocked && isAiSource;
     bool canSendDirect = ViewBag.CanSendDirect is true;   // CSR + HR gửi thẳng; GA soạn nháp
     bool draftMode   = !canSendDirect && !isAiSource;
@@ -133,7 +133,7 @@
             Đang phụ trách bởi <strong class="ms-1 vni-font">@inq.AssignedName</strong> —
             @if (isAiSource) { <text>Bạn chỉ có thể đọc.</text> }
             else if (canSendDirect && !isCsrView) { <text>nhắn trực tiếp cần người phụ trách nhả quyền.</text> }
-            else if (isCsrView) { <text>bạn vẫn duyệt/sửa được bản nháp; nhắn trực tiếp cần người phụ trách nhả quyền.</text> }
+            else if (isCsrView) { <text>CSR vẫn nhắn trực tiếp và duyệt bản nháp được; người phụ trách giữ nguyên.</text> }
             else { <text>tin bạn soạn sẽ thành bản nháp chờ CSR duyệt.</text> }
         </div>
     }

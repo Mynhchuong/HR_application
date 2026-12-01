@@ -138,7 +138,7 @@ public class EmployeeInquiryController : InquiryBaseController
         // thoại không phải của mình thì chuyển sang màn xử lý (báo lỗi 2026-11-19), Admin sang màn Admin.
         if (!isOwner)
         {
-            if (CurrentUser!.HasAnyRole("HR", "CSR", "GA")) return RedirectToAction("Chat", "HrInquiry", new { id });
+            if (CurrentUser!.HasAnyRole("HR", "CSR", "GA", "Công đoàn")) return RedirectToAction("Chat", "HrInquiry", new { id });
             if (CurrentUser.HasRole("Admin")) return RedirectToAction("Chat", "AdminInquiry", new { id });
         }
 

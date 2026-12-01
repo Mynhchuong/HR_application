@@ -134,14 +134,14 @@
                                 itemColor = itemStyle.Color;
                             }
 
-                            <li class="nav-item menu-child-item" data-search="@item.Title.ToLower()">
+                            <li class="nav-item menu-child-item" data-search="@item.Title.ToLower()" style="@(itemColor != null ? $"--mc:{itemColor};" : "")">
                                 <div class="d-flex align-items-center">
                                     <a class="nav-link text-dark rounded px-2 py-1 flex-grow-1 @(active ? "active fw-bold bg-light" : "")"
                                        href="@Url.Content(item.Url ?? "#")">
                                         <span class="menu-child-icon" style="@(itemColor != null ? $"background:{itemColor}22;" : "")">
                                             @Html.MenuIcon(item.Icon, itemColor)
                                         </span>
-                                        <span class="nav-link-text">@item.Title</span>
+                                        <span class="nav-link-text" title="@item.Title">@item.Title</span>
                                         @if (!string.IsNullOrEmpty(item.BadgeId))
                                         {
                                             <span id="@item.BadgeId" class="menu-unread-badge" style="display:none;">0</span>

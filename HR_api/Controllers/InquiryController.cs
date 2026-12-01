@@ -999,7 +999,7 @@ public class InquiryController : ControllerBase
     private async Task<bool> IsAdminOrHrAsync(string? empCd)
     {
         if (string.IsNullOrEmpty(empCd)) return false;
-        return await DeptRoleHelper.HasAnyRoleAsync(_db, empCd, "Admin", "HR", "CSR", "GA");
+        return await DeptRoleHelper.HasAnyRoleAsync(_db, empCd, "Admin", "HR", "CSR", "GA", "Công đoàn");
     }
 
     // CSV role dùng chung mẫu (yêu cầu 2026-09-21) — rỗng/trống = dùng chung cho cả Admin/HR/CSR,
@@ -1008,7 +1008,7 @@ public class InquiryController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(csv)) return null;
         var roles = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Where(r => r is "Admin" or "HR" or "CSR" or "GA")
+                        .Where(r => r is "Admin" or "HR" or "CSR" or "GA" or "Công đoàn")
                         .Distinct()
                         .ToArray();
         return roles.Length == 0 ? null : string.Join(",", roles);
@@ -2712,6 +2712,77 @@ public class InquiryController : ControllerBase
     // CHÍNH SÁCH ẨN DANH: hội thoại ẩn danh chỉ được ĐẾM (số hội thoại / số tin); KHÔNG đếm người, KHÔNG thống kê thiết bị,
     // KHÔNG tính "case lặp lại" — nên các chỉ số về NGƯỜI (người dùng hoạt động, thiết bị, lặp lại) chỉ dựa trên hội thoại công khai.
     // ═════════════════════════════════════════════════════════════════════════
+    // Phản hồi đầu theo loại + theo phòng (dùng cho Dashboard web + Excel). Hội thoại TẠO trong kỳ.
+    private async Task<object> FirstResponseByAsync(DateTime startDay, DateTime endEx)
+    {
+        bool draftOk = await DraftTableAvailableAsync();
+        const string deptOf = @"NVL(m.SENDER_DEPT, (SELECT NVL(DR.ROLE_NAME, R.ROLE_NAME) FROM HRMS.HR_USERS U
+                                   LEFT JOIN HRMS.HR_DEPT_ROLES DR ON DR.ID = U.DEPT_ROLE_ID AND DR.ID < 100
+                                   LEFT JOIN HRMS.HR_ROLES R ON R.ID = U.ROLE_ID
+                                  WHERE U.EMPCD = m.SENDER_CD AND ROWNUM = 1))";
+        string draftPart = draftOk ? @"
+                UNION ALL SELECT dr.INQUIRY_ID, dr.CREATED_DT, dr.AUTHOR_ROLE FROM HRMS.HR_INQUIRY_DRAFT dr" : "";
+        var rows = await _db.ExecuteQueryAsync($@"
+            SELECT NVL(i.REPORT_TYPE, 'NONE') AS RT, i.INST_DT, fa.ACT_DT, fa.ACT_DEPT, fr.RECV_DT
+              FROM HRMS.HR_INQUIRY i
+              LEFT JOIN (SELECT a.INQUIRY_ID, MIN(a.DT) AS ACT_DT, MAX(a.DEPT) KEEP (DENSE_RANK FIRST ORDER BY a.DT) AS ACT_DEPT
+                           FROM (SELECT m.INQUIRY_ID, m.SENT_DT AS DT, {deptOf} AS DEPT
+                                   FROM HRMS.HR_INQUIRY_MSG m WHERE m.SENDER_TYPE = 'HR' AND m.IS_DELETED = 0{draftPart}) a
+                          GROUP BY a.INQUIRY_ID) fa ON fa.INQUIRY_ID = i.ID
+              LEFT JOIN (SELECT INQUIRY_ID, MIN(SENT_DT) AS RECV_DT FROM HRMS.HR_INQUIRY_MSG
+                          WHERE SENDER_TYPE = 'HR' AND IS_DELETED = 0 GROUP BY INQUIRY_ID) fr ON fr.INQUIRY_ID = i.ID
+             WHERE i.INST_DT >= :START_DT AND i.INST_DT < :END_DT",
+            r =>
+            {
+                var inst = Convert.ToDateTime(r["INST_DT"]);
+                double? H(object v) => v == DBNull.Value ? null : Math.Max(0, (Convert.ToDateTime(v) - inst).TotalHours);
+                return (Type: r["RT"].ToString()!, Act: H(r["ACT_DT"]), Recv: H(r["RECV_DT"]),
+                        Dept: r["ACT_DEPT"] == DBNull.Value ? null : r["ACT_DEPT"].ToString());
+            },
+            new OracleParameter("START_DT", startDay), new OracleParameter("END_DT", endEx));
+
+        static double? Avg(IEnumerable<double> x) { var l = x.ToList(); return l.Count == 0 ? null : Math.Round(l.Average(), 1); }
+        static double? Med(IEnumerable<double> x)
+        {
+            var l = x.OrderBy(v => v).ToList(); if (l.Count == 0) return null;
+            return Math.Round(l.Count % 2 == 1 ? l[l.Count / 2] : (l[l.Count / 2 - 1] + l[l.Count / 2]) / 2, 1);
+        }
+        // Mốc phân bố giống "Thời gian giải quyết": < 1 giờ, 1–4 giờ, 4–24 giờ, 1–3 ngày, > 3 ngày
+        static int[] Buckets(IEnumerable<double> x)
+        {
+            var b = new int[5];
+            foreach (var h in x) b[h < 1 ? 0 : h < 4 ? 1 : h < 24 ? 2 : h < 72 ? 3 : 4]++;
+            return b;
+        }
+
+        var types = new[] { "GRIEVANCE", "OPINION", "NONE" }
+            .Select(k => (k, list: rows.Where(x => x.Type == k).ToList()))
+            .Where(t => t.k != "NONE" || t.list.Count > 0)
+            .Select(t =>
+            {
+                var act = t.list.Where(x => x.Act != null).Select(x => x.Act!.Value).ToList();
+                var recv = t.list.Where(x => x.Recv != null).Select(x => x.Recv!.Value).ToList();
+                return new
+                {
+                    key = t.k, total = t.list.Count, answered = act.Count, unanswered = t.list.Count - act.Count,
+                    actAvgH = Avg(act), actMedH = Med(act), recvCount = recv.Count, recvAvgH = Avg(recv), recvMedH = Med(recv),
+                    within4h = act.Count(h => h < 4), within24h = act.Count(h => h < 24), buckets = Buckets(act)
+                };
+            }).ToList();
+
+        var roles = rows.Where(x => x.Act != null)
+            .GroupBy(x => string.IsNullOrWhiteSpace(x.Dept) ? "Không rõ" : x.Dept!)
+            .Select(g => new
+            {
+                dept = g.Key, count = g.Count(), avgH = Avg(g.Select(x => x.Act!.Value)), medH = Med(g.Select(x => x.Act!.Value)),
+                grievance = g.Count(x => x.Type == "GRIEVANCE"), grievanceAvgH = Avg(g.Where(x => x.Type == "GRIEVANCE").Select(x => x.Act!.Value)),
+                opinion = g.Count(x => x.Type == "OPINION"), opinionAvgH = Avg(g.Where(x => x.Type == "OPINION").Select(x => x.Act!.Value))
+            })
+            .OrderByDescending(x => x.count).ToList();
+
+        return new { types, roles };
+    }
+
     [HttpGet("dashboard")]
     public async Task<IActionResult> Dashboard(string? from = null, string? to = null)
     {
@@ -2789,6 +2860,12 @@ public class InquiryController : ControllerBase
                        WHERE SENDER_TYPE = 'HR' AND IS_DELETED = 0 GROUP BY INQUIRY_ID) f ON f.INQUIRY_ID = i.ID
                 WHERE i.INST_DT >= :START_DT AND i.INST_DT < :END_DT",
                 r => new { answered = I(r["C"]), avgHours = D(r["AVG_H"]), medianHours = D(r["MED_H"]) }, P())).First();
+
+            // 5b) Phản hồi đầu THEO LOẠI (Kiến nghị / Ý kiến) và THEO PHÒNG phản hồi đầu (yêu cầu CSR 2026-12-01).
+            //     Giờ thực (không trừ đêm / CN). 2 mốc: ACT = phòng phản hồi đầu (tin trả lời HOẶC bản nháp đầu, kể cả
+            //     phòng soạn nháp chờ CSR duyệt) · RECV = nhân viên thực sự nhận tin trả lời đầu.
+            //     Tin trước 26/11 chưa lưu SENDER_DEPT -> suy từ role của người gửi (role phòng ban, không có thì role chính).
+            var firstRespBy = await FirstResponseByAsync(startDay, endEx);
 
             // 6) Quá hạn đang mở theo PIC
             var overdueByPic = await _db.ExecuteQueryAsync(@"
@@ -2911,9 +2988,14 @@ public class InquiryController : ControllerBase
                 SELECT COUNT(*) AS C, ROUND(AVG(MSG_COUNT), 1) AS AVG_MSG,
                        SUM(CASE WHEN STATUS = 'OPEN' AND ASSIGNED_TO IS NULL THEN 1 ELSE 0 END) AS ST_OPEN,
                        SUM(CASE WHEN STATUS = 'OPEN' AND ASSIGNED_TO IS NOT NULL THEN 1 ELSE 0 END) AS ST_PROGRESS,
-                       SUM(CASE WHEN STATUS = 'CLOSED' THEN 1 ELSE 0 END) AS ST_RESOLVED
+                       SUM(CASE WHEN STATUS = 'CLOSED' THEN 1 ELSE 0 END) AS ST_RESOLVED,
+                       -- Đang mở: đã có tin trả lời tới công nhân / chưa có tin trả lời nào (CSR 2026-12-01).
+                       -- Bản nháp chưa CSR duyệt chưa tính là đã trả lời (công nhân chưa nhận được).
+                       SUM(CASE WHEN STATUS = 'OPEN' AND EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_MSG m WHERE m.INQUIRY_ID = HR_INQUIRY.ID
+                                    AND m.SENDER_TYPE = 'HR' AND m.IS_DELETED = 0) THEN 1 ELSE 0 END) AS ST_OPEN_REPLIED
                 FROM HRMS.HR_INQUIRY WHERE INST_DT >= :START_DT AND INST_DT < :END_DT",
-                r => new { cases = I(r["C"]), avgMsgPerCase = D(r["AVG_MSG"]), open = I(r["ST_OPEN"]), inProgress = I(r["ST_PROGRESS"]), resolved = I(r["ST_RESOLVED"]) }, P())).First();
+                r => new { cases = I(r["C"]), avgMsgPerCase = D(r["AVG_MSG"]), open = I(r["ST_OPEN"]), inProgress = I(r["ST_PROGRESS"]), resolved = I(r["ST_RESOLVED"]),
+                           openReplied = I(r["ST_OPEN_REPLIED"]), openNoReply = I(r["ST_OPEN"]) + I(r["ST_PROGRESS"]) - I(r["ST_OPEN_REPLIED"]) }, P())).First();
 
             // 12) Chủ đề nhiều nhất / ít nhất (chỉ chủ đề có phát sinh trong kỳ)
             var topicAll = await _db.ExecuteQueryAsync(@"
@@ -2954,7 +3036,7 @@ public class InquiryController : ControllerBase
                 monthly = new { openAtStart, received = recvM, resolved = doneM },
                 topBottom = new { top = topicAll.Take(3), bottom = topicAll.AsEnumerable().Reverse().Take(3) },
                 series = new { granularity = gran, byType = seriesType, byTopic = seriesTopic, topTopics = topicAll.Take(5), newContacts },
-                overview, activeUsers, devices, resolve, firstResponse = firstResp, overdueByPic,
+                overview, activeUsers, devices, resolve, firstResponse = firstResp, firstRespBy, overdueByPic,
                 repeat = new { employees = repeatTopics.Sum(x => x.employees), cases = repeatTopics.Sum(x => x.cases), topics = repeatTopics },
                 byTopic, byType, bySeverity, daily, dailyMsgs
             });

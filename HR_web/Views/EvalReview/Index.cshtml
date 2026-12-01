@@ -34,6 +34,7 @@
         ["remark"]      = new[] { "Ghi chú (không bắt buộc)", "Remark (optional)", "비고 (선택)" },
         ["tasks"]       = new[] { "Công việc hiện tại (3 việc chính)", "Current main tasks (3)", "현재 주요 업무 (3)" },
         ["tasksView"]   = new[] { "Công việc hiện tại", "Current main tasks", "현재 주요 업무" },
+        ["criteria"]    = new[] { "Tiêu chí", "Criteria", "평가 항목" },
         ["saved"]       = new[] { "Đã lưu đánh giá", "Review submitted", "평가가 저장되었습니다" },
         ["bulkDone"]    = new[] { "Đã đồng ý", "Agreed", "동의 완료" },
         ["bulkFail"]    = new[] { "hồ sơ không xử lý được", "could not be processed", "건 처리 실패" },
@@ -89,6 +90,11 @@
     .rv-bulk { position: sticky; bottom: .5rem; z-index: 5; display: none; background: #0f172a; color: #fff; border-radius: 12px; padding: .6rem 1rem; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .6rem; }
     .rv-bulk.show { display: flex; }
     .rv-sec { font-weight: 800; color: #0f172a; margin: 1rem 0 .4rem; }
+    /* Bảng tiêu chí x cấp: mỗi hàng 1 tiêu chí (tên đầy đủ), mỗi cột 1 cấp đã chấm */
+    .rv-mx { margin-top: .5rem; }
+    .rv-mx th { font-size: .72rem; color: #64748b; font-weight: 800; text-align: center; white-space: nowrap; }
+    .rv-mx th:first-child { text-align: left; }
+    .rv-mx td:not(:first-child) { text-align: center; white-space: nowrap; }
     .rv-crit { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: center; padding: .5rem 0; border-top: 1px solid #f1f5f9; }
     .rv-crit .nm { font-size: .85rem; color: #0f172a; }
     .rv-crit .prev { font-size: .7rem; }
@@ -278,12 +284,18 @@
         if (done.length || x.levels.some(l => l.STATUS === 'TIMEOUT')) {
             html += `<div class="rv-sec">${T.levels}</div><table class="rv-table"><tbody>` + x.levels.filter(l => l.STATUS === 'DONE' || l.STATUS === 'TIMEOUT').filter(l => l.SEQ !== row.MY_SEQ || !editable).map(l => {
                 if (l.STATUS === 'TIMEOUT') return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b></td><td colspan="2"><span class="rv-chip T">${T.timeout}</span></td></tr>`;
-                const a = ansOf(l.SEQ);
                 return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b><div class="rv-sub">${esc(l.EMPCD)}</div></td>
-                    <td><span class="rv-chip ${l.AGREE}">${renew ? (l.AGREE === 'Y' ? T.agreeSign : T.noSign) : (l.AGREE === 'Y' ? T.pass : T.fail) + ' · ' + (l.MGR_SCORE ?? '')}</span>
-                        ${l.CONFIRM_ALL ? `<div class="rv-sub">${T.confirmPrev}</div>` : ''}${l.REMARK ? `<div class="rv-sub">${esc(l.REMARK)}</div>` : ''}</td>
-                    <td class="rv-sub">${crit.map(c => `${c.SEQ}: ${a[c.SEQ] == null ? '' : renew ? (a[c.SEQ] >= 1 ? T.yes : T.no) : a[c.SEQ]}`).join(' · ')}</td></tr>`;
+                    <td colspan="2"><span class="rv-chip ${l.AGREE}">${renew ? (l.AGREE === 'Y' ? T.agreeSign : T.noSign) : (l.AGREE === 'Y' ? T.pass : T.fail) + ' · ' + (l.MGR_SCORE ?? '')}</span>
+                        ${l.CONFIRM_ALL ? `<div class="rv-sub">${T.confirmPrev}</div>` : ''}${l.REMARK ? `<div class="rv-sub">${esc(l.REMARK)}</div>` : ''}</td></tr>`;
             }).join('') + '</tbody></table>';
+            // Tên tiêu chí đầy đủ + kết quả từng cấp (thay "1: Có · 2: Không" khó đọc)
+            const mx = x.levels.filter(l => l.STATUS === 'DONE' && (l.SEQ !== row.MY_SEQ || !editable));
+            if (mx.length && crit.length)
+                html += `<table class="rv-table rv-mx"><thead><tr><th>${T.criteria}</th>${mx.map(l => `<th>${esc(LV[l.LEVEL_CD])}</th>`).join('')}</tr></thead><tbody>`
+                    + crit.map(c => `<tr><td>${c.SEQ}. ${esc(critName(c))}</td>${mx.map(l => {
+                        const v = ansOf(l.SEQ)[c.SEQ];
+                        return `<td>${v == null ? '—' : renew ? `<span class="rv-chip ${v >= 1 ? 'Y' : 'N'}">${v >= 1 ? T.yes : T.no}</span>` : `<b>${v}</b><span class="rv-sub"> / ${c.WEIGHT}</span>`}</td>`;
+                    }).join('')}</tr>`).join('') + '</tbody></table>';
         }
 
         if (x.tasks.length && !(editable && cur.firstDetailed && !renew))

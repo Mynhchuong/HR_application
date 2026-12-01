@@ -921,3 +921,39 @@ html, body { overscroll-behavior-y: none; }
     ::view-transition-old(root), ::view-transition-new(root), .main-body { animation: none !important; }
     .nav-item-mobile:active .icon-wrap { transform: none; }
 }
+
+/* ═══════════ Menu trái MÁY TÍNH — chống bấm nhầm (2026-12-01, phản ánh "dễ chọn nhầm") ═══════════
+   A. Rê chuột: nền tím nhạt rõ + vạch trái → thấy chắc mục sắp bấm (trước nền #f1f5f9 gần như trắng).
+   B. Nút ghim: ô nhỏ có viền, cách chữ 6px — không còn vùng "trong suốt" ở cuối dòng làm ghim nhầm thay vì mở trang.
+   C. Menu rộng 270px, tên trang 1 dòng (quá dài hiện "…", rê chuột xem đủ) → các dòng cao đều.
+   Gỡ: xoá nguyên khối này. */
+@media (min-width: 992px) {
+    /* C */
+    #hr-sidebar { width: 270px !important; }
+    body:not(.hr-menu-hidden) #hr-sidebar + .main-content,
+    body:not(.hr-menu-hidden) .main-content { margin-left: 270px !important; }
+    body.hr-menu-hidden #hr-sidebar { left: -270px; }
+    #hr-sidebar .menu-child-item .nav-link-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+
+    /* A */
+    #hr-sidebar .menu-child-item + .menu-child-item { margin-top: 2px; }
+    #hr-sidebar .menu-child-item .nav-link { border-left: 3px solid transparent !important; transition: background-color .12s, border-color .12s; }
+    /* Màu theo NHÓM (2026-12-01): mục có nhóm con (Nghỉ phép, Tăng ca...) dùng màu chấm của nhóm đó (--mc gắn ở
+       _SideNav); mục không có nhóm con dùng màu nhóm lớn (--mc-theme theo menu-theme-*); thiếu cả 2 thì tím. */
+    #hr-sidebar .menu-theme-personal { --mc-theme: #f97316; }
+    #hr-sidebar .menu-theme-clerk    { --mc-theme: #2563eb; }
+    #hr-sidebar .menu-theme-manager  { --mc-theme: #6366f1; }
+    #hr-sidebar .menu-theme-hr       { --mc-theme: #10b981; }
+    #hr-sidebar .menu-child-item { --mcx: var(--mc, var(--mc-theme, #6366f1)); }
+    #hr-sidebar .menu-child-item .nav-link:hover { background: color-mix(in srgb, var(--mcx) 14%, #fff) !important; border-left-color: var(--mcx) !important; }
+    #hr-sidebar .menu-child-item .nav-link:hover .nav-link-text { color: color-mix(in srgb, var(--mcx) 70%, #0f172a) !important; }
+    #hr-sidebar .menu-child-item .nav-link.active { background: color-mix(in srgb, var(--mcx) 18%, #fff) !important; border-left-color: var(--mcx) !important; }
+    #hr-sidebar .menu-child-item .nav-link.active .nav-link-text { color: color-mix(in srgb, var(--mcx) 75%, #0f172a) !important; }
+
+    /* B */
+    #hr-sidebar .menu-child-item > .d-flex { gap: 6px; }
+    #hr-sidebar .menu-pin-btn { flex: 0 0 26px; width: 26px; height: 26px; border-radius: 8px;
+                                border: 1px solid #e2e8f0; background: #fff; color: #94a3b8; }
+    #hr-sidebar .menu-pin-btn:hover { color: #f59e0b; border-color: #fcd34d; background: #fffbeb; }
+    #hr-sidebar .menu-pin-btn .material-symbols-rounded { font-size: .95rem; }
+}

@@ -114,7 +114,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     private bool SendDirectFor(string? dept) => IsCsr || _cfg.Any(c => c.Name == dept && c.SendDirect);
 
     // Thiết lập dùng chung toàn công ty (Hỏi AI, câu trả lời mẫu): giữ như trước — HR/CSR/GA; phòng mới (vd Căn tin) chỉ trả lời.
-    private bool CanManageShared => CurrentUser.HasAnyRole("HR", "CSR", "GA");
+    private bool CanManageShared => CurrentUser.HasAnyRole("HR", "CSR", "GA", "Công đoàn");
 
     // Vai trò xử lý hộp thư ("HR" | "CSR") — role chính HOẶC role dept. KHÔNG dùng RoleName thô: sau khi
     // đổi role chính của HR về Worker, RoleName = "Worker" sẽ làm sai câu trả lời mẫu và vi phạm
@@ -131,7 +131,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
         if (!IsHr) return Forbid();
         ViewBag.IsCsr = IsCsr;
         // Căn tin không bật/tắt "Hỏi AI" của toàn công ty
-        ViewBag.HideAiToggle = !IsCsr && !CurrentUser.HasAnyRole("HR", "GA");
+        ViewBag.HideAiToggle = !IsCsr && !CurrentUser.HasAnyRole("HR", "GA", "Công đoàn");
         return View();
     }
 
@@ -487,7 +487,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
         }
 
         // Phòng không được gửi thẳng (mặc định GA, Canteen — Cài đặt trả lời): lưu thành BẢN NHÁP chờ CSR duyệt/sửa.
-        var (actDept, actPrimary, _) = await ActingAsync(req.InquiryId);
+        var (actDept, actPrimary, actPic) = await ActingAsync(req.InquiryId);
         if (actDept == null) return Json(new { success = false, message = NoAccessMsg });
         if (!SendDirectFor(actDept))
         {
@@ -522,10 +522,15 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
             content:      req.Content,
             files:      finalFiles.Count > 0 ? finalFiles : null,
             refs:       req.Refs?.Count > 0 ? req.Refs : null,
-            // Phòng phối hợp: trả lời được mà không giữ hội thoại của người phụ trách phòng chính
-            skipLockCheck: !actPrimary,
+            // Phòng phối hợp: trả lời được mà không giữ hội thoại của người phụ trách phòng chính.
+            // CSR (2026-12-01): luôn nhắn được dù hội thoại đang do người khác phụ trách (HR/GA/Công đoàn...) và
+            // KHÔNG làm đổi người phụ trách: "csr, admin chọt tin nhắn thì PIC vẫn thuộc người chỉ định".
+            //   - đã có người phụ trách -> giữ nguyên (API bỏ nhánh chuyển lock khi skipLockCheck)
+            //   - CSR đã chỉ định phòng khác làm PIC mà phòng đó chưa ai nhận -> CSR nhắn không nhận phụ trách (noLock)
+            //   - chưa chỉ định phòng / chỉ định CSR -> CSR nhận như cũ
+            skipLockCheck: !actPrimary || IsCsr,
             senderDept: actDept,
-            noLock: !actPrimary);
+            noLock: !actPrimary || (IsCsr && !string.IsNullOrEmpty(actPic) && actPic != "CSR"));
 
         return Json(result);
     }

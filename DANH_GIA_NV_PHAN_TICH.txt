@@ -635,6 +635,13 @@ B. HỎI HR (chưa code, chờ trả lời):
         Giữ trong code (vận hành): nhắc 7h–20h, nhắc trước 24h, job 10 phút, thứ tự cấp.
      5. Xong (xem B5).
 
+  => 01/12: TẠM ẨN để publish chức năng khác (user: "ẩn trên menu là người ta không vô được"):
+     - SideMenuBuilder.cs: comment 5 menu (Expat/Sup/Manager "Đánh giá nhân viên", HR "Hồ sơ" + "Quy tắc" đánh giá HĐ);
+       GIỮ "Phân công đánh giá HĐ" (EvalAssign đã chạy thật từ bản 26/11). _Layout + _LayoutExpat: comment loadBadge EvalReview.
+     - EmpEvalHostedService: chỉ chạy khi EmpEval:JobEnabled=true (kể cả Production) — appsettings chưa có -> TẮT.
+     - BẬT LẠI khi go-live: bỏ comment (tìm "TẠM ẨN 01/12/2026") + thêm "EmpEval": { "JobEnabled": true } vào appsettings HR_api.
+     - DB đã có 63 hồ sơ LISTED (không ai thấy), quy tắc phiên bản 1; bảng đã tạo nên bản publish không lỗi.
+
 C. LÀM THEO THỨ TỰ:
   1. Mục A (SELECT) — 5 phút.
   2. Xin phép -> chạy Scripts/create_emp_eval_rules.sql rồi create_emp_eval_cases.sql.

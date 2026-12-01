@@ -352,7 +352,7 @@ const DASH_TYPES = { GRIEVANCE: 'Kiến nghị', OPINION: 'Ý kiến', NONE: 'Ch
 const DASH_SEV_COLOR = { LOW: '#6366f1', HIGH: '#f59e0b', ZT: '#dc2626', NONE: '#94a3b8' };
 const dashN = v => Number(v ?? 0).toLocaleString('vi-VN');
 const dashPct = (a, b) => b ? (a * 100 / b).toFixed(1) + '%' : '—';
-let chartDaily = null, chartSeriesTopic = null, chartMonthly = null, chartBacklog = null;
+let chartDaily = null, chartSeriesTopic = null, chartMonthly = null, chartBacklog = null, chartFirstResp = null;
 function dashHours(h) {
     if (h == null) return '—';
     if (h < 1) return Math.round(h * 60) + ' phút';
@@ -630,7 +630,7 @@ function renderPage(data, d, f, t) {
     // ─── Chỉ số chính (mỗi chỉ số 1 lần)
     html += `<div class="db-cards kpi">
         ${dashCard(dashN(total), 'Hội thoại', `${dashN(s.cntDirect)} công khai (${dashPct(s.cntDirect, total)}) · ${dashN(s.cntAnon)} ẩn danh (${dashPct(s.cntAnon, total)})`)}
-        ${dashCard(dashN(s.cntOpen), 'Đang mở', `${dashN(cs.open)} mới · ${dashN(cs.inProgress)} đang xử lý`, '#d97706')}
+        ${dashCard(dashN(s.cntOpen), 'Đang mở', `${dashN(cs.openReplied)} đã trả lời · <b style="color:${cs.openNoReply ? '#dc2626' : 'inherit'}">${dashN(cs.openNoReply)} chưa phản hồi</b>`, '#d97706')}
         ${dashCard(dashN(closed), 'Đã đóng', dashPct(closed, total), '#16a34a')}
         ${dashCard(dashN(o.overdueNow), 'Quá hạn đang mở', '', o.overdueNow ? '#dc2626' : '#16a34a')}
         ${dashCard(dashN(d.activeUsers), 'Người liên hệ', dashPct(d.activeUsers, pop.headcount) + ' nhân viên' + (d.activeUsers ? ` · TB ${(o.newDirect / d.activeUsers).toFixed(1)} hội thoại/người` : ''), '#4f46e5')}
@@ -667,6 +667,24 @@ function renderPage(data, d, f, t) {
         <div style="font-size:.78rem;font-weight:800;color:#64748b;margin:.6rem 0 0">Còn tồn cuối tháng</div>
         <div style="height:120px"><canvas id="chartBacklog"></canvas></div></div>`;
     html += `<div class="db-box" style="margin-bottom:.9rem"><h6>Chủ đề theo thời gian</h6><div style="height:280px"><canvas id="chartSeriesTopic"></canvas></div></div>`;
+
+    // ─── Phản hồi đầu trung bình theo loại (CSR 2026-12-01: "chỉ cần trung bình") — giờ thực từ lúc tạo hội thoại
+    //     tới tin trả lời / bản nháp đầu tiên của phòng xử lý
+    const frb = d.firstRespBy;
+    if (frb && frb.types && frb.types.some(x => x.key !== 'NONE' && x.answered > 0)) {
+        const deptName = n => n === 'Canteen' ? 'Căn tin' : n;
+        const frT = frb.types.filter(x => x.key !== 'NONE');
+        html += `<div class="db-box" style="margin-bottom:.9rem"><h6>Thời gian phản hồi đầu trung bình</h6>
+            <div class="db-cards" style="margin:.5rem 0">${frT.map(x => dashCard(dashHours(x.actAvgH), DASH_TYPES[x.key] || x.key,
+                `${dashN(x.answered)} hội thoại đã phản hồi`, { GRIEVANCE: '#dc2626', OPINION: '#6366f1' }[x.key])).join('')}</div>
+            <div style="height:200px"><canvas id="chartFirstResp"></canvas></div>
+            ${frb.roles && frb.roles.length ? `<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0" style="font-size:.82rem">
+            <thead><tr class="text-secondary"><th>Phòng phản hồi</th><th class="text-end">Kiến nghị</th><th class="text-end">Ý kiến</th></tr></thead>
+            <tbody>${frb.roles.map(r => `<tr><td><b>${esc(deptName(r.dept))}</b></td>
+                <td class="text-end">${r.grievance ? dashHours(r.grievanceAvgH) : '—'}</td>
+                <td class="text-end">${r.opinion ? dashHours(r.opinionAvgH) : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
+        </div>`;
+    }
 
     // ─── Các khối phân tích
     const devTotal = d.devices.reduce((a, x) => a + x.count, 0);
@@ -796,6 +814,7 @@ function renderPage(data, d, f, t) {
 
 function renderCharts(d, f, t) {
     if (chartDaily)       { chartDaily.destroy();       chartDaily       = null; }
+    if (chartFirstResp)   { chartFirstResp.destroy();   chartFirstResp   = null; }
     if (chartMonthly)     { chartMonthly.destroy();     chartMonthly     = null; }
     if (chartBacklog)     { chartBacklog.destroy();     chartBacklog     = null; }
     if (chartSeriesTopic) { chartSeriesTopic.destroy(); chartSeriesTopic = null; }
@@ -863,6 +882,20 @@ function renderCharts(d, f, t) {
     });
 
     const pal = ['#dc2626', '#6366f1', '#10b981', '#f59e0b', '#0ea5e9'];
+    // Thời gian phản hồi đầu trung bình (giờ) theo loại
+    const cFr = document.getElementById('chartFirstResp');
+    if (cFr && d.firstRespBy) {
+        const frT = d.firstRespBy.types.filter(x => x.key !== 'NONE' && x.answered > 0);
+        chartFirstResp = new Chart(cFr, {
+            type: 'bar',
+            data: { labels: frT.map(x => DASH_TYPES[x.key] || x.key), datasets: [{ label: 'Trung bình (giờ)',
+                data: frT.map(x => x.actAvgH), backgroundColor: frT.map(x => ({ GRIEVANCE: '#dc2626', OPINION: '#6366f1' }[x.key] || '#94a3b8')) }] },
+            options: { ...common, indexAxis: 'y', plugins: { legend: { display: false },
+                       tooltip: { callbacks: { label: c => dashHours(c.parsed.x) } } },
+                       scales: { x: { beginAtZero: true, title: { display: true, text: 'Giờ' } } } }
+        });
+    }
+
     const c2 = document.getElementById('chartSeriesTopic');
     if (c2) chartSeriesTopic = new Chart(c2, {
         type: 'line',

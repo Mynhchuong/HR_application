@@ -173,6 +173,15 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
         if (tHr != null) Place(new ExcelChartBuilder.Spec { Title = "Người tham gia xử lý (top 10)", Kind = ExcelChartBuilder.Kind.Bar, CatRef = tHr(0), Series = {
             new() { Name = "Tham gia", ValRef = tHr(1), Color = "6366F1", Labels = true }, new() { Name = "Đã đóng", ValRef = tHr(2), Color = "16A34A" } } });
 
+        // ── Thời gian phản hồi đầu trung bình theo loại (CSR 2026-12-01: chỉ cần trung bình) ──
+        var frTypes = ((dj["firstRespBy"]?["types"] as JArray) ?? new JArray())
+            .Where(x => x["key"]?.Value<string>() is "GRIEVANCE" or "OPINION" && I(x["answered"]) > 0).ToList();
+        var tFr = Table(46, new[] { "Loại", "Phản hồi đầu TB (giờ)" }, frTypes.Select(x => new object[] {
+            x["key"]?.Value<string>() == "GRIEVANCE" ? "Kiến nghị" : "Ý kiến",
+            x["actAvgH"] == null || x["actAvgH"]!.Type == JTokenType.Null ? 0 : Math.Round(x["actAvgH"]!.Value<double>(), 1) }).ToList());
+        if (tFr != null) Place(new ExcelChartBuilder.Spec { Title = "Thời gian phản hồi đầu trung bình (giờ)", Kind = ExcelChartBuilder.Kind.Col, CatRef = tFr(0),
+            Series = { new() { Name = "Trung bình (giờ)", ValRef = tFr(1), Color = "6366F1", Labels = true } } });
+
         ds.Columns().AdjustToContents();
         ds.SheetView.FreezeRows(1);
     }
@@ -517,7 +526,10 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
             assignedName: CurrentUser.FullName,
             content:      req.Content,
             files:      finalFiles.Count > 0 ? finalFiles : null,
-            refs:       req.Refs?.Count > 0 ? req.Refs : null);
+            refs:       req.Refs?.Count > 0 ? req.Refs : null,
+            // 2026-12-01: Admin nhắn vào KHÔNG đổi người phụ trách (trước đây Admin giành lock) — PIC giữ theo người được chỉ định
+            skipLockCheck: true,
+            noLock:        true);
 
         return Json(result);
     }
@@ -1180,6 +1192,8 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
                 Row("Tin nhắn / hội thoại", D(cst["avgMsgPerCase"]) ?? (object)"—");
                 Row("Mới (chưa ai nhận)", I(cst["open"]), P(I(cst["open"]), nCases));
                 Row("Đang xử lý (đã có người phụ trách)", I(cst["inProgress"]), P(I(cst["inProgress"]), nCases));
+                Row("Đang mở — đã trả lời", I(cst["openReplied"]), "đã có tin trả lời tới công nhân");
+                Row("Đang mở — chưa phản hồi", I(cst["openNoReply"]), "chưa có tin trả lời nào");
                 Row("Đã đóng", I(cst["resolved"]), P(I(cst["resolved"]), nCases));
                 dr++;
 
@@ -1210,8 +1224,26 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
                 for (int i = 0; i < bl.Length && i < bk.Count; i++) Row(bl[i], bk[i].Value<int>());
                 int wd = I(rs["withDeadline"]);
                 Row("Đúng hạn phản hồi", wd > 0 ? $"{Math.Round(I(rs["onTime"]) * 100.0 / wd)}%" : "—", wd > 0 ? $"{I(rs["onTime"])}/{wd} hội thoại có hạn" : "Chưa có hội thoại có hạn đã đóng");
+
                 foreach (var o in (dj["overdueByPic"] as JArray) ?? new JArray())
                     Row("Quá hạn đang mở — " + o["pic"]?.Value<string>(), I(o["count"]));
+
+                // Phản hồi đầu trung bình (CSR 2026-12-01: "chỉ cần trung bình") — giờ thực từ lúc tạo hội thoại
+                // tới tin trả lời / bản nháp đầu tiên của phòng xử lý
+                var frb = dj["firstRespBy"];
+                if (frb?["types"] is JArray frt && frt.Any(x => x["key"]?.Value<string>() != "NONE"))
+                {
+                    dr++;
+                    Section("Thời gian phản hồi đầu trung bình");
+                    foreach (var x in frt.Where(x => x["key"]?.Value<string>() != "NONE"))
+                        Row(x["key"]?.Value<string>() == "GRIEVANCE" ? "Kiến nghị" : "Ý kiến", Hrs(D(x["actAvgH"])), $"{I(x["answered"])} hội thoại đã phản hồi");
+                    if (frb?["roles"] is JArray frr && frr.Count > 0)
+                        foreach (var fr2 in frr)
+                        {
+                            string dn = fr2["dept"]?.Value<string>() == "Canteen" ? "Căn tin" : fr2["dept"]?.Value<string>() ?? "";
+                            Row($"  {dn}", null, $"Kiến nghị {(I(fr2["grievance"]) > 0 ? Hrs(D(fr2["grievanceAvgH"])) : "—")} · Ý kiến {(I(fr2["opinion"]) > 0 ? Hrs(D(fr2["opinionAvgH"])) : "—")}");
+                        }
+                }
                 dr++;
 
                 Section("Thiết bị của người dùng hoạt động (chỉ hội thoại công khai)");

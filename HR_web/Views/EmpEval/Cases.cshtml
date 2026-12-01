@@ -353,17 +353,21 @@
         }
 
         html += `<div class="dt-sec">Các cấp đánh giá</div>`;
-        html += x.levels.length ? `<table class="dt-table"><thead><tr class="text-secondary"><th>Cấp</th><th>Người chấm</th><th>Trạng thái</th><th>Hạn</th><th>Kết luận</th>${crit.map(c => `<th title="${esc(c.NAME_VI)}">${c.SEQ}</th>`).join('')}<th>Ghi chú</th></tr></thead><tbody>
+        const mxLv = x.levels.filter(l => x.answers.some(a => a.LEVEL_SEQ === l.SEQ));   // cấp đã có điểm
+        html += x.levels.length ? `<table class="dt-table"><thead><tr class="text-secondary"><th>Cấp</th><th>Người chấm</th><th>Trạng thái</th><th>Hạn</th><th>Kết luận</th><th>Ghi chú</th></tr></thead><tbody>
             ${x.levels.map(l => {
-                const ans = x.answers.filter(a => a.LEVEL_SEQ === l.SEQ);
                 return `<tr><td><b>${esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</b></td><td>${esc(l.EMPCD)} <span class="vni-font">${esc(l.CNAME || '')}</span></td>
                     <td><span class="ec-lv lv-${l.STATUS}${l.STATUS === 'DONE' ? '-' + (l.AGREE || '') : ''}">${LV_ST[l.STATUS] || l.STATUS}</span>${l.CONFIRM_ALL ? '<div class="ec-sub">đồng ý cấp trước</div>' : ''}</td>
                     <td class="text-nowrap">${dmy(l.DUE_DT)}</td>
                     <td>${l.AGREE === 'Y' ? '<b class="ec-pass">Đồng ý</b>' : l.AGREE === 'N' ? '<b class="ec-fail">Không đồng ý</b>' : ''}${l.MGR_SCORE != null ? ' · ' + l.MGR_SCORE : ''}</td>
-                    ${crit.map(c => { const a = ans.find(z => z.CRIT_SEQ === c.SEQ); return `<td>${a == null ? '' : renew ? (a.VAL >= 1 ? 'Có' : 'Không') : a.VAL}</td>`; }).join('')}
                     <td class="ec-sub">${esc(l.AUTO_NOTE || '')}${l.REMARK ? '<div>' + esc(l.REMARK) + '</div>' : ''}</td></tr>`;
-            }).join('')}</tbody></table>
-            <div class="ec-sub mt-1">${crit.map(c => `${c.SEQ}. ${esc(c.NAME_VI)}`).join(' · ')}</div>`
+            }).join('')}</tbody></table>`
+            // Tiêu chí (tên đầy đủ) x cấp đã chấm — thay cột "1 2 3 4 5" khó đọc
+            + (mxLv.length && crit.length ? `<table class="dt-table mt-2"><thead><tr class="text-secondary"><th>Tiêu chí</th>${mxLv.map(l => `<th class="text-center">${esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</th>`).join('')}</tr></thead><tbody>`
+                + crit.map(c => `<tr><td>${c.SEQ}. ${esc(c.NAME_VI)}</td>${mxLv.map(l => {
+                    const a = x.answers.find(z => z.LEVEL_SEQ === l.SEQ && z.CRIT_SEQ === c.SEQ);
+                    return `<td class="text-center">${a == null ? '—' : renew ? (a.VAL >= 1 ? '<b class="ec-pass">Có</b>' : '<b class="ec-fail">Không</b>') : `<b>${a.VAL}</b> / ${c.WEIGHT}`}</td>`;
+                }).join('')}</tr>`).join('') + '</tbody></table>' : '')
             : '<div class="ec-sub">Chưa gửi đánh giá / tổ không có người chấm.</div>';
 
         if (x.tasks.length) html += `<div class="dt-sec">Công việc hiện tại</div>` + x.tasks.map(t => `<div class="text-sm"><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');

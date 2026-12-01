@@ -976,7 +976,7 @@
             loadBadge('@Url.Action("UnreadCount","Bulletin")', 'bulletinBadge');
 
             // Đánh giá tái ký / thử việc — số hồ sơ đang chờ chính quản lý này chấm (menu "Đánh giá nhân viên")
-            loadBadge('@Url.Action("GetCount","EvalReview")', 'sideEvalBadge', function(d) { return d.count || 0; });
+            // TẠM ẨN 01/12/2026 — đánh giá HĐ chưa xong, bật lại khi publish: loadBadge('@Url.Action("GetCount","EvalReview")', 'sideEvalBadge', function(d) { return d.count || 0; });
 
             // Expat KHÔNG có các mục "Xác nhận Tăng ca"/"Xác nhận chấm công"/"Nhận quà"/"Hộp thư
             // phản ánh" trong menu (xem SideMenuBuilder, nhánh Id="Expat") nên bỏ hẳn các badge đó —

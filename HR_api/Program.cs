@@ -63,6 +63,11 @@ builder.Services.AddScoped<HR_api.Services.AppLinkService>();
 builder.Services.AddScoped<HR_api.Services.KaizenMailService>();
 builder.Services.AddScoped<HR_api.Services.CanteenSummaryService>();
 builder.Services.AddScoped<HR_api.Services.CanteenDailyMailService>();
+builder.Services.AddScoped<HR_api.Services.EmpEvalRuleService>();
+builder.Services.AddScoped<HR_api.Services.EmpEvalScoreService>();
+builder.Services.AddScoped<HR_api.Services.EmpEvalCaseService>();
+builder.Services.AddScoped<HR_api.Services.EmpEvalReviewService>();
+builder.Services.AddScoped<HR_api.Services.EmpEvalHrService>();
 builder.Services.AddScoped<HR_api.Services.InquiryReminderService>();   // email nhắc hạn phản hồi hộp thư (Phase 2)
 builder.Services.AddScoped<HR_api.Services.HomeBirthdayService>();
 builder.Services.AddScoped<HR_api.Services.HomeSummaryService>();
@@ -111,6 +116,7 @@ builder.Services.AddHostedService<HR_api.HostedServices.LeaveDocReminderService>
 builder.Services.AddHostedService<HR_api.HostedServices.LeaveApprovalDigestService>();
 builder.Services.AddHostedService<HR_api.HostedServices.KaizenWeeklyMailService>();
 builder.Services.AddHostedService<HR_api.HostedServices.CanteenDailyMailHostedService>();
+builder.Services.AddHostedService<HR_api.HostedServices.EmpEvalHostedService>();
 builder.Services.AddHostedService<HR_api.HostedServices.InquiryReminderBackgroundService>();
 builder.Services.AddHostedService<HR_api.HostedServices.InquiryEmptyCleanupService>();
 builder.Services.AddHostedService<HR_api.Tpm.TpmMaintSyncService>();

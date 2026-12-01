@@ -969,6 +969,14 @@
             // (MISSING/PENDING_WORKER/REJECTED), cùng pattern với sideOtBadge.
             loadBadge('@Url.Action("GetMyPending","AttendanceConfirm")', 'sideAttBadge', function(d) { return d.count || 0; });
 
+            @if (mobileRole is "Supervisor" or "DeputyManager" or "Manager")
+            {
+                // Đánh giá tái ký / thử việc — số hồ sơ đang chờ chính quản lý này chấm (menu "Đánh giá nhân viên")
+                <text>
+            loadBadge('@Url.Action("GetCount","EvalReview")', 'sideEvalBadge', function(d) { return d.count || 0; });
+                </text>
+            }
+
             // Gift (sidebar "Xác nhận nhận quà") — số quà NV đang PENDING_CONFIRM, cùng pattern trên.
             loadBadge('@Url.Action("GetMyPending","Gift")', 'sideGiftBadge', function(d) { return d.count || 0; });
 

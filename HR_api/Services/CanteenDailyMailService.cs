@@ -51,9 +51,12 @@ public class CanteenDailyMailService
         // Từ giờ chốt tới hết ngày (máy chủ khởi động lại sau giờ chốt thì tự bù trong cùng ngày)
         if (now < now.Date.AddHours(cfg.Hour).AddMinutes(cfg.Minute)) return;
 
-        var target = await TargetDateAsync(now);
+        // Gửi số của NGÀY MAI vào tối hôm trước (khớp giờ khoá đổi món LunchCutoffFor): mai là CN / lễ thì không gửi —
+        // số thứ Hai gửi tối Chủ nhật, số ngày sau lễ gửi tối ngày lễ cuối (sửa 2026-11-30, trước đây gửi từ tối thứ Bảy)
+        var target = now.Date.AddDays(1);
+        if (!CanteenSummaryService.IsWorkingDay(target, await _sum.GetHolidaysAsync(target, target))) return;
 
-        // Ngày này đã gửi OK chưa? (theo ngày suất ăn — thứ Bảy đã gửi số thứ Hai thì Chủ nhật không gửi lại)
+        // Ngày này đã gửi OK chưa? (máy chủ khởi động lại sau giờ chốt thì không gửi trùng)
         var sent = (await _db.ExecuteQueryAsync(
             "SELECT COUNT(*) AS C FROM HRMS.HR_CANTEEN_MAIL_LOG WHERE STATUS = 'OK' AND TARGET_DAT = :D",
             r => Convert.ToInt32(r["C"]), new OracleParameter("D", OracleDbType.Date) { Value = target })).First();

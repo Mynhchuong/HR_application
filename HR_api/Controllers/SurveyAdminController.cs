@@ -132,6 +132,14 @@ public class SurveyAdminController : ControllerBase
         {
             return Ok(new { success = false, message = ex.Message });
         }
+        catch (Exception ex)
+        {
+            // Lỗi DB (vd nội dung quá dài) — trả lý do rõ thay vì HTTP 500 (web chỉ hiện "Không kết nối được server")
+            var msg = ex.Message.Contains("ORA-12899")
+                ? "Nội dung quá dài — câu hỏi tối đa 1000 ký tự, đáp án 500, tiêu đề 300, mô tả 2000"
+                : "Lưu thất bại: " + ex.Message;
+            return Ok(new { success = false, message = msg });
+        }
     }
 
     // POST /apiHR/SurveyAdmin/change-status  (publish / pause / cancel / delete)

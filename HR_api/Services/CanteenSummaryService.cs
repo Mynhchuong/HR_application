@@ -494,16 +494,25 @@ public class CanteenSummaryService
     }
 
     /// <summary>
-    /// Thời điểm chốt bữa trưa của ngày <paramref name="day"/> = giờ chốt vào ngày làm việc liền trước nó
-    /// (vd thứ Hai chốt 21:00 thứ Bảy; ngày sau lễ chốt vào ngày làm việc trước lễ). Tới thời điểm này email đã gửi
-    /// số của ngày đó nên khoá đổi món. Ngày nghỉ (CN/lễ) không có suất → trả null.
+    /// Thời điểm chốt bữa trưa của ngày <paramref name="day"/> = giờ chốt vào TỐI HÔM TRƯỚC (ngày lịch, kể cả CN/lễ):
+    /// thứ Hai chốt 21:00 Chủ nhật, ngày sau lễ chốt tối ngày lễ cuối (sửa 2026-11-30 — trước đây lùi về ngày làm việc
+    /// liền trước nên thứ Hai bị khoá từ tối thứ Bảy). Tới thời điểm này email đã gửi số của ngày đó nên khoá đổi món.
+    /// Ngày nghỉ (CN/lễ) không có suất → trả null.
     /// </summary>
     public static DateTime? LunchCutoffFor(DateTime day, CutoffConfig cfg, HashSet<DateTime> holidays)
     {
         if (!cfg.Active || !IsWorkingDay(day, holidays)) return null;
-        var prev = day.Date.AddDays(-1);
-        while (!IsWorkingDay(prev, holidays)) prev = prev.AddDays(-1);
-        return prev.AddHours(cfg.Hour).AddMinutes(cfg.Minute);
+        return day.Date.AddDays(-1).AddHours(cfg.Hour).AddMinutes(cfg.Minute);
+    }
+
+    /// <summary>
+    /// Ngày suất ăn sắp chốt kế tiếp tính từ <paramref name="now"/>: chưa tới giờ chốt hôm nay thì xét từ ngày mai,
+    /// đã qua thì ngày mai đã chốt rồi -> xét từ ngày kia; bỏ CN/lễ. Giờ chốt của nó = <see cref="LunchCutoffFor"/>.
+    /// </summary>
+    public static DateTime NextCutoffTarget(DateTime now, CutoffConfig cfg, HashSet<DateTime> holidays)
+    {
+        var cutToday = now.Date.AddHours(cfg.Hour).AddMinutes(cfg.Minute);
+        return NextWorkingDay(now < cutToday ? now.Date : now.Date.AddDays(1), holidays);
     }
 
     /// <summary>Đổi món bữa trưa ngày <paramref name="day"/> đã bị chốt chưa (null = chưa chốt / chức năng tắt).</summary>

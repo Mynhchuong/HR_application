@@ -1,0 +1,60 @@
+namespace HR_web.API.Service;
+
+/// <summary>Đánh giá tái ký HĐ / thử việc — chuyển tiếp nguyên JSON của HR_api/Controllers/EmpEvalController.cs.</summary>
+public class EmpEvalService
+{
+    private readonly ApiService _api;
+    public EmpEvalService(ApiService api) { _api = api; }
+
+    private const string Fail = "{\"success\":false,\"message\":\"Không kết nối được máy chủ\"}";
+
+    public Task<string> RulesRawAsync(string form)   => GetRawAsync("EmpEval/rules", $"form={Uri.EscapeDataString(form)}");
+    public Task<string> VersionsRawAsync(string form) => GetRawAsync("EmpEval/rules/versions", $"form={Uri.EscapeDataString(form)}");
+    public Task<string> RulesetRawAsync(int id)       => GetRawAsync($"EmpEval/rules/{id}", "");
+    public Task<string> SaveRulesRawAsync(object body)  => PostRawAsync("EmpEval/rules/save", body);
+    public Task<string> PreviewRawAsync(object body)    => PostRawAsync("EmpEval/hr-score-preview", body);
+
+    // ── Hồ sơ đánh giá (bước 2) ──
+    public Task<string> CasesRawAsync(string qs)             => GetRawAsync("EmpEval/cases", qs);
+    public Task<string> CaseRawAsync(int id)                 => GetRawAsync($"EmpEval/cases/{id}", "");
+    public Task<string> GenerateRawAsync()                   => PostRawAsync("EmpEval/cases/generate", new { });
+    public Task<string> SendRawAsync(object body)            => PostRawAsync("EmpEval/cases/send", body);
+    public Task<string> CancelRawAsync(object body)          => PostRawAsync("EmpEval/cases/cancel", body);
+    public Task<string> RecalcRawAsync(int id, object body)  => PostRawAsync($"EmpEval/cases/{id}/recalc", body);
+
+    // ── Quản lý chấm (bước 3) ──
+    public Task<string> MyListRawAsync(string approver, string tab) => GetRawAsync("EmpEval/my", $"approver={Uri.EscapeDataString(approver)}&tab={Uri.EscapeDataString(tab)}");
+    public Task<string> MyCountRawAsync(string approver)            => GetRawAsync("EmpEval/my/count", $"approver={Uri.EscapeDataString(approver)}");
+    public Task<string> MyCaseRawAsync(int id, string approver)     => GetRawAsync($"EmpEval/my/{id}", $"approver={Uri.EscapeDataString(approver)}");
+    public Task<string> SubmitRawAsync(object body)                 => PostRawAsync("EmpEval/my/submit", body);
+    public Task<string> ConfirmBulkRawAsync(object body)            => PostRawAsync("EmpEval/my/confirm-bulk", body);
+
+    // ── HR xử lý cuối (bước 4) ──
+    public Task<string> DayToggleRawAsync(int id, object body) => PostRawAsync($"EmpEval/cases/{id}/day-toggle", body);
+    public Task<string> DayAddRawAsync(int id, object body)    => PostRawAsync($"EmpEval/cases/{id}/day-add", body);
+    public Task<string> DayDeleteRawAsync(int id, object body) => PostRawAsync($"EmpEval/cases/{id}/day-delete", body);
+    public Task<string> RedoRawAsync(int id, object body)      => PostRawAsync($"EmpEval/cases/{id}/redo", body);
+    public Task<string> FinalizeRawAsync(object body)          => PostRawAsync("EmpEval/cases/finalize", body);
+    public Task<string> ExportRawAsync(string month, string form)
+        => GetRawAsync("EmpEval/cases/export", $"month={Uri.EscapeDataString(month)}&form={Uri.EscapeDataString(form)}");
+
+    private async Task<string> GetRawAsync(string path, string qs)
+    {
+        try
+        {
+            var r = await _api.GetAsync_Raw(path, qs);
+            return r == null || !r.IsSuccessStatusCode ? Fail : await r.Content.ReadAsStringAsync();
+        }
+        catch { return Fail; }
+    }
+
+    private async Task<string> PostRawAsync(string path, object body)
+    {
+        try
+        {
+            var r = await _api.PostAsync(path, body);
+            return r == null || !r.IsSuccessStatusCode ? Fail : await r.Content.ReadAsStringAsync();
+        }
+        catch { return Fail; }
+    }
+}

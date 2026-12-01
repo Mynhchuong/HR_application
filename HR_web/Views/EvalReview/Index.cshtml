@@ -1,0 +1,375 @@
+@using HR_web.Helpers
+
+@{
+    var lang = AuthHelper.GetCurrentUser(User)?.UiLang ?? "vi";
+    // Nhãn 3 thứ tiếng của riêng trang này (vi / en / ko) — Expat thấy EN hoặc KO theo UiLang
+    var dict = new Dictionary<string, string[]>
+    {
+        ["title"]       = new[] { "Đánh giá nhân viên", "Employee Evaluation", "직원 평가" },
+        ["todo"]        = new[] { "Cần chấm", "To review", "평가 대기" },
+        ["done"]        = new[] { "Đã chấm", "Reviewed", "평가 완료" },
+        ["final"]       = new[] { "HR đã chốt", "Finalized by HR", "HR 확정" },
+        ["renew"]       = new[] { "Tái ký HĐ", "Contract renewal", "재계약" },
+        ["probation"]   = new[] { "Thử việc", "Probation", "수습" },
+        ["emp"]         = new[] { "Nhân viên", "Employee", "직원" },
+        ["team"]        = new[] { "Tổ", "Team", "팀" },
+        ["end"]         = new[] { "Hết hạn", "Ends", "만료일" },
+        ["hrScore"]     = new[] { "Điểm nhân sự", "HR score", "HR 점수" },
+        ["prev"]        = new[] { "Cấp trước", "Previous level", "이전 단계" },
+        ["due"]         = new[] { "Hạn chấm", "Due", "마감" },
+        ["review"]      = new[] { "Chấm", "Review", "평가" },
+        ["view"]        = new[] { "Xem", "View", "보기" },
+        ["agree"]       = new[] { "Đồng ý", "Agree", "동의" },
+        ["disagree"]    = new[] { "Không đồng ý", "Disagree", "비동의" },
+        ["agreeSign"]   = new[] { "Đồng ý ký hợp đồng", "Agree to renew the contract", "재계약 동의" },
+        ["noSign"]      = new[] { "Không đồng ý ký hợp đồng", "Do not renew", "재계약 비동의" },
+        ["yes"]         = new[] { "Có", "Yes", "예" },
+        ["no"]          = new[] { "Không", "No", "아니오" },
+        ["pass"]        = new[] { "Đạt", "Pass", "합격" },
+        ["fail"]        = new[] { "Không đạt", "Fail", "불합격" },
+        ["notEnough"]   = new[] { "Không đủ ĐK", "Below line", "기준 미달" },
+        ["timeout"]     = new[] { "Quá hạn, chưa chấm", "Overdue, not reviewed", "기한 초과, 미평가" },
+        ["confirmPrev"] = new[] { "Đồng ý kết quả cấp trước", "Agree with previous result", "이전 결과 동의" },
+        ["save"]        = new[] { "Lưu đánh giá", "Submit", "제출" },
+        ["remark"]      = new[] { "Ghi chú (không bắt buộc)", "Remark (optional)", "비고 (선택)" },
+        ["tasks"]       = new[] { "Công việc hiện tại (3 việc chính)", "Current main tasks (3)", "현재 주요 업무 (3)" },
+        ["tasksView"]   = new[] { "Công việc hiện tại", "Current main tasks", "현재 주요 업무" },
+        ["saved"]       = new[] { "Đã lưu đánh giá", "Review submitted", "평가가 저장되었습니다" },
+        ["bulkDone"]    = new[] { "Đã đồng ý", "Agreed", "동의 완료" },
+        ["bulkFail"]    = new[] { "hồ sơ không xử lý được", "could not be processed", "건 처리 실패" },
+        ["taskName"]    = new[] { "Công việc chính", "Main task", "주요 업무" },
+        ["taskDetail"]  = new[] { "Diễn giải", "Description", "내용" },
+        ["total"]       = new[] { "Tổng điểm", "Total", "합계" },
+        ["passLine"]    = new[] { "đạt từ", "pass from", "합격 기준" },
+        ["finRenew"]    = new[] { "Tái ký", "Renew", "재계약" },
+        ["finNot"]      = new[] { "Không tái ký", "Not renewed", "재계약 안 함" },
+        ["bulk"]        = new[] { "Đồng ý tất cả", "Agree all", "전체 동의" },
+        ["selected"]    = new[] { "Đã chọn", "Selected", "선택" },
+        ["bulkWarn"]    = new[] { "hồ sơ có cấp trước KHÔNG đồng ý hoặc điểm nhân sự chưa đạt", "case(s) where the previous level disagreed or the HR score is below the line", "건은 이전 단계 비동의 또는 HR 점수 미달" },
+        ["bulkAsk"]     = new[] { "Đồng ý giữ nguyên kết quả cấp trước cho", "Keep the previous level's result for", "이전 단계 결과 유지:" },
+        ["cases"]       = new[] { "hồ sơ", "case(s)", "건" },
+        ["empty"]       = new[] { "Không có hồ sơ", "No cases", "해당 없음" },
+        ["levels"]      = new[] { "Các cấp đã đánh giá", "Previous reviews", "이전 평가" },
+        ["yourEval"]    = new[] { "Đánh giá của bạn", "Your review", "나의 평가" },
+        ["changed"]     = new[] { "đã sửa", "changed", "수정됨" },
+        ["result"]      = new[] { "Kết quả HR chốt", "HR final result", "HR 최종 결과" },
+        ["onLeave"]     = new[] { "Nghỉ dài / thai sản", "Long leave / maternity", "장기 휴가 / 출산" },
+        ["next"]        = new[] { "HĐ tiếp theo", "Next contract", "다음 계약" },
+        ["ifPass"]      = new[] { "nếu đạt", "if passed", "합격 시" },
+        ["indefinite"]  = new[] { "không thời hạn", "indefinite", "무기한" },
+        ["needAll"]     = new[] { "Chấm đủ tất cả tiêu chí", "Please review every criterion", "모든 항목을 평가하세요" },
+        ["needAgree"]   = new[] { "Chọn đồng ý hoặc không đồng ý ký hợp đồng", "Choose agree or disagree", "동의 여부를 선택하세요" },
+        ["needTask"]    = new[] { "Điền ít nhất 1 công việc chính", "Enter at least 1 main task", "주요 업무를 1개 이상 입력하세요" },
+        ["hint"]        = new[] { "Thông tin đánh giá là bảo mật — nhân viên không nhận thông báo và không xem được kết quả.",
+                                  "Evaluations are confidential — employees are not notified and cannot see results.",
+                                  "평가 내용은 기밀이며 직원에게 알림이 가지 않고 결과를 볼 수 없습니다." },
+    };
+    int li = lang == "ko" ? 2 : lang == "en" ? 1 : 0;
+    var T = dict.ToDictionary(k => k.Key, v => v.Value[li]);
+    ViewData["Title"] = T["title"];
+}
+
+@section Styles {
+<style>
+    .rv-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
+    .rv-tab { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .4rem 1rem; font-weight: 700; font-size: .85rem; color: #334155; cursor: pointer; }
+    .rv-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    .rv-tab b { margin-left: .25rem; }
+    #rvBody td { vertical-align: middle; font-size: .8rem; }
+    .rv-emp b { color: #0f172a; } .rv-emp .nm { display: block; font-size: .72rem; color: #475569; text-transform: uppercase; }
+    .rv-sub { font-size: .7rem; color: #64748b; }
+    .rv-form { display: inline-block; border-radius: 6px; padding: 0 .35rem; font-size: .66rem; font-weight: 800; background: #e0e7ff; color: #3730a3; }
+    .rv-form.PROBATION { background: #fae8ff; color: #86198f; }
+    .rv-flag { display: inline-block; border-radius: 6px; padding: 0 .35rem; font-size: .66rem; font-weight: 800; background: #ede9fe; color: #6d28d9; }
+    .rv-ok { color: #15803d; font-weight: 800; } .rv-bad { color: #b91c1c; font-weight: 800; }
+    .rv-chip { display: inline-block; border-radius: 999px; padding: .05rem .5rem; font-size: .7rem; font-weight: 800; }
+    .rv-chip.Y { background: #dcfce7; color: #15803d; } .rv-chip.N { background: #fee2e2; color: #b91c1c; }
+    .rv-chip.T { background: #ffedd5; color: #c2410c; }
+    .rv-due.soon { color: #b91c1c; font-weight: 800; }
+    .rv-bulk { position: sticky; bottom: .5rem; z-index: 5; display: none; background: #0f172a; color: #fff; border-radius: 12px; padding: .6rem 1rem; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .6rem; }
+    .rv-bulk.show { display: flex; }
+    .rv-sec { font-weight: 800; color: #0f172a; margin: 1rem 0 .4rem; }
+    .rv-crit { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: center; padding: .5rem 0; border-top: 1px solid #f1f5f9; }
+    .rv-crit .nm { font-size: .85rem; color: #0f172a; }
+    .rv-crit .prev { font-size: .7rem; }
+    .rv-yn { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
+    .rv-yn button { border: 0; background: #fff; padding: .35rem .9rem; font-weight: 700; font-size: .8rem; color: #475569; }
+    .rv-yn button.on.y { background: #16a34a; color: #fff; } .rv-yn button.on.n { background: #dc2626; color: #fff; }
+    .rv-crit.changed { background: #fffbeb; }
+    .rv-agree { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .6rem; }
+    .rv-agree label { border: 2px solid #e2e8f0; border-radius: 12px; padding: .5rem .9rem; font-weight: 800; cursor: pointer; }
+    .rv-agree input { display: none; }
+    .rv-agree label.on.Y { border-color: #16a34a; background: #f0fdf4; color: #15803d; }
+    .rv-agree label.on.N { border-color: #dc2626; background: #fef2f2; color: #b91c1c; }
+    .rv-table { width: 100%; font-size: .78rem; } .rv-table td, .rv-table th { padding: .3rem .4rem; border-top: 1px solid #f1f5f9; vertical-align: top; }
+    .rv-total { font-size: 1.05rem; font-weight: 800; }
+</style>
+}
+
+@Html.AntiForgeryToken()
+<div class="container-fluid py-4">
+    <div class="card my-4">
+        <div class="card-header pb-0">
+            <h6 class="mb-1"><span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">fact_check</span>@T["title"]</h6>
+            <div class="rv-sub">@T["hint"]</div>
+        </div>
+        <div class="card-body pt-3">
+            <div class="rv-tabs">
+                <button type="button" class="rv-tab active" data-tab="TODO">@T["todo"] <b id="rvTodoN"></b></button>
+                <button type="button" class="rv-tab" data-tab="DONE">@T["done"]</button>
+                <button type="button" class="rv-tab" data-tab="FINAL">@T["final"]</button>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-items-center mb-0 w-100">
+                    <thead class="bg-light">
+                        <tr class="text-uppercase text-secondary text-xxs font-weight-bolder">
+                            <th class="px-2"><input type="checkbox" id="rvAll"></th>
+                            <th class="px-2">@T["emp"]</th>
+                            <th class="px-2">@T["team"]</th>
+                            <th class="px-2">@T["end"]</th>
+                            <th class="px-2">@T["hrScore"]</th>
+                            <th class="px-2">@T["prev"]</th>
+                            <th class="px-2">@T["due"]</th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="rvBody"></tbody>
+                </table>
+            </div>
+            <div class="rv-bulk" id="rvBulk">
+                <span>@T["selected"] <b id="rvSelN">0</b></span>
+                <button type="button" class="btn btn-sm btn-success mb-0" id="rvBulkBtn"><i class="bi bi-check2-all me-1"></i>@T["bulk"]</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="rvModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="rvMTitle"></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="rvMBody"></div>
+            <div class="modal-footer d-flex justify-content-between" id="rvMFoot"></div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T));
+    const LANG = "@lang";
+    const URL = {
+        list: "@Url.Action("GetList", "EvalReview")", one: "@Url.Action("GetCase", "EvalReview")",
+        submit: "@Url.Action("Submit", "EvalReview")", bulk: "@Url.Action("ConfirmBulk", "EvalReview")"
+    };
+    const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const dmy = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
+    const LV = { TEAMLEAD: 'Team Lead', SUP: 'Supervisor', DEPUTY: 'Deputy', MANAGER: 'Manager', EXPAT: 'Expat' };
+    // Loại HĐ tiếp theo: nY (1..5 năm, HR đặt ở Quy tắc) | KXD
+    const term = k => {
+        if (k === 'KXD') return { vi: 'HĐ không thời hạn', en: 'Indefinite contract', ko: '무기 계약' }[LANG] || 'HĐ không thời hạn';
+        const n = /^(\d)Y$/.exec(k || ''); if (!n) return '';
+        return { vi: `HĐ ${n[1]} năm`, en: `${n[1]}-year contract`, ko: `${n[1]}년 계약` }[LANG] || `HĐ ${n[1]} năm`;
+    };
+    const nextTxt = r => esc(term(r.NEXT_TERM)) + (r.FORM_TYPE === 'PROBATION' ? ' (' + T.ifPass + ')' : '')
+        + (r.NEXT_FROM ? ` ${dmy(r.NEXT_FROM)} – ${r.NEXT_TO ? dmy(r.NEXT_TO) : T.indefinite}` : '');
+    const critName = c => (LANG === 'ko' && c.NAME_KO) || (LANG !== 'vi' && c.NAME_EN) || c.NAME_VI;   // EN/KO trống -> tiếng Việt
+
+    let tab = 'TODO', rows = [], cur = null;
+    const selected = new Set();
+
+    async function post(u, body) {
+        const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) });
+        try { return await r.json(); } catch { return { success: false, message: 'HTTP ' + r.status }; }
+    }
+
+    function hrCell(r) {
+        if (r.FORM_TYPE !== 'RENEW' || r.HR_SCORE == null) return '—';
+        return `<span class="${r.HR_PASS === 'Y' ? 'rv-ok' : 'rv-bad'}">${r.HR_SCORE}</span>${r.HR_PASS === 'Y' ? '' : ' <span class="rv-sub">' + T.notEnough + '</span>'}`;
+    }
+    function prevCell(r) {
+        if (!r.PREV_LEVEL) return '<span class="rv-sub">—</span>';
+        return `<span class="rv-chip ${r.PREV_AGREE}">${esc(LV[r.PREV_LEVEL] || r.PREV_LEVEL)}: ${r.PREV_AGREE === 'Y' ? T.agree : T.disagree}</span>`;
+    }
+
+    function render() {
+        const body = document.getElementById('rvBody');
+        if (!rows.length) { body.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">${T.empty}</td></tr>`; return; }
+        const soon = Date.now() + 86400000;
+        body.innerHTML = rows.map(r => {
+            const canBulk = tab === 'TODO' && r.PREV_SEQ != null;
+            const due = r.MY_DUE ? new Date(r.MY_DUE.replace(' ', 'T')) : null;
+            return `<tr>
+                <td class="px-2">${canBulk ? `<input type="checkbox" class="rv-sel" value="${r.ID}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}</td>
+                <td class="px-2 rv-emp"><b>${esc(r.EMPCD)}</b> <span class="rv-form ${r.FORM_TYPE}">${r.FORM_TYPE === 'RENEW' ? T.renew : T.probation}</span>
+                    ${r.LONG_LEAVE ? `<span class="rv-flag">${T.onLeave}</span>` : ''}<span class="nm vni-font">${esc(r.CNAME)}</span></td>
+                <td class="px-2">${esc(r.LINECD)} · ${esc(r.WORKCD)}<div class="rv-sub">${esc(r.WORK_NAME || '')}</div></td>
+                <td class="px-2"><b>${dmy(r.END_DATE)}</b><div class="rv-sub">${T.next}: ${nextTxt(r)}</div></td>
+                <td class="px-2">${hrCell(r)}</td>
+                <td class="px-2">${prevCell(r)}${tab !== 'TODO' && r.MY_STATUS === 'TIMEOUT' ? `<div><span class="rv-chip T">${T.timeout}</span></div>` : ''}
+                    ${tab === 'FINAL' && r.FINAL_RESULT ? `<div class="rv-sub">${T.result}: <b class="${['RENEW', 'PASS'].includes(r.FINAL_RESULT) ? 'rv-ok' : 'rv-bad'}">${esc(({ RENEW: T.finRenew, NOT_RENEW: T.finNot, PASS: T.pass, FAIL: T.fail })[r.FINAL_RESULT] || r.FINAL_RESULT)}</b></div>` : ''}</td>
+                <td class="px-2 rv-due ${due && due.getTime() < soon && tab === 'TODO' ? 'soon' : ''}">${r.MY_DUE ? dmy(r.MY_DUE) + ' ' + r.MY_DUE.slice(11, 16) : ''}</td>
+                <td class="px-1"><button type="button" class="btn btn-sm ${tab === 'TODO' ? 'btn-primary' : 'btn-outline-secondary'} mb-0 rv-open" data-id="${r.ID}">${tab === 'TODO' ? T.review : T.view}</button></td>
+            </tr>`;
+        }).join('');
+    }
+
+    async function load() {
+        document.getElementById('rvBody').innerHTML = '<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>';
+        const d = await (await fetch(URL.list + '?tab=' + tab)).json();
+        if (!d.success) { document.getElementById('rvBody').innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${esc(d.message || '')}</td></tr>`; return; }
+        rows = d.data || [];
+        if (tab === 'TODO') document.getElementById('rvTodoN').textContent = rows.length || '';
+        render();
+    }
+
+    // ── Đồng ý hàng loạt ────────────────────────────────────────────────
+    function updBulk() { document.getElementById('rvSelN').textContent = selected.size; document.getElementById('rvBulk').classList.toggle('show', selected.size > 0); }
+    document.getElementById('rvBody').addEventListener('change', e => { if (!e.target.classList.contains('rv-sel')) return; const id = +e.target.value; e.target.checked ? selected.add(id) : selected.delete(id); updBulk(); });
+    document.getElementById('rvAll').addEventListener('change', e => { document.querySelectorAll('.rv-sel').forEach(c => { c.checked = e.target.checked; e.target.checked ? selected.add(+c.value) : selected.delete(+c.value); }); updBulk(); });
+    document.getElementById('rvBulkBtn').addEventListener('click', () => {
+        const pick = rows.filter(r => selected.has(r.ID));
+        const warn = pick.filter(r => r.PREV_AGREE === 'N' || (r.FORM_TYPE === 'RENEW' && r.HR_PASS === 'N')).length;
+        const msg = `${T.bulkAsk} ${pick.length} ${T.cases}?` + (warn ? `<div class="mt-2 text-danger fw-bold">⚠ ${warn} ${T.bulkWarn}</div>` : '');
+        window.showConfirm(msg, async () => {
+            const d = await post(URL.bulk, { Ids: [...selected] });
+            // Thông báo theo ngôn ngữ người dùng (API trả tiếng Việt) — Expat thấy Anh / Hàn
+            window.showToast?.(d.success ? `${T.bulkDone}: ${d.ok} ${T.cases}` + (d.failed ? `, ${d.failed} ${T.bulkFail}` : '') : (d.message || ''),
+                               d.success ? (d.failed ? 'warning' : 'success') : 'error');
+            selected.clear(); updBulk(); load();
+        }, { okText: T.bulk, html: true });
+    });
+
+    // ── Form chấm ───────────────────────────────────────────────────────
+    async function openCase(id) {
+        const mBody = document.getElementById('rvMBody'), foot = document.getElementById('rvMFoot');
+        mBody.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>'; foot.innerHTML = '';
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('rvModal')).show();
+        const d = await (await fetch(URL.one + '?id=' + id)).json();
+        if (!d.success) { mBody.innerHTML = `<div class="text-danger">${esc(d.message || '')}</div>`; return; }
+        const x = d.data, h = x.head, renew = h.FORM_TYPE === 'RENEW', crit = x.criteria || [];
+        const row = rows.find(r => r.ID === id) || {};
+        const myLevel = x.levels.find(l => l.SEQ === row.MY_SEQ);
+        const editable = tab === 'TODO' && myLevel && myLevel.STATUS === 'ACTIVE';
+        const done = x.levels.filter(l => l.STATUS === 'DONE' && l.SEQ !== row.MY_SEQ);
+        const prevDone = x.levels.filter(l => l.STATUS === 'DONE' && l.SEQ < (row.MY_SEQ || 99)).pop();
+        const ansOf = seq => Object.fromEntries(x.answers.filter(a => a.LEVEL_SEQ === seq).map(a => [a.CRIT_SEQ, a.VAL]));
+        const prevAns = prevDone ? ansOf(prevDone.SEQ) : {};
+        const mine = myLevel && myLevel.STATUS === 'DONE' ? ansOf(myLevel.SEQ) : { ...prevAns };
+        // Gợi ý sẵn theo cùng 1 nguồn: đã chấm -> kết quả của mình; chưa (kể cả được HR yêu cầu làm lại) -> kết quả cấp trước
+        const passLine = x.passManager ?? 80;
+        cur = { id, renew, crit, prevAns, ans: mine, passLine,
+                agree: (myLevel && myLevel.STATUS === 'DONE' ? myLevel.AGREE : prevDone?.AGREE) || null, firstDetailed: !prevDone };
+
+        document.getElementById('rvMTitle').innerHTML = `${esc(h.EMPCD)} <span class="vni-font">${esc(h.CNAME)}</span> · <span class="rv-form ${h.FORM_TYPE}">${renew ? T.renew : T.probation}</span>`;
+        let html = `<div class="rv-sub">${esc(h.LINECD)} · ${esc(h.WORKCD)} ${esc(h.WORK_NAME || '')} · ${T.end} <b>${dmy(h.END_DATE)}</b> · ${T.next}: ${nextTxt(h)}
+            ${h.LONG_LEAVE === 'Y' ? `<span class="rv-flag">${T.onLeave}</span>` : ''}</div>`;
+
+        if (renew) {
+            html += `<div class="rv-sec">${T.hrScore}: <span class="${h.HR_PASS === 'Y' ? 'rv-ok' : 'rv-bad'}">${h.HR_SCORE ?? '—'}</span></div>
+                <table class="rv-table"><tbody>${x.items.map(it => `<tr><td>${esc(it.ITEM_NAME)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td><td class="rv-sub">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td></tr>`).join('')}</tbody></table>`;
+        }
+
+        if (done.length || x.levels.some(l => l.STATUS === 'TIMEOUT')) {
+            html += `<div class="rv-sec">${T.levels}</div><table class="rv-table"><tbody>` + x.levels.filter(l => l.STATUS === 'DONE' || l.STATUS === 'TIMEOUT').filter(l => l.SEQ !== row.MY_SEQ || !editable).map(l => {
+                if (l.STATUS === 'TIMEOUT') return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b></td><td colspan="2"><span class="rv-chip T">${T.timeout}</span></td></tr>`;
+                const a = ansOf(l.SEQ);
+                return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b><div class="rv-sub">${esc(l.EMPCD)}</div></td>
+                    <td><span class="rv-chip ${l.AGREE}">${renew ? (l.AGREE === 'Y' ? T.agreeSign : T.noSign) : (l.AGREE === 'Y' ? T.pass : T.fail) + ' · ' + (l.MGR_SCORE ?? '')}</span>
+                        ${l.CONFIRM_ALL ? `<div class="rv-sub">${T.confirmPrev}</div>` : ''}${l.REMARK ? `<div class="rv-sub">${esc(l.REMARK)}</div>` : ''}</td>
+                    <td class="rv-sub">${crit.map(c => `${c.SEQ}: ${a[c.SEQ] == null ? '' : renew ? (a[c.SEQ] >= 1 ? T.yes : T.no) : a[c.SEQ]}`).join(' · ')}</td></tr>`;
+            }).join('') + '</tbody></table>';
+        }
+
+        if (x.tasks.length && !(editable && cur.firstDetailed && !renew))
+            html += `<div class="rv-sec">${T.tasksView}</div>` + x.tasks.map(t => `<div class="text-sm"><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');
+
+        if (editable) {
+            html += `<div class="rv-sec">${T.yourEval}</div><div id="rvCrit"></div>`;
+            if (renew) html += `<div class="rv-agree" id="rvAgree">
+                <label class="Y"><input type="radio" name="rvAg" value="Y">✓ ${T.agreeSign}</label>
+                <label class="N"><input type="radio" name="rvAg" value="N">✗ ${T.noSign}</label></div>`;
+            else html += `<div class="mt-2">${T.total}: <span class="rv-total" id="rvTotal"></span> <span class="rv-sub">(${T.passLine} ${passLine})</span></div>`;
+            if (!renew && cur.firstDetailed) html += `<div class="rv-sec">${T.tasks}</div>` + [1, 2, 3].map(i => {
+                const t = x.tasks.find(z => z.SEQ === i) || {};
+                return `<div class="row g-2 mb-1"><div class="col-md-5"><input class="form-control form-control-sm rv-tn" data-i="${i}" maxlength="300" placeholder="${T.taskName} ${i}" value="${esc(t.TASK_NAME || '')}"></div>
+                    <div class="col-md-7"><input class="form-control form-control-sm rv-td" data-i="${i}" maxlength="1000" placeholder="${T.taskDetail}" value="${esc(t.TASK_DETAIL || '')}"></div></div>`;
+            }).join('');
+            html += `<div class="mt-3"><label class="form-label small fw-bold mb-0">${T.remark}</label><textarea class="form-control form-control-sm" id="rvRemark" rows="2" maxlength="1000"></textarea></div>`;
+            foot.innerHTML = `<div>${prevDone ? `<button type="button" class="btn btn-outline-success btn-sm mb-0" id="rvConfirmPrev"><i class="bi bi-check2 me-1"></i>${T.confirmPrev}</button>` : ''}</div>
+                <button type="button" class="btn btn-primary btn-sm mb-0" id="rvSave"><i class="bi bi-send me-1"></i>${T.save}</button>`;
+        }
+        mBody.innerHTML = html;
+        if (editable) { renderCrit(); wireForm(); }
+    }
+
+    function renderCrit() {
+        const { renew, crit, ans, prevAns } = cur;
+        document.getElementById('rvCrit').innerHTML = crit.map(c => {
+            const v = ans[c.SEQ], pv = prevAns[c.SEQ];
+            const changed = pv != null && v != null && Number(v) !== Number(pv);
+            const input = renew
+                ? `<span class="rv-yn" data-seq="${c.SEQ}"><button type="button" class="y ${v === 1 ? 'on' : ''}" data-v="1">${T.yes}</button><button type="button" class="n ${v === 0 ? 'on' : ''}" data-v="0">${T.no}</button></span>`
+                : `<input type="number" class="form-control form-control-sm rv-pt" data-seq="${c.SEQ}" min="0" max="${c.WEIGHT}" step="0.5" value="${v ?? ''}" style="width:90px"> <span class="rv-sub">/ ${c.WEIGHT}</span>`;
+            const prevTxt = pv == null ? '' : `${T.prev}: ${renew ? (pv >= 1 ? T.yes : T.no) : pv}`;
+            return `<div class="rv-crit ${changed ? 'changed' : ''}"><div><div class="nm">${c.SEQ}. ${esc(critName(c))}</div>
+                <div class="prev rv-sub">${prevTxt}${changed ? ' · <b class="text-warning">' + T.changed + '</b>' : ''}</div></div><div>${input}</div></div>`;
+        }).join('');
+        if (!renew) document.getElementById('rvTotal').innerHTML = (() => { const s = crit.reduce((a, c) => a + (Number(ans[c.SEQ]) || 0), 0); return `<span class="${s >= cur.passLine ? 'rv-ok' : 'rv-bad'}">${s}</span>`; })();
+        document.querySelectorAll('#rvAgree label').forEach(l => l.classList.toggle('on', l.querySelector('input').value === cur.agree));
+    }
+
+    function wireForm() {
+        document.getElementById('rvCrit').addEventListener('click', e => {
+            const b = e.target.closest('.rv-yn button'); if (!b) return;
+            cur.ans[+b.parentElement.dataset.seq] = +b.dataset.v; renderCrit();
+        });
+        document.getElementById('rvCrit').addEventListener('change', e => {
+            if (!e.target.classList.contains('rv-pt')) return;
+            cur.ans[+e.target.dataset.seq] = e.target.value === '' ? null : Number(e.target.value); renderCrit();
+        });
+        document.getElementById('rvAgree')?.addEventListener('change', e => { cur.agree = e.target.value; renderCrit(); });
+        document.getElementById('rvConfirmPrev')?.addEventListener('click', () => submit(true));
+        document.getElementById('rvSave').addEventListener('click', () => submit(false));
+    }
+
+    async function submit(confirmAll) {
+        const { renew, crit, ans } = cur;
+        const body = { CASE_ID: cur.id, CONFIRM_ALL: confirmAll, REMARK: document.getElementById('rvRemark')?.value || null };
+        if (!confirmAll) {
+            if (crit.some(c => ans[c.SEQ] == null || ans[c.SEQ] === '')) { window.showToast?.(T.needAll, 'warning'); return; }
+            if (renew && !cur.agree) { window.showToast?.(T.needAgree, 'warning'); return; }
+            body.ANSWERS = crit.map(c => ({ CRIT_SEQ: c.SEQ, VAL: Number(ans[c.SEQ]) }));
+            body.AGREE = cur.agree;
+            if (!renew && cur.firstDetailed) {
+                body.TASKS = [1, 2, 3].map(i => ({ SEQ: i, TASK_NAME: document.querySelector(`.rv-tn[data-i="${i}"]`)?.value.trim(), TASK_DETAIL: document.querySelector(`.rv-td[data-i="${i}"]`)?.value.trim() }))
+                                      .filter(t => t.TASK_NAME);
+                if (!body.TASKS.length) { window.showToast?.(T.needTask, 'warning'); return; }
+            }
+        }
+        const btns = document.querySelectorAll('#rvMFoot button'); btns.forEach(b => b.disabled = true);
+        try {
+            const d = await post(URL.submit, body);
+            window.showToast?.(d.success ? T.saved : (d.message || ''), d.success ? 'success' : 'error');
+            if (d.success) { bootstrap.Modal.getOrCreateInstance(document.getElementById('rvModal')).hide(); load(); }
+        } finally { btns.forEach(b => b.disabled = false); }
+    }
+
+    document.getElementById('rvBody').addEventListener('click', e => { const b = e.target.closest('.rv-open'); if (b) openCase(+b.dataset.id); });
+    document.querySelectorAll('.rv-tab').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('.rv-tab').forEach(x => x.classList.toggle('active', x === b));
+        tab = b.dataset.tab; selected.clear(); updBulk(); load();
+    }));
+
+    // Mở từ thông báo "HR đã chốt" -> ?tab=FINAL
+    const qTab = new URLSearchParams(location.search).get('tab');
+    if (qTab && ['DONE', 'FINAL'].includes(qTab.toUpperCase())) document.querySelector(`.rv-tab[data-tab="${qTab.toUpperCase()}"]`)?.click();
+    else load();
+})();
+</script>
+}

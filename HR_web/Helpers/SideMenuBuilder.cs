@@ -110,6 +110,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Leave Approval",         TitleKo = "휴가 승인",     Url = "~/Leave/LeaveApprovalForExpat",  Icon = "event_available", Group = "leave" },
                     new SideMenuItem { Title = "Leave & Gate Calendar",  TitleKo = "휴가·출입 일정", Url = "~/Leave/TeamCalendarForExpat",   Icon = "calendar_month",  Group = "leave" },
 
+                    new SideMenuItem { Title = "Employee Evaluation",       TitleKo = "직원 평가",  Url = "~/EvalReview/Index",        Icon = "fact_check",       Group = "leave", BadgeId = "sideEvalBadge" },
                     new SideMenuItem { Title = "My Team",                   TitleKo = "우리 팀",    Url = "~/Employee/MyTeamForExpat", Icon = "groups",           Group = "system" },
                     new SideMenuItem { Title = "Scan / Check Employee Info", TitleKo = "직원 정보 조회", Url = "~/Directory/Index",        Icon = "qr_code_scanner",  Group = "system" },
                     new SideMenuItem { Title = "Bulletin",                  TitleKo = "공지사항",   Url = "~/Bulletin/Index",          Icon = "campaign",          Group = "system" },
@@ -153,6 +154,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Duyệt ra vào cổng",   Url = "~/GatePass/GpListForSupervisor",  Icon = "door_front"     },
                     new SideMenuItem { Title = "Lịch nghỉ & Cổng",   Url = "~/Leave/TeamCalendar",            Icon = "calendar_month" },
                     new SideMenuItem { Title = "Duyệt lịch nghỉ",     Url = "~/Leave/TeamSchedule",            Icon = "event_available" },
+                    new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",              Icon = "fact_check", BadgeId = "sideEvalBadge" },
                     new SideMenuItem { Title = "DS nhân viên",          Url = "~/Employee/MyTeam",               Icon = "groups"          },
                 }
             },
@@ -170,6 +172,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Duyệt ra vào cổng",   Url = "~/GatePass/GpListForSupervisor",  Icon = "door_front"     },
                     new SideMenuItem { Title = "Lịch nghỉ & Cổng",   Url = "~/Leave/TeamCalendar",            Icon = "calendar_month" },
                     new SideMenuItem { Title = "Duyệt lịch nghỉ",     Url = "~/Leave/TeamSchedule",            Icon = "event_available" },
+                    new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",              Icon = "fact_check", BadgeId = "sideEvalBadge" },
                     new SideMenuItem { Title = "DS nhân viên",          Url = "~/Employee/MyTeam",               Icon = "groups"          },
                 }
             },
@@ -226,6 +229,9 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Hình minh hoạ Work Cd", Url = "~/WorkCdImage/Index",         Icon = "image",                   Group = "system" },
                     new SideMenuItem { Title = "Quản lý Phiếu lương",  Url = "~/Payslip/Admin",              Icon = "account_balance_wallet",   Group = "system" },
                     new SideMenuItem { Title = "Phân Quyền Phạm Vi",   Url = "~/UserDept/Index",              Icon = "shield",                  Group = "system" },
+                    new SideMenuItem { Title = "Phân công đánh giá HĐ", Url = "~/EvalAssign/Index",           Icon = "assignment_ind",          Group = "system" },
+                    new SideMenuItem { Title = "Hồ sơ đánh giá HĐ",     Url = "~/EmpEval/Cases",              Icon = "fact_check",              Group = "system" },
+                    new SideMenuItem { Title = "Quy tắc đánh giá HĐ",   Url = "~/EmpEval/Rules",              Icon = "rule",                    Group = "system" },
                     new SideMenuItem { Title = "Cấu hình Trang chủ",    Url = "~/HomeAdmin/Index",             Icon = "home_app_logo",           Group = "system" },
                     new SideMenuItem { Title = "Quản lý Survey",        Url = "~/SurveyAdmin/Index",           Icon = "poll",                   Group = "system" },
                 //    new SideMenuItem { Title = "DS miễn làm Survey",    Url = "~/SurveyExempt/Index",          Icon = "person_off"             },

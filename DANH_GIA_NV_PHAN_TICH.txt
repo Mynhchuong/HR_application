@@ -1,0 +1,656 @@
+PHÂN TÍCH CHỨC NĂNG "ĐÁNH GIÁ NHÂN VIÊN" (tái ký HĐ + hết thử việc) — My Samho
+Cập nhật: 25/11/2026. Trạng thái: ĐANG PHÂN TÍCH, CHƯA CODE.
+Quy tắc làm việc: chờ user + HR trả lời mục 5, gửi bản thiết kế, user duyệt xong mới code.
+DDL chạy trên DB thật phải được user cho phép.
+
+======================================================================
+1. YÊU CẦU ĐÃ CHỐT
+======================================================================
+- Nguồn: 3 mẫu ở thư mục gốc repo.
+  A. "PRINT-ASSESSMENT-Worker Form 2026.xlsx": tái ký công nhân.
+     Mỗi tháng 1 sheet. Cột: Loại HĐ (3NL2 = HĐ 3 năm, KXD = không xác định),
+     số lần nghỉ KP, kỷ luật, trễ/sớm; điểm HR; thái độ QL OK/NO; ý kiến.
+  B. "ĐÁNH GIÁ TAI KY NHAN VIEN CU- 3language.docx": tái ký văn phòng.
+     5 câu Có/Không + phần HR. Ngưỡng ≤70 = không tái ký.
+  C. "DANH GIA SAU THU VIEC FORM TIENG VIET.docx": hết thử việc.
+     8 tiêu chí trọng số 15/15/10/15/10/15/10/10. Trên 80 = ký HĐ.
+  Công thức điểm HR hiện tại:
+  - Mỗi mục: 0 lần = 100, 1 = 80, 2 = 60, 3 = 40, 4 = 20, từ 5 lần = 0.
+  - Điểm HR = trung bình các mục. Excel ghi ngưỡng ≤60 = không tái ký.
+- Báo trước khi hết HĐ / hết thử việc 10 ngày. Mẫu C áp dụng "cho all" (xem câu hỏi A1).
+- Chuỗi duyệt: Sup → Deputy → Manager (dept head) → Expat.
+  Expat CHỈ cho DEPTCD = 'A01001' (văn phòng, 566 người).
+- Cấp dưới chấm, cấp trên xem: ổn thì duyệt, không ổn thì sửa điểm. LƯU LOG CẢ 2 bản.
+- Một cấp chọn "không tái ký" vẫn chuyển đủ quy trình.
+- Không tự động tái ký khi quá hạn. HR có nút "Yêu cầu làm lại".
+- Điểm cuối = CỘNG điểm quản lý + điểm HR (tỉ lệ do HR cài).
+- Số vi phạm lấy từ ERP; mặc định 6 tháng gần nhất. Ghi chú kỳ tính + xem chi tiết từng ngày.
+- Mục vi phạm: nghỉ không phép, kỷ luật, đi trễ/về sớm, ĐI ĂN CƠM SỚM (mới), QUÊN CHẤM CÔNG (mới).
+- HR chốt là xong. Chỉ lưu My Samho, KHÔNG ghi ERP, KHÔNG ký điện tử.
+- Công nhân KHÔNG xem kết quả.
+- HR TỰ CÀI ĐẶT HẾT (điểm, công thức, mục nào tính, kỳ 6 tháng/1 năm, ngưỡng, thông số phút...),
+  vì luật hay đổi.
+  -> Bộ quy tắc có PHIÊN BẢN. Lưu = phiên bản mới, áp dụng cho hồ sơ tạo SAU đó.
+     Hồ sơ đang làm giữ phiên bản cũ.
+- Đã đề xuất với user (user đồng ý hướng):
+  - Công thức chọn theo khung có sẵn (trọng số, bảng quy đổi, ngưỡng), không gõ tự do.
+  - Có nút "Tính thử" trên nhân viên thật trước khi lưu.
+  - Thêm loại vi phạm mới ở nguồn ERP khác thì phải code thêm.
+
+CHỐT 26/11 — PHÂN CÔNG NGƯỜI ĐÁNH GIÁ (thay việc dò HR_USERS_DEPT)
+- Chuỗi: Team Lead → Supervisor → Deputy → Manager (→ Expat, chỉ A01001).
+  Thiếu cấp nào thì BỎ QUA cấp đó, chuyển ngay lên cấp kế, không chờ.
+- Team Lead CHỈ là một cấp trong bảng phân công đánh giá.
+  Không thêm role đăng nhập, không đụng duyệt phép/OT/ra cổng.
+- Trang mới cho HR phân công theo dept/line/work, kiểu UserDept/Index.
+  Bảng RIÊNG, không dùng chung HR_USERS_DEPT.
+- Chỉ gán được người có role QUẢN LÝ (Supervisor / DeputyManager / Manager / Expat).
+  Kiểm tra ở ô tìm người, nút Lưu và nhập Excel; người bị đổi role sau khi gán thì hiện nhãn "KHÔNG PHẢI QL".
+  Không tạo role Leader (user chốt 26/11).
+- Mỗi ô (tổ + cấp) chỉ 1 người. Mặc định này user chưa phản đối.
+- Dữ liệu ban đầu: chép từ HR_USERS_DEPT những ô hiện chỉ có 1 người.
+  Ô nhiều người để trống cho HR chọn.
+- CÓ MẪU EXCEL để HR nhập. Ô TRỐNG khi import = XOÁ người. Cột Team Lead để trống, HR tự nhập.
+- ĐÃ CODE + ĐÃ CHẠY DDL + ĐÃ TEST LOCAL 26/11 (dữ liệu test đã trả về; CHƯA publish, CHƯA commit):
+  - HR_api/Scripts/create_eval_assign.sql (HR_EVAL_ASSIGN + _LOG + dữ liệu ban đầu).
+  - HR_api/Controllers/EvalAssignController.cs (list / log / set / import), Models/EvalAssign.
+  - HR_web/Controllers/EvalAssign, API/Service/EvalAssignService.cs, Views/EvalAssign/Index.cshtml.
+  - Menu HR "Phân công đánh giá HĐ".
+  - Ghi chú: ECM100.END_PROBATION là VARCHAR2(10) 'YYYYMMDD'.
+- Số liệu 26/11 (617 tổ có nhân viên):
+  - Supervisor: 287 tổ đúng 1 người, 234 tổ nhiều người.
+  - Deputy: 180 / 6.
+  - Manager: 579 / 12.
+  - Expat: 525 / 72.
+
+======================================================================
+2. DỮ LIỆU ERP ĐÃ XÁC MINH (query thật ngày 25/11)
+======================================================================
+HỢP ĐỒNG: HRMS.EAM900 (EMPCD, DEFINITE CHAR, ST_DATE, ED_DATE, REMAR, IN_DATE...)
+  - DEFINITE: T = có thời hạn, F = không thời hạn, L/G = phụ lục lương (bỏ).
+  - Tái ký = có dòng T với ED_DATE sắp tới. Dùng mọi HĐ T (1 năm và 3 năm).
+  - Profile/ProfileUser đọc bảng này: HR_api/Controllers/AccountController.cs ~1013.
+  - Khớp Excel tháng 6, 8, 10, 11, 12.
+    Lệch duy nhất: người vào ngày 01 có HĐ hết ngày cuối tháng trước, HR gom theo tháng vào.
+    Báo theo ED_DATE − 10 ngày sẽ chuẩn hơn.
+  - Đừng dùng: TB_CONTRACT (0 dòng), TB_EMPINFO (cũ 2019),
+    ECM100.CONTRACT_DATE (5.179 người cùng 07/2026 do update hàng loạt).
+  - Bỏ người đã nghỉ việc (ECM100.JEAJIKGB='Y', hoặc RETDAT > hôm nay, RETDAT dạng 'YYYYMMDD').
+  - HR nhập HĐ mới trễ khoảng 2 tháng (IN_DATE) -> chỉ dựa vào HĐ đang chạy.
+
+THỬ VIỆC: ECM100.END_PROBATION ('YYYYMMDD'; kiểu cột chưa xác nhận lại vì DB mất kết nối)
+  - Chỉ văn phòng có. Bằng IGENTDAT + 59 ngày (vd vào 20260819 -> hết 20261017, HĐ T từ 20261018).
+  - Công nhân KHÔNG có thử việc: HĐ T bắt đầu đúng ngày vào, END_PROBATION trống.
+  - Có lúc HR nhập trễ (5 người vào 11/2026 chưa có) -> trống thì tự tính IGENTDAT + 59.
+
+KỶ LUẬT: HRMS.DISCIPLINE_HISTORY (EMPCD, START_DAT DATE, END_DAT, TIME_DIS, CODE, NUM, REMAR VNI)
+  - Bỏ CODE '20.3.68' ("không tăng lương định kỳ").
+  - Bỏ mã nghỉ không phép LIKE '%.2.4' và '%.3.6'.
+  - Đếm số dòng trong kỳ: khớp Excel 143/144 người (đếm theo kỳ HĐ).
+  - Danh mục mã: HRMS.DISCIPLINE (CODE, REMAR).
+
+NGHỈ KHÔNG PHÉP: HRMS.EFM410 LEAVECD='KP' (mỗi ngày 1 dòng, FR_DAT DATE)
+  - Khớp 119/144 người. Lệch do ERP nhập thêm sau ngày HR in; vài người HR ghi 0 dù có KP.
+    Nay đã chốt 6 tháng nên không cần khớp Excel cũ.
+  - Danh mục mã nghỉ: EAM700 (LeaveController.cs ~3448).
+
+ĐI TRỄ / VỀ SỚM: HRMS.EBM200.T_EL = số phút trễ + sớm của ngày.
+  - Cột khác: DAT, TIME_IN, TIME_OUT, SHIFTCD; ca ở EBM100 STIME/ETIME 'HHMM'.
+  - Chưa có code nào đọc T_EL.
+  - Quy tắc HR đếm "lần" CHƯA RÕ. Thử "≥30 phút, bỏ ngày có GATE_PASS hoặc EFM410": khớp ~83%.
+    -> Chờ HR (câu D23). Sẽ là thông số HR cài.
+
+ĂN CƠM SỚM: HRMS.CANTEEN_DAILY_LOG, TYPE_MEAL='LUNCH', TIME_EAT < START_TIME_L − X phút.
+  - Có T_LUNCH, SHIFT_CD, FOOD.
+  - Rất phổ biến: 61% lượt quẹt trước giờ nghỉ.
+  - Người có ≥5 lần / 6 tháng (trên 8.321 người): >5 phút 5.284; >10 phút 3.449;
+    >15 phút 2.101; >30 phút 572.
+  - Ca đêm 02:00 sớm ~50%, khung 18:00 ~30% -> có thể do quản lý cho cả tổ ăn sớm.
+  -> Cần ngưỡng HR (câu D24).
+
+QUÊN CHẤM CÔNG: HRMS.ADD_TIME REASON IN
+  ('Not Time In','Not Time Out','Not Time In and not Time Out').
+  - Bỏ 'New Commer', 'Delete Time'.
+  - Có sẵn filter: AttendanceConfirmService.ValidReasonSqlFilter (private const, dòng 24)
+    + NotBusinessTripSqlFilter (public, dòng 32, bỏ ngày công tác đã duyệt).
+  - Dữ liệu hôm nay chưa chốt -> chỉ lấy tới hôm qua.
+  - Phân bố 6 tháng: 0 lần 5.033 / 1 lần 2.401 / 2 lần 532 / 3 lần 181 / 4 lần 77 / 5+ lần 97.
+
+KHÁC
+- Thai sản: MATERNITY_LIST (CanteenSummaryService.cs ~145).
+- Ngày lễ: EAM800.
+- Ca: ShiftLookupService.cs (xử lý ca đêm).
+- Ra cổng ERP: HRMS.GATE_PASS (DAT chuỗi 'YYYYMMDD'); app: HR_GATEPASS_REQUEST.
+- ERP có EVA*/EVAHT_* = đánh giá KPI tăng lương (kỳ cuối 202608), KHÁC mục đích, không dùng lại.
+- My Samho (HR_*) chưa có bảng nào về đánh giá.
+
+NGƯỜI DUYỆT (theo HR_USERS_DEPT khớp đúng bộ DEPTCD, LINECD, WORKCD của nhân viên)
+- 60 công nhân hết HĐ tháng 12: Sup 56 (36 người có 2–4 Sup), Deputy 36, Manager 60, Expat 55.
+- 566 nhân viên A01001: Sup 73, Deputy 199, Manager 534, Expat 566.
+  -> Nhiều người thiếu cấp (câu B9).
+- HR_USERS.IS_ACTIVE chỉ về 0 khi người đã nghỉ thử đăng nhập.
+  -> Phải JOIN ECM100 JEAJIKGB='Y' cho người duyệt.
+
+======================================================================
+3. CODE CÓ SẴN ĐỂ DÙNG LẠI (agent đã rà 25/11, đã kiểm tra lại các chỗ chính)
+======================================================================
+HR_api
+- Tìm người duyệt:
+  - NotificationHelper.GetApproverEmpCdsAsync (Helpers/NotificationHelper.cs:198).
+    Trả mọi cấp lẫn lộn -> viết bản mới thêm R.ROLE_NAME để chia cấp.
+  - Fragment scope: OTScopeFilterHelper.ForScopeByTuple (:63-77).
+    KHÔNG dùng ForScope cũ (INSTR, bắt nhầm).
+  - "X có quyền với Y": AttendanceConfirmService.cs:786-807 (scope + ApprovalConfigService),
+    IsInCallerScopeAsync :1125.
+  - Mức role: ApprovalConfigService (HR_ROLES.ROLE_LEVEL: Sup 2, Deputy 3, Manager 4, Expat 5),
+    cache 10 phút.
+  - HR/Admin: DeptRoleHelper.HasAnyRoleAsync(db, emp, "Admin", "HR").
+    Có 9 HR mang role chính Worker, nên KHÔNG so RoleName.
+- Mẫu quy trình nên chép: AttendanceConfirm (Scripts/create_attendance_confirm.sql)
+  - Status có CHECK.
+  - Cặp giá trị gốc/sửa (WORKER_* vs CONFIRM_*).
+  - Bảng LOG (ACTION, OLD/NEW, ACTOR).
+  - HrRequestRedoAsync :851-891 (bắt buộc ghi chú, log HR_REOPEN, gửi thông báo).
+  - Chống 2 người cùng thao tác: UPDATE ... WHERE STATUS = :cũ, 0 dòng = đã có người xử lý
+    (Inquiry draft :3473, Leave :1366).
+  - Bảng chuyển trạng thái khai báo: SurveyAdminService.AllowedTransitions :481.
+  - Log điểm phải GHI TRONG TRANSACTION (OracleService.BeginTransactionAsync, ví dụ OTController :2140).
+    KHÔNG dùng log fire-and-forget.
+- ID: sequence SEQ_<TABLE> + trigger TRG_<TABLE>_BI, RETURNING ID INTO :OUT_ID. Tên object ≤ 30 ký tự.
+- Thông báo:
+  - Thêm method trong NotificationService (FireAndForget, GetTemplateAsync(key, ph), Personal(...)).
+  - Mẫu HR_NOTI_TEMPLATES có VI/EN, chưa có KO.
+  - {empName} = mã NV (tên VNI bị lỗi font). createdBy = "SYSTEM" khi chạy từ job.
+- Email:
+  - KaizenMailService.SendAsync (public, có đính kèm Excel); SMTP ở appsettings "Mail".
+  - CHỈ gửi tới địa chỉ cấu hình trong màn hình cài đặt, KHÔNG gửi ECM100.EMAIL
+    (chính sách từ 12/11, InquiryReminderService :106).
+  - Chỉ chạy khi IsProduction.
+- Hosted service:
+  - Mẫu CanteenDailyMailHostedService (tick 1 phút, tạo scope mỗi lần).
+  - Dùng SYSDATE của DB.
+  - Chống tạo trùng: UNIQUE (EMPCD, loại, ED_DATE), bắt lỗi ORA-00001.
+  - Pilot allow-list kiểu LeaveApprovalDigest:OnlyEmpCds.
+  - Digest "có X hồ sơ chờ bạn": LeaveApprovalDigestService :71-107.
+- Bảng chưa có thì tắt êm: TablesReadyAsync / IsAvailableAsync
+  (PushPrefHelper, CanteenSummaryService :421).
+- Convention API:
+  - [Route("apiHR/[controller]")], action kebab-case.
+  - Luôn Ok(new { success, message, data }).
+  - Người thao tác qua caller_empcd / ACTOR_EMPCD; API tự tra role.
+  - Phân trang ROW_NUMBER.
+  - Model ở Models/<Feature>/, DDL ở Scripts/create_<feature>.sql (có phần ROLLBACK).
+- Lỗi hay gặp:
+  - DBNull (so == DBNull.Value).
+  - Không đặt bind tên :BY.
+  - IN list ≤1000.
+  - NVARCHAR2 thay vì NCLOB.
+  - Bind OracleDbType.NVarchar2 cho tiếng Việt.
+  - Tên ERP là VNI: Excel/mail dùng Tpm/VniConverter.ToUnicode (internal -> chuyển ra Helpers).
+
+HR_web
+- Phân quyền:
+  - [Authorize(Roles="Admin,HR,Clerk,Supervisor,DeputyManager,Manager,Expat")]
+    như AttendanceConfirmController:33.
+  - HR: CurrentUser.HasAnyRole("Admin","HR").
+  - Người thao tác luôn lấy từ CurrentUser.EmpCd.
+- Expat:
+  - Action XxxForExpat trả View(ExpatViews.X) (Helpers/ExpatViews.cs).
+  - View dùng T()/TJ() (ExpatText).
+  - ExpatMessageFilter dịch message tự động (thêm dòng ViToEn + Ko).
+- Menu: SideMenuBuilder.cs
+  - Mục mới Group "eval": thêm vào MenuGroupCatalog.Styles; có TitleKo.
+  - Badge phải thêm ở CẢ _Layout.cshtml (refreshAllBadges ~925-1017) lẫn _LayoutExpat.cshtml (~936-982).
+- Trang duyệt mẫu:
+  - Views/AttendanceConfirm/Index.cshtml: filter, chọn nhiều, modal HR yêu cầu làm lại :577-600,
+    CSRF_TOKEN :247.
+  - Duyệt hàng loạt có tiến độ: Views/OT/OtListForAdmin.cshtml (bulk-bar, Map giữ chọn, chunk).
+  - KHÔNG chép kiểu Leave approve (thiếu ValidateAntiForgeryToken).
+  - Dùng window.showToast / window.showConfirm (KHÔNG có globalConfirm()).
+  - list-page-helper.js, mobile-table.js (MobileTableHelper.init/refresh).
+- Trang cài đặt mẫu:
+  - Views/SurveyAdmin/Edit.cshtml + wwwroot/assets/js/survey-admin.js
+    (mảng state -> render -> wire, thêm/xoá dòng lồng nhau, tổng điểm).
+  - ReplySettings.cshtml (dòng bật/tắt + thông số).
+  - NotiTemplate (tab ngôn ngữ).
+  - ChangeLog #cmModal (nút thử).
+  - Chưa có trang nào kéo/đổi thứ tự -> tự làm nút ▲▼.
+- Excel:
+  - ClosedXML 0.105.0. Mẫu GiftAdminController.ExportExcel :270-335.
+  - Có biểu đồ: ExcelChartBuilder.
+  - Hoặc SheetJS phía trình duyệt (xlsx-export-helper.js).
+- Gọi API:
+  - Kiểu chuyển nguyên JSON: KaizenService (GetAsync_Raw/PostAsync -> Content(raw, "application/json")).
+  - Đăng ký service ở Program.cs :115-151.
+- Thông báo bấm vào mở trang: CHỈ sửa Helpers/NotificationLinkHelper.cs (có nhánh Expat riêng).
+- Lỗi hay gặp:
+  - Razor trong <script> dùng nháy kép.
+  - Luôn gửi header RequestVerificationToken + xử lý sessionExpired.
+  - Url.Action / ~ (PathBase /HR_Web).
+  - class vni-font cho tên ERP.
+  - Ngày local ymd(), không toISOString.
+
+======================================================================
+4. THIẾT KẾ SƠ BỘ (để lập kế hoạch khi có câu trả lời)
+======================================================================
+DB mới (Scripts/create_emp_eval.sql, tiền tố HR_EVAL_):
+- HR_EVAL_RULESET: ID, FORM_TYPE (RENEW_WORKER / RENEW_STAFF / PROBATION), VERSION_NO,
+  IS_CURRENT, NAME, đối tượng (filter phòng / công nhân / văn phòng), DAYS_BEFORE (10),
+  công thức (HR_AGG: AVG/SUM/WEIGHTED; MGR_PCT; HR_PCT), PASS_SCORE, PASS_OP (GT/GE),
+  MISSING_LEVEL (SKIP/HR), INST_*.
+  -> Lưu = INSERT bản mới + tắt IS_CURRENT bản cũ; KHÔNG UPDATE bản đã có hồ sơ dùng.
+- HR_EVAL_RS_LEVEL: RULESET_ID, SEQ, ROLE_NAME, DAYS, ONLY_DEPTCD (Expat -> 'A01001'), ACTIVE.
+- HR_EVAL_RS_CRITERIA: RULESET_ID, SEQ, NAME_VI/EN/KO, SCORE_TYPE (WEIGHT / YESNO / OKNO),
+  WEIGHT, MAX_POINT.
+- HR_EVAL_RS_ITEM (mục vi phạm): RULESET_ID, ITEM_CD (KP / DISCIPLINE / LATE_EARLY / EARLY_LUNCH /
+  MISS_PUNCH), ACTIVE, WINDOW_MONTHS (6 / 12 / 0 = kỳ HĐ), PARAM_MIN (phút),
+  EXCLUDE_GP / EXCLUDE_LEAVE / EXCLUDE_CT, WEIGHT.
+- HR_EVAL_RS_SCALE: RULESET_ID, ITEM_CD (NULL = dùng chung), CNT_FROM, POINT.
+- HR_EVAL_CASE: ID, EMPCD, FORM_TYPE, RULESET_ID, SOURCE_DATE (ED_DATE hoặc END_PROBATION),
+  CONTRACT_ST/ED, NOTIFY_DT, DUE_DT, STATUS (WAITING_L1..L4 / WAITING_HR / FINAL / CANCELLED),
+  CUR_LEVEL, MGR_SCORE, HR_SCORE, FINAL_SCORE, RESULT (PASS/FAIL), HR_DECISION, FINAL_BY/DT;
+  UNIQUE (EMPCD, FORM_TYPE, SOURCE_DATE).
+- HR_EVAL_CASE_VIOL: CASE_ID, ITEM_CD, PERIOD_FROM/TO, CNT_ERP, CNT_FINAL (HR sửa tay + lý do),
+  POINT. Kèm bảng chi tiết ngày HR_EVAL_CASE_VIOL_DAY (snapshot lúc tạo/tính lại), hoặc
+  tra ERP trực tiếp khi xem — CẦN QUYẾT.
+- HR_EVAL_SCORE: CASE_ID, LEVEL_SEQ, CRITERIA_ID, VALUE, ACTOR_EMPCD, ACTOR_ROLE, IS_EDIT, REASON.
+  Mỗi cấp 1 bộ -> giữ cả bản gốc lẫn bản sửa.
+- HR_EVAL_LOG: CASE_ID, ACTION (CREATE / SCORE / APPROVE / EDIT / REDO / FINAL / CANCEL),
+  OLD/NEW_STATUS, DETAIL NVARCHAR2(1000), ACTOR, INST_DT.
+- HR_EVAL_MAIL_TO / HR_EVAL_MAIL_LOG (nếu gửi email).
+- Mẫu thông báo HR_NOTI_TEMPLATES: EVAL_TODO, EVAL_REMIND, EVAL_REDO, EVAL_FINAL.
+
+API (HR_api): EmpEvalController + EmpEvalService + EmpEvalRuleService + EmpEvalViolationService.
+  - Hosted job EmpEvalHostedService: mỗi ngày tạo hồ sơ, nhắc quá hạn.
+- Ruleset: get-current, versions, save (tạo version), preview (tính thử theo danh sách EMPCD).
+- Hồ sơ:
+  - my-pending (người duyệt), list (HR, lọc tháng/phòng/trạng thái), detail (kèm điểm các cấp + vi phạm).
+  - violation-days (chi tiết ngày).
+  - submit-score, approve-bulk, hr-adjust-violation, hr-request-redo (chọn cấp), hr-finalize,
+    cancel, export-data.
+
+Web (HR_web): EmpEvalController (+ ForExpat).
+- Trang Cài đặt (HR).
+- Danh sách chờ tôi (quản lý), form chấm.
+- Tổng hợp (HR) + Excel.
+- Badge menu, NotificationLinkHelper.
+
+Thứ tự làm dự kiến:
+1) DDL (xin phép chạy).
+2) Service tính vi phạm + preview, kiểm tra với dữ liệu thật.
+3) Ruleset + trang cài đặt.
+4) Job tạo hồ sơ + tìm người duyệt.
+5) Trang chấm / duyệt.
+6) Trang HR + Excel.
+7) Thông báo / email.
+8) Expat EN/KO.
+9) Test local bằng hồ sơ [TEST], xoá sau khi test.
+10) Publish ra thư mục trống.
+
+======================================================================
+5. CÂU HỎI CÒN CHỜ USER / HR (mặc định đề xuất trong ngoặc)
+======================================================================
+A. Đối tượng, thời điểm
+ 1. Mẫu C cho công nhân? ERP không có thử việc công nhân. (đề xuất: chỉ văn phòng)
+ 2. Văn phòng thử việc 60 ngày, báo ở ngày ~50? (OK)
+ 3. Tái ký áp dụng mọi HĐ T (1 năm + 3 năm)? (OK)
+ 4. Kỳ 6 tháng tính lùi từ ngày báo hay ngày hết HĐ? (ngày báo)
+ 5. Đang thai sản / nghỉ dài khi hết HĐ? (vẫn đánh giá, gắn cờ)
+ 6. Nghỉ việc giữa chừng thì tự huỷ hồ sơ? (OK)
+ 7. Bắt đầu chạy từ tháng nào; tháng 12 làm Excel hay hệ thống?
+B. Quy trình
+ 8. Nhiều Sup: ai chấm trước cũng được? (OK)
+    Data 26/11: role Supervisor (323 tài khoản) gồm Team Leader 146, Prod Supervisor 69 (SAD100 E103
+    mã 50), Worker 59, Staff 23...
+    Không ai có >2 Prod Supervisor; 435 người có đúng 2.
+    -> Hỏi: cấp Sup có lọc theo chức danh Prod Supervisor không?
+ 9. Thiếu cấp: bỏ qua hay báo HR? (bỏ qua + HR thấy danh sách thiếu cấp)
+10. Số ngày mỗi cấp? (Sup 3, Deputy 2, Manager 2, Expat 2, HR 1)
+11. Quá hạn: nhắc mỗi ngày, không tự chuyển? (OK)
+12. Kênh nhắc: app + email? (cả 2)
+13. Expat duyệt văn phòng cả tái ký + thử việc? (OK)
+14. Sửa điểm cấp dưới bắt buộc lý do? (bắt buộc)
+15. Chọn không tái ký / không đạt bắt buộc lý do? (bắt buộc)
+16. Cấp trên "đồng ý tất cả" hàng loạt? (được, trừ cấp đầu)
+17. Mẫu C phần "Công việc hiện tại" giữ không, ai điền? (giữ, Sup điền)
+C. HR
+18. Ai cài quy tắc / ai chốt? (mọi role HR)
+19. HR sửa tay số vi phạm khi ERP sai (log)? (được, bắt buộc lý do)
+20. HR sửa điểm quản lý? (không, chỉ yêu cầu làm lại)
+21. Làm lại trả về cấp nào? (HR chọn)
+22. Hạn khi làm lại? (HR nhập hạn mới)
+D. Quy tắc vi phạm (giá trị mặc định ban đầu, HR chỉnh được)
+23. Trễ/sớm bao nhiêu phút thì tính 1 lần; trừ ngày có ra cổng/phép? (≥30 phút, có trừ)
+24. Ăn sớm bao nhiêu phút; tính ca đêm/OT? (≥15 phút, chỉ bữa trưa của ca)
+25. Quên chấm công: bỏ New Commer + ngày công tác đã duyệt? (OK)
+26. Kỷ luật bỏ 20.3.68 + mã KP? (OK)
+27. Bỏ ngày công tác khỏi trễ/sớm + ăn sớm? (OK)
+28. Một bảng quy đổi dùng chung 5 mục? (chung, cho sửa riêng)
+E. Điểm
+29. Tỉ lệ QL/HR; quy đổi OK/NO, Có/Không ra điểm? (Có = 20 điểm/câu; OK = 100, NO = 0; 50/50)
+30. Mẫu C có thêm phần HR không?
+31. Đúng bằng ngưỡng: tái ký ≤ ngưỡng = rớt; thử việc 80 = đậu?
+32. Điểm và quyết định quản lý mâu thuẫn? (HR quyết khi chốt, tô cảnh báo)
+F. Xem, báo cáo
+33. Quản lý xem kết quả cuối của nhân viên mình? (được, chỉ xem)
+34. Excel theo tháng như file cũ: có. In mẫu từng người? (không)
+35. Tiêu chí 3 thứ tiếng? (HR nhập VI/EN/KO, trống thì dùng VI)
+36. Báo quản lý khi chốt? (có, không báo công nhân)
+Thêm (từ thiết kế): chi tiết ngày vi phạm lưu snapshot lúc tạo hồ sơ hay tra ERP mỗi lần xem?
+  (đề xuất: snapshot, để HR chốt trên đúng số đã thấy)
+
+======================================================================
+6. ĐẶC TẢ HR GỬI 28/11 (bảng ảnh + "ĐẶC TẢ NGHIỆP VỤ CHI TIẾT" + trả lời 36 câu)
+======================================================================
+ĐÃ RÕ
+- Thử việc (mẫu C): CHỈ nhân viên văn phòng A01001, mốc ECM100.END_PROBATION.
+  Công nhân không có thử việc.
+- Tái ký: mọi HĐ có thời hạn (1 năm, 3 năm...).
+  Hệ thống tạo danh sách hằng tháng, TRƯỚC 1 THÁNG so với ngày hết HĐ.
+  HR CHỌN trong danh sách rồi bấm GỬI (bước thủ công).
+- Thai sản / nghỉ dài: vẫn đánh giá, hiện cờ cho HR.
+  Đã nghỉ việc: không đưa vào; đang đánh giá mà nghỉ việc -> hồ sơ tự kết thúc.
+- Chạy NGAY khi xong để test.
+- Người duyệt lấy từ HR_EVAL_ASSIGN (trang EvalAssign).
+  Thiếu cấp -> bỏ qua, HR thấy danh sách "thiếu cấp" và tự gán bổ sung.
+- Quá hạn ở một cấp -> tự chuyển lên cấp trên, ghi chú "Cấp dưới chưa đánh giá".
+  HR mở lại cho cấp đó được.
+- Chỉ thông báo qua APP, chỉ cho QUẢN LÝ. Tuyệt đối không báo nhân viên được đánh giá.
+- Expat chỉ cho A01001 (cả tái ký lẫn thử việc).
+- Cấp trên sửa điểm cấp dưới: KHÔNG bắt buộc lý do.
+  Chọn không tái ký / không đạt: KHÔNG bắt buộc lý do.
+- Cấp sau thấy XANH/ĐỎ (cấp trước đồng ý / không đồng ý).
+  Cấp sau "đồng ý tất cả" hàng loạt được; cấp đầu phải chấm từng người.
+- Mẫu C: cấp đầu điền "Công việc hiện tại" (3 việc chính).
+- HR (mọi role HR): cài quy tắc, chốt kết quả, sửa tay số vi phạm (ghi log),
+  KHÔNG sửa điểm quản lý.
+  Yêu cầu làm lại: HR chọn cấp cần làm lại + nhập hạn mới.
+- Mâu thuẫn điểm với quyết định -> tô màu cảnh báo, HR quyết khi chốt.
+- Quản lý xem lại kết quả cuối (chỉ xem).
+- Excel theo tháng như file hiện tại; không in phiếu lẻ.
+- Tiêu chí 3 thứ tiếng VI/EN/KO, trống thì hiện tiếng Việt.
+- Thử việc đạt >= 80 (đúng 80 vẫn đạt) -> HĐ mới 1 năm từ END_PROBATION + 1 ngày (chỉ hiển thị).
+
+CHỈ SỐ NHÂN SỰ THEO BẢNG ẢNH CỦA HR (tái ký)
+1. Vắng KP — end date - 180 ngày — mỗi ngày trừ 20, quá 3 ngày = 0.
+2. Kỷ luật — end date - 365 — KL 3 tháng trừ 20, KL 6 tháng trừ 50 (mỗi lần).
+3. Đi trễ / về sớm — end date - 180:
+   - mỗi lần dưới 5 phút trừ 10, trên 5 phút trừ 20;
+   - không tính lần có đăng ký (ra cổng / phép).
+4. Tỷ lệ chuyên cần — end date - 365 — 100 - (CP + KP) / 312.
+Điểm nhân sự = trung bình 4 điểm.
+Ngưỡng: công nhân < 60, nhân viên A01001 < 70 thì không đủ điều kiện.
+
+CHỐT 28/11: user bảo "lấy theo bảng ảnh" -> M1–M10 như sau:
+- M1: điểm nhân sự = 4 mục (KP, kỷ luật, trễ/sớm, chuyên cần).
+  Ăn cơm sớm / quên chấm công có sẵn trong cài đặt nhưng mặc định TẮT.
+- M2: trừ điểm theo lần như bảng ảnh; mỗi mục tối thiểu 0.
+  Trễ/sớm ĐÚNG 5 phút: tạm tính -10 (có lợi cho NV), HR chỉnh được ngưỡng.
+- M3: khoảng thời gian theo bảng (180 / 365 ngày trước ngày hết HĐ);
+  HR có nút chuyển sang "toàn kỳ HĐ" / "6 tháng".
+- M4: < 60 (công nhân) / < 70 (A01001) mới rớt -> đúng 60 / 70 là ĐẠT.
+- M5: hiểu là 100 - (ngày CP + KP) / 312 x 100 (số 312 HR chỉnh được).
+  Mã CP = NGHỈ CÓ PHÉP lưu trong ERP (EFM410 LEAVECD='CP') — user xác nhận 28/11.
+- M6: ngưỡng áp vào ĐIỂM NHÂN SỰ; quản lý đồng ý / không đồng ý riêng; lệch nhau thì tô cảnh báo, HR chốt.
+- M7: mỗi cấp 3 ngày; quá hạn tự chuyển lên cấp trên + ghi chú "Cấp dưới chưa đánh giá".
+- M8: tái ký (công nhân + nhân viên) cấp đầu chấm Có/Không 5 tiêu chí (mẫu B) + đồng ý / không đồng ý ký HĐ.
+- M9: thử việc cũng tạo danh sách trước 1 tháng theo bảng ảnh (HR chỉnh được số ngày).
+- M10: HĐ tiếp theo: sau HĐ có thời hạn lần 1 -> 3 năm; lần 2 -> không thời hạn (mặc định, chờ HR xác nhận).
+- Chuỗi cấp: Team Lead -> Sup -> Deputy -> Manager -> Expat(A01001).
+  Bảng ảnh không có Deputy nhưng HR đã nhập Deputy ở trang phân công -> GIỮ.
+- Thử việc: cấp đầu điền mô tả công việc + chấm 8 tiêu chí trọng số (mẫu C), đạt >= 80.
+
+======================================================================
+7. TIẾN ĐỘ CODE
+======================================================================
+28/11 (ở nhà, KHÔNG có DB): BƯỚC 1 xong phần code, build sạch, CHƯA chạy DDL, CHƯA test với dữ liệu thật.
+- HR_api/Scripts/create_emp_eval_rules.sql:
+  HR_EVAL_RULESET / HR_EVAL_RULE_ITEM / HR_EVAL_CRITERIA.
+  Không insert dữ liệu; API tự tạo phiên bản 1 lần đầu dùng (chữ Việt/Hàn qua tham số NVarchar2).
+- HR_api/Services/EmpEvalRuleService.cs: Defaults theo bảng HR, có phiên bản, Validate.
+- HR_api/Services/EmpEvalScoreService.cs: tính 4 (+2) chỉ số, kèm chi tiết từng ngày.
+- HR_api/Controllers/EmpEvalController.cs:
+  rules, rules/versions, rules/{id}, rules/save, hr-score, hr-score-preview.
+- HR_web: EmpEvalController, EmpEvalService, Views/EmpEval/Rules.cshtml, menu HR "Quy tắc đánh giá HĐ".
+  Đã xem giao diện bằng quy tắc mặc định (không có DB): OK.
+28/11 (ở nhà): BƯỚC 2 xong phần code, build sạch, CHƯA chạy DDL, CHƯA test.
+- HR_api/Scripts/create_emp_eval_cases.sql (chạy SAU rules):
+  - HR_EVAL_CASE / _LEVEL / _ANSWER / _TASK / _ITEM / _DAY / _LOG.
+  - 2 mẫu thông báo EVAL_TODO, EVAL_RESULT.
+- HR_api/Services/EmpEvalCaseService.cs:
+  - Generate: HĐ 'T' sắp hết, chưa có HĐ nối tiếp; thử việc A01001 (END_PROBATION hoặc ngày vào + 59).
+  - Send: chép người chấm từ HR_EVAL_ASSIGN, bỏ ô trống / chính NV / người đã nghỉ; Expat chỉ A01001.
+  - Escalate: quá hạn -> TIMEOUT + "Cấp dưới chưa đánh giá".
+  - CancelResigned, Cancel, Recalc (RULE / CONTRACT / 6M), List, Detail.
+  - Cờ nghỉ dài = đang thai sản hoặc nghỉ >= 10 / 14 ngày gần nhất.
+  - HĐ tiếp theo: lần 1 -> 3Y, từ lần 2 -> KXD.
+- HR_api/HostedServices/EmpEvalHostedService.cs: 10 phút; CHỈ chạy ở Production hoặc khi EmpEval:JobEnabled=true.
+- Thông báo app: gộp 1 tin / người chấm; ngoài Production chỉ gửi cho EmpEval:NotifyTestEmpCds.
+- API: cases, cases/{id}, cases/generate, cases/send, cases/cancel, cases/{id}/recalc.
+- HR_web: Views/EmpEval/Cases.cshtml (menu "Hồ sơ đánh giá HĐ"):
+  - lọc theo tháng / đối tượng / trạng thái;
+  - chọn + gửi / loại khỏi danh sách;
+  - chi tiết: điểm, từng ngày, các cấp, lịch sử; tính lại.
+28/11 (ở nhà): BƯỚC 3 xong phần code, build sạch, CHƯA test với DB.
+- HR_api/Services/EmpEvalReviewService.cs:
+  - My list (TODO / DONE / FINAL), count, case.
+  - Submit:
+    - RENEW: Có/Không + đồng ý / không; điểm QL = số "Có" x 100 / số tiêu chí.
+    - PROBATION: điểm theo tỉ trọng, đạt = >= PASS_MANAGER; cấp chấm chi tiết đầu tiên phải ghi >= 1 công việc.
+    - CONFIRM_ALL: chép kết quả cấp DONE gần nhất.
+  - BulkConfirm.
+  - Chỉ đúng người của cấp ACTIVE mới nộp được.
+- API: my, my/count, my/{id}, my/submit, my/confirm-bulk.
+- HR_web/Controllers/EvalReview + Views/EvalReview/Index.cshtml:
+  - quyền Supervisor / DeputyManager / Manager / Expat / Admin;
+  - nhãn 3 thứ tiếng (Expat EN/KO); tên tiêu chí EN/KO trống thì hiện VI.
+- Menu "Đánh giá nhân viên" (Sup, Manager / Deputy, Expat) + badge sideEvalBadge ở cả 2 layout.
+- Link thông báo EVAL_TODO / EVAL_RESULT.
+CÒN LÀM:
+28/11 (ở nhà): BƯỚC 4 xong phần code, build sạch, CHƯA test với DB.
+- HR_api/Services/EmpEvalHrService.cs:
+  - Sửa vi phạm: day-toggle (bỏ / tính lại), day-add (dòng tay, điểm trừ tính theo thông số chỉ số), day-delete (chỉ dòng tay).
+    Sau mỗi lần sửa tính lại điểm mục + điểm NS, ghi log HR_ADJUST.
+  - Redo: chọn cấp + hạn mới; cấp sau về WAITING; hồ sơ về IN_PROGRESS; báo người chấm.
+  - Finalize:
+    - RESULT trống = theo đề xuất, bỏ qua hồ sơ lệch;
+    - chốt sớm (IN_PROGRESS) thì các cấp còn lại -> TIMEOUT;
+    - báo EVAL_RESULT gộp theo quản lý.
+  - ExportData theo tháng.
+- HR_web:
+  - EmpEvalController: DayToggle / DayAdd / DayDelete / Redo / Finalize / ExportExcel
+    (ClosedXML; tái ký 2 sheet Công nhân / Nhân viên, thử việc 1 sheet; tên VNI -> Unicode).
+  - Cases.cshtml: nút Xuất Excel, chọn được cả hồ sơ "Chờ HR chốt", nút "Chốt theo đề xuất", cờ "Lệch kết quả";
+    chi tiết có Bỏ tính / Thêm dòng / Xoá, Yêu cầu làm lại, Chốt.
+28/11 rà code, sửa 5 lỗi:
+- Tính lại điểm giờ giữ đúng ngày HR bỏ tính / dòng thêm tay (RescoreAsync dùng chung ở EmpEvalCaseService).
+- Làm lại: kết luận trên hồ sơ quay về cấp DONE trước đó.
+- Nộp: bỏ tiêu chí trùng.
+- Gửi: bỏ người chấm không còn role quản lý.
+- Tạo danh sách: lỗi tính điểm 1 NV không chặn cả lượt.
+28/11 rà lần 2, sửa thêm:
+- 1 người gán nhiều cấp cùng tổ -> chỉ chấm 1 lần (cấp thấp nhất).
+- Kỳ "6 tháng" lùi từ ngày có dữ liệu gần nhất.
+- Làm lại chỉ cho cấp DONE / TIMEOUT (tránh 2 cấp cùng ACTIVE).
+- Trang chấm:
+  - ngưỡng thử việc lấy theo quy tắc (passManager);
+  - gợi ý đồng ý cùng nguồn với điểm;
+  - kết quả chốt hiện chữ.
+30/11 rà lần 3, sửa thêm:
+- Chốt sớm: chỉ cấp ACTIVE -> TIMEOUT (cấp chưa tới lượt giữ WAITING), báo kết quả chỉ người đã tham gia.
+- Thêm dòng tay: chặn khi hồ sơ chưa có dòng điểm của chỉ số (bảo bấm Tính lại).
+- Trang Quy tắc: ô số bị xoá trống gửi 0 để API báo đúng lỗi (trước: "Thiếu dữ liệu").
+Lưu ý: "Tạo danh sách ngay" lần đầu có thể ~100-200 hồ sơ, mỗi hồ sơ tính điểm vài truy vấn -> có thể chậm (web timeout 300s);
+job 10 phút trên server cũng tự tạo.
+Cú pháp cần thử thật trên Oracle 10g:
+- UPDATE (MGR_AGREE, MGR_SCORE) = (SELECT ... KEEP DENSE_RANK LAST ...);
+- SELECT ... FOR UPDATE OF K.STATUS có JOIN.
+=> ĐỦ 4 BƯỚC. Lên công ty: chạy 2 DDL (xin phép) -> test toàn luồng trên local -> dọn dữ liệu test -> publish.
+VIỆC KHI LÊN CÔNG TY:
+1. Xin phép chạy create_emp_eval_rules.sql.
+2. Tính thử trên NV thật, đối chiếu cách HR tính tay (KP, kỷ luật 3/6 tháng, T_EL, chuyên cần).
+4. Bước 2: danh sách hằng tháng + HR chọn và gửi đánh giá.
+
+28/11 (ở nhà) thêm:
+- HĐ tiếp theo có ngày (NEXT_FROM / NEXT_TO):
+  - bắt đầu = ngày hết + 1; 3Y / 1Y có ngày kết thúc; KXD = không thời hạn;
+  - hiện ở trang HR, trang quản lý và Excel (2 cột "HĐ tiếp từ / đến").
+- Nhắc người chấm khi hạn còn < 24 giờ:
+  - 1 lần / lượt chấm (log REMIND), gộp 1 tin / người, chỉ 7h–20h;
+  - dùng lại mẫu EVAL_TODO; job gọi RemindDueSoonAsync.
+
+======================================================================
+8. KẾ HOẠCH TEST KHI LÊN CÔNG TY (làm theo thứ tự)
+======================================================================
+0. Chuẩn bị:
+   - Xin phép, chạy create_emp_eval_rules.sql rồi create_emp_eval_cases.sql (dbcheck, chạy dạng script).
+   - Kiểm tra: 12 bảng HR_EVAL_* VALID; HR_NOTI_TEMPLATES có EVAL_TODO / EVAL_RESULT, tiếng Việt không bị "?".
+   - Chạy local:
+     - HR_api: ASPNETCORE_ENVIRONMENT=Development (job tự tắt, thông báo chỉ gửi NotifyTestEmpCds = rỗng -> không ai nhận).
+     - Proxy e2e giả HR: TESTHR HR.
+1. Quy tắc (/EmpEval/Rules):
+   - Mở trang -> API tự tạo phiên bản 1 (kiểm tra NAME_KO hiện đúng chữ Hàn).
+   - Tính thử 5–10 NV thật (lấy trong sheet tháng 11/12 file Excel HR) -> đối chiếu:
+     - số ngày KP, số lần kỷ luật (3 / 6 tháng), số lần trễ / sớm, ngày CP + KP;
+     - xem chi tiết từng ngày có hợp lý.
+   - Đổi 1 thông số -> Lưu -> phiên bản 2; xem lại bản 1 (chỉ xem).
+2. Tạo danh sách (/EmpEval/Cases -> "Tạo danh sách ngay"):
+   - đo thời gian (lần đầu có thể 100–200 hồ sơ);
+   - kiểm tra:
+     - số hồ sơ tái ký = số HĐ 'T' hết trong 30 ngày, NV còn làm, chưa có HĐ nối tiếp;
+     - thử việc chỉ A01001;
+     - cờ thiếu cấp / nghỉ dài.
+3. Gửi 2–3 hồ sơ (chọn tổ có đủ cấp + 1 tổ thiếu cấp + 1 tổ không có ai):
+   - kiểm tra HR_EVAL_CASE_LEVEL đúng thứ tự, bỏ ô trống / người hết role QL, Expat chỉ A01001;
+   - tổ không ai -> WAITING_HR.
+4. Chấm: proxy giả từng người chấm (emp = mã người được gán, role đúng của họ) -> /EvalReview/Index:
+   - cấp đầu chấm Có / Không + đồng ý; cấp sau sửa 1 tiêu chí (ô vàng), cấp sau nữa "Đồng ý kết quả cấp trước";
+   - "Đồng ý tất cả" (popup cảnh báo);
+   - thử việc: điểm + công việc, kiểm tra ngưỡng;
+   - Expat: proxy role Expat -> nhãn tiếng Anh.
+5. Quá hạn: UPDATE tay DUE_DT của 1 cấp ACTIVE về quá khứ (hồ sơ test) -> gọi EscalateAsync (tạm bật EmpEval:JobEnabled=true)
+   -> TIMEOUT + cấp sau ACTIVE + AUTO_NOTE.
+   Nhắc: DUE_DT = SYSDATE + 0.5 -> RemindDueSoonAsync -> log REMIND, chạy lại không nhắc lần 2.
+6. HR:
+   - Bỏ tính 1 ngày, thêm dòng tay, xoá dòng tay -> điểm đổi đúng;
+   - "Tính lại" giữ phần đã sửa;
+   - Yêu cầu làm lại (chỉ thấy cấp đã qua) -> kết luận hồ sơ quay về cấp trước;
+   - Chốt từng hồ sơ + "Chốt theo đề xuất" (hồ sơ lệch bị bỏ qua);
+   - Xuất Excel tháng: mở bằng Excel / Numbers xem 2 sheet, tên tiếng Việt có dấu đúng.
+7. SQL Oracle 10g cần thấy chạy được: Redo (UPDATE (MGR_AGREE, MGR_SCORE) = (SELECT ... KEEP DENSE_RANK LAST ...)); Send / Submit (FOR UPDATE OF ... JOIN).
+8. DỌN SAU TEST — hồ sơ đã dùng để test (thay :IDS bằng danh sách ID):
+     -- đưa hồ sơ về "Chờ HR gửi" như lúc mới tạo (giữ điểm nhân sự đã tính):
+     DELETE FROM HRMS.HR_EVAL_CASE_ANSWER WHERE CASE_ID IN (:IDS);
+     DELETE FROM HRMS.HR_EVAL_CASE_TASK   WHERE CASE_ID IN (:IDS);
+     DELETE FROM HRMS.HR_EVAL_CASE_LEVEL  WHERE CASE_ID IN (:IDS);
+     DELETE FROM HRMS.HR_EVAL_CASE_DAY    WHERE CASE_ID IN (:IDS) AND IS_MANUAL = 'Y';
+     UPDATE HRMS.HR_EVAL_CASE_DAY SET EXCLUDED = 'N' WHERE CASE_ID IN (:IDS);
+     DELETE FROM HRMS.HR_EVAL_CASE_LOG    WHERE CASE_ID IN (:IDS) AND ACTION <> 'CREATE';
+     UPDATE HRMS.HR_EVAL_CASE SET STATUS = 'LISTED', MGR_AGREE = NULL, MGR_SCORE = NULL, FINAL_RESULT = NULL, FINAL_NOTE = NULL,
+            FINAL_BY = NULL, FINAL_DT = NULL, SENT_BY = NULL, SENT_DT = NULL, CANCEL_REASON = NULL, WINDOW_MODE = 'RULE'
+      WHERE ID IN (:IDS);
+     -- rồi bấm "Tính lại" từng hồ sơ để điểm về đúng ERP.
+     -- phiên bản quy tắc test: giữ lại (không xoá vì hồ sơ có thể đang tham chiếu); muốn về bản gốc thì
+     -- lưu lại 1 phiên bản mới với giá trị mặc định.
+   - Không xoá hồ sơ thật do job tạo: đó là danh sách HR sẽ dùng.
+
+======================================================================
+9. TODO LÊN CÔNG TY (đọc mục này trước, KHÔNG cần đọc lại cả dự án)
+======================================================================
+Sửa thêm 30/11 (vòng 4, build sạch):
+  - Gửi: NV đã đổi phòng công nhân <-> A01001 từ lúc tạo -> tính lại đạt/không theo ngưỡng mới (SendOneAsync).
+  - RescoreAsync: hồ sơ chưa có dòng điểm (lỗi lúc tạo) -> không ghi 0 điểm / rớt, giữ trống.
+
+A. KIỂM DỮ LIỆU ERP (SELECT, không cần xin phép) — sai thì sửa EmpEvalScoreService.cs:
+  1. EFM410: 1 dòng = 1 ngày? Có nửa ngày (CP 0.5) không? (KP, chuyên cần, cờ nghỉ dài đều đếm DISTINCT TRUNC(FR_DAT))
+       SELECT EMPCD, FR_DAT, TO_DAT, LEAVECD FROM HRMS.EFM410 WHERE TRUNC(FR_DAT) <> TRUNC(NVL(TO_DAT, FR_DAT)) AND ROWNUM <= 20;
+  2. EBM200.T_EL đơn vị phút?  3. ECM100.END_PROBATION dạng YYYYMMDD? (khác dạng -> code lấy ngày vào + 59)
+  4. DISCIPLINE_HISTORY.TIME_DIS có giá trị khác 3 / 6 không? (hiện: >= 6 trừ 50, còn lại trừ 20)
+       SELECT TIME_DIS, COUNT(*) FROM HRMS.DISCIPLINE_HISTORY GROUP BY TIME_DIS;
+
+  => KẾT QUẢ A (01/12, đã chạy):
+     1. EFM410: 1 dòng = 1 ngày (0 dòng nhiều ngày, không trùng NV + ngày, NUM luôn NULL, không có nửa ngày) -> code đếm đúng.
+     2. T_EL = phút nguyên (1..480). Sau khi bỏ ngày ra cổng / nghỉ / đơn app: 180 ngày gần nhất còn 9.523 lần <= 5 phút,
+        1.654 lần 6–60 phút, 689 lần > 60 phút (đều trừ 20). Bộ lọc loại được phần lớn ngày nghỉ (7.368 -> 689 lần > 60 phút).
+     3. END_PROBATION: A01001 có 345 dạng YYYYMMDD, 214 NULL, 9 dòng TOÀN DẤU CÁCH (NV cũ, không ảnh hưởng hiện tại)
+        -> đã sửa code TRIM(END_PROBATION). Thử việc thực tế: 59 ngày (42 người), 29 ngày (9 người).
+     4. TIME_DIS chỉ có 3 và 6 -> câu hỏi B2 không cần hỏi nữa.
+     Chạy thử: 30 ngày tới có 62 HĐ tái ký (7 A01001 + 55 công nhân) + 1 thử việc (26101601, hết 14/12).
+
+  => C2 XONG (01/12): đã chạy 2 DDL. 12 bảng / 9 sequence / 9 trigger VALID; mẫu EVAL_TODO (ID 49), EVAL_RESULT (ID 50) đúng dấu.
+     Sự cố lúc chạy: cột HR_EVAL_CASE_DAY.MINUS là từ khoá Oracle -> đổi tên MINUS_PT (script + code; JSON vẫn trả "MINUS").
+     HR_NOTI_TEMPLATES_SEQ chậm hơn MAX(ID) 1 số -> lần chèn đầu trùng ID 48, chèn lại OK.
+
+B. HỎI HR (chưa code, chờ trả lời):
+  1. [QUAN TRỌNG] Điểm NS tính lúc tạo hồ sơ (~30 ngày trước hết HĐ) -> thiếu dữ liệu tháng cuối (KP/trễ sau ngày tạo không có).
+     Đề xuất: job tự tính lại mỗi đêm hồ sơ chưa chốt cho tới ngày hết HĐ (giữ phần HR đã sửa).
+     Nếu duyệt: thêm 1 hàm trong EmpEvalCaseService (gọi RecalcAsync theo WINDOW_MODE đã lưu) + 1 dòng trong EmpEvalHostedService (chạy 1 lần/ngày).
+  2. [ĐÃ XONG — ERP chỉ có 3 / 6 tháng]
+  3. Hạn 3 ngày/cấp tính cả Chủ nhật / ngày lễ? (hiện tính ngày lịch, hết 23:59 ngày thứ 3)
+  4. Chế độ "6 tháng" mà chuyên cần vẫn chia 312 (chuẩn 1 năm)? hay chia 156?
+  5. [ĐÃ XONG 01/12] HR: thử việc -> 1 năm -> 3 năm -> không thời hạn. ERP khớp: HĐ 'T' lần 1 ~1 năm (3.674), lần 2 ~3 năm (2.646);
+     sau lần 1 là 'T' (4.773), sau lần 2 là 'F' (708). Code giữ nguyên. EAM900 'L'/'G' = phụ lục tăng lương, không phải HĐ.
+
+  => HR TRẢ LỜI 01/12 (đã code, build sạch):
+     1. Điểm NS tính tới lúc tạo hồ sơ (giữ như cũ, KHÔNG job tự tính lại) + nút cập nhật:
+        Cases.cshtml thêm nút hàng loạt "Cập nhật điểm NS" (tab tái ký, hồ sơ đã chọn) -> RecalcAsync với Window trống
+        = giữ kỳ đã lưu của từng hồ sơ; nút "Tính lại" trong chi tiết vẫn đổi kỳ được.
+     2. Điểm trừ kỷ luật: HR tự đặt ở trang Quy tắc (đã có sẵn P1/P2) — không sửa.
+     3. Hạn mỗi cấp KHÔNG tính CN + ngày lễ: EmpEvalCaseService.DueDateAsync (lễ lấy EAM800.HUILDAY như căn tin),
+        dùng khi gửi + chuyển cấp. Yêu cầu làm lại: HR tự chọn ngày hạn (không đổi).
+        LƯU Ý: EAM800 mới có lễ tới 24/11/2026, chưa có 2027 (1/1, Tết) -> HR/ERP cần nhập trước thì hạn mới bỏ lễ đúng.
+     4. "chia ra": P1 = ngày công chuẩn / NĂM (312), tự quy theo độ dài kỳ: EmpEvalScoreService.AttendanceBase
+        (1 năm 312, 6 tháng ~156, toàn HĐ 3 năm ~936); RescoreAsync dùng cùng hàm (đọc WINDOW_MODE + PERIOD_FROM/TO);
+        RecalcAsync lưu WINDOW_MODE TRƯỚC khi lưu điểm. Build sạch.
+     User 01/12 duyệt "oke" -> ĐÃ LÀM cả 6 mục A–F (build sạch 2 app, JS 4 trang OK, CHƯA chạy thử runtime):
+        DB đã ALTER: HR_EVAL_RULESET + NEXT_TERM_1, NEXT_TERM_2, LONG_LEAVE_DAYS, LONG_LEAVE_WINDOW, PROB_DEFAULT_DAYS,
+        STAFF_DEPTS; HR_EVAL_RULE_ITEM + CODES (create_emp_eval_rules.sql đã cập nhật cho khớp).
+        Cột NULL = mặc định trong EmpEvalRuleService.Defaults (GetByIdAsync tự điền) -> cách tính cũ giữ nguyên.
+        DISCIPLINE: P3 = số tháng tính KL nặng (6), CODES = mã không tính (có % = LIKE). ATTENDANCE: CODES = mã nghỉ tính.
+        Phòng văn phòng (STAFF_DEPTS): ngưỡng NV + cấp Expat (Send, trang Phân công đọc từ quy tắc tái ký hiện hành,
+        API EvalAssign trả expat_depts); PROBATION: phòng có đánh giá thử việc. Loại HĐ: 1Y..5Y | KXD (NextPeriod tổng quát).
+        Trang Quy tắc: khối "Chính sách" + ô mã ở chỉ số kỷ luật / chuyên cần.
+     TEST API 01/12 (local Development): seed phiên bản 1 RENEW (ID 1) + PROBATION (ID 2) đúng chính sách mặc định, chữ Việt/Hàn OK.
+        Tính thử 5 NV thật (25122907, 25121807, 25122305, 25121103, 25120803): chạy cả kỳ RULE và 6M (6M chia ~157);
+        kỷ luật = 0 vì toàn mã 20.3.68 / mã nghỉ KP (đúng quy tắc). Validate chặn đúng 7 trường hợp nhập sai.
+        Lưu thử phiên bản (ID 3, TESTHR) -> chuẩn hoá mã + trang Phân công nhận phòng mới -> ĐÃ XOÁ, ID 1 về hiện hành.
+     TEST WEB 01/12 (proxy e2e scratchpad/e2e: dotnet e2e.dll <EMPCD> <ROLE>, trang qua /__login?to=...; node act.mjs):
+        Rules (2 tab), lưu qua giao diện (TESTHR, đã xoá), Phân công nhận phòng mới (thiếu Expat 27 -> 80 khi thêm A02001),
+        Cases (2 tab, nút Cập nhật điểm NS ẩn ở thử việc), EvalReview (Supervisor tiếng Việt, Expat tiếng Anh): không lỗi JS.
+        Sửa: ô nhập trang Quy tắc không viền (theme Material) + nhãn 2 dòng làm lệch ô.
+     TEST TOÀN LUỒNG 01/12 (local, DB thật, đã dọn): Tạo danh sách 63 hồ sơ / 26,6 giây (giữ lại, LISTED = danh sách thật).
+        Gửi #2 (4 cấp), #51 (1 cấp), #58 (Deputy -> Manager -> Expat), #61 (tự bỏ cấp Manager = chính NV), #63 thử việc:
+        hạn = hết thứ Sáu 04/12 (3 ngày làm việc). Chấm: cấp 1 API, cấp 2 bấm giao diện (sửa tiêu chí), cấp 3 "Đồng ý tất cả";
+        thử việc chặn thiếu công việc / vượt tỉ trọng, 83 đạt -> Expat 78 rớt. Job (bật tạm JobEnabled): quá hạn cấp cuối -> chờ HR,
+        cấp giữa -> mở cấp sau + "Cấp dưới chưa đánh giá", nhắc 1 lần. HR: bỏ tính / thêm tay / xoá / cập nhật giữ phần sửa;
+        làm lại; chốt theo đề xuất (lệch bị bỏ qua) + chốt riêng; Excel 3 sheet tên Unicode; tab "HR đã chốt" của quản lý.
+        Lỗi tìm thấy + đã sửa: (1) làm lại giữ ghi chú cũ ở cấp sau -> xoá AUTO_NOTE; (2) Expat thấy thông báo lưu tiếng Việt
+        -> dịch theo ngôn ngữ (API bulk trả thêm ok/failed); (3) "Current main tasks (3)" khi chỉ xem -> bỏ "(3)".
+        Đã dọn: 5 hồ sơ test về LISTED, không còn cấp / câu trả lời / dòng HR sửa. Log hồ sơ #15 là user 18042301 tự thử.
+        Còn chưa thử: nhắc không lặp lần 2 (cần chờ 10 phút), thông báo thật (chỉ thấy khi Production).
+     Danh sách gốc lúc đề xuất (đã làm):
+        A. chuỗi HĐ (lần 1 -> 3Y, lần 2+ -> KXD, thử việc đạt -> 1Y) | B. KL: ngưỡng "nặng" >= 6 tháng + mã không tính
+        (20.3.68, %.2.4, %.3.6) | C. chuyên cần: mã nghỉ tính (CP, KP) | D. cờ nghỉ dài 10 ngày / 14 ngày
+        | E. thử việc trống ERP = ngày vào + 59 | F. phòng văn phòng A01001 (ngưỡng 70 / Expat / thử việc).
+        Giữ trong code (vận hành): nhắc 7h–20h, nhắc trước 24h, job 10 phút, thứ tự cấp.
+     5. Xong (xem B5).
+
+C. LÀM THEO THỨ TỰ:
+  1. Mục A (SELECT) — 5 phút.
+  2. Xin phép -> chạy Scripts/create_emp_eval_rules.sql rồi create_emp_eval_cases.sql.
+  3. Test theo mục 8 (bước 1 -> 7). Lỗi SQL Oracle 10g hay gặp nằm ở: EmpEvalHrService.RedoAsync (KEEP DENSE_RANK),
+     EmpEvalCaseService.SendOneAsync + EmpEvalReviewService.SubmitAsync (FOR UPDATE OF ... JOIN).
+  4. Dọn dữ liệu test (mục 8.8).
+  5. Báo HR sửa 4 dòng phân công là người đã nghỉ (A01001·0910·1001/1003, A01001·0924·1001 Expat, A16001·2507·1001 Sup).
+  6. Xin duyệt commit (gồm cả bản sửa căn tin + inquiry-chat của bạn) -> publish HR_api + HR_web cùng lúc
+     (thư mục trống, chạy thử Production, NewtonsoftJson.dll 69,928 bytes).
+  7. Báo HR: sau publish job tự tạo danh sách "Chờ HR gửi"; không ai nhận thông báo cho tới khi HR bấm Gửi.
+
+D. BẢN ĐỒ FILE (sửa gì mở đúng file đó):
+  Tính điểm ERP ............ HR_api/Services/EmpEvalScoreService.cs
+  Quy tắc / phiên bản ...... HR_api/Services/EmpEvalRuleService.cs      | web: Views/EmpEval/Rules.cshtml
+  Tạo/gửi/quá hạn/nhắc ..... HR_api/Services/EmpEvalCaseService.cs      | job: HostedServices/EmpEvalHostedService.cs
+  Quản lý chấm ............. HR_api/Services/EmpEvalReviewService.cs    | web: Views/EvalReview/Index.cshtml
+  HR sửa/làm lại/chốt/Excel  HR_api/Services/EmpEvalHrService.cs        | web: Views/EmpEval/Cases.cshtml, Controllers/EmpEval (Excel)
+  Phân công người chấm ..... HR_api/Controllers/EvalAssignController.cs | web: Views/EvalAssign/Index.cshtml
+  Route API ................ HR_api/Controllers/EmpEvalController.cs   | DTO: HR_api/Models/EmpEval/EmpEvalModels.cs

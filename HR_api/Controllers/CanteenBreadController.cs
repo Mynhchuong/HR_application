@@ -553,8 +553,9 @@ public class CanteenBreadController : ControllerBase
             if (cfg == null) return Ok(new { success = false, available = false, message = NotReadyMsg });
             var recipients = (await _mail.GetRecipientsAsync()).Select(x => new { id = x.Id, email = x.Email }).ToList();
             var now = DateTime.Now;
-            var cutToday = now.Date.AddHours(cfg.Hour).AddMinutes(cfg.Minute);
-            var target = await _mail.TargetDateAsync(now);
+            // Lần chốt tới = tối hôm trước ngày suất ăn kế tiếp (thứ Bảy xem thì là 21:00 CN -> số thứ Hai)
+            var target = CanteenSummaryService.NextCutoffTarget(now, cfg, await _sum.GetHolidaysAsync(now.Date, now.Date.AddDays(30)));
+            var nextSend = target.AddDays(-1).AddHours(cfg.Hour).AddMinutes(cfg.Minute);
             var logs = await _db.ExecuteQueryAsync(@"
                 SELECT * FROM (SELECT TARGET_DAT, SENT_DT, STATUS, TOTAL_REG, TOTAL_EXP, ERR, SENT_BY
                                  FROM HRMS.HR_CANTEEN_MAIL_LOG ORDER BY SENT_DT DESC, ID DESC) WHERE ROWNUM <= 7",
@@ -573,7 +574,7 @@ public class CanteenBreadController : ControllerBase
                 success = true, available = true,
                 sendTime = cfg.Time, isActive = cfg.Active, bufferPct = cfg.BufferPct,
                 recipients, max = CanteenDailyMailService.MaxRecipients,
-                nextSend = now < cutToday ? cutToday : cutToday.AddDays(1),
+                nextSend,
                 nextTarget = target, logs
             });
         }

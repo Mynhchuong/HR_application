@@ -1,0 +1,351 @@
+using System.Data;
+using HR_api.Data;
+using HR_api.Models.EmpEval;
+using Oracle.ManagedDataAccess.Client;
+using Oracle.ManagedDataAccess.Types;
+
+namespace HR_api.Services;
+
+// Bộ quy tắc đánh giá tái ký / thử việc — HR tự chỉnh, có PHIÊN BẢN (yêu cầu 2026-11-25/28).
+// Lưu = tạo phiên bản mới; hồ sơ đã tạo giữ RULESET_ID cũ nên không bị đổi điểm giữa chừng.
+// Bảng chưa tạo (Scripts/create_emp_eval_rules.sql) -> trả Defaults (ID = 0) để vẫn tính thử được.
+public class EmpEvalRuleService
+{
+    private readonly OracleService _db;
+    public EmpEvalRuleService(OracleService db) => _db = db;
+
+    public static readonly string[] FormTypes = { "RENEW", "PROBATION" };
+    public static readonly string[] ItemCodes = { "KP", "DISCIPLINE", "LATE_EARLY", "ATTENDANCE", "EARLY_LUNCH", "MISS_PUNCH" };
+
+    public static string ItemName(string cd) => cd switch
+    {
+        "KP"          => "Vắng không phép",
+        "DISCIPLINE"  => "Vi phạm kỷ luật",
+        "LATE_EARLY"  => "Đi trễ / về sớm",
+        "ATTENDANCE"  => "Tỷ lệ chuyên cần",
+        "EARLY_LUNCH" => "Ăn cơm sớm",
+        "MISS_PUNCH"  => "Quên chấm công",
+        _ => cd
+    };
+
+    // Giá trị mặc định = bảng chỉ số HR 28/11/2026 + mẫu Word tái ký (3 thứ tiếng) / thử việc
+    public static EvalRuleset Defaults(string formType) => formType == "PROBATION"
+        ? new EvalRuleset
+        {
+            FORM_TYPE = "PROBATION", VERSION_NO = 1, DAYS_BEFORE = 30, DAYS_PER_LEVEL = 3, PASS_MANAGER = 80,
+            NEXT_TERM_1 = "1Y", LONG_LEAVE_DAYS = 10, LONG_LEAVE_WINDOW = 14, PROB_DEFAULT_DAYS = 59, STAFF_DEPTS = "A01001",
+            NOTE = "Bản đầu theo mẫu đánh giá sau thử việc",
+            CRITERIA = new()
+            {
+                C(1, "Độ phức tạp",          "Complexity",                  "복잡성",   "POINT", 15),
+                C(2, "Khối lượng công việc", "Workload",                    "추진력",   "POINT", 15),
+                C(3, "Sáng tạo",             "Creativity",                  "창의성",   "POINT", 10),
+                C(4, "Phối hợp - Tổ chức",   "Coordination - Organization", "조직력",   "POINT", 15),
+                C(5, "Tinh thần trách nhiệm", "Responsibility",             "책임감",   "POINT", 10),
+                C(6, "Kỷ luật",              "Discipline",                  "규정/방침", "POINT", 15),
+                C(7, "Kỹ năng chuyên môn",   "Professional skills",         "전문성",   "POINT", 10),
+                C(8, "Khả năng quản lý",     "Management ability",          "관리력",   "POINT", 10),
+            }
+        }
+        : new EvalRuleset
+        {
+            FORM_TYPE = "RENEW", VERSION_NO = 1, DAYS_BEFORE = 30, DAYS_PER_LEVEL = 3, PASS_WORKER = 60, PASS_STAFF = 70,
+            NEXT_TERM_1 = "3Y", NEXT_TERM_2 = "KXD", LONG_LEAVE_DAYS = 10, LONG_LEAVE_WINDOW = 14, STAFF_DEPTS = "A01001",
+            NOTE = "Bản đầu theo bảng chỉ số HR 28/11/2026",
+            ITEMS = new()
+            {
+                I("KP",          true,  1, 180, 20,  3,    null),
+                I("DISCIPLINE",  true,  2, 365, 20,  50,   6, "20.3.68,%.2.4,%.3.6"),
+                I("LATE_EARLY",  true,  3, 180, 5,   10,   20),
+                I("ATTENDANCE",  true,  4, 365, 312, null, null, "CP,KP"),
+                I("EARLY_LUNCH", false, 5, 180, 15,  20,   null),
+                I("MISS_PUNCH",  false, 6, 180, null, 20,  null),
+            },
+            CRITERIA = new()
+            {
+                C(1, "Thực hiện công việc theo sự chỉ đạo của trưởng bộ phận", "Carry out the work under the direction of Manager", "상관의 지시에 따라 업무를 정확히 수행한다", "YESNO", 0),
+                C(2, "Hoàn thành công việc đúng thời hạn yêu cầu",            "Complete the work on time as required",             "정해진 기간안에 업무를 완벽히 수행한다", "YESNO", 0),
+                C(3, "Hài lòng với kết quả công việc đạt được",               "Satisfied with the results of the work as achieved", "업무성과에 만족한다", "YESNO", 0),
+                C(4, "Có tính kỷ luật, đam mê trong công việc",               "Disciplined, passionate about the job",             "규정방침을 준수하고, 업무에 대한 열정이 있다", "YESNO", 0),
+                C(5, "Phù hợp với văn hóa công ty",                           "Consistent with company culture",                   "조직문화에 부합한다", "YESNO", 0),
+            }
+        };
+
+    private static EvalRuleItem I(string cd, bool on, int sort, int win, decimal? p1, decimal? p2, decimal? p3, string? codes = null)
+        => new() { ITEM_CD = cd, IS_ACTIVE = on, SORT_ORDER = sort, WINDOW_DAYS = win, P1 = p1, P2 = p2, P3 = p3, CODES = codes };
+
+    // Danh sách mã / phòng từ chuỗi "A, B,C" (bỏ trống, viết hoa, không trùng)
+    public static List<string> SplitCodes(string? s) =>
+        (s ?? "").Split(new[] { ',', ';', ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                 .Select(x => x.ToUpperInvariant()).Distinct().ToList();
+
+    public static bool IsStaffDept(EvalRuleset r, string? dept) => dept != null && SplitCodes(r.STAFF_DEPTS).Contains(dept.ToUpperInvariant());
+
+    public static readonly string[] TermCodes = { "1Y", "2Y", "3Y", "4Y", "5Y", "KXD" };
+    private static EvalCriterion C(int seq, string vi, string en, string ko, string type, decimal w)
+        => new() { SEQ = seq, NAME_VI = vi, NAME_EN = en, NAME_KO = ko, SCORE_TYPE = type, WEIGHT = w };
+
+    // ── Bảng đã tạo chưa ────────────────────────────────────────────────────
+    private static volatile bool _ready;
+    private static DateTime _nextProbeUtc = DateTime.MinValue;
+
+    public async Task<bool> TablesReadyAsync()
+    {
+        if (_ready) return true;
+        if (DateTime.UtcNow < _nextProbeUtc) return false;
+        bool ok;
+        try
+        {
+            var n = (await _db.ExecuteQueryAsync(@"
+                SELECT COUNT(*) AS C FROM ALL_TABLES WHERE OWNER = 'HRMS'
+                   AND TABLE_NAME IN ('HR_EVAL_RULESET', 'HR_EVAL_RULE_ITEM', 'HR_EVAL_CRITERIA')",
+                r => Convert.ToInt32(r["C"]))).FirstOrDefault();
+            ok = n == 3;
+        }
+        catch { ok = false; }
+        _ready = ok;
+        _nextProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
+        return ok;
+    }
+
+    // ── Đọc ─────────────────────────────────────────────────────────────────
+
+    public async Task<EvalRuleset> GetCurrentAsync(string formType)
+    {
+        if (!await TablesReadyAsync()) return Defaults(formType);
+        await EnsureSeedAsync(formType);
+        var id = (await _db.ExecuteQueryAsync(
+            "SELECT ID FROM HRMS.HR_EVAL_RULESET WHERE FORM_TYPE = :F AND IS_CURRENT = 'Y'",
+            r => Convert.ToInt32(r["ID"]),
+            new OracleParameter("F", formType))).FirstOrDefault();
+        return id > 0 ? (await GetByIdAsync(id))! : Defaults(formType);
+    }
+
+    public async Task<EvalRuleset?> GetByIdAsync(int id)
+    {
+        var head = (await _db.ExecuteQueryAsync(@"
+            SELECT ID, FORM_TYPE, VERSION_NO, DAYS_BEFORE, DAYS_PER_LEVEL, PASS_WORKER, PASS_STAFF, PASS_MANAGER,
+                   NEXT_TERM_1, NEXT_TERM_2, LONG_LEAVE_DAYS, LONG_LEAVE_WINDOW, PROB_DEFAULT_DAYS, STAFF_DEPTS,
+                   NOTE, INST_ID, TO_CHAR(INST_DT, 'DD/MM/YYYY HH24:MI') INST_DT
+              FROM HRMS.HR_EVAL_RULESET WHERE ID = :ID",
+            r => new EvalRuleset
+            {
+                ID             = Convert.ToInt32(r["ID"]),
+                FORM_TYPE      = r["FORM_TYPE"].ToString()!,
+                VERSION_NO     = Convert.ToInt32(r["VERSION_NO"]),
+                DAYS_BEFORE    = Convert.ToInt32(r["DAYS_BEFORE"]),
+                DAYS_PER_LEVEL = Convert.ToInt32(r["DAYS_PER_LEVEL"]),
+                PASS_WORKER    = Dec(r["PASS_WORKER"]),
+                PASS_STAFF     = Dec(r["PASS_STAFF"]),
+                PASS_MANAGER   = Dec(r["PASS_MANAGER"]),
+                NEXT_TERM_1       = Txt(r["NEXT_TERM_1"]),
+                NEXT_TERM_2       = Txt(r["NEXT_TERM_2"]),
+                LONG_LEAVE_DAYS   = Int(r["LONG_LEAVE_DAYS"]),
+                LONG_LEAVE_WINDOW = Int(r["LONG_LEAVE_WINDOW"]),
+                PROB_DEFAULT_DAYS = Int(r["PROB_DEFAULT_DAYS"]),
+                STAFF_DEPTS       = Txt(r["STAFF_DEPTS"]),
+                NOTE           = r["NOTE"] == DBNull.Value ? null : r["NOTE"].ToString(),
+                INST_ID        = r["INST_ID"] == DBNull.Value ? null : r["INST_ID"].ToString(),
+                INST_DT        = r["INST_DT"] == DBNull.Value ? null : r["INST_DT"].ToString()
+            },
+            new OracleParameter("ID", id))).FirstOrDefault();
+        if (head == null) return null;
+        // Cột chính sách trống (phiên bản tạo trước 01/12) -> giá trị mặc định = cách tính cũ
+        var def = Defaults(head.FORM_TYPE);
+        head.NEXT_TERM_1       ??= def.NEXT_TERM_1;
+        head.NEXT_TERM_2       ??= def.NEXT_TERM_2;
+        head.LONG_LEAVE_DAYS   ??= def.LONG_LEAVE_DAYS;
+        head.LONG_LEAVE_WINDOW ??= def.LONG_LEAVE_WINDOW;
+        head.PROB_DEFAULT_DAYS ??= def.PROB_DEFAULT_DAYS;
+        head.STAFF_DEPTS       ??= def.STAFF_DEPTS;
+
+        head.ITEMS = await _db.ExecuteQueryAsync(@"
+            SELECT ITEM_CD, IS_ACTIVE, SORT_ORDER, WINDOW_DAYS, P1, P2, P3, CODES
+              FROM HRMS.HR_EVAL_RULE_ITEM WHERE RULESET_ID = :ID ORDER BY SORT_ORDER, ITEM_CD",
+            r => new EvalRuleItem
+            {
+                ITEM_CD     = r["ITEM_CD"].ToString()!,
+                IS_ACTIVE   = r["IS_ACTIVE"].ToString() == "Y",
+                SORT_ORDER  = Convert.ToInt32(r["SORT_ORDER"]),
+                WINDOW_DAYS = Convert.ToInt32(r["WINDOW_DAYS"]),
+                P1 = Dec(r["P1"]), P2 = Dec(r["P2"]), P3 = Dec(r["P3"]), CODES = Txt(r["CODES"])
+            },
+            new OracleParameter("ID", id));
+        foreach (var it in head.ITEMS)
+        {
+            var d = def.ITEMS.FirstOrDefault(x => x.ITEM_CD == it.ITEM_CD);
+            it.CODES ??= d?.CODES;
+            if (it.ITEM_CD == "DISCIPLINE") it.P3 ??= d?.P3;
+        }
+
+        head.CRITERIA = await _db.ExecuteQueryAsync(@"
+            SELECT SEQ, NAME_VI, NAME_EN, NAME_KO, SCORE_TYPE, WEIGHT
+              FROM HRMS.HR_EVAL_CRITERIA WHERE RULESET_ID = :ID ORDER BY SEQ",
+            r => new EvalCriterion
+            {
+                SEQ        = Convert.ToInt32(r["SEQ"]),
+                NAME_VI    = r["NAME_VI"].ToString()!,
+                NAME_EN    = r["NAME_EN"] == DBNull.Value ? null : r["NAME_EN"].ToString(),
+                NAME_KO    = r["NAME_KO"] == DBNull.Value ? null : r["NAME_KO"].ToString(),
+                SCORE_TYPE = r["SCORE_TYPE"].ToString()!,
+                WEIGHT     = Dec(r["WEIGHT"]) ?? 0
+            },
+            new OracleParameter("ID", id));
+        return head;
+    }
+
+    public async Task<List<object>> ListVersionsAsync(string formType)
+    {
+        if (!await TablesReadyAsync()) return new();
+        return (await _db.ExecuteQueryAsync(@"
+            SELECT ID, VERSION_NO, IS_CURRENT, NOTE, INST_ID, TO_CHAR(INST_DT, 'DD/MM/YYYY HH24:MI') INST_DT
+              FROM HRMS.HR_EVAL_RULESET WHERE FORM_TYPE = :F ORDER BY VERSION_NO DESC",
+            r => (object)new
+            {
+                ID         = Convert.ToInt32(r["ID"]),
+                VERSION_NO = Convert.ToInt32(r["VERSION_NO"]),
+                IS_CURRENT = r["IS_CURRENT"].ToString() == "Y",
+                NOTE       = r["NOTE"] == DBNull.Value ? null : r["NOTE"].ToString(),
+                INST_ID    = r["INST_ID"] == DBNull.Value ? null : r["INST_ID"].ToString(),
+                INST_DT    = r["INST_DT"] == DBNull.Value ? null : r["INST_DT"].ToString()
+            },
+            new OracleParameter("F", formType))).ToList();
+    }
+
+    // ── Ghi ─────────────────────────────────────────────────────────────────
+
+    // Chưa có phiên bản nào -> tạo phiên bản 1 từ Defaults (chữ Việt/Hàn qua tham số NVarchar2)
+    private async Task EnsureSeedAsync(string formType)
+    {
+        var n = (await _db.ExecuteQueryAsync(
+            "SELECT COUNT(*) C FROM HRMS.HR_EVAL_RULESET WHERE FORM_TYPE = :F",
+            r => Convert.ToInt32(r["C"]), new OracleParameter("F", formType))).FirstOrDefault();
+        if (n > 0) return;
+        try { await SaveNewVersionAsync(Defaults(formType), "SEED"); }
+        catch (OracleException ex) when (ex.Number == 1) { /* 2 request cùng seed — bản kia đã tạo */ }
+    }
+
+    public static string? Validate(EvalRuleset r)
+    {
+        if (!FormTypes.Contains(r.FORM_TYPE)) return "Loại đánh giá không hợp lệ";
+        if (r.DAYS_BEFORE < 1 || r.DAYS_BEFORE > 120) return "Số ngày tạo danh sách trước khi hết hạn phải từ 1 đến 120";
+        if (r.DAYS_PER_LEVEL < 1 || r.DAYS_PER_LEVEL > 30) return "Số ngày mỗi cấp phải từ 1 đến 30";
+        if (r.CRITERIA.Count == 0) return "Cần ít nhất 1 tiêu chí cho quản lý";
+        if (r.CRITERIA.Any(c => string.IsNullOrWhiteSpace(c.NAME_VI))) return "Tiêu chí phải có tên tiếng Việt";
+        if (r.CRITERIA.Any(c => (c.NAME_VI?.Length ?? 0) > 300 || (c.NAME_EN?.Length ?? 0) > 300 || (c.NAME_KO?.Length ?? 0) > 300))
+            return "Tên tiêu chí tối đa 300 ký tự";
+
+        if (r.NEXT_TERM_1 is not null && !TermCodes.Contains(r.NEXT_TERM_1)) return "Loại HĐ tiếp theo không hợp lệ";
+        if (r.NEXT_TERM_2 is not null && !TermCodes.Contains(r.NEXT_TERM_2)) return "Loại HĐ tiếp theo không hợp lệ";
+        if (r.LONG_LEAVE_WINDOW is < 1 or > 365) return "Cờ nghỉ dài: số ngày xét phải từ 1 đến 365";
+        if (r.LONG_LEAVE_DAYS is < 1 || r.LONG_LEAVE_DAYS > (r.LONG_LEAVE_WINDOW ?? 365)) return "Cờ nghỉ dài: số ngày nghỉ phải từ 1 đến số ngày xét";
+        var depts = SplitCodes(r.STAFF_DEPTS);
+        if (depts.Count == 0) return "Nhập ít nhất 1 phòng văn phòng (vd A01001)";
+        if (depts.Count > 20 || depts.Any(d => !System.Text.RegularExpressions.Regex.IsMatch(d, "^[A-Z0-9]{1,10}$")))
+            return "Mã phòng không hợp lệ (chỉ chữ / số, tối đa 20 phòng)";
+        if ((r.STAFF_DEPTS?.Length ?? 0) > 200) return "Danh sách phòng quá dài";
+
+        if (r.FORM_TYPE == "RENEW")
+        {
+            if (r.PASS_WORKER is null or < 0 or > 100 || r.PASS_STAFF is null or < 0 or > 100)
+                return "Ngưỡng điểm công nhân / nhân viên phải từ 0 đến 100";
+            if (!r.ITEMS.Any(i => i.IS_ACTIVE)) return "Cần bật ít nhất 1 chỉ số nhân sự";
+            foreach (var i in r.ITEMS)
+            {
+                if (!ItemCodes.Contains(i.ITEM_CD)) return $"Chỉ số không hợp lệ: {i.ITEM_CD}";
+                if (i.WINDOW_DAYS < 1 || i.WINDOW_DAYS > 3650) return $"{ItemName(i.ITEM_CD)}: số ngày lấy dữ liệu phải từ 1 đến 3650";
+                if (i.P1 < 0 || i.P2 < 0 || i.P3 < 0) return $"{ItemName(i.ITEM_CD)}: thông số không được âm";
+                if (i.ITEM_CD == "ATTENDANCE" && i.IS_ACTIVE && (i.P1 ?? 0) <= 0) return "Tỷ lệ chuyên cần: số ngày công chuẩn phải > 0";
+                if ((i.CODES?.Length ?? 0) > 200) return $"{ItemName(i.ITEM_CD)}: danh sách mã quá dài";
+                if (SplitCodes(i.CODES).Any(c => !System.Text.RegularExpressions.Regex.IsMatch(c, "^[A-Z0-9.%_]{1,30}$")))
+                    return $"{ItemName(i.ITEM_CD)}: mã chỉ gồm chữ, số, dấu chấm và % (cách nhau dấu phẩy)";
+                if (i.ITEM_CD == "ATTENDANCE" && i.IS_ACTIVE && SplitCodes(i.CODES).Count == 0) return "Tỷ lệ chuyên cần: nhập ít nhất 1 mã nghỉ (vd CP,KP)";
+                if (i.ITEM_CD == "DISCIPLINE" && i.IS_ACTIVE && (i.P3 ?? 0) <= 0) return "Vi phạm kỷ luật: số tháng tính KL nặng phải > 0";
+            }
+            if (r.ITEMS.Select(i => i.ITEM_CD).Distinct().Count() != r.ITEMS.Count) return "Chỉ số bị lặp";
+        }
+        else
+        {
+            if (r.PASS_MANAGER is null or < 0 or > 100) return "Ngưỡng điểm thử việc phải từ 0 đến 100";
+            if (r.PROB_DEFAULT_DAYS is < 1 or > 365) return "Số ngày thử việc mặc định phải từ 1 đến 365";
+            if (r.CRITERIA.Sum(c => c.WEIGHT) != 100) return $"Tổng tỉ trọng các tiêu chí thử việc phải bằng 100 (hiện {r.CRITERIA.Sum(c => c.WEIGHT)})";
+        }
+        return null;
+    }
+
+    // Lưu = phiên bản mới, tắt phiên bản cũ — cùng 1 transaction
+    public async Task<int> SaveNewVersionAsync(EvalRuleset r, string actor)
+    {
+        var err = Validate(r);
+        if (err != null) throw new InvalidOperationException(err);
+
+        await using var tx = await _db.BeginTransactionAsync();
+        // Khoá các phiên bản của loại này -> 2 HR lưu cùng lúc không ra 2 bản "hiện hành"
+        var maxVer = (await _db.ExecuteQueryAsync(tx,
+            "SELECT VERSION_NO FROM HRMS.HR_EVAL_RULESET WHERE FORM_TYPE = :F FOR UPDATE",
+            rd => Convert.ToInt32(rd["VERSION_NO"]), new OracleParameter("F", r.FORM_TYPE))).DefaultIfEmpty(0).Max();
+
+        await _db.ExecuteNonQueryAsync(tx,
+            "UPDATE HRMS.HR_EVAL_RULESET SET IS_CURRENT = 'N' WHERE FORM_TYPE = :F AND IS_CURRENT = 'Y'",
+            new OracleParameter("F", r.FORM_TYPE));
+
+        var outId = new OracleParameter("OUT_ID", OracleDbType.Decimal, ParameterDirection.Output);
+        await _db.ExecuteNonQueryAsync(tx, @"
+            INSERT INTO HRMS.HR_EVAL_RULESET
+                (FORM_TYPE, VERSION_NO, IS_CURRENT, DAYS_BEFORE, DAYS_PER_LEVEL, PASS_WORKER, PASS_STAFF, PASS_MANAGER,
+                 NEXT_TERM_1, NEXT_TERM_2, LONG_LEAVE_DAYS, LONG_LEAVE_WINDOW, PROB_DEFAULT_DAYS, STAFF_DEPTS, NOTE, INST_ID)
+            VALUES (:F, :VER, 'Y', :DB, :DPL, :PW, :PS, :PM, :NT1, :NT2, :LLD, :LLW, :PDD, :SDP, :NOTE, :ACTOR)
+            RETURNING ID INTO :OUT_ID",
+            new OracleParameter("F",     r.FORM_TYPE),
+            new OracleParameter("VER",   maxVer + 1),
+            new OracleParameter("DB",    r.DAYS_BEFORE),
+            new OracleParameter("DPL",   r.DAYS_PER_LEVEL),
+            new OracleParameter("PW",    OracleDbType.Decimal) { Value = (object?)r.PASS_WORKER ?? DBNull.Value },
+            new OracleParameter("PS",    OracleDbType.Decimal) { Value = (object?)r.PASS_STAFF ?? DBNull.Value },
+            new OracleParameter("PM",    OracleDbType.Decimal) { Value = (object?)r.PASS_MANAGER ?? DBNull.Value },
+            new OracleParameter("NT1",   (object?)r.NEXT_TERM_1 ?? DBNull.Value),
+            new OracleParameter("NT2",   (object?)r.NEXT_TERM_2 ?? DBNull.Value),
+            new OracleParameter("LLD",   (object?)r.LONG_LEAVE_DAYS ?? DBNull.Value),
+            new OracleParameter("LLW",   (object?)r.LONG_LEAVE_WINDOW ?? DBNull.Value),
+            new OracleParameter("PDD",   (object?)r.PROB_DEFAULT_DAYS ?? DBNull.Value),
+            new OracleParameter("SDP",   string.Join(",", SplitCodes(r.STAFF_DEPTS))),
+            new OracleParameter("NOTE",  OracleDbType.NVarchar2) { Value = string.IsNullOrWhiteSpace(r.NOTE) ? DBNull.Value : (r.NOTE.Length > 500 ? r.NOTE[..500] : r.NOTE) },
+            new OracleParameter("ACTOR", actor),
+            outId);
+        int id = outId.Value is OracleDecimal od && !od.IsNull ? (int)od.Value : 0;
+
+        foreach (var i in r.ITEMS)
+            await _db.ExecuteNonQueryAsync(tx, @"
+                INSERT INTO HRMS.HR_EVAL_RULE_ITEM (RULESET_ID, ITEM_CD, IS_ACTIVE, SORT_ORDER, WINDOW_DAYS, P1, P2, P3, CODES)
+                VALUES (:RID, :CD, :ACT, :SO, :WIN, :P1, :P2, :P3, :CODES)",
+                new OracleParameter("RID", id),
+                new OracleParameter("CD",  i.ITEM_CD),
+                new OracleParameter("ACT", i.IS_ACTIVE ? "Y" : "N"),
+                new OracleParameter("SO",  i.SORT_ORDER),
+                new OracleParameter("WIN", i.WINDOW_DAYS),
+                new OracleParameter("P1",  OracleDbType.Decimal) { Value = (object?)i.P1 ?? DBNull.Value },
+                new OracleParameter("P2",  OracleDbType.Decimal) { Value = (object?)i.P2 ?? DBNull.Value },
+                new OracleParameter("P3",  OracleDbType.Decimal) { Value = (object?)i.P3 ?? DBNull.Value },
+                new OracleParameter("CODES", SplitCodes(i.CODES) is { Count: > 0 } cl ? string.Join(",", cl) : DBNull.Value));
+
+        int seq = 0;
+        foreach (var c in r.CRITERIA.OrderBy(c => c.SEQ))
+            await _db.ExecuteNonQueryAsync(tx, @"
+                INSERT INTO HRMS.HR_EVAL_CRITERIA (RULESET_ID, SEQ, NAME_VI, NAME_EN, NAME_KO, SCORE_TYPE, WEIGHT)
+                VALUES (:RID, :SEQ, :VI, :EN, :KO, :TYPE, :W)",
+                new OracleParameter("RID",  id),
+                new OracleParameter("SEQ",  ++seq),
+                new OracleParameter("VI",   OracleDbType.NVarchar2) { Value = c.NAME_VI.Trim() },
+                new OracleParameter("EN",   OracleDbType.NVarchar2) { Value = string.IsNullOrWhiteSpace(c.NAME_EN) ? DBNull.Value : c.NAME_EN.Trim() },
+                new OracleParameter("KO",   OracleDbType.NVarchar2) { Value = string.IsNullOrWhiteSpace(c.NAME_KO) ? DBNull.Value : c.NAME_KO.Trim() },
+                new OracleParameter("TYPE", r.FORM_TYPE == "PROBATION" ? "POINT" : "YESNO"),
+                new OracleParameter("W",    OracleDbType.Decimal) { Value = c.WEIGHT });
+
+        await tx.CommitAsync();
+        return id;
+    }
+
+    private static decimal? Dec(object v) => v == DBNull.Value ? null : Convert.ToDecimal(v);
+    private static int? Int(object v) => v == DBNull.Value ? null : Convert.ToInt32(v);
+    private static string? Txt(object v) => v == DBNull.Value || string.IsNullOrWhiteSpace(v.ToString()) ? null : v.ToString()!.Trim();
+}

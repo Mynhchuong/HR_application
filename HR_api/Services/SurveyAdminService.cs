@@ -206,7 +206,8 @@ public class SurveyAdminService
                        UPDT_ID        = :UPDT_ID
                  WHERE ID = :ID";
 
-            await _db.ExecuteNonQueryAsync(sqlUpd,
+            await using var txU = await _db.BeginTransactionAsync();
+            await _db.ExecuteNonQueryAsync(txU, sqlUpd,
                 new OracleParameter("TITLE",          req.TITLE),
                 new OracleParameter("DESCRIPTION",    (object?)req.DESCRIPTION ?? DBNull.Value),
                 new OracleParameter("SURVEY_TYPE",    req.SURVEY_TYPE),
@@ -218,6 +219,10 @@ public class SurveyAdminService
                 new OracleParameter("ID",             req.ID.Value));
 
             surveyId = req.ID.Value;
+            await ReplaceQuestionsAsync(txU, surveyId, req.QUESTIONS);
+            await ReplaceScopesAsync(txU, surveyId, req.SCOPES);
+            await txU.CommitAsync();
+            return surveyId;
         }
         else
         {
@@ -233,7 +238,8 @@ public class SurveyAdminService
 
             var outId = new OracleParameter("OUT_ID", OracleDbType.Decimal, ParameterDirection.Output);
 
-            await _db.ExecuteNonQueryAsync(sqlIns,
+            await using var txI = await _db.BeginTransactionAsync();
+            await _db.ExecuteNonQueryAsync(txI, sqlIns,
                 new OracleParameter("TITLE",          req.TITLE),
                 new OracleParameter("DESCRIPTION",    (object?)req.DESCRIPTION ?? DBNull.Value),
                 new OracleParameter("SURVEY_TYPE",    req.SURVEY_TYPE),
@@ -246,32 +252,34 @@ public class SurveyAdminService
                 outId);
 
             surveyId = outId.Value is OracleDecimal od && !od.IsNull ? (int)od.Value : 0;
+            await ReplaceQuestionsAsync(txI, surveyId, req.QUESTIONS);
+            await ReplaceScopesAsync(txI, surveyId, req.SCOPES);
+            await txI.CommitAsync();
+            return surveyId;
         }
-
-        await ReplaceQuestionsAsync(surveyId, req.QUESTIONS);
-        await ReplaceScopesAsync(surveyId, req.SCOPES);
-
-        return surveyId;
     }
 
-    private async Task ReplaceQuestionsAsync(int surveyId, List<SaveQuestionRequest> questions)
+    // Chạy trong transaction của SaveAsync: 1 connection cho cả khảo sát (trước đây mỗi câu/đáp án mở 1
+    // connection riêng — 30 câu x 5 đáp án ~180 connection) và lỗi giữa chừng thì không để lại khảo sát
+    // lưu dở (2026-11-26, HR báo nhập 30 câu lưu không được).
+    private async Task ReplaceQuestionsAsync(OracleTxScope tx, int surveyId, List<SaveQuestionRequest> questions)
     {
         // Xoá cũ (option + personal-data xoá theo cascade thủ công vì không có ON DELETE CASCADE).
         // HR_SURVEY_PERSONAL_DATA có FK vào HR_SURVEY_QUESTION (CONFIRM_PERSONAL) — phải xoá TRƯỚC
         // khi xoá câu hỏi, nếu không sẽ vỡ FK ORA-02292 (lỗi thật gặp khi HR sửa lại survey DRAFT
         // đã import Excel). HR chỉ sửa được câu hỏi khi còn DRAFT/SCHEDULED (chưa ai trả lời), nên
         // mất personal-data ở đây là chấp nhận được — HR import lại Excel sau khi sửa xong.
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(tx, @"
             DELETE FROM HRMS.HR_SURVEY_PERSONAL_DATA
              WHERE QUESTION_ID IN (SELECT ID FROM HRMS.HR_SURVEY_QUESTION WHERE SURVEY_ID = :SID)",
             new OracleParameter("SID", surveyId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(tx, @"
             DELETE FROM HRMS.HR_SURVEY_OPTION
              WHERE QUESTION_ID IN (SELECT ID FROM HRMS.HR_SURVEY_QUESTION WHERE SURVEY_ID = :SID)",
             new OracleParameter("SID", surveyId));
 
-        await _db.ExecuteNonQueryAsync(
+        await _db.ExecuteNonQueryAsync(tx,
             "DELETE FROM HRMS.HR_SURVEY_QUESTION WHERE SURVEY_ID = :SID",
             new OracleParameter("SID", surveyId));
 
@@ -290,9 +298,9 @@ public class SurveyAdminService
                     (:SID, :QTEXT, :QTYPE, :REQ, :ORD, :PTS, SYSDATE)
                 RETURNING ID INTO :OUT_ID";
             var outQid = new OracleParameter("OUT_ID", OracleDbType.Decimal, ParameterDirection.Output);
-            await _db.ExecuteNonQueryAsync(sqlQ,
+            await _db.ExecuteNonQueryAsync(tx, sqlQ,
                 new OracleParameter("SID",   surveyId),
-                new OracleParameter("QTEXT", qText),
+                new OracleParameter("QTEXT", OracleDbType.NVarchar2) { Value = qText },
                 new OracleParameter("QTYPE", q.QUESTION_TYPE),
                 new OracleParameter("REQ",   q.IS_REQUIRED),
                 new OracleParameter("ORD",   qOrder),
@@ -301,47 +309,59 @@ public class SurveyAdminService
 
             int qid = outQid.Value is OracleDecimal od && !od.IsNull ? (int)od.Value : 0;
 
-            int oOrder = 0;
-            foreach (var o in q.OPTIONS)
-            {
-                var oText = o.OPTION_TEXT?.Trim();
-                if (string.IsNullOrEmpty(oText)) continue;
-                oOrder++;
-                const string sqlO = @"
-                    INSERT INTO HRMS.HR_SURVEY_OPTION
-                        (QUESTION_ID, OPTION_TEXT, DISPLAY_ORDER, IS_CORRECT)
-                    VALUES
-                        (:QID, :TEXT, :ORD, :CORR)";
-                await _db.ExecuteNonQueryAsync(sqlO,
-                    new OracleParameter("QID",  qid),
-                    new OracleParameter("TEXT", oText),
-                    new OracleParameter("ORD",  oOrder),
-                    new OracleParameter("CORR", o.IS_CORRECT));
-            }
+            var opts = q.OPTIONS.Select(o => (Text: o.OPTION_TEXT?.Trim(), o.IS_CORRECT))
+                                .Where(o => !string.IsNullOrEmpty(o.Text)).ToArray();
+            if (opts.Length == 0) continue;
+            const string sqlO = @"
+                INSERT INTO HRMS.HR_SURVEY_OPTION
+                    (QUESTION_ID, OPTION_TEXT, DISPLAY_ORDER, IS_CORRECT)
+                VALUES
+                    (:QID, :TEXT, :ORD, :CORR)";
+            await _db.ExecuteBulkInsertAsync(tx, sqlO, opts.Length,
+                new OracleParameter("QID",  OracleDbType.Int32)     { Value = Enumerable.Repeat(qid, opts.Length).ToArray() },
+                new OracleParameter("TEXT", OracleDbType.NVarchar2) { Value = opts.Select(o => o.Text!).ToArray() },
+                new OracleParameter("ORD",  OracleDbType.Int32)     { Value = Enumerable.Range(1, opts.Length).ToArray() },
+                new OracleParameter("CORR", OracleDbType.Int32)     { Value = opts.Select(o => o.IS_CORRECT).ToArray() });
         }
     }
 
-    private async Task ReplaceScopesAsync(int surveyId, List<SaveScopeRequest> scopes)
-    {
-        await _db.ExecuteNonQueryAsync(
-            "DELETE FROM HRMS.HR_SURVEY_SCOPE WHERE SURVEY_ID = :SID",
-            new OracleParameter("SID", surveyId));
+    // Ghi phạm vi theo lô (array binding) — import Excel cả công ty là ~8.300 dòng EMPCD: chèn từng dòng
+    // (mỗi dòng 1 connection) mất vài phút, quá timeout -> HR báo "lưu lâu, up không được" (2026-11-26).
+    private const int BulkChunk = 2000;
 
-        foreach (var sc in scopes)
+    private async Task BulkInsertScopesAsync(OracleTxScope? tx, int surveyId, List<SaveScopeRequest> scopes)
+    {
+        const string sqlSc = @"
+            INSERT INTO HRMS.HR_SURVEY_SCOPE
+                (SURVEY_ID, SCOPE_TYPE, DEPTCD, LINECD, WORKCD, EMPCD, INST_DT)
+            VALUES
+                (:SID, :STYPE, :DEPT, :LINE, :WORK, :EMP, SYSDATE)";
+
+        foreach (var chunk in scopes.Chunk(BulkChunk))
         {
-            const string sqlSc = @"
-                INSERT INTO HRMS.HR_SURVEY_SCOPE
-                    (SURVEY_ID, SCOPE_TYPE, DEPTCD, LINECD, WORKCD, EMPCD, INST_DT)
-                VALUES
-                    (:SID, :STYPE, :DEPT, :LINE, :WORK, :EMP, SYSDATE)";
-            await _db.ExecuteNonQueryAsync(sqlSc,
-                new OracleParameter("SID",   surveyId),
-                new OracleParameter("STYPE", sc.SCOPE_TYPE),
-                new OracleParameter("DEPT",  (object?)sc.DEPTCD ?? DBNull.Value),
-                new OracleParameter("LINE",  (object?)sc.LINECD ?? DBNull.Value),
-                new OracleParameter("WORK",  (object?)sc.WORKCD ?? DBNull.Value),
-                new OracleParameter("EMP",   (object?)sc.EMPCD  ?? DBNull.Value));
+            var ps = new[]
+            {
+                new OracleParameter("SID", OracleDbType.Int32) { Value = Enumerable.Repeat(surveyId, chunk.Length).ToArray() },
+                StrArray("STYPE", chunk.Select(x => x.SCOPE_TYPE)),
+                StrArray("DEPT",  chunk.Select(x => x.DEPTCD)),
+                StrArray("LINE",  chunk.Select(x => x.LINECD)),
+                StrArray("WORK",  chunk.Select(x => x.WORKCD)),
+                StrArray("EMP",   chunk.Select(x => x.EMPCD))
+            };
+            if (tx == null) await _db.ExecuteBulkInsertAsync(sqlSc, chunk.Length, ps);
+            else            await _db.ExecuteBulkInsertAsync(tx, sqlSc, chunk.Length, ps);
         }
+    }
+
+    // Mảng chuỗi cho array binding — phần tử null phải đánh dấu NullInsert (không được để null trong mảng)
+    private static OracleParameter StrArray(string name, IEnumerable<string?> values, OracleDbType type = OracleDbType.Varchar2)
+    {
+        var arr = values.ToArray();
+        return new OracleParameter(name, type)
+        {
+            Value           = arr.Select(v => v ?? string.Empty).ToArray(),
+            ArrayBindStatus = arr.Select(v => v == null ? OracleParameterStatus.NullInsert : OracleParameterStatus.Success).ToArray()
+        };
     }
 
     // Bản dùng chung transaction (scope) — cho nhánh isLimitedEdit cần UPDATE + replace scope
@@ -352,21 +372,7 @@ public class SurveyAdminService
             "DELETE FROM HRMS.HR_SURVEY_SCOPE WHERE SURVEY_ID = :SID",
             new OracleParameter("SID", surveyId));
 
-        foreach (var sc in scopes)
-        {
-            const string sqlSc = @"
-                INSERT INTO HRMS.HR_SURVEY_SCOPE
-                    (SURVEY_ID, SCOPE_TYPE, DEPTCD, LINECD, WORKCD, EMPCD, INST_DT)
-                VALUES
-                    (:SID, :STYPE, :DEPT, :LINE, :WORK, :EMP, SYSDATE)";
-            await _db.ExecuteNonQueryAsync(scope, sqlSc,
-                new OracleParameter("SID",   surveyId),
-                new OracleParameter("STYPE", sc.SCOPE_TYPE),
-                new OracleParameter("DEPT",  (object?)sc.DEPTCD ?? DBNull.Value),
-                new OracleParameter("LINE",  (object?)sc.LINECD ?? DBNull.Value),
-                new OracleParameter("WORK",  (object?)sc.WORKCD ?? DBNull.Value),
-                new OracleParameter("EMP",   (object?)sc.EMPCD  ?? DBNull.Value));
-        }
+        await BulkInsertScopesAsync(scope, surveyId, scopes);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -439,6 +445,7 @@ public class SurveyAdminService
                 "DELETE FROM HRMS.HR_SURVEY_PERSONAL_DATA WHERE SURVEY_ID = :SID",
                 new OracleParameter("SID", req.SURVEY_ID));
 
+            var items = new List<(string Emp, int Qid, string Val)>();
             foreach (var row in req.ROWS)
             {
                 var empcd = row.EMPCD?.Trim();
@@ -448,17 +455,22 @@ public class SurveyAdminService
                 {
                     var val = row.VALUES[i]?.Trim();
                     if (string.IsNullOrEmpty(val)) continue;   // ô trống -> NV đó tự khai, không lưu gì
-
-                    const string sqlIns = @"
-                        INSERT INTO HRMS.HR_SURVEY_PERSONAL_DATA (SURVEY_ID, EMPCD, QUESTION_ID, FIELD_VALUE, INST_DT)
-                        VALUES (:SID, :EMP, :QID, :VAL, SYSDATE)";
-                    await _db.ExecuteNonQueryAsync(scope, sqlIns,
-                        new OracleParameter("SID", req.SURVEY_ID),
-                        new OracleParameter("EMP", empcd),
-                        new OracleParameter("QID", questionIds[i]),
-                        new OracleParameter("VAL", OracleDbType.NVarchar2) { Value = val });
-                    saved++;
+                    items.Add((empcd, questionIds[i], val));
                 }
+            }
+
+            // Ghi theo lô (array binding) — cả công ty x 3 cột ~25.000 dòng; chèn từng dòng quá timeout (2026-11-26)
+            const string sqlIns = @"
+                INSERT INTO HRMS.HR_SURVEY_PERSONAL_DATA (SURVEY_ID, EMPCD, QUESTION_ID, FIELD_VALUE, INST_DT)
+                VALUES (:SID, :EMP, :QID, :VAL, SYSDATE)";
+            foreach (var chunk in items.Chunk(BulkChunk))
+            {
+                await _db.ExecuteBulkInsertAsync(scope, sqlIns, chunk.Length,
+                    new OracleParameter("SID", OracleDbType.Int32)     { Value = Enumerable.Repeat(req.SURVEY_ID, chunk.Length).ToArray() },
+                    new OracleParameter("EMP", OracleDbType.Varchar2)  { Value = chunk.Select(x => x.Emp).ToArray() },
+                    new OracleParameter("QID", OracleDbType.Int32)     { Value = chunk.Select(x => x.Qid).ToArray() },
+                    new OracleParameter("VAL", OracleDbType.NVarchar2) { Value = chunk.Select(x => x.Val).ToArray() });
+                saved += chunk.Length;
             }
 
             await scope.CommitAsync();

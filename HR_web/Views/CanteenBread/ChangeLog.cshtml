@@ -389,8 +389,8 @@ async function cmLoad() {
                 <button type="button" class="btn btn-sm btn-primary mb-0" onclick="cmSave()">Lưu</button>
             </div>
             <div class="text-xs text-secondary mb-3">
-                Tới giờ chốt: gửi email số suất ăn trưa của <b>ngày làm việc kế tiếp</b> (bỏ Chủ nhật, ngày lễ) theo giờ nghỉ trưa,
-                và <b>khoá đổi món</b> bữa trưa ngày đó.<br>
+                Tới giờ chốt: gửi email số suất ăn trưa của <b>ngày mai</b> theo giờ nghỉ trưa, và <b>khoá đổi món</b> bữa trưa ngày đó.
+                Mai là Chủ nhật / ngày lễ thì không gửi — số thứ Hai chốt tối Chủ nhật.<br>
                 % dự phòng cộng thêm vào số cần nấu để không bị thiếu: 3% = không ngày nào thiếu (đối chiếu 67 ngày, dư trung bình ~190 suất); giảm xuống thì bớt dư nhưng có ngày thiếu.<br>
                 ${d.isActive ? `Lần chốt tới: <b>${cmDate(d.nextSend, true)}</b> → số của <b>${cmDate(d.nextTarget)}</b>` : '<span class="text-danger">Đang tắt — không gửi email, không khoá đổi món.</span>'}
             </div>

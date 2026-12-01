@@ -1,0 +1,537 @@
+@{
+    ViewData["Title"] = "Phân công đánh giá HĐ";
+}
+@* Phân công người đánh giá hợp đồng theo tổ (yêu cầu 2026-11-26) — bảng HR_EVAL_ASSIGN, tách riêng khỏi
+   UserDept (phạm vi duyệt phép/OT). Mỗi ô (tổ + cấp) 1 người; chuỗi Team Lead -> Sup -> Deputy -> Manager
+   (-> Expat cho phòng văn phòng — HR đặt ở Quy tắc tái ký), ô trống = bỏ qua cấp. Ô trống trong Excel = xoá. *@
+
+@section Styles {
+<style>
+    .ea-chips { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 1.5rem 0; }
+    .ea-chip { border: 1px solid #e2e8f0; border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; font-weight: 700; color: #334155; background: #fff; cursor: pointer; }
+    .ea-chip b { color: #0f172a; margin-left: .25rem; }
+    .ea-chip.warn b { color: #c2410c; }
+    .ea-chip.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+    .ea-chip.active b { color: #fff; }
+    #eaBody td { vertical-align: middle; font-size: .82rem; }
+    .ea-team { min-width: 170px; max-width: 230px; }
+    .ea-team-code { font-weight: 700; color: #0f172a; white-space: nowrap; }
+    .ea-team-name { font-size: .72rem; color: #64748b; }
+    .ea-cell { min-width: 118px; border-radius: 8px; padding: .3rem .45rem; cursor: pointer; border: 1px dashed transparent; }
+    .ea-cell:hover { border-color: #93c5fd; background: #eff6ff; }
+    .ea-cell .emp { font-weight: 700; color: #0f172a; }
+    .ea-cell .nm { display: block; font-size: .72rem; color: #475569; text-transform: uppercase; }
+    .ea-cell.empty { color: #94a3b8; font-size: .76rem; }
+    .ea-cell.na { cursor: default; color: #cbd5e1; text-align: center; }
+    .ea-cell.na:hover { border-color: transparent; background: none; }
+    .ea-resigned { background: #fee2e2; color: #b91c1c; border-radius: 6px; padding: 0 .35rem; font-size: .66rem; font-weight: 800; margin-left: .25rem; }
+    .ea-lv-head { white-space: nowrap; }
+    .ea-lv-head small { display: block; font-weight: 600; text-transform: none; color: #94a3b8; }
+    .import-zone { border: 2px dashed #adb5bd; border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; }
+    .import-zone:hover, .import-zone.dragover { border-color: #5e72e4; background: #f0f3ff; }
+    .pv-stats { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .75rem; }
+    .pv-stats span { border-radius: 8px; padding: .25rem .6rem; font-size: .8rem; font-weight: 700; background: #f1f5f9; }
+    .pv-table td { font-size: .78rem; vertical-align: top; }
+    .pv-err { color: #b91c1c; } .pv-warn { color: #b45309; }
+    .pv-chg { white-space: nowrap; }
+    .pv-old { color: #94a3b8; text-decoration: line-through; }
+    .pv-new { color: #15803d; font-weight: 700; }
+    .pv-del { color: #b91c1c; font-weight: 700; }
+</style>
+}
+
+@Html.AntiForgeryToken()
+<div class="container-fluid py-4">
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-success shadow-success border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">assignment_ind</span>Phân công đánh giá hợp đồng</h6>
+                <div class="d-flex gap-2 flex-wrap">
+                    <button type="button" id="eaTplBtn" class="btn btn-sm btn-white mb-0 text-nowrap">
+                        <i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel
+                    </button>
+                    <button type="button" class="btn btn-sm btn-white mb-0 text-nowrap" data-bs-toggle="modal" data-bs-target="#eaImportModal">
+                        <i class="bi bi-file-earmark-arrow-up me-1"></i> Nhập Excel
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div class="px-4 pt-3 mb-0 text-xs text-secondary">
+            Thứ tự đánh giá: <b>Team Lead → Supervisor → Deputy → Manager</b> (→ <b>Expat</b> cho tổ thuộc phòng văn phòng: <b class="ea-expat-depts">A01001</b>). Cấp nào trống thì bỏ qua cấp đó.
+            Bấm vào ô để gán / đổi / xoá người. Chỉ gán được người có role quản lý (Supervisor / Deputy / Manager / Expat).
+            Không ảnh hưởng phân quyền duyệt phép / OT.
+        </div>
+
+        <div class="ea-chips" id="eaChips"></div>
+
+        <div class="px-4 pt-3 pb-1 row g-3 align-items-end filter-bar">
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-0 text-primary">Mã người được gán</label>
+                <input type="text" id="eaEmp" class="form-control form-control-sm" placeholder="🔍 Mã NV..." />
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-0 text-primary">Bộ phận</label>
+                <select id="eaDept" class="form-select form-select-sm"><option value="">Tất cả</option></select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-0 text-primary">Line</label>
+                <select id="eaLine" class="form-select form-select-sm" disabled><option value="">Tất cả</option></select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-0 text-primary">Tổ</label>
+                <select id="eaWork" class="form-select form-select-sm" disabled><option value="">Tất cả</option></select>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-0 text-primary">Tình trạng</label>
+                <select id="eaMissing" class="form-select form-select-sm">
+                    <option value="">Tất cả</option>
+                    <option value="ANY">Thiếu ít nhất 1 cấp</option>
+                    <option value="TEAMLEAD">Thiếu Team Lead</option>
+                    <option value="SUP">Thiếu Supervisor</option>
+                    <option value="DEPUTY">Thiếu Deputy</option>
+                    <option value="MANAGER">Thiếu Manager</option>
+                    <option value="EXPAT">Thiếu Expat (văn phòng)</option>
+                    <option value="RESIGNED">Có người đã nghỉ / không còn role quản lý</option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex flex-column gap-1">
+                <div class="form-check form-switch mb-0">
+                    <input class="form-check-input" type="checkbox" id="eaOnlyEmp" checked>
+                    <label class="form-check-label text-xs" for="eaOnlyEmp">Chỉ tổ đang có nhân viên</label>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <select id="eaPageSize" class="form-select form-select-sm" style="width:80px">
+                        <option value="50" selected>50</option><option value="100">100</option><option value="200">200</option>
+                    </select>
+                    <span id="eaInfo" class="text-xs text-secondary text-nowrap"></span>
+                </div>
+            </div>
+        </div>
+
+        <div class="card-body px-0 pt-0 pb-2 mt-1">
+            <div class="table-responsive p-0 px-4">
+                <table class="table align-items-center mb-0 w-100 table-hover">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2">Tổ</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 text-center">Số NV</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">1. Team Lead</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">2. Supervisor</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">3. Deputy</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">4. Manager</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">5. Expat<small>chỉ <span class="ea-expat-depts">A01001</span></small></th>
+                            <th></th>
+                        </tr>
+                    </thead>
+                    <tbody id="eaBody"></tbody>
+                </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center px-4 mt-3 mb-2">
+                <div id="eaPageCount" class="text-sm text-secondary"></div>
+                <nav><ul class="pagination pagination-sm mb-0" id="eaPager"></ul></nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Gán / đổi / xoá 1 ô -->
+<div class="modal fade" id="eaEditModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="eaEditTitle">Gán người</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-sm mb-2" id="eaEditTeam"></div>
+                <div class="text-sm mb-3">Hiện tại: <span id="eaEditCurrent"></span></div>
+                <label class="form-label small fw-bold mb-0 text-primary">Người quản lý (gõ mã, tối thiểu 2 ký tự)</label>
+                <div class="text-xs text-secondary mb-1">Chỉ hiện người có role Supervisor / DeputyManager / Manager / Expat.</div>
+                <select id="eaEditEmp" style="width:100%"></select>
+            </div>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-danger btn-sm mb-0" id="eaEditClear"><i class="bi bi-person-x me-1"></i>Xoá người</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-secondary btn-sm mb-0" data-bs-dismiss="modal">Đóng</button>
+                    <button type="button" class="btn btn-success btn-sm mb-0" id="eaEditSave"><i class="bi bi-check2 me-1"></i>Lưu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Lịch sử đổi người của 1 tổ -->
+<div class="modal fade" id="eaLogModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">Lịch sử phân công <span id="eaLogTeam" class="text-secondary text-sm"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="eaLogBody"></div>
+        </div>
+    </div>
+</div>
+
+<!-- Import Excel: xem trước rồi mới lưu -->
+<div class="modal fade" id="eaImportModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-excel text-success me-2"></i>Import phân công từ Excel</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="text-xs text-secondary mb-2">
+                    Bấm <b>Xuất Excel</b> để lấy file có sẵn dữ liệu hiện tại (mã + tên bộ phận / line / tổ / người), sửa cột mã rồi nhập lại.
+                    Ô cấp <b>để trống = xoá người</b> ở cấp đó. Tổ không có trong file giữ nguyên.
+                </div>
+                <div class="import-zone" id="eaZone">
+                    <i class="bi bi-cloud-upload fs-2 text-primary"></i>
+                    <div class="mt-2 text-sm text-secondary">Kéo thả hoặc bấm để chọn file <strong>.xlsx</strong></div>
+                    <div id="eaFileName" class="mt-1 text-xs text-primary fw-bold"></div>
+                </div>
+                <input type="file" id="eaFile" accept=".xlsx" class="d-none" />
+                <div id="eaPreview" class="mt-3"></div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary btn-sm mb-0" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn btn-primary btn-sm mb-0" id="eaCheckBtn" disabled><i class="bi bi-search me-1"></i>Kiểm tra file</button>
+                <button type="button" class="btn btn-success btn-sm mb-0 d-none" id="eaCommitBtn"><i class="bi bi-save me-1"></i>Lưu</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+const EA_URL = {
+    list:    "@Url.Action("GetList", "EvalAssign")",
+    log:     "@Url.Action("GetLog", "EvalAssign")",
+    set:     "@Url.Action("Set", "EvalAssign")",
+    tpl:     "@Url.Action("DownloadTemplate", "EvalAssign")",
+    import:  "@Url.Action("Import", "EvalAssign")",
+    commit:  "@Url.Action("ImportCommit", "EvalAssign")",
+    emp:     "@Url.Action("SearchEmp", "EvalAssign")",
+    dept:    "@Url.Action("GetDeptOptions", "UserDept")",
+    line:    "@Url.Action("GetLineOptions", "UserDept")",
+    work:    "@Url.Action("GetWorkOptions", "UserDept")"
+};
+const EA_TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+// Phòng có cấp Expat — lấy theo quy tắc tái ký (API trả expat_depts), mặc định A01001 tới khi tải xong
+let EA_EXPAT_DEPTS = ['A01001'];
+const EA_LEVELS = [
+    { code: 'TEAMLEAD', label: 'Team Lead' },
+    { code: 'SUP',      label: 'Supervisor' },
+    { code: 'DEPUTY',   label: 'Deputy' },
+    { code: 'MANAGER',  label: 'Manager' },
+    { code: 'EXPAT',    label: 'Expat' }
+];
+const eaLevelLabel = c => (EA_LEVELS.find(l => l.code === c) || {}).label || c;
+const eaEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const eaDebounce = (fn, d) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), d); }; };
+
+let eaPage = 1, eaPageSize = 50, eaTotalPages = 0, eaRows = [], eaLoading = false;
+
+function eaFilters() {
+    return {
+        empcd:   $('#eaEmp').val().trim(),
+        deptcd:  $('#eaDept').val(),
+        linecd:  $('#eaLine').val(),
+        workcd:  $('#eaWork').val(),
+        missing: $('#eaMissing').val(),
+        only_with_emp: $('#eaOnlyEmp').is(':checked') ? 'Y' : 'N'
+    };
+}
+
+function eaCellHtml(row, lv, idx) {
+    if (lv === 'EXPAT' && !EA_EXPAT_DEPTS.includes(row.DEPTCD))
+        return `<div class="ea-cell na">—</div>`;
+    const c = row[lv];
+    if (!c) return `<div class="ea-cell empty" data-i="${idx}" data-lv="${lv}"><i class="bi bi-plus-circle me-1"></i>Gán</div>`;
+    return `<div class="ea-cell" data-i="${idx}" data-lv="${lv}">
+        <span class="emp">${eaEsc(c.EMPCD)}</span>${c.RESIGNED ? '<span class="ea-resigned">ĐÃ NGHỈ</span>'
+            : c.NOT_MANAGER ? `<span class="ea-resigned" title="Role hiện tại: ${eaEsc(c.ROLE || 'chưa có')}">KHÔNG PHẢI QL</span>` : ''}
+        <span class="nm vni-font">${eaEsc(c.NAME || '')}</span></div>`;
+}
+
+function eaRender() {
+    if (!eaRows.length) {
+        $('#eaBody').html('<tr><td colspan="8" class="text-center text-muted py-4">Không có dữ liệu</td></tr>');
+        return;
+    }
+    $('#eaBody').html(eaRows.map((r, i) => `<tr>
+        <td class="px-2 ea-team">
+            <div class="ea-team-code">${eaEsc(r.DEPTCD)} · ${eaEsc(r.LINECD)} · ${eaEsc(r.WORKCD)}</div>
+            <div class="ea-team-name">${eaEsc(r.LINE_NAME || '')} / ${eaEsc(r.WORK_NAME || '')}</div>
+        </td>
+        <td class="px-2 text-center">${r.EMP_CNT || 0}</td>
+        ${EA_LEVELS.map(l => `<td class="px-1">${eaCellHtml(r, l.code, i)}</td>`).join('')}
+        <td class="px-1"><button type="button" class="btn btn-link btn-sm text-secondary mb-0 px-1 ea-log" data-i="${i}" title="Lịch sử"><i class="bi bi-clock-history"></i></button></td>
+    </tr>`).join(''));
+}
+
+function eaRenderChips(s) {
+    if (!s) { $('#eaChips').empty(); return; }
+    const cur = $('#eaMissing').val();
+    const chip = (val, label, n, warn) =>
+        `<span class="ea-chip ${warn && n > 0 ? 'warn' : ''} ${cur === val ? 'active' : ''}" data-missing="${val}">${label}<b>${(n || 0).toLocaleString()}</b></span>`;
+    $('#eaChips').html(
+        chip('', 'Tổng số tổ', s.TOTAL, false) +
+        chip('TEAMLEAD', 'Thiếu Team Lead', s.NO_TL, true) +
+        chip('SUP', 'Thiếu Sup', s.NO_SUP, true) +
+        chip('DEPUTY', 'Thiếu Deputy', s.NO_DEP, true) +
+        chip('MANAGER', 'Thiếu Manager', s.NO_MGR, true) +
+        chip('EXPAT', 'Thiếu Expat (văn phòng)', s.NO_EXP, true));
+}
+
+function eaLoad(page = 1) {
+    if (eaLoading) return;
+    eaLoading = true; eaPage = page;
+    $('#eaBody').html('<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>');
+    $.get(EA_URL.list, { ...eaFilters(), page, page_size: eaPageSize })
+        .done(res => {
+            if (!res.success) {
+                $('#eaBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">${eaEsc(res.message || 'Lỗi')}</td></tr>`);
+                return;
+            }
+            if (Array.isArray(res.expat_depts)) {
+                EA_EXPAT_DEPTS = res.expat_depts;
+                $('.ea-expat-depts').text(EA_EXPAT_DEPTS.join(', ') || '—');
+            }
+            eaRows = res.data || [];
+            eaTotalPages = res.total_pages || 0;
+            eaRender();
+            eaRenderChips(res.summary);
+            eaRenderPager(res.total || 0);
+        })
+        .fail(xhr => $('#eaBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`))
+        .always(() => { eaLoading = false; });
+}
+
+function eaRenderPager(total) {
+    const start = total ? (eaPage - 1) * eaPageSize + 1 : 0, end = Math.min(eaPage * eaPageSize, total);
+    $('#eaInfo').html(`<b>${start}-${end}</b> / <b>${total.toLocaleString()}</b> tổ`);
+    $('#eaPageCount').html(eaTotalPages ? `Trang <b>${eaPage}</b> / ${eaTotalPages}` : '');
+    const $bar = $('#eaPager').empty();
+    if (eaTotalPages <= 1) return;
+    const btn = (label, p, dis, act) => {
+        const li = $('<li class="page-item">').toggleClass('disabled', !!dis).toggleClass('active', !!act);
+        $('<a class="page-link">').html(label).on('click', () => { if (!dis && !act) eaLoad(p); }).appendTo(li);
+        return li;
+    };
+    $bar.append(btn('&lsaquo;', eaPage - 1, eaPage <= 1));
+    for (let p = Math.max(1, eaPage - 2); p <= Math.min(eaTotalPages, eaPage + 2); p++) $bar.append(btn(p, p, false, p === eaPage));
+    $bar.append(btn('&rsaquo;', eaPage + 1, eaPage >= eaTotalPages));
+}
+
+async function eaPost(url, body) {
+    const r = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': EA_TOKEN, 'X-Requested-With': 'XMLHttpRequest' },
+        body: JSON.stringify(body)
+    });
+    return r.json();
+}
+
+// ── Gán / đổi / xoá 1 ô ─────────────────────────────────────────────
+let eaEditing = null;
+$(document).on('click', '.ea-cell[data-lv]', function () {
+    const row = eaRows[+this.dataset.i], lv = this.dataset.lv, cur = row[lv];
+    eaEditing = { row, lv };
+    $('#eaEditTitle').text(`Gán ${eaLevelLabel(lv)}`);
+    $('#eaEditTeam').html(`Tổ: <b>${eaEsc(row.DEPTCD)} · ${eaEsc(row.LINECD)} · ${eaEsc(row.WORKCD)}</b> <span class="text-secondary">${eaEsc(row.WORK_NAME || '')}</span>`);
+    $('#eaEditCurrent').html(cur ? `<b>${eaEsc(cur.EMPCD)}</b> <span class="vni-font">${eaEsc(cur.NAME || '')}</span>` : '<span class="text-secondary">(trống)</span>');
+    $('#eaEditEmp').val(null).trigger('change');
+    $('#eaEditClear').toggle(!!cur);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('eaEditModal')).show();
+});
+
+$('#eaEditModal').on('shown.bs.modal', function () {
+    if (!$('#eaEditEmp').hasClass('select2-hidden-accessible')) {
+        $('#eaEditEmp').select2({
+            dropdownParent: $('#eaEditModal'),
+            placeholder: 'Gõ mã nhân viên...',
+            minimumInputLength: 2,
+            ajax: { url: EA_URL.emp, delay: 300, data: p => ({ term: p.term }), processResults: d => ({ results: d || [] }) },
+            language: {
+                inputTooShort: () => 'Gõ ít nhất 2 ký tự của mã nhân viên',
+                searching: () => 'Đang tìm...',
+                noResults: () => 'Không có người quản lý nào khớp (chỉ Supervisor / Deputy / Manager / Expat)'
+            },
+            // Tên ERP là font VNI — chỉ bọc vni-font cho dòng kết quả, KHÔNG bọc placeholder (chữ Unicode bị vỡ)
+            templateResult: x => x.loading || !x.id ? x.text
+                : $('<span>').append($('<span class="vni-font">').text(x.text))
+                             .append($('<span class="badge bg-light text-dark ms-2">').text(x.role || '')),
+            templateSelection: x => x.id ? $('<span class="vni-font">').text(x.text || x.id) : x.text
+        });
+    }
+    $('#eaEditEmp').select2('open');
+});
+
+async function eaSaveCell(empcd) {
+    if (!eaEditing) return;
+    const { row, lv } = eaEditing;
+    const res = await eaPost(EA_URL.set, { DeptCd: row.DEPTCD, LineCd: row.LINECD, WorkCd: row.WORKCD, LevelCd: lv, EmpCd: empcd });
+    if (res.sessionExpired) return;
+    window.showToast?.(res.message || (res.success ? 'Đã lưu' : 'Lỗi'), res.success ? 'success' : 'error');
+    if (res.success) {
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('eaEditModal')).hide();
+        eaLoad(eaPage);
+    }
+}
+$('#eaEditSave').on('click', () => {
+    const emp = $('#eaEditEmp').val();
+    if (!emp) { window.showToast?.('Chưa chọn nhân viên', 'warning'); return; }
+    eaSaveCell(emp);
+});
+$('#eaEditClear').on('click', () => {
+    const { row, lv } = eaEditing;
+    window.showConfirm(`Xoá ${eaLevelLabel(lv)} của tổ ${row.DEPTCD} · ${row.LINECD} · ${row.WORKCD}?`, () => eaSaveCell(null),
+        { okText: 'Xoá', okClass: 'btn-danger' });
+});
+
+// ── Lịch sử ─────────────────────────────────────────────────────────
+$(document).on('click', '.ea-log', function () {
+    const row = eaRows[+this.dataset.i];
+    $('#eaLogTeam').text(`${row.DEPTCD} · ${row.LINECD} · ${row.WORKCD}`);
+    $('#eaLogBody').html('<div class="text-center py-4"><div class="spinner-border spinner-border-sm text-primary"></div></div>');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('eaLogModal')).show();
+    const SRC = { MANUAL: 'Sửa tay', IMPORT: 'Import Excel', SEED: 'Dữ liệu ban đầu' };
+    $.get(EA_URL.log, { deptcd: row.DEPTCD, linecd: row.LINECD, workcd: row.WORKCD }).done(res => {
+        const d = res.data || [];
+        if (!res.success || !d.length) { $('#eaLogBody').html(`<div class="text-center text-secondary py-3">${eaEsc(res.message || 'Chưa có lịch sử')}</div>`); return; }
+        $('#eaLogBody').html(`<table class="table table-sm mb-0"><thead><tr class="text-xs">
+            <th>Thời gian</th><th>Cấp</th><th>Trước</th><th>Sau</th><th>Nguồn</th><th>Người sửa</th></tr></thead><tbody>
+            ${d.map(x => `<tr class="text-sm"><td class="text-nowrap">${eaEsc(x.INST_DT)}</td><td>${eaEsc(eaLevelLabel(x.LEVEL_CD))}</td>
+                <td>${eaEsc(x.OLD_EMPCD || '—')}</td><td>${eaEsc(x.NEW_EMPCD || '(xoá)')}</td>
+                <td>${eaEsc(SRC[x.SOURCE] || x.SOURCE)}</td><td>${eaEsc(x.ACTOR_EMPCD || '')}</td></tr>`).join('')}
+            </tbody></table>`);
+    });
+});
+
+// ── Excel ───────────────────────────────────────────────────────────
+$('#eaTplBtn').on('click', () => {
+    const f = eaFilters();
+    const qs = Object.entries(f).filter(([, v]) => v).map(([k, v]) => `${k}=${encodeURIComponent(v)}`).join('&');
+    window.location.href = EA_URL.tpl + (qs ? '?' + qs : '');
+});
+
+let eaImportRows = null;
+function eaPickFile(f) {
+    if (!f) return;
+    $('#eaFileName').text(f.name);
+    $('#eaCheckBtn').prop('disabled', false);
+    $('#eaCommitBtn').addClass('d-none');
+    $('#eaPreview').empty();
+    eaImportRows = null;
+}
+$('#eaZone').on('click', () => $('#eaFile').click());
+$('#eaFile').on('change', function () { eaPickFile(this.files[0]); });
+const eaZone = document.getElementById('eaZone');
+eaZone.addEventListener('dragover', e => { e.preventDefault(); eaZone.classList.add('dragover'); });
+eaZone.addEventListener('dragleave', () => eaZone.classList.remove('dragover'));
+eaZone.addEventListener('drop', e => {
+    e.preventDefault(); eaZone.classList.remove('dragover');
+    if (e.dataTransfer.files[0]) { document.getElementById('eaFile').files = e.dataTransfer.files; eaPickFile(e.dataTransfer.files[0]); }
+});
+
+function eaRenderPreview(res) {
+    const s = res.stats || {};
+    const list = res.results || [];
+    let html = `<div class="pv-stats">
+        <span>${(s.rows || 0).toLocaleString()} dòng</span>
+        <span class="text-success">+ ${s.adds || 0} thêm</span>
+        <span class="text-primary">${s.updates || 0} đổi người</span>
+        <span class="text-danger">${s.deletes || 0} xoá</span>
+        ${s.errorRows ? `<span class="pv-err">${s.errorRows} dòng lỗi</span>` : ''}
+    </div>`;
+    if (res.message) html += `<div class="alert ${res.success ? 'alert-success' : 'alert-warning'} py-2 text-sm">${eaEsc(res.message)}</div>`;
+    if (!list.length) return html + '<div class="text-secondary text-sm">Không có thay đổi nào so với hiện tại.</div>';
+    // Dòng lỗi lên trước để HR thấy ngay
+    list.sort((a, b) => (b.ERRORS.length > 0) - (a.ERRORS.length > 0));
+    html += `<table class="table table-sm pv-table mb-0"><thead><tr class="text-xs">
+        <th>Dòng</th><th>Tổ</th><th>Thay đổi</th><th>Lỗi / lưu ý</th></tr></thead><tbody>
+        ${list.map(x => `<tr>
+            <td>${x.ROW_NO}</td>
+            <td class="text-nowrap">${eaEsc(x.DEPTCD)} · ${eaEsc(x.LINECD)} · ${eaEsc(x.WORKCD)}</td>
+            <td>${(x.CHANGES || []).map(c => `<div class="pv-chg">${eaEsc(eaLevelLabel(c.LEVEL_CD))}:
+                ${c.OLD_EMPCD ? `<span class="pv-old">${eaEsc(c.OLD_EMPCD)}</span> → ` : ''}
+                ${c.NEW_EMPCD ? `<span class="pv-new">${eaEsc(c.NEW_EMPCD)}</span> <span class="vni-font text-secondary">${eaEsc(c.NEW_NAME || '')}</span>` : '<span class="pv-del">xoá</span>'}</div>`).join('')}</td>
+            <td>${(x.ERRORS || []).map(e => `<div class="pv-err">✗ ${eaEsc(e)}</div>`).join('')}
+                ${(x.WARNINGS || []).map(w => `<div class="pv-warn">! ${eaEsc(w)}</div>`).join('')}</td>
+        </tr>`).join('')}</tbody></table>`;
+    return html;
+}
+
+$('#eaCheckBtn').on('click', async function () {
+    const file = document.getElementById('eaFile').files[0];
+    if (!file) return;
+    const $b = $(this).prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang kiểm tra...');
+    $('#eaCommitBtn').addClass('d-none');
+    try {
+        const fd = new FormData(); fd.append('file', file);
+        const r = await fetch(EA_URL.import, { method: 'POST', body: fd, headers: { 'RequestVerificationToken': EA_TOKEN, 'X-Requested-With': 'XMLHttpRequest' } });
+        const res = await r.json();
+        if (res.sessionExpired) return;
+        if (!res.stats) { $('#eaPreview').html(`<div class="alert alert-danger py-2 text-sm">${eaEsc(res.message || 'Lỗi')}</div>`); return; }
+        eaImportRows = res.rows || null;
+        $('#eaPreview').html(eaRenderPreview(res));
+        const changes = (res.stats.adds || 0) + (res.stats.updates || 0) + (res.stats.deletes || 0);
+        if (!res.stats.errorRows && changes > 0)
+            $('#eaCommitBtn').removeClass('d-none').html(`<i class="bi bi-save me-1"></i>Lưu ${changes} thay đổi`);
+    } catch { $('#eaPreview').html('<div class="alert alert-danger py-2 text-sm">Lỗi kết nối</div>'); }
+    finally { $b.prop('disabled', false).html('<i class="bi bi-search me-1"></i>Kiểm tra file'); }
+});
+
+$('#eaCommitBtn').on('click', function () {
+    if (!eaImportRows) return;
+    const s = $(this).text().trim();
+    window.showConfirm(`${s}? Ô trống trong file sẽ XOÁ người đang được gán.`, async () => {
+        const $b = $('#eaCommitBtn').prop('disabled', true);
+        try {
+            const res = await eaPost(EA_URL.commit, { Rows: eaImportRows });
+            if (res.sessionExpired) return;
+            window.showToast?.(res.message || (res.success ? 'Đã lưu' : 'Lỗi'), res.success ? 'success' : 'error');
+            if (res.stats) $('#eaPreview').html(eaRenderPreview(res));
+            if (res.success && res.committed) { $('#eaCommitBtn').addClass('d-none'); eaImportRows = null; eaLoad(1); }
+        } catch { window.showToast?.('Lỗi kết nối', 'error'); }
+        finally { $b.prop('disabled', false); }
+    }, { okText: 'Lưu' });
+});
+
+$('#eaImportModal').on('hidden.bs.modal', () => {
+    $('#eaFile').val(''); $('#eaFileName').text(''); $('#eaPreview').empty();
+    $('#eaCheckBtn').prop('disabled', true); $('#eaCommitBtn').addClass('d-none'); eaImportRows = null;
+});
+
+// ── Bộ lọc ──────────────────────────────────────────────────────────
+function eaFill(sel, data) {
+    const $s = $(sel).empty().append('<option value="">Tất cả</option>');
+    (data || []).forEach(x => $s.append(new Option(`${x.id} - ${x.text || ''}`, x.id)));
+    $s.prop('disabled', !(data || []).length);
+}
+$('#eaDept').on('change', function () {
+    eaFill('#eaLine', []); eaFill('#eaWork', []);
+    const d = this.value;
+    if (!d) { eaLoad(1); return; }
+    $.get(EA_URL.line, { deptcds: d }, data => { eaFill('#eaLine', data); eaLoad(1); });
+});
+$('#eaLine').on('change', function () {
+    eaFill('#eaWork', []);
+    const l = this.value;
+    if (!l) { eaLoad(1); return; }
+    $.get(EA_URL.work, { deptcds: $('#eaDept').val(), linecds: l }, data => { eaFill('#eaWork', data); eaLoad(1); });
+});
+$('#eaWork, #eaMissing, #eaOnlyEmp').on('change', () => eaLoad(1));
+$('#eaPageSize').on('change', function () { eaPageSize = +this.value; eaLoad(1); });
+$('#eaEmp').on('input', eaDebounce(() => eaLoad(1), 400));
+$(document).on('click', '.ea-chip', function () { $('#eaMissing').val(this.dataset.missing); eaLoad(1); });
+
+$(function () {
+    $.get(EA_URL.dept, data => (data || []).forEach(x => $('#eaDept').append(new Option(`${x.id} - ${x.text || ''}`, x.id))));
+    eaLoad(1);
+});
+</script>
+}

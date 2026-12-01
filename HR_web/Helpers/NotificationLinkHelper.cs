@@ -77,6 +77,8 @@ public static class NotificationLinkHelper
             "GIFT_MY"             => "~/Gift/MyGifts",
             "PAYSLIP"             => "~/Payslip/Index",
             "AI_CSR"              => "~/AiCsr/Chat",
+            "EVAL_TODO"           => "~/EvalReview/Index",               // đánh giá tái ký / thử việc chờ quản lý chấm
+            "EVAL_RESULT"         => "~/EvalReview/Index?tab=FINAL",     // HR đã chốt kết quả
             _                     => null      // mã lạ / "SYSTEM" / rỗng: không có trang đích
         };
     }

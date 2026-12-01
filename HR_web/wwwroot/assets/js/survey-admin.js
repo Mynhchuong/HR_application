@@ -818,6 +818,7 @@
             // Đối tượng nhận có thể đã đổi → resync HR_SURVEY_RECIPIENT ngay.
             const rs = await resyncRecipients(r.id || E.id);
             if (rs.ok) {
+                draftClear();
                 toast('Đã lưu thay đổi và cập nhật danh sách người nhận', 'success');
                 setTimeout(() => { location.href = URLS.index; }, 600);
             } else {
@@ -826,6 +827,7 @@
             return;
         }
 
+        draftClear();
         toast('Đã lưu nháp', 'success');
         setTimeout(() => { location.href = URLS.editBase + '?id=' + (r.id || E.id); }, 600);
     }
@@ -861,6 +863,7 @@
 
             const rs = await resyncRecipients(id);
             if (rs.ok) {
+                draftClear();
                 toast('Đã publish thành công', 'success');
                 setTimeout(() => { location.href = URLS.index; }, 600);
             } else {
@@ -908,15 +911,75 @@
         return await post(URLS.save, buildPayload());
     }
     async function post(url, body) {
+        let res;
         try {
-            const res = await fetch(url, {
+            res = await fetch(url, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN },
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN, 'X-Requested-With': 'XMLHttpRequest' },
                 body: JSON.stringify(body),
             });
-            if (!res.ok) return null;
-            return await res.json();
-        } catch { return null; }
+        } catch {
+            return { success: false, message: 'Mất kết nối mạng — chưa lưu được. Nội dung đang soạn vẫn còn trên trang, thử bấm lưu lại.' };
+        }
+        let json = null;
+        try { json = await res.json(); } catch { /* không phải JSON */ }
+        if (res.ok && json) return json;
+        // Phiên đăng nhập hết hạn (soạn lâu / vừa cập nhật hệ thống) — AntiforgeryExpiredFilter trả JSON 400/401.
+        // Nội dung câu hỏi đã được lưu tạm trên máy (draftSave) nên đăng nhập lại mở trang là khôi phục được.
+        if (res.status === 400 || res.status === 401 || json?.sessionExpired) {
+            draftSave();
+            return { success: false, message: 'Phiên đăng nhập đã hết hạn nên chưa lưu được. Nội dung câu hỏi đã được giữ tạm trên máy này — hãy đăng nhập lại rồi mở lại trang để khôi phục.' };
+        }
+        return { success: false, message: json?.message || ('Lỗi máy chủ (HTTP ' + res.status + ') — chưa lưu được') };
+    }
+
+    // ── Lưu tạm bản đang soạn (2026-11-26: HR gõ 30 câu, lưu lỗi -> tải lại trang mất hết) ─────
+    // Chỉ giữ tiêu đề / mô tả / câu hỏi (phần tốn công gõ). Không áp dụng cho khảo sát import Excel dữ
+    // liệu cá nhân (câu hỏi sinh từ file) và khảo sát đang chạy (không sửa được câu hỏi).
+    const DRAFT_KEY = 'sa_draft_' + (E.id > 0 ? E.id : 'new');
+    function draftEnabled() { return !E.isLimitedEdit && !usingPersonalDataImport; }
+    let draftDone = false;   // đã lưu thành công -> không ghi bản tạm nữa (trang sắp chuyển đi)
+    function draftSave() {
+        if (!draftEnabled() || draftDone) return;
+        try {
+            const hasContent = state.QUESTIONS.some(q => (q.QUESTION_TEXT || '').trim());
+            if (!hasContent) return;
+            localStorage.setItem(DRAFT_KEY, JSON.stringify({
+                ts: Date.now(),
+                TITLE: document.getElementById('fTitle')?.value || '',
+                DESCRIPTION: document.getElementById('fDescription')?.value || '',
+                QUESTIONS: state.QUESTIONS
+            }));
+        } catch { /* hết dung lượng / chế độ ẩn danh — bỏ qua */ }
+    }
+    let draftTimer = null;
+    // Cú bấm nút Lưu cũng hẹn giờ draftSave -> phải huỷ hẹn giờ, nếu không nó chạy SAU khi xoá và ghi lại bản tạm
+    function draftClear() { draftDone = true; clearTimeout(draftTimer); try { localStorage.removeItem(DRAFT_KEY); } catch { } }
+    document.addEventListener('input', () => { clearTimeout(draftTimer); draftTimer = setTimeout(draftSave, 800); });
+    document.addEventListener('click', () => { clearTimeout(draftTimer); draftTimer = setTimeout(draftSave, 800); });
+
+    function draftOfferRestore() {
+        if (!draftEnabled()) return;
+        let d = null;
+        try { d = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch { }
+        if (!d || !Array.isArray(d.QUESTIONS) || !d.QUESTIONS.length) return;
+        // Bản tạm quá cũ (> 7 ngày) hoặc giống hệt dữ liệu đã lưu -> bỏ
+        const same = JSON.stringify(d.QUESTIONS.map(cloneQuestion)) === JSON.stringify(state.QUESTIONS);
+        if (same || Date.now() - d.ts > 7 * 86400000) { draftClear(); return; }
+        const at = new Date(d.ts);
+        const hhmm = at.getHours().toString().padStart(2, '0') + ':' + at.getMinutes().toString().padStart(2, '0')
+                   + ' ' + at.getDate().toString().padStart(2, '0') + '/' + (at.getMonth() + 1).toString().padStart(2, '0');
+        confirmDialog(`Có bản đang soạn dở chưa lưu (${d.QUESTIONS.length} câu hỏi, lúc ${hhmm}). Khôi phục lại?`, {
+            title: 'Khôi phục bản đang soạn', okText: 'Khôi phục', okClass: 'btn-primary',
+            icon: 'restore', iconColor: '#4f46e5', iconBg: '#e0e7ff'
+        }, () => {
+            state.QUESTIONS = d.QUESTIONS.map(cloneQuestion);
+            const t = document.getElementById('fTitle'), ds = document.getElementById('fDescription');
+            if (t && d.TITLE) t.value = d.TITLE;
+            if (ds && d.DESCRIPTION) ds.value = d.DESCRIPTION;
+            renderQuestions();
+            toast('Đã khôi phục ' + d.QUESTIONS.length + ' câu hỏi — nhớ bấm Lưu', 'success');
+        });
     }
 
     // ── utils ─────────────────
@@ -927,4 +990,5 @@
 
     // ── Init ─────────────────
     showStep(1);
+    draftOfferRestore();
 })();

@@ -119,6 +119,8 @@ builder.Services.AddScoped<HR_web.API.Service.TrainingService>();
 builder.Services.AddScoped<HR_web.API.Service.PayslipService>();
 builder.Services.AddScoped<HR_web.API.Service.DropdownService>();
 builder.Services.AddScoped<HR_web.API.Service.UserDeptService>();
+builder.Services.AddScoped<HR_web.API.Service.EvalAssignService>();
+builder.Services.AddScoped<HR_web.API.Service.EmpEvalService>();
 builder.Services.AddScoped<HR_web.API.Service.GatePassService>();
 builder.Services.AddScoped<HR_web.API.Service.PolicyService>();
 builder.Services.AddScoped<HR_web.API.Service.BulletinService>();

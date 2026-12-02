@@ -64,6 +64,7 @@ builder.Services.AddScoped<HR_api.Services.KaizenMailService>();
 builder.Services.AddScoped<HR_api.Services.CanteenSummaryService>();
 builder.Services.AddScoped<HR_api.Services.CanteenDailyMailService>();
 builder.Services.AddScoped<HR_api.Services.EmpEvalRuleService>();
+builder.Services.AddScoped<HR_api.Services.LeaveTimeRuleService>();   // thời hạn đăng ký nghỉ HR tự cài (2026-12-01)
 builder.Services.AddScoped<HR_api.Services.EmpEvalScoreService>();
 builder.Services.AddScoped<HR_api.Services.EmpEvalCaseService>();
 builder.Services.AddScoped<HR_api.Services.EmpEvalReviewService>();

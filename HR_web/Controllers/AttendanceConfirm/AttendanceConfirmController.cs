@@ -21,12 +21,14 @@ public class AttendanceConfirmController : BaseController
     // hiện tại = hôm nay, nhưng hôm qua lại là ngày CUỐI tháng TRƯỚC (báo lỗi thật 2026-11-02, màn
     // hình hiện "01/11 -> 01/11" vì FE tự kẹp lại khi thấy From>To). Đúng mùng 1 thì lùi về nguyên
     // tháng trước (đầu tháng trước -> đầu tháng này) thay vì tháng hiện tại rỗng.
+    // 2026-12-02: đổi mặc định thành "30 ngày gần nhất -> hôm qua". "Đầu tháng -> hôm qua" làm mấy ngày đầu tháng
+    // chỉ còn 1–2 ngày (02/12 = 01/12 -> 01/12) -> đơn CHỜ QUẢN LÝ của tháng trước biến mất khỏi màn hình
+    // (báo lỗi thật: quản lý 96030199 không thấy đơn 02091601 ngày 25/11). 30 ngày luôn qua được ranh giới tháng
+    // và không còn trường hợp From > To ngày mùng 1.
     private static (string From, string To, string Max) GetDefaultAttendanceConfirmRange()
     {
-        var firstOfThisMonth = new DateTime(DateTime.Today.Year, DateTime.Today.Month, 1);
-        if (DateTime.Today.Day == 1)
-            return (firstOfThisMonth.AddMonths(-1).ToString("yyyy-MM-dd"), firstOfThisMonth.ToString("yyyy-MM-dd"), firstOfThisMonth.ToString("yyyy-MM-dd"));
-        return (firstOfThisMonth.ToString("yyyy-MM-dd"), DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"), DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"));
+        var yesterday = DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd");
+        return (DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd"), yesterday, yesterday);
     }
 
     // GET: /AttendanceConfirm/Index — quản lý (scope dept/line/work) + Admin/HR/Clerk (toàn bộ)

@@ -17,9 +17,12 @@ public class LeaveController : ControllerBase
     private readonly HomeSummaryService _homeSummarySvc;
     private readonly ShiftLookupService _shiftLookup;
     private readonly ApprovalConfigService _approvalConfig;
+    private readonly LeaveTimeRuleService _timeRules;
 
-    public LeaveController(OracleService oracleService, NotificationService notiSvc, HomeSummaryService homeSummarySvc, ShiftLookupService shiftLookup, ApprovalConfigService approvalConfig)
+    public LeaveController(OracleService oracleService, NotificationService notiSvc, HomeSummaryService homeSummarySvc, ShiftLookupService shiftLookup, ApprovalConfigService approvalConfig,
+                           LeaveTimeRuleService timeRules)
     {
+        _timeRules      = timeRules;
         _oracleService  = oracleService;
         _notiSvc        = notiSvc;
         _homeSummarySvc = homeSummarySvc;
@@ -83,30 +86,45 @@ public class LeaveController : ControllerBase
     // cả Submit() (tạo mới) LẪN Update() (sửa đơn đang PENDING). Trước đây Update() không gọi lại
     // luật này, nên NV có thể lách: xin phép AL/NL cho ngày hợp lệ rồi SỬA lại FROM_DATE về hôm
     // nay/ngày đã qua giờ chặn — bug thật đã tái hiện trên data thật (xem debug-samedaycheck).
+    // Luật thời hạn đăng ký theo loại nghỉ — HR tự cài ở trang "Thời hạn đăng ký nghỉ" (2026-12-01, LeaveTimeRuleService;
+    // mặc định = luật cũ: AL trước giờ vào ca 6h, DC/DS trước 3 ngày, DT/VS/KT tới hết ca, NL/SI tới giờ vào ca, CT trong ngày).
+    // Ngày đã qua: chỉ cho khi HR bật "khai lùi" cho loại đó (BACK_DAYS).
     private async Task<string?> ValidateSelfLeaveDateRulesAsync(string empcd, string leaveType, DateTime fromDate)
     {
-        if (leaveType == "AL")
+        var rule = await _timeRules.GetAsync(leaveType);
+        string name = NewLeaveTypeNames.GetValueOrDefault(leaveType, leaveType);
+        if (fromDate.Date < DateTime.Today)
         {
-            var chk = await CheckAlDeadlineAsync(empcd, fromDate);
-            return chk.Allowed ? null : chk.Message;
+            int back = (DateTime.Today - fromDate.Date).Days;
+            if (back <= rule.BackDays) return null;
+            return rule.BackDays > 0 ? $"{name} chỉ được khai lùi tối đa {rule.BackDays} ngày" : "Không được chọn ngày trong quá khứ";
         }
-        if (leaveType == "DC" || leaveType == "DS")
+        switch (rule.Mode)
         {
-            return fromDate.Date < DateTime.Today.AddDays(3)
-                ? "Loại nghỉ này phải đăng ký trước ít nhất 3 ngày"
-                : null;
+            case LeaveTimeRuleService.HoursBeforeShift:
+                var chk = await CheckAlDeadlineAsync(empcd, fromDate, (double)rule.Value, name);
+                return chk.Allowed ? null : chk.Message;
+            case LeaveTimeRuleService.UntilShiftEnd:
+                return await CheckSameDayShiftEndAsync(empcd, fromDate, name);
+            case LeaveTimeRuleService.UntilShiftStart:
+                return await CheckSameDayShiftStartAsync(empcd, fromDate, name);
+            default:   // DAYS_BEFORE
+                int n = (int)rule.Value;
+                return fromDate.Date < DateTime.Today.AddDays(n) ? $"{name} phải đăng ký trước ít nhất {n} ngày" : null;
         }
-        if (SameDaySuddenLeaveTypes.Contains(leaveType))
+    }
+
+    // Ngày nhỏ nhất NV được chọn cho loại nghỉ (để giao diện khoá lịch) — tính bằng CHÍNH luật trên nên luôn khớp server.
+    private async Task<DateTime> MinSelectableDateAsync(string empcd, string leaveType)
+    {
+        var rule = await _timeRules.GetAsync(leaveType);
+        if (rule.BackDays > 0) return DateTime.Today.AddDays(-rule.BackDays);
+        for (int i = 0; i <= 400; i++)
         {
-            if (fromDate.Date < DateTime.Today) return "Không được chọn ngày trong quá khứ";
-            return await CheckSameDayShiftEndAsync(empcd, fromDate, NewLeaveTypeNames.GetValueOrDefault(leaveType, leaveType));
+            var d = DateTime.Today.AddDays(i);
+            if (await ValidateSelfLeaveDateRulesAsync(empcd, leaveType, d) == null) return d;
         }
-        if (SameDayShiftStartTypes.Contains(leaveType))
-        {
-            if (fromDate.Date < DateTime.Today) return "Không được chọn ngày trong quá khứ";
-            return await CheckSameDayShiftStartAsync(empcd, fromDate, NewLeaveTypeNames.GetValueOrDefault(leaveType, leaveType));
-        }
-        return fromDate.Date < DateTime.Today ? "Không được chọn ngày trong quá khứ" : null;
+        return DateTime.Today.AddDays(1);
     }
 
     // Trước đây CHỈ có FE tự check trùng ngày (gọi my-requests rồi so sánh ở JS) trước khi Submit/
@@ -1274,6 +1292,12 @@ END;";
                 CT_IN_TIME     = r["CT_IN_TIME"]  == DBNull.Value ? null : Convert.ToDateTime(r["CT_IN_TIME"])
             }, dataParams.ToArray());
 
+            // Hạn duyệt từng đơn = ngày nghỉ + số ngày khai lùi của loại (cùng luật với Approve bên dưới)
+            var approveRules = await _timeRules.GetAllAsync();
+            foreach (var it in list.Where(x => x.FROM_DATE != null))
+                it.APPROVE_UNTIL = it.FROM_DATE!.Value.Date
+                    .AddDays(approveRules.TryGetValue(it.LEAVE_TYPE ?? "", out var ar) ? ar.BackDays : 0).ToString("yyyy-MM-dd");
+
             return Ok(new
             {
                 success     = true,
@@ -1341,8 +1365,16 @@ END;";
             // Đã qua ngày nghỉ thì không cho duyệt nữa, chỉ được từ chối (yêu cầu 2026-11-23: đơn nghỉ
             // 18/7 để tới 17/11 mới duyệt, đẩy ngày nghỉ cũ vào ERP). Cùng mốc với lúc tạo đơn: ngày
             // bắt đầu trước hôm nay = quá hạn.
+            // 2026-12-01 (cách 2): loại nghỉ HR cho KHAI LÙI N ngày thì vẫn được duyệt khi ngày nghỉ trễ chưa quá N ngày
+            // (N = 0 như mặc định -> y luật 23/11). Áp cho mọi đơn loại đó, tính theo hôm nay.
             if (requestInfo.FromDate.Date < DateTime.Today)
-                return Ok(new { success = false, message = $"Đơn nghỉ từ ngày {requestInfo.FromDate:dd/MM/yyyy} đã qua, không thể duyệt. Vui lòng từ chối đơn này." });
+            {
+                int backDays = (await _timeRules.GetAsync(requestInfo.LeaveType ?? "")).BackDays;
+                if ((DateTime.Today - requestInfo.FromDate.Date).Days > backDays)
+                    return Ok(new { success = false, message = backDays > 0
+                        ? $"Đơn nghỉ từ ngày {requestInfo.FromDate:dd/MM/yyyy} đã quá {backDays} ngày cho phép khai lùi, không thể duyệt. Vui lòng từ chối đơn này."
+                        : $"Đơn nghỉ từ ngày {requestInfo.FromDate:dd/MM/yyyy} đã qua, không thể duyệt. Vui lòng từ chối đơn này." });
+            }
 
             // Công tác (CT) chỉ Manager/Expat/Admin được duyệt — chặn hành động thật, không chỉ ẩn ở UI/list.
             if (requestInfo.LeaveType == "CT" && !await _approvalConfig.IsRequestTypeRoleAllowedAsync("LEAVE_CT", approverRole))
@@ -4562,7 +4594,8 @@ END;";
     // ─────────────────────────────────────────────────────────────────────────
     private record AlDeadlineCheck(bool Allowed, string? Message, DateTime? Deadline, string ShiftCd, string ShiftStart);
 
-    private async Task<AlDeadlineCheck> CheckAlDeadlineAsync(string empcd, DateTime fromDate)
+    // hours / typeName: luật "trước giờ vào ca N giờ" dùng chung cho mọi loại HR cài (2026-12-01); AL mặc định 6 giờ.
+    private async Task<AlDeadlineCheck> CheckAlDeadlineAsync(string empcd, DateTime fromDate, double hours = 6, string typeName = "Phép năm")
     {
         // Lấy shift ngày FROM_DATE.
         // Union EBM300 + EBM300_WAIT vì lịch tương lai có thể chưa finalize
@@ -4588,12 +4621,14 @@ END;";
 
         var shift = rows.FirstOrDefault();
 
-        // Fallback: không có shift → giữ luật cũ (from phải > today)
+        // Fallback: chưa có lịch ca ngày đó → phải đăng ký trước ít nhất ceil(N/24) ngày (tối thiểu 1; N = 6 như cũ -> 1 ngày).
+        // Trước đây luôn 1 ngày bất kể N: HR đặt 48 giờ mà ngày đó chưa xếp ca thì vẫn đăng ký trước 1 ngày được.
+        int noShiftDays = Math.Max(1, (int)Math.Ceiling(hours / 24));
         if (shift == null || shift.STIME.Length != 4)
         {
-            if (fromDate.Date <= DateTime.Today)
+            if (fromDate.Date < DateTime.Today.AddDays(noShiftDays))
                 return new AlDeadlineCheck(false,
-                    "Phép năm phải đăng ký trước ít nhất 1 ngày (chưa có lịch ca ngày này).",
+                    $"{typeName} phải đăng ký trước ít nhất {noShiftDays} ngày (chưa có lịch ca ngày này).",
                     null, "", "");
             return new AlDeadlineCheck(true, null, null, "", "");
         }
@@ -4602,24 +4637,96 @@ END;";
             !int.TryParse(shift.STIME.Substring(2, 2), out var mm))
         {
             // STIME format lạ → fallback
-            if (fromDate.Date <= DateTime.Today)
+            if (fromDate.Date < DateTime.Today.AddDays(noShiftDays))
                 return new AlDeadlineCheck(false,
-                    "Phép năm phải đăng ký trước ít nhất 1 ngày.", null, shift.SHIFTCD, "");
+                    $"{typeName} phải đăng ký trước ít nhất {noShiftDays} ngày.", null, shift.SHIFTCD, "");
             return new AlDeadlineCheck(true, null, null, shift.SHIFTCD, "");
         }
 
         var shiftStart  = fromDate.Date.AddHours(hh).AddMinutes(mm);
-        var deadline    = shiftStart.AddMinutes(-360); // -6h
+        var deadline    = shiftStart.AddHours(-hours);   // mặc định -6h (AL), HR chỉnh ở Thời hạn đăng ký nghỉ
         var shiftStartStr = $"{hh:D2}:{mm:D2}";
 
         if (DateTime.Now > deadline)
         {
-            string msg = $"Đã qua giờ đăng ký phép năm cho ngày {fromDate:dd/MM/yyyy}. " +
+            string msg = $"Đã qua giờ đăng ký {typeName.ToLower()} cho ngày {fromDate:dd/MM/yyyy}. " +
                          $"Ca {shift.SHIFTCD} bắt đầu {shiftStartStr}, hạn đăng ký: {deadline:HH:mm dd/MM/yyyy}.";
             return new AlDeadlineCheck(false, msg, deadline, shift.SHIFTCD, shiftStartStr);
         }
 
         return new AlDeadlineCheck(true, null, deadline, shift.SHIFTCD, shiftStartStr);
+    }
+
+    // ── Thời hạn đăng ký nghỉ (HR tự cài, 2026-12-01) ─────────────────────────────────────────
+
+    // GET /apiHR/Leave/date-rule?empcd=&leave_type= → ngày nhỏ nhất NV được chọn + mô tả luật (giao diện khoá lịch)
+    [HttpGet("date-rule")]
+    public async Task<IActionResult> GetDateRule(string empcd, string leave_type)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(empcd) || string.IsNullOrEmpty(leave_type)) return Ok(new { success = false, message = "Thiếu tham số" });
+            var rule = await _timeRules.GetAsync(leave_type);
+            var min = await MinSelectableDateAsync(empcd, leave_type);
+            return Ok(new { success = true, minDate = min.ToString("yyyy-MM-dd"), rule = LeaveTimeRuleService.Describe(rule) });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    // GET /apiHR/Leave/check-date?empcd=&leave_type=&from_date= → kiểm tra 1 ngày theo đúng luật server (trước khi gửi đơn)
+    [HttpGet("check-date")]
+    public async Task<IActionResult> CheckDate(string empcd, string leave_type, string from_date)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(empcd) || !DateTime.TryParse(from_date, out var d)) return Ok(new { success = false, message = "Ngày không hợp lệ" });
+            var err = await ValidateSelfLeaveDateRulesAsync(empcd, leave_type ?? "", d);
+            return Ok(new { success = true, allowed = err == null, message = err });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    // GET /apiHR/Leave/time-rules → luật từng loại nghỉ (trang HR)
+    [HttpGet("time-rules")]
+    public async Task<IActionResult> GetTimeRules()
+    {
+        try
+        {
+            var map = await _timeRules.GetAllAsync();
+            var types = NewLeaveTypeNames.Keys.Concat(map.Keys).Distinct().ToList();
+            var data = types.Select(t =>
+            {
+                var r = map.TryGetValue(t, out var x) ? x : new LeaveTimeRuleService.Rule(t, LeaveTimeRuleService.DaysBefore, 0, 0);
+                return new { leaveType = t, name = NewLeaveTypeNames.GetValueOrDefault(t, t), mode = r.Mode, value = r.Value, backDays = r.BackDays,
+                             text = LeaveTimeRuleService.Describe(r), updtId = r.UpdtId, updtDt = r.UpdtDt?.ToString("dd/MM/yyyy HH:mm") };
+            }).ToList();
+            return Ok(new { success = true, tableReady = await _timeRules.TableReadyAsync(), data, log = await _timeRules.LogAsync(50) });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    public sealed class TimeRuleSaveRequest
+    {
+        public List<TimeRuleItem> Items { get; set; } = new();
+        public string? ActorEmpCd { get; set; }
+    }
+    // BackDays nhận decimal để số lẻ không làm hỏng cả body (trước: 1.5 -> binding lỗi -> "Không có dữ liệu"); kiểm nguyên ở dưới
+    public sealed class TimeRuleItem { public string LeaveType { get; set; } = ""; public string Mode { get; set; } = ""; public decimal Value { get; set; } public decimal BackDays { get; set; } }
+
+    // POST /apiHR/Leave/time-rules/save — chỉ HR/Admin (web chặn)
+    [HttpPost("time-rules/save")]
+    public async Task<IActionResult> SaveTimeRules([FromBody] TimeRuleSaveRequest req)
+    {
+        try
+        {
+            if (req?.Items == null || req.Items.Count == 0) return Ok(new { success = false, message = "Không có dữ liệu" });
+            var badBack = req.Items.FirstOrDefault(i => i.BackDays != Math.Floor(i.BackDays) || i.BackDays < 0);
+            if (badBack != null) return Ok(new { success = false, message = $"{badBack.LeaveType}: số ngày khai lùi phải là số nguyên từ 0" });
+            var err = await _timeRules.SaveAsync(req.Items.Select(i => new LeaveTimeRuleService.Rule(i.LeaveType?.Trim().ToUpper() ?? "", i.Mode ?? "", i.Value, (int)i.BackDays)).ToList(),
+                                                 string.IsNullOrWhiteSpace(req.ActorEmpCd) ? "SYSTEM" : req.ActorEmpCd.Trim());
+            return Ok(new { success = err == null, message = err ?? "Đã lưu — áp dụng ngay cho đơn tạo / sửa từ bây giờ" });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
 
     // GET /apiHR/Leave/al-deadline?empcd=&from_date=YYYY-MM-DD
@@ -4634,7 +4741,11 @@ END;";
             if (!DateTime.TryParse(from_date, out var fromDate))
                 return Ok(new { success = false, message = "Ngày không hợp lệ" });
 
-            var chk = await CheckAlDeadlineAsync(empcd, fromDate);
+            var alRule = await _timeRules.GetAsync("AL");
+            var chk = alRule.Mode == LeaveTimeRuleService.HoursBeforeShift
+                ? await CheckAlDeadlineAsync(empcd, fromDate, (double)alRule.Value)
+                : new AlDeadlineCheck(await ValidateSelfLeaveDateRulesAsync(empcd, "AL", fromDate) == null,
+                                      await ValidateSelfLeaveDateRulesAsync(empcd, "AL", fromDate), null, "", "");
             return Ok(new
             {
                 success     = true,

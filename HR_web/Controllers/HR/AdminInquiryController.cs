@@ -770,7 +770,9 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     // GET /AdminInquiry/GetUnresolvedList?from=YYYY-MM-DD&to=YYYY-MM-DD&page=&pageSize=
     // ─────────────────────────────────────────────────────────────────────────
     [HttpGet]
-    public async Task<IActionResult> GetUnresolvedList(string? from = null, string? to = null, int page = 1, int pageSize = 20)
+    // mode: "replied" = đang mở ĐÃ có tin trả lời; còn lại = đang mở CHƯA có tin trả lời (CSR 2026-12-02: bấm số trên thẻ
+    // "Đang mở" để xem cụ thể từng hội thoại và mở chat xử lý luôn)
+    public async Task<IActionResult> GetUnresolvedList(string? from = null, string? to = null, int page = 1, int pageSize = 20, string? mode = null)
     {
         if (!CanViewReport) return Json(new { success = false, message = "Không có quyền" });
 
@@ -779,7 +781,9 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
             return Json(new { success = false, message = rawResult.message ?? "Không tải được dữ liệu" });
 
         // Cũ nhất lên trước — chat chưa xử lý càng lâu càng cần ưu tiên.
-        var unresolved = rawResult.data.Where(d => d.status == "OPEN" && d.hrMsgCount == 0).OrderBy(d => d.instDt).ToList();   // chưa ai phản hồi (đã có tin trả lời thì không còn "chưa xử lý")
+        bool replied = string.Equals(mode, "replied", StringComparison.OrdinalIgnoreCase);
+        var unresolved = rawResult.data.Where(d => d.status == "OPEN" && (replied ? d.hrMsgCount > 0 : d.hrMsgCount == 0))   // chưa ai phản hồi / đã có tin trả lời
+                                       .OrderBy(d => d.instDt).ToList();
 
         if (page < 1) page = 1;
         if (pageSize < 1) pageSize = 20;

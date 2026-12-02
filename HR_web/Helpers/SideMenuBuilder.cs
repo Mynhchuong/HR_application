@@ -191,6 +191,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Log Sắp Lịch Nghỉ",    Url = "~/Leave/LeaveAssignmentLog",   Icon = "assignment_late",        Group = "leave" },
                     new SideMenuItem { Title = "Danh sách Nghỉ phép",  Url = "~/Leave/LeaveListForHR",       Icon = "event_busy",             Group = "leave" },
                     new SideMenuItem { Title = "Sửa Absent Code ERP",  Url = "~/Leave/ErpAbsentManage",      Icon = "edit_note",              Group = "leave" },
+                    new SideMenuItem { Title = "Thời hạn đăng ký nghỉ", Url = "~/Leave/TimeRules",           Icon = "schedule",               Group = "leave" },
                     new SideMenuItem { Title = "DS làm Chủ Nhật",       Url = "~/SundayLeave/Index",           Icon = "wb_sunny",               Group = "leave" },
                     // Dưới đây là các mục vốn chỉ Admin mới có. HR cần dùng luôn (yêu cầu 2026-11-16)
                     // nên gộp thẳng vào đây thay vì hiện thêm cụm "Quản trị" riêng — hiện 2 cụm thì

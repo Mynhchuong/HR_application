@@ -83,6 +83,46 @@ public class LeaveController : BaseController
     }
 
     // ─────────────────────────────────────────────
+    // Thời hạn đăng ký nghỉ — HR tự cài (2026-12-01). NV: DateRule (ngày nhỏ nhất được chọn) + CheckDate (trước khi gửi).
+    // HR/Admin: trang TimeRules để sửa luật từng loại nghỉ.
+    // ─────────────────────────────────────────────
+    [HttpGet]
+    public async Task<IActionResult> DateRule(string leave_type)
+    {
+        if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false, message = "Chưa đăng nhập" });
+        return Content(await _leaveService.GetDateRuleRawAsync(CurrentUser.EmpCd, leave_type ?? ""), "application/json");
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> CheckDate(string leave_type, string from_date)
+    {
+        if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false, message = "Chưa đăng nhập" });
+        return Content(await _leaveService.CheckDateRawAsync(CurrentUser.EmpCd, leave_type ?? "", from_date ?? ""), "application/json");
+    }
+
+    public IActionResult TimeRules()
+    {
+        if (!CurrentUser.HasAnyRole(ErpAbsentRoles)) return Forbid();
+        return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetTimeRules()
+    {
+        if (!CurrentUser.HasAnyRole(ErpAbsentRoles)) return Json(new { success = false, message = "Không có quyền" });
+        return Content(await _leaveService.GetTimeRulesRawAsync(), "application/json");
+    }
+
+    public sealed class TimeRuleBody { public List<Newtonsoft.Json.Linq.JObject> Items { get; set; } = new(); }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveTimeRules([FromBody] TimeRuleBody body)
+    {
+        if (!CurrentUser.HasAnyRole(ErpAbsentRoles)) return Json(new { success = false, message = "Không có quyền" });
+        return Content(await _leaveService.SaveTimeRulesRawAsync(new { Items = body.Items, ActorEmpCd = CurrentUser!.EmpCd }), "application/json");
+    }
+
+    // ─────────────────────────────────────────────
     // POST: /Leave/CreateRequest (AJAX)
     // ─────────────────────────────────────────────
     [HttpPost]

@@ -180,3 +180,4 @@ PhanCongDanhGiaHD_20261126 (1).xlsx
 PRINT-ASSESSMENT-Worker Form 2026.xlsx
 HR_api/Scripts/create_emp_eval_cases.sql
 HR_api/Scripts/create_emp_eval_rules.sql
+HR_api/Scripts/create_leave_time_rule.sql

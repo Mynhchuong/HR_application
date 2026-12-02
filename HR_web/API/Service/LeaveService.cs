@@ -55,6 +55,33 @@ public class LeaveService
     }
 
     // Deadline check cho NL (trước giờ vào ca) và DT/VS/KT (trước giờ hết ca) khi FROM_DATE = hôm nay.
+    // ── Thời hạn đăng ký nghỉ (HR tự cài, 2026-12-01) ──
+    private async Task<string> RawGet(string endpoint, string q)
+    {
+        try
+        {
+            var response = await _api.GetAsync_Raw(endpoint, q);
+            if (response != null && response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync();
+            return "{\"success\":false,\"message\":\"Lỗi kết nối API\"}";
+        }
+        catch (Exception ex) { return "{\"success\":false,\"message\":" + JsonConvert.SerializeObject(ex.Message) + "}"; }
+    }
+    public Task<string> GetDateRuleRawAsync(string empcd, string leaveType) =>
+        RawGet("leave/date-rule", $"empcd={Uri.EscapeDataString(empcd)}&leave_type={Uri.EscapeDataString(leaveType)}");
+    public Task<string> CheckDateRawAsync(string empcd, string leaveType, string fromDate) =>
+        RawGet("leave/check-date", $"empcd={Uri.EscapeDataString(empcd)}&leave_type={Uri.EscapeDataString(leaveType)}&from_date={Uri.EscapeDataString(fromDate)}");
+    public Task<string> GetTimeRulesRawAsync() => RawGet("leave/time-rules", "");
+    public async Task<string> SaveTimeRulesRawAsync(object body)
+    {
+        try
+        {
+            var response = await _api.PostAsync("leave/time-rules/save", body);
+            if (response != null && response.IsSuccessStatusCode) return await response.Content.ReadAsStringAsync();
+            return "{\"success\":false,\"message\":\"Lỗi kết nối API\"}";
+        }
+        catch (Exception ex) { return "{\"success\":false,\"message\":" + JsonConvert.SerializeObject(ex.Message) + "}"; }
+    }
+
     public async Task<string> GetSameDayDeadlineRawAsync(string empcd, string leaveType, string fromDate)
     {
         try

@@ -299,8 +299,10 @@ function buildRow(item, idx) {
 
     const isSelf    = item.EMPCD === CURRENT_EMPCD;
     const approveOk = !isSelf && canApproveRole(item.REQUESTER_ROLE);
-    // Đã qua ngày nghỉ: API không cho duyệt nữa → chỉ còn nút Từ chối
-    const isPast    = item.FROM_DATE && new Date(item.FROM_DATE).setHours(0,0,0,0) < new Date().setHours(0,0,0,0);
+    // Quá hạn duyệt: API không cho duyệt nữa → chỉ còn nút Từ chối. Hạn = APPROVE_UNTIL (ngày nghỉ + số ngày khai lùi
+    // HR cài, 2026-12-01); API cũ không có thì lấy ngày nghỉ như trước.
+    const lastApproveDay = item.APPROVE_UNTIL || item.FROM_DATE;
+    const isPast    = lastApproveDay && new Date(String(lastApproveDay).slice(0, 10) + 'T00:00:00') < new Date(new Date().toDateString());
     const actions   = item.STATUS !== 'PENDING'
         ? '<span class="text-muted text-xs">-</span>'
         : approveOk && isPast

@@ -1,0 +1,136 @@
+@{
+    ViewData["Title"] = "Thời hạn đăng ký nghỉ";
+}
+@* HR tự cài thời hạn đăng ký đơn nghỉ theo từng loại (2026-12-01) — áp dụng ngay cho đơn NV tạo / sửa.
+   API: Leave/time-rules (đọc), Leave/time-rules/save (lưu, có log). Luật dùng ở LeaveController.ValidateSelfLeaveDateRulesAsync. *@
+
+@section Styles {
+<style>
+    .tr-table td, .tr-table th { vertical-align: middle; }
+    .tr-table .form-control, .tr-table .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .3rem .5rem !important; background: #fff; }
+    .tr-table .num { width: 90px; }
+    .tr-row-dirty { background: #fffbeb; }
+    .tr-text { font-size: .8rem; color: #1d4ed8; }
+    .tr-banner { background: #fef3c7; color: #92400e; border-radius: 10px; padding: .6rem .9rem; font-size: .85rem; margin-bottom: .8rem; }
+    .tr-log { font-size: .8rem; }
+</style>
+}
+
+<div class="container-fluid py-4">
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-success shadow-success border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><i class="bi bi-clock-history me-1"></i> Thời hạn đăng ký nghỉ</h6>
+                <button type="button" id="trSave" class="btn btn-sm mb-0" style="background:#fff;color:#166534;font-weight:600;height:34px;" disabled>
+                    <i class="bi bi-save me-1"></i> Lưu thay đổi <span id="trDirty" class="badge bg-danger ms-1" style="display:none">0</span>
+                </button>
+            </div>
+        </div>
+        <div class="card-body pt-3">
+            <div id="trBanner"></div>
+            <div class="text-sm text-secondary mb-2">Áp dụng ngay cho đơn nhân viên tạo / sửa sau khi lưu. Đơn đã gửi trước đó không bị ảnh hưởng.</div>
+            <div class="table-responsive">
+                <table class="table table-sm tr-table mb-0">
+                    <thead><tr class="text-secondary text-xs">
+                        <th>Loại nghỉ</th><th>Thời hạn đăng ký</th><th>Số</th><th>Cho khai lùi tối đa (ngày)</th><th>Hiện tại</th><th>Sửa lần cuối</th>
+                    </tr></thead>
+                    <tbody id="trBody"><tr><td colspan="6" class="text-center py-4"><div class="spinner-border text-success"></div></td></tr></tbody>
+                </table>
+            </div>
+            <div class="text-xs text-secondary mt-2">
+                "Số" là số ngày (đăng ký trước N ngày) hoặc số giờ (trước giờ vào ca N giờ). Khai lùi = 0: không được chọn ngày đã qua.
+            </div>
+
+            <h6 class="mt-4 mb-2">Lịch sử thay đổi</h6>
+            <div id="trLog" class="tr-log"></div>
+        </div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script>
+(function () {
+    const URL_GET = '@Url.Action("GetTimeRules", "Leave")', URL_SAVE = '@Url.Action("SaveTimeRules", "Leave")';
+    const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const MODES = [
+        ['DAYS_BEFORE', 'Trước ít nhất N ngày'],
+        ['HOURS_BEFORE_SHIFT', 'Trước giờ vào ca N giờ'],
+        ['UNTIL_SHIFT_START', 'Trong ngày, trước giờ vào ca'],
+        ['UNTIL_SHIFT_END', 'Trong ngày, trước giờ hết ca']
+    ];
+    const needNum = m => m === 'DAYS_BEFORE' || m === 'HOURS_BEFORE_SHIFT';
+    // Mô tả giống LeaveTimeRuleService.Describe (server)
+    const describe = r => ({
+        DAYS_BEFORE: Number(r.value) === 0 ? 'được đăng ký trong ngày' : `trước ít nhất ${r.value} ngày`,
+        HOURS_BEFORE_SHIFT: `trước giờ vào ca ${r.value} giờ`,
+        UNTIL_SHIFT_START: 'trong ngày, trước giờ vào ca',
+        UNTIL_SHIFT_END: 'trong ngày, trước giờ hết ca'
+    }[r.mode] || r.mode) + (Number(r.backDays) > 0 ? `, khai lùi tối đa ${r.backDays} ngày` : '');
+
+    let rows = [], orig = {};
+
+    async function load() {
+        const d = await (await fetch(URL_GET)).json();
+        if (!d.success) { document.getElementById('trBody').innerHTML = `<tr><td colspan="6" class="text-danger text-center py-3">${esc(d.message || 'Lỗi')}</td></tr>`; return; }
+        document.getElementById('trBanner').innerHTML = d.tableReady ? '' :
+            '<div class="tr-banner">Chưa tạo bảng cấu hình trên DB — đang hiển thị luật mặc định, chưa lưu được.</div>';
+        rows = d.data; orig = {}; rows.forEach(r => orig[r.leaveType] = JSON.stringify([r.mode, Number(r.value), Number(r.backDays)]));
+        document.getElementById('trBody').innerHTML = rows.map(r => `<tr data-t="${esc(r.leaveType)}">
+            <td><b>${esc(r.name)}</b> <span class="text-xs text-secondary">${esc(r.leaveType)}</span></td>
+            <td><select class="form-select form-select-sm" data-k="mode">${MODES.map(([v, l]) => `<option value="${v}" ${v === r.mode ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
+            <td><input type="number" class="form-control form-control-sm num" data-k="value" min="0" step="${r.mode === 'HOURS_BEFORE_SHIFT' ? '0.5' : '1'}" value="${needNum(r.mode) ? r.value : ''}" ${needNum(r.mode) ? '' : 'disabled'}></td>
+            <td><input type="number" class="form-control form-control-sm num" data-k="backDays" min="0" max="60" step="1" value="${r.backDays}"></td>
+            <td class="tr-text" data-k="text">${esc(r.text)}</td>
+            <td class="text-xs text-secondary">${r.updtDt ? esc(r.updtDt) + ' · ' + esc(r.updtId || '') : '—'}</td></tr>`).join('');
+        document.getElementById('trLog').innerHTML = (d.log || []).length
+            ? `<table class="table table-sm mb-0"><tbody>${d.log.map(l => `<tr><td class="text-nowrap">${esc(l.instDt)}</td><td>${esc(l.actor)}</td><td><b>${esc(l.leaveType)}</b></td><td>${esc(l.detail)}</td></tr>`).join('')}</tbody></table>`
+            : '<span class="text-secondary">Chưa có thay đổi.</span>';
+        markDirty();
+    }
+
+    function read(tr) {
+        const r = rows.find(x => x.leaveType === tr.dataset.t);
+        r.mode = tr.querySelector('[data-k=mode]').value;
+        const v = tr.querySelector('[data-k=value]');
+        v.disabled = !needNum(r.mode);
+        v.step = r.mode === 'HOURS_BEFORE_SHIFT' ? '0.5' : '1';
+        if (!needNum(r.mode)) v.value = '';
+        r.value = needNum(r.mode) ? (Number(v.value) || 0) : 0;
+        r.backDays = Math.max(0, Math.floor(Number(tr.querySelector('[data-k=backDays]').value) || 0));   // số nguyên ≥ 0
+        tr.querySelector('[data-k=text]').textContent = describe(r);
+    }
+
+    function dirtyRows() { return rows.filter(r => orig[r.leaveType] !== JSON.stringify([r.mode, Number(r.value), Number(r.backDays)])); }
+    function markDirty() {
+        const dr = dirtyRows();
+        document.querySelectorAll('#trBody tr[data-t]').forEach(tr => tr.classList.toggle('tr-row-dirty', dr.some(r => r.leaveType === tr.dataset.t)));
+        document.getElementById('trSave').disabled = dr.length === 0;
+        const b = document.getElementById('trDirty'); b.textContent = dr.length; b.style.display = dr.length ? '' : 'none';
+    }
+
+    document.getElementById('trBody').addEventListener('input', e => { const tr = e.target.closest('tr[data-t]'); if (tr) { read(tr); markDirty(); } });
+    document.getElementById('trBody').addEventListener('change', e => { const tr = e.target.closest('tr[data-t]'); if (tr) { read(tr); markDirty(); } });
+
+    document.getElementById('trSave').addEventListener('click', () => {
+        const dr = dirtyRows(); if (!dr.length) return;
+        const msg = 'Lưu thời hạn đăng ký mới? Áp dụng ngay cho đơn nhân viên tạo / sửa từ bây giờ.\n\n' + dr.map(r => `• ${r.name}: ${describe(r)}`).join('\n');
+        const go = async () => {
+            const btn = document.getElementById('trSave'); btn.disabled = true;
+            try {
+                const r = await fetch(URL_SAVE, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN, 'X-Requested-With': 'XMLHttpRequest' },
+                    body: JSON.stringify({ Items: dr.map(x => ({ LeaveType: x.leaveType, Mode: x.mode, Value: Number(x.value) || 0, BackDays: Number(x.backDays) || 0 })) }) });
+                let d; try { d = await r.json(); } catch { d = { success: false, message: 'Lỗi máy chủ (HTTP ' + r.status + ')' }; }
+                window.showToast?.(d.message || (d.success ? 'Đã lưu' : 'Lưu thất bại'), d.success ? 'success' : 'error');
+                if (d.success) await load(); else markDirty();
+            } finally { if (dirtyRows().length) btn.disabled = false; }
+        };
+        window.showConfirm ? window.showConfirm(msg, go, { okText: 'Lưu' }) : (confirm(msg) && go());
+    });
+
+    load();
+})();
+</script>
+}

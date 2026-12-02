@@ -838,41 +838,27 @@ function addDaysStr(dateStr, n) {
     return d.toISOString().slice(0, 10);
 }
 
-// Min ngày được chọn PHỤ THUỘC loại nghỉ đang chọn — gọi lại mỗi khi đổi loại nghỉ, KHÔNG áp
-// dụng cứng deadline của AL cho mọi loại (bug cũ: chọn NL/SI/DT... sau khi mở modal vẫn bị khoá
-// min = ngày mai do lần check AL lúc mở modal, dù các loại này được phép chọn hôm nay).
-//   - AL: theo giờ ca làm hôm nay (deadline -6h), có thể bị đẩy sang ngày mai.
-//   - DC/DS: tối thiểu hôm nay + 3 ngày.
-//   - NL/SI: trước giờ vào ca hôm nay — ca đã bắt đầu thì dời sang ngày mai (bug thật đã báo:
-//     UI vẫn cho chọn hôm nay dù ca đã bắt đầu, server chặn nhưng UI không báo trước; riêng SI
-//     trước đây bị BỎ SÓT khỏi danh sách này hoàn toàn — NV 14040127 xin SI lúc 11h06 dù ca đã
-//     vào lúc 07h10 vẫn lọt qua UI, báo 2026-09-10 — nay xếp SI chung nhóm với NL).
-//   - DT/VS/KT: trước giờ hết ca hôm nay — hết ca thì dời sang ngày mai.
-//   - CT: cho chọn ngay hôm nay, không giới hạn giờ.
-const SAME_DAY_DEADLINE_TYPES = ['NL', 'SI', 'DT', 'VS', 'KT'];
+// Ngày nhỏ nhất được chọn theo loại nghỉ — lấy từ SERVER theo luật HR cài ở "Thời hạn đăng ký nghỉ" (2026-12-01;
+// trước đây viết cứng ở đây: AL -6h, DC/DS +3 ngày, NL/SI tới giờ vào ca, DT/VS/KT tới hết ca). Server chặn lại khi gửi.
+async function fetchMinDate(lt) {
+    try {
+        const r = await $.ajax({ url: '@Url.Action("DateRule", "Leave")', type: 'GET', data: { leave_type: lt } });
+        if (r && r.success && r.minDate) return r.minDate;
+    } catch (e) { /* lỗi mạng: không khoá thêm, server sẽ chặn khi gửi */ }
+    return localDateStr();
+}
+// Kiểm tra 1 ngày ngay trước khi gửi / lưu — đúng luật server; null = hợp lệ
+async function checkLeaveDate(lt, from) {
+    try {
+        const r = await $.ajax({ url: '@Url.Action("CheckDate", "Leave")', type: 'GET', data: { leave_type: lt, from_date: from } });
+        if (r && r.success && r.allowed === false) return r.message || 'Ngày nghỉ không hợp lệ theo thời hạn đăng ký';
+    } catch (e) { /* lỗi mạng — để server quyết định */ }
+    return null;
+}
 async function updateCreateDateMin() {
     const createLT = $('#createLeaveType').val() || 'AL';
-    const today = localDateStr();
-    let minDate = today;
-
-    if (createLT === 'AL') {
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("AlDeadline", "Leave")', type: 'GET', data: { from_date: today } });
-            // NV đổi loại nghỉ trong lúc đang chờ AJAX (đổi sang NL/SI...) → bỏ qua kết quả trễ
-            // này, tránh nó ghi đè nhầm lại min=ngày mai lên loại vừa đổi.
-            if ($('#createLeaveType').val() !== createLT) return;
-            if (dl && dl.success !== false && dl.allowed === false) minDate = addDaysStr(today, 1);
-        } catch (e) { /* silent — server-side sẽ chặn lại nếu client miss */ }
-    } else if (createLT === 'DC' || createLT === 'DS') {
-        minDate = addDaysStr(today, 3);
-    } else if (SAME_DAY_DEADLINE_TYPES.includes(createLT)) {
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("SameDayDeadline", "Leave")', type: 'GET', data: { leave_type: createLT, from_date: today } });
-            if ($('#createLeaveType').val() !== createLT) return; // đổi loại trong lúc chờ AJAX
-            if (dl && dl.success !== false && dl.allowed === false) minDate = addDaysStr(today, 1);
-        } catch (e) { /* silent — server-side sẽ chặn lại nếu client miss */ }
-    }
-
+    const minDate = await fetchMinDate(createLT);
+    if ($('#createLeaveType').val() !== createLT) return;   // đổi loại trong lúc chờ AJAX
     $('#createFromDate').attr('min', minDate);
     if ($('#createFromDate').val() < minDate) $('#createFromDate').val(minDate);
     $('#createToDate').attr('min', minDate);
@@ -994,7 +980,6 @@ async function saveCreate() {
     const reason = $('#createReason').val().trim();
     const createLT = $('#createLeaveType').val() || 'AL';
     if (!from || !to)       { $('#createError').removeClass('d-none').text('Vui lòng chọn ngày'); return; }
-    if (from < today)       { $('#createError').removeClass('d-none').text('Không được chọn ngày trong quá khứ'); $('#createFromDate').focus(); return; }
     if (!sundayOkFor(createLT) && isSunday(from)) { $('#createError').removeClass('d-none').text('Từ ngày không được là Chủ Nhật (công ty làm T2–T7)'); $('#createFromDate').focus(); return; }
     if (!sundayOkFor(createLT) && isSunday(to))   { $('#createError').removeClass('d-none').text('Đến ngày không được là Chủ Nhật (công ty làm T2–T7)'); $('#createToDate').focus(); return; }
     if (to < from)          { $('#createError').removeClass('d-none').text('Đến ngày phải lớn hơn hoặc bằng Từ ngày'); $('#createToDate').focus(); return; }
@@ -1002,42 +987,9 @@ async function saveCreate() {
 
     if (createLT !== 'AL' && !reason) { $('#createError').removeClass('d-none').text('Vui lòng nhập lý do nghỉ phép'); $('#createReason').focus(); return; }
 
-    // AL deadline: STIME ca ngày FROM_DATE - 7.5h (fair cho ca đêm).
-    // Server sẽ check lại — client chỉ để UX sớm.
-    if (createLT === 'AL') {
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("AlDeadline", "Leave")', type: 'GET', data: { from_date: from } });
-            if (dl.success === false || dl.allowed === false) {
-                const msg = dl.message || 'Đã qua giờ đăng ký phép năm cho ngày này';
-                $('#createError').removeClass('d-none').text(msg);
-                $('#createFromDate').focus(); return;
-            }
-        } catch (e) {
-            // network fail → fallback: chặn xin cho hôm nay/quá khứ (giữ luật cũ)
-            if (from <= today) {
-                $('#createError').removeClass('d-none').text('Phép năm phải đăng ký trước ít nhất 1 ngày');
-                $('#createFromDate').focus(); return;
-            }
-        }
-    } else if (createLT === 'DC' || createLT === 'DS') {
-        const d = new Date(); d.setDate(d.getDate() + 3);
-        const minDcStr = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-        if (from < minDcStr) {
-            $('#createError').removeClass('d-none').text('Loại nghỉ này phải đăng ký trước ít nhất 3 ngày');
-            $('#createFromDate').focus(); return;
-        }
-    } else if (SAME_DAY_DEADLINE_TYPES.includes(createLT) && from === today) {
-        // Re-check ngay trước khi gửi — phòng trường hợp NV mở modal từ lâu (giờ chặn theo ca đã
-        // trôi qua trong lúc modal còn mở) hoặc đổi loại nghỉ nhanh trước khi AJAX ở
-        // updateCreateDateMin() kịp trả về. Server (ValidateSelfLeaveDateRulesAsync) chặn lại nếu miss.
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("SameDayDeadline", "Leave")', type: 'GET', data: { leave_type: createLT, from_date: from } });
-            if (dl.success === false || dl.allowed === false) {
-                $('#createError').removeClass('d-none').text(dl.message || 'Đã qua giờ đăng ký cho hôm nay');
-                $('#createFromDate').focus(); return;
-            }
-        } catch (e) { /* network fail — để server quyết định */ }
-    }
+    // Thời hạn đăng ký theo luật HR cài (server) — kể cả khai lùi nếu HR cho phép
+    const dateErr = await checkLeaveDate(createLT, from);
+    if (dateErr) { $('#createError').removeClass('d-none').text(dateErr); $('#createFromDate').focus(); return; }
     if (createLT === 'AL') {
         const balErr = alBalanceError(from, to, days);
         if (balErr) { $('#createError').removeClass('d-none').html(balErr); return; }
@@ -1127,25 +1079,8 @@ async function saveCreate() {
 // (server đã chặn — xem ValidateSelfLeaveDateRulesAsync — nhưng UI cần báo trước cho đỡ rối).
 async function updateEditDateMin() {
     const editLT = $('#editLeaveType').val() || 'AL';
-    const today  = localDateStr();
-    let minDate  = today;
-
-    if (editLT === 'AL') {
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("AlDeadline", "Leave")', type: 'GET', data: { from_date: today } });
-            if ($('#editLeaveType').val() !== editLT) return;
-            if (dl && dl.success !== false && dl.allowed === false) minDate = addDaysStr(today, 1);
-        } catch (e) { /* silent — server-side sẽ chặn lại nếu client miss */ }
-    } else if (editLT === 'DC' || editLT === 'DS') {
-        minDate = addDaysStr(today, 3);
-    } else if (SAME_DAY_DEADLINE_TYPES.includes(editLT)) {
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("SameDayDeadline", "Leave")', type: 'GET', data: { leave_type: editLT, from_date: today } });
-            if ($('#editLeaveType').val() !== editLT) return;
-            if (dl && dl.success !== false && dl.allowed === false) minDate = addDaysStr(today, 1);
-        } catch (e) { /* silent */ }
-    }
-
+    const minDate = await fetchMinDate(editLT);
+    if ($('#editLeaveType').val() !== editLT) return;   // đổi loại trong lúc chờ AJAX
     $('#editFromDate').attr('min', minDate);
     if ($('#editFromDate').val() < minDate) $('#editFromDate').val(minDate);
     $('#editToDate').attr('min', minDate);
@@ -1201,7 +1136,7 @@ function openEditBtn(btn) {
     updateLTNote('edit');
     const fromStr = $b.data('from') ? localDateStr($b.data('from')) : '';
     const toStr   = $b.data('to')   ? localDateStr($b.data('to'))   : '';
-    $('#editFromDate').attr('min', today).val(fromStr);
+    $('#editFromDate').val(fromStr);
     $('#editToDate').attr('min', fromStr || today).val(toStr);
     $('#editTotalDays').val($b.data('days'));
     $('#editReason').val($b.data('reason') || '');
@@ -1217,7 +1152,6 @@ async function saveEdit() {
     const from  = $('#editFromDate').val();
     const to    = $('#editToDate').val();
     const editLT = $('#editLeaveType').val() || 'AL';
-    if (from < today)   { $('#editError').removeClass('d-none').text('Không được chọn ngày trong quá khứ'); $('#editFromDate').focus(); return; }
     if (!sundayOkFor(editLT) && isSunday(from)) { $('#editError').removeClass('d-none').text('Từ ngày không được là Chủ Nhật (công ty làm T2–T7)'); $('#editFromDate').focus(); return; }
     if (!sundayOkFor(editLT) && isSunday(to))   { $('#editError').removeClass('d-none').text('Đến ngày không được là Chủ Nhật (công ty làm T2–T7)'); $('#editToDate').focus(); return; }
     if (to < from)      { $('#editError').removeClass('d-none').text('Đến ngày phải lớn hơn hoặc bằng Từ ngày'); $('#editToDate').focus(); return; }
@@ -1226,34 +1160,9 @@ async function saveEdit() {
     if (editLT !== 'AL' && !$('#editReason').val().trim()) {
         $('#editError').removeClass('d-none').text('Vui lòng nhập lý do nghỉ'); $('#editReason').focus(); return;
     }
-    if (editLT === 'DC' || editLT === 'DS') {
-        const d = new Date(); d.setDate(d.getDate() + 3);
-        const minDcStr = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
-        if (from < minDcStr) {
-            $('#editError').removeClass('d-none').text('Loại nghỉ này phải đăng ký trước ít nhất 3 ngày');
-            $('#editFromDate').focus(); return;
-        }
-    }
-    // Re-check ngay trước khi lưu — phòng trường hợp NV mở modal Sửa từ lâu rồi mới bấm Lưu,
-    // giờ chặn (deadline AL / giờ ca NL,DT,VS,KT) đã trôi qua trong lúc modal còn mở.
-    // Server (ValidateSelfLeaveDateRulesAsync) chặn lại nếu chỗ này bị miss.
-    if (editLT === 'AL') {
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("AlDeadline", "Leave")', type: 'GET', data: { from_date: from } });
-            if (dl.success === false || dl.allowed === false) {
-                $('#editError').removeClass('d-none').text(dl.message || 'Đã qua giờ đăng ký phép năm cho ngày này');
-                $('#editFromDate').focus(); return;
-            }
-        } catch (e) { /* network fail — để server quyết định */ }
-    } else if (SAME_DAY_DEADLINE_TYPES.includes(editLT) && from === today) {
-        try {
-            const dl = await $.ajax({ url: '@Url.Action("SameDayDeadline", "Leave")', type: 'GET', data: { leave_type: editLT, from_date: from } });
-            if (dl.success === false || dl.allowed === false) {
-                $('#editError').removeClass('d-none').text(dl.message || 'Đã qua giờ đăng ký cho hôm nay');
-                $('#editFromDate').focus(); return;
-            }
-        } catch (e) { /* network fail — để server quyết định */ }
-    }
+    // Thời hạn đăng ký theo luật HR cài (server) — re-check ngay trước khi lưu (modal có thể mở từ lâu)
+    const editDateErr = await checkLeaveDate(editLT, from);
+    if (editDateErr) { $('#editError').removeClass('d-none').text(editDateErr); $('#editFromDate').focus(); return; }
     if (editLT === 'AL') {
         const balErr = alBalanceError(from, to, editDays);
         if (balErr) { $('#editError').removeClass('d-none').html(balErr); return; }

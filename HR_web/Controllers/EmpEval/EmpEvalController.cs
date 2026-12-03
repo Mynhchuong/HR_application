@@ -65,6 +65,9 @@ public class EmpEvalController : BaseController
     }
 
     [HttpGet]
+    public async Task<IActionResult> GetMonths(string form = "RENEW") => Content(await _service.MonthsRawAsync(form), "application/json");
+
+    [HttpGet]
     public async Task<IActionResult> GetCase(int id) => Content(await _service.CaseRawAsync(id), "application/json");
 
     [HttpPost, ValidateAntiForgeryToken]

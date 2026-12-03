@@ -2,42 +2,86 @@
     ViewData["Title"] = "Quy tắc đánh giá HĐ";
 }
 @* Quy tắc đánh giá tái ký HĐ / thử việc (yêu cầu 2026-11-25/28) — HR tự chỉnh vì luật hay đổi.
-   Lưu = tạo PHIÊN BẢN MỚI; hồ sơ đã tạo giữ phiên bản cũ. Mặc định theo bảng chỉ số HR 28/11/2026. *@
+   Lưu = tạo PHIÊN BẢN MỚI; hồ sơ đã tạo giữ phiên bản cũ. Mặc định theo bảng chỉ số HR 28/11/2026.
+   Thiết kế lại 02/12/2026 (HR thấy khó hiểu): mỗi quy tắc viết thành 1 câu có ô điền, chia theo thứ tự
+   quy trình (lịch -> điều kiện -> điểm nhân sự -> tiêu chí -> HĐ tiếp theo), thanh Lưu cố định dưới đáy. *@
 
 @section Styles {
 <style>
-    .er-wrap { max-width: 1100px; margin: 0 auto; }
+    .er-wrap { max-width: 1000px; margin: 0 auto; padding-bottom: 5.5rem !important; }
     /* Theme Material: .form-control không viền -> ô nhập trông như chữ tĩnh; thêm viền để HR thấy ô sửa được */
-    .er-wrap .form-control { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .3rem .55rem !important; background: #fff; }
-    .er-wrap .form-control:focus { border-color: #1d4ed8 !important; box-shadow: 0 0 0 2px rgba(29,78,216,.15); }
-    .er-wrap .form-control:disabled { background: #f8fafc; color: #64748b; }
-    .er-tabs { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
-    .er-tab { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .4rem 1rem; font-weight: 700; font-size: .85rem; color: #334155; cursor: pointer; }
+    .er-wrap .form-control, .er-wrap .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .3rem .55rem !important; background-color: #fff; }
+    .er-wrap .form-select { padding-right: 2rem !important; }
+    .er-wrap .form-control:focus, .er-wrap .form-select:focus { border-color: #1d4ed8 !important; box-shadow: 0 0 0 3px rgba(29,78,216,.12) !important; }
+    .er-wrap .form-control:disabled, .er-wrap .form-select:disabled { background-color: #f8fafc; color: #64748b; }
+
+    .er-top { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .er-tab { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .45rem 1.1rem; font-weight: 700; font-size: .88rem; color: #334155; cursor: pointer; }
     .er-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-    .er-card { background: #fff; border-radius: 16px; box-shadow: 0 2px 10px rgba(15,23,42,.06); padding: 1rem 1.2rem; margin-bottom: 1rem; }
-    .er-card h6 { font-weight: 800; color: #0f172a; margin-bottom: .2rem; }
-    .er-sub { font-size: .78rem; color: #64748b; margin-bottom: .8rem; }
-    .er-ver { font-size: .8rem; color: #475569; }
-    .er-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: .8rem; }
-    .er-grid label { font-size: .75rem; font-weight: 700; color: #475569; margin-bottom: .2rem; display: block; }
-    .er-grid > div { display: flex; flex-direction: column; justify-content: flex-end; }   /* nhãn 2 dòng không làm lệch ô */
-    .er-item { display: grid; grid-template-columns: 46px 170px 110px 1fr; gap: .7rem; align-items: center; padding: .6rem 0; border-top: 1px solid #f1f5f9; }
-    .er-item.off { opacity: .55; }
-    .er-item .nm { font-weight: 800; color: #0f172a; font-size: .85rem; }
-    .er-params { display: flex; flex-wrap: wrap; gap: .6rem; }
-    .er-params .p { display: flex; flex-direction: column; }
-    .er-params .p span { font-size: .68rem; color: #64748b; font-weight: 600; }
-    .er-params input, .er-item input[type=number] { width: 96px; }
-    .er-params input.codes { width: 210px; }
-    .er-rule { font-size: .72rem; color: #1d4ed8; margin-top: .25rem; grid-column: 2 / -1; }
-    .er-crit { display: grid; grid-template-columns: 28px 1fr 1fr 1fr 80px 92px; gap: .5rem; align-items: center; padding: .45rem 0; border-top: 1px solid #f1f5f9; }
-    .er-crit.yn { grid-template-columns: 28px 1fr 1fr 1fr 92px; }
-    .er-crit .no { font-weight: 800; color: #64748b; text-align: center; }
-    .er-crit-head { font-size: .7rem; font-weight: 800; color: #64748b; text-transform: uppercase; }
-    .er-sum { font-weight: 800; }
-    .er-sum.bad { color: #b91c1c; } .er-sum.ok { color: #15803d; }
+    .er-ver { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: .78rem; color: #64748b; }
+    .er-ver select { width: auto; font-size: .8rem; }
+
+    .er-card { background: #fff; border-radius: 16px; box-shadow: 0 1px 8px rgba(15,23,42,.06); padding: 1.1rem 1.3rem; margin-bottom: 1rem; }
+    .er-h { display: flex; align-items: center; gap: .6rem; margin-bottom: .7rem; }
+    .er-h .st { width: 26px; height: 26px; border-radius: 50%; background: #1d4ed8; color: #fff; font-weight: 800; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+    .er-h h6 { margin: 0; font-weight: 800; color: #0f172a; font-size: .98rem; }
+    .er-h .hint { font-size: .76rem; color: #64748b; margin-left: auto; text-align: right; }
+
+    /* 1 quy tắc = 1 câu có ô điền */
+    .er-line { font-size: .9rem; color: #1e293b; line-height: 2.5; padding: .15rem 0; }
+    .er-line + .er-line { border-top: 1px dashed #eef2f7; }
+    .er-line b { color: #0f172a; }
+    .er-in { display: inline-block !important; width: 72px !important; text-align: center; font-weight: 700; margin: 0 .2rem; vertical-align: middle; }
+    .er-in.w-wide { width: 190px !important; text-align: left; font-weight: 600; }
+    .er-in.w-sel { width: auto !important; text-align: left; }
+    .er-note { font-size: .74rem; color: #64748b; line-height: 1.4; }
+
+    /* Chỉ số nhân sự */
+    .er-item { display: flex; gap: .8rem; align-items: flex-start; padding: .7rem 0; border-top: 1px solid #f1f5f9; }
+    .er-item:first-child { border-top: 0; padding-top: 0; }
+    .er-item .sw { padding-top: .45rem; flex: 0 0 auto; }
+    .er-item .bd { flex: 1 1 auto; min-width: 0; }
+    .er-item .nm { font-weight: 800; color: #0f172a; font-size: .9rem; }
+    .er-item .er-line { line-height: 2.4; padding: 0; }
+    .er-item.off .nm { color: #94a3b8; }
+    .er-item.off .er-line { display: none; }
+    .er-item.off .nm::after { content: ' — đang tắt'; font-weight: 600; font-size: .78rem; }
+
+    /* Tiêu chí */
+    .er-crit { display: flex; gap: .6rem; align-items: flex-start; padding: .65rem 0; border-top: 1px solid #f1f5f9; }
+    .er-crit:first-child { border-top: 0; padding-top: 0; }
+    .er-crit .no { width: 26px; height: 26px; border-radius: 8px; background: #f1f5f9; color: #475569; font-weight: 800; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; margin-top: .2rem; }
+    .er-crit .bd { flex: 1 1 auto; min-width: 0; display: grid; gap: .35rem; }
+    .er-crit .tr { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+    .er-crit .tr input { font-size: .8rem; }
+    .er-crit .wt { flex: 0 0 auto; text-align: center; font-size: .7rem; color: #64748b; font-weight: 700; }
+    .er-crit .wt input { width: 64px; text-align: center; font-weight: 800; }
+    .er-crit .act { flex: 0 0 auto; display: flex; gap: .25rem; }
+    .er-crit .act button { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; font-size: .75rem; }
+    .er-crit .act button:hover:not(:disabled) { background: #f8fafc; color: #0f172a; }
+    .er-crit .act button.del:hover:not(:disabled) { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
+    .er-crit .act button:disabled { opacity: .35; }
+    .er-sum { font-weight: 800; } .er-sum.bad { color: #b91c1c; } .er-sum.ok { color: #15803d; }
+
+    .er-dec { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid #e2e8f0; }
+    .er-dec-h { font-weight: 800; color: #0f172a; font-size: .9rem; margin-bottom: .2rem; }
+    .er-dt { border-collapse: separate; border-spacing: 0; margin: .4rem 0 .3rem; font-size: .85rem; }
+    .er-dt th { font-size: .7rem; text-transform: uppercase; color: #64748b; font-weight: 800; padding: .3rem .8rem .3rem 0; }
+    .er-dt td { padding: .3rem .8rem .3rem 0; border-top: 1px solid #f1f5f9; }
+    .er-dt .ok { color: #15803d; font-weight: 700; } .er-dt .bad { color: #b91c1c; font-weight: 700; }
     .er-banner { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; border-radius: 12px; padding: .6rem .9rem; font-size: .82rem; margin-bottom: 1rem; }
     .er-readonly { background: #eff6ff; border: 1px solid #bfdbfe; color: #1e40af; border-radius: 12px; padding: .6rem .9rem; font-size: .82rem; margin-bottom: 1rem; }
+
+    /* Thanh lưu cố định */
+    .er-savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; background: rgba(255,255,255,.96); backdrop-filter: blur(6px);
+                  border-top: 1px solid #e2e8f0; box-shadow: 0 -4px 16px rgba(15,23,42,.06); padding: .6rem 1rem; }
+    .er-savebar .in { max-width: 1000px; margin: 0 auto; display: flex; gap: .6rem; align-items: center; }
+    .er-savebar #erNote { flex: 1 1 auto; width: auto !important; min-width: 0; }
+    .er-dirty { font-size: .78rem; font-weight: 700; color: #94a3b8; white-space: nowrap; }
+    .er-dirty.on { color: #c2410c; }
+    @@media (min-width: 1200px) { .er-savebar { left: var(--er-side, 280px); } }
+
+    /* Tính thử */
     .pv-emp { border: 1px solid #e2e8f0; border-radius: 12px; padding: .7rem .9rem; margin-top: .7rem; }
     .pv-emp .hd { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .5rem; font-size: .85rem; }
     .pv-score { font-size: 1.1rem; font-weight: 800; }
@@ -45,47 +89,49 @@
     .pv-items { width: 100%; font-size: .8rem; margin-top: .5rem; }
     .pv-items td, .pv-items th { padding: .3rem .4rem; border-top: 1px solid #f1f5f9; vertical-align: top; }
     .pv-det { font-size: .72rem; color: #475569; }
+
     @@media (max-width: 768px) {
-        .er-item { grid-template-columns: 46px 1fr; }
-        .er-item > :nth-child(3), .er-item > :nth-child(4) { grid-column: 1 / -1; }
-        .er-crit, .er-crit.yn { grid-template-columns: 28px 1fr; }
-        .er-crit > * { grid-column: auto; }
-        .er-crit .no { grid-row: span 4; }
+        .er-ver { margin-left: 0; width: 100%; }
+        .er-h .hint { display: none; }
+        .er-crit { flex-wrap: wrap; }
+        .er-crit .bd { flex-basis: calc(100% - 40px); }
+        .er-crit .tr { grid-template-columns: 1fr; }
+        .er-crit .wt, .er-crit .act { margin-left: 34px; }
+        .er-savebar .in { flex-wrap: wrap; }
+        .er-savebar #erNote { flex-basis: 100%; }
+        .er-in.w-wide { width: 150px !important; }
     }
 </style>
 }
 
 @Html.AntiForgeryToken()
 <div class="container-fluid py-4 er-wrap">
-    <div class="er-tabs">
+    <div class="er-top">
         <button type="button" class="er-tab active" data-form="RENEW">Tái ký hợp đồng</button>
-        <button type="button" class="er-tab" data-form="PROBATION">Thử việc (nhân viên văn phòng)</button>
-        <div class="ms-auto d-flex align-items-center gap-2">
-            <span class="er-ver" id="erVer"></span>
-            <select id="erVersions" class="form-select form-select-sm" style="width:auto"></select>
-        </div>
+        <button type="button" class="er-tab" data-form="PROBATION">Thử việc (văn phòng)</button>
+        <div class="er-ver"><span id="erVer"></span><select id="erVersions" class="form-select form-select-sm"></select></div>
     </div>
 
     <div id="erBanner"></div>
 
     <div class="er-card">
-        <h6>Thời gian & ngưỡng</h6>
-        <div class="er-sub">Danh sách đánh giá tạo trước ngày hết hạn; mỗi cấp quản lý được số ngày dưới đây, quá hạn tự chuyển lên cấp trên.</div>
-        <div class="er-grid" id="erGeneral"></div>
-        <h6 class="mt-3">Chính sách</h6>
-        <div class="er-sub">Loại HĐ tiếp theo, phòng văn phòng, cờ nghỉ dài — đổi theo chính sách thì sửa ở đây, lưu thành phiên bản mới.</div>
-        <div class="er-grid" id="erPolicy"></div>
+        <div class="er-h"><span class="st">1</span><h6>Lịch đánh giá</h6></div>
+        <div id="erSchedule"></div>
+    </div>
+
+    <div class="er-card">
+        <div class="er-h"><span class="st">2</span><h6 id="erPassTitle">Điều kiện</h6></div>
+        <div id="erPass"></div>
     </div>
 
     <div class="er-card" id="erItemsCard">
-        <h6>Chỉ số nhân sự (lấy từ ERP)</h6>
-        <div class="er-sub">Mỗi mục tính 0–100 điểm. Điểm nhân sự = trung bình các mục đang bật. Số ngày = lùi từ ngày hết HĐ.</div>
+        <div class="er-h"><span class="st">3</span><h6>Điểm nhân sự (máy tự tính từ ERP)</h6>
+            <span class="hint">Mỗi mục bắt đầu 100 điểm, trừ dần, thấp nhất 0.<br>Điểm nhân sự = trung bình các mục đang bật.</span></div>
         <div id="erItems"></div>
     </div>
 
     <div class="er-card">
-        <h6 id="erCritTitle">Tiêu chí quản lý chấm</h6>
-        <div class="er-sub" id="erCritSub"></div>
+        <div class="er-h"><span class="st" id="erCritStep">4</span><h6 id="erCritTitle">Tiêu chí quản lý chấm</h6><span class="hint" id="erCritHint"></span></div>
         <div id="erCrit"></div>
         <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
             <button type="button" class="btn btn-sm btn-outline-primary mb-0" id="erAddCrit"><i class="bi bi-plus"></i> Thêm tiêu chí</button>
@@ -94,21 +140,15 @@
     </div>
 
     <div class="er-card">
-        <div class="d-flex gap-2 flex-wrap align-items-end">
-            <div class="flex-grow-1">
-                <label class="form-label small fw-bold mb-0">Lý do thay đổi (ghi vào phiên bản)</label>
-                <input type="text" id="erNote" class="form-control form-control-sm" maxlength="500" placeholder="VD: Đổi ngưỡng công nhân theo quy định mới" />
-            </div>
-            <button type="button" class="btn btn-success btn-sm mb-0" id="erSave"><i class="bi bi-save me-1"></i>Lưu thành phiên bản mới</button>
-        </div>
-        <div class="er-sub mt-2 mb-0">Hồ sơ đánh giá đã tạo vẫn tính theo phiên bản cũ; phiên bản mới áp dụng cho hồ sơ tạo sau khi lưu.</div>
+        <div class="er-h"><span class="st" id="erPolStep">5</span><h6>Hợp đồng tiếp theo & cài đặt khác</h6></div>
+        <div id="erPolicy"></div>
     </div>
 
     <div class="er-card" id="erPreviewCard">
-        <h6>Tính thử điểm nhân sự</h6>
-        <div class="er-sub">Nhập tối đa 20 mã NV (mỗi dòng / cách nhau dấu phẩy). Tính theo quy tắc đang sửa trên trang (chưa cần lưu), mốc = hợp đồng có thời hạn mới nhất của NV.</div>
+        <div class="er-h"><i class="bi bi-calculator text-primary"></i><h6>Tính thử điểm nhân sự</h6>
+            <span class="hint">Tính theo quy tắc đang sửa (chưa cần lưu), tối đa 20 mã NV.</span></div>
         <div class="d-flex gap-2 flex-wrap align-items-start">
-            <textarea id="erPvEmps" class="form-control form-control-sm" rows="2" style="max-width:420px" placeholder="25120113, 25110612"></textarea>
+            <textarea id="erPvEmps" class="form-control form-control-sm" rows="1" style="max-width:360px" placeholder="Mã NV, vd 25120113, 25110612"></textarea>
             <select id="erPvWindow" class="form-select form-select-sm" style="width:auto">
                 <option value="RULE">Theo số ngày từng mục</option>
                 <option value="CONTRACT">Toàn thời hạn HĐ</option>
@@ -117,6 +157,14 @@
             <button type="button" class="btn btn-primary btn-sm mb-0" id="erPvBtn"><i class="bi bi-calculator me-1"></i>Tính thử</button>
         </div>
         <div id="erPvResult"></div>
+    </div>
+</div>
+
+<div class="er-savebar">
+    <div class="in">
+        <span class="er-dirty" id="erDirty">Chưa có thay đổi</span>
+        <input type="text" id="erNote" class="form-control form-control-sm" maxlength="500" placeholder="Lý do thay đổi (vd: đổi ngưỡng công nhân theo quy định mới)" />
+        <button type="button" class="btn btn-success btn-sm mb-0 text-nowrap" id="erSave"><i class="bi bi-save me-1"></i>Lưu phiên bản mới</button>
     </div>
 </div>
 
@@ -134,28 +182,45 @@
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const num = v => (v === '' || v === null || v === undefined) ? null : Number(v);
 
-    // Tên + ý nghĩa thông số từng chỉ số (khớp HR_api EmpEvalRuleService / EmpEvalScoreService)
+    // Thanh lưu nằm dưới đáy màn hình: chừa đúng bề rộng menu trái (desktop)
+    const side = document.getElementById('hr-sidebar') || document.querySelector('.sidenav');
+    const setSide = () => side && document.documentElement.style.setProperty('--er-side', side.getBoundingClientRect().width + 'px');
+    setSide();
+    if (side && window.ResizeObserver) new ResizeObserver(setSide).observe(side);
+
+    let form = 'RENEW', rs = null, tablesReady = true, decisionReady = true, viewingOld = false, orig = '';
+    const ro = () => viewingOld ? 'disabled' : '';
+
+    // Ô điền trong câu: g = trường chung của bộ quy tắc, k = thông số của 1 chỉ số nhân sự
+    const gNum  = (k, min = 0) => `<input type="number" class="form-control form-control-sm er-in" data-g="${k}" value="${rs[k] ?? ''}" min="${min}" ${ro()}>`;
+    const gText = (k, ph = '') => `<input type="text" class="form-control form-control-sm er-in w-wide" data-g="${k}" data-gt="text" value="${esc(rs[k] ?? '')}" maxlength="200" placeholder="${ph}" ${ro()}>`;
+    const gSel  = (k, opts) => `<select class="form-select form-select-sm er-in w-sel" data-g="${k}" data-gt="text" ${ro()}>${opts.map(([c, n]) => `<option value="${c}" ${rs[k] === c ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    const gTerm = k => `<select class="form-select form-select-sm er-in w-sel" data-g="${k}" data-gt="text" ${ro()}>${TERMS.map(([c, n]) => `<option value="${c}" ${rs[k] === c ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
+    const kNum  = (it, k, step = 1) => `<input type="number" class="form-control form-control-sm er-in" data-k="${k}" value="${it[k] ?? ''}" min="0" step="${step}" ${ro()}>`;
+    const kText = (it, k, ph) => `<input type="text" class="form-control form-control-sm er-in w-wide" data-k="${k}" value="${esc(it[k] ?? '')}" maxlength="200" placeholder="${ph}" ${ro()}>`;
+    const win   = it => `Tính trong ${kNum(it, 'WINDOW_DAYS')} ngày trước ngày hết HĐ:`;
+
+    // Mỗi chỉ số = 1 câu (khớp HR_api EmpEvalRuleService / EmpEvalScoreService — P1/P2/P3/CODES giữ nguyên nghĩa)
     const ITEM_META = {
-        KP:          { name: 'Vắng không phép',  params: [['P1', 'Trừ / ngày'], ['P2', 'Quá N ngày = 0 điểm']],
-                       rule: it => `Mỗi ngày KP trừ ${it.P1 ?? 0}, quá ${it.P2 ?? 0} ngày = 0 điểm` },
-        DISCIPLINE:  { name: 'Vi phạm kỷ luật',  params: [['P3', 'KL nặng từ (tháng)'], ['P1', 'Trừ / KL nhẹ'], ['P2', 'Trừ / KL nặng']],
-                       codes: 'Mã KL không tính (% = mọi ký tự)',
-                       rule: it => `KL dưới ${it.P3 ?? 0} tháng trừ ${it.P1 ?? 0}, từ ${it.P3 ?? 0} tháng trừ ${it.P2 ?? 0} mỗi lần` + (it.CODES ? `; không tính mã ${it.CODES}` : '') },
-        LATE_EARLY:  { name: 'Đi trễ / về sớm',  params: [['P1', 'Ngưỡng (phút)'], ['P2', 'Trừ / lần ≤ ngưỡng'], ['P3', 'Trừ / lần > ngưỡng']],
-                       rule: it => `≤ ${it.P1 ?? 0} phút trừ ${it.P2 ?? 0}, > ${it.P1 ?? 0} phút trừ ${it.P3 ?? 0} mỗi lần; bỏ ngày có ra cổng / nghỉ / công tác` },
-        ATTENDANCE:  { name: 'Tỷ lệ chuyên cần', params: [['P1', 'Ngày công chuẩn / năm']],
-                       codes: 'Mã nghỉ tính (vd CP,KP)',
-                       rule: it => `100 - (ngày ${(it.CODES || '').split(',').filter(x => x.trim()).join(' + ') || '?'}) / ngày công chuẩn x 100 — ${it.P1 ?? 0} ngày / năm, tự quy theo kỳ (6 tháng ≈ ${Math.round((it.P1 ?? 0) / 2)})` },
-        EARLY_LUNCH: { name: 'Ăn cơm sớm',       params: [['P1', 'Sớm từ (phút)'], ['P2', 'Trừ / lần']],
-                       rule: it => `Quẹt cơm trưa sớm từ ${it.P1 ?? 0} phút trừ ${it.P2 ?? 0} / lần` },
-        MISS_PUNCH:  { name: 'Quên chấm công',   params: [['P2', 'Trừ / lần']],
-                       rule: it => `Mỗi ngày thiếu quẹt vào / ra trừ ${it.P2 ?? 0}` }
+        KP:          { name: 'Vắng không phép',
+                       line: it => `${win(it)} mỗi ngày vắng trừ ${kNum(it, 'P1', .5)} điểm; vắng quá ${kNum(it, 'P2')} ngày thì mục này = 0 điểm.` },
+        DISCIPLINE:  { name: 'Vi phạm kỷ luật',
+                       line: it => `${win(it)} kỷ luật nhẹ trừ ${kNum(it, 'P1', .5)} điểm / lần; kỷ luật nặng (từ ${kNum(it, 'P3')} tháng trở lên) trừ ${kNum(it, 'P2', .5)} điểm / lần.
+                                    <br>Không tính các mã ${kText(it, 'CODES', 'vd 20.3.68,%.2.4')} <span class="er-note">(% = mọi ký tự, cách nhau dấu phẩy)</span>` },
+        LATE_EARLY:  { name: 'Đi trễ / về sớm',
+                       line: it => `${win(it)} mỗi lần trễ/sớm đến ${kNum(it, 'P1')} phút trừ ${kNum(it, 'P2', .5)} điểm; trên mốc đó trừ ${kNum(it, 'P3', .5)} điểm.
+                                    <br><span class="er-note">Không tính ngày có ra cổng / nghỉ phép / công tác.</span>` },
+        ATTENDANCE:  { name: 'Tỷ lệ chuyên cần',
+                       line: it => `${win(it)} điểm = 100 − số ngày nghỉ mã ${kText(it, 'CODES', 'vd CP,KP')} ÷ ${kNum(it, 'P1')} ngày công chuẩn / năm × 100.
+                                    <br><span class="er-note">Kỳ ngắn hơn 1 năm thì ngày công chuẩn tự quy đổi theo độ dài kỳ (6 tháng ≈ ${Math.round((it.P1 ?? 0) / 2)} ngày).</span>` },
+        EARLY_LUNCH: { name: 'Ăn cơm sớm',
+                       line: it => `${win(it)} quẹt cơm trưa sớm từ ${kNum(it, 'P1')} phút trở lên trừ ${kNum(it, 'P2', .5)} điểm / lần.` },
+        MISS_PUNCH:  { name: 'Quên chấm công',
+                       line: it => `${win(it)} mỗi ngày thiếu quẹt vào hoặc ra trừ ${kNum(it, 'P2', .5)} điểm.` }
     };
 
     // Loại HĐ tiếp theo (khớp EmpEvalRuleService.TermCodes)
     const TERMS = [['1Y', 'HĐ 1 năm'], ['2Y', 'HĐ 2 năm'], ['3Y', 'HĐ 3 năm'], ['4Y', 'HĐ 4 năm'], ['5Y', 'HĐ 5 năm'], ['KXD', 'HĐ không thời hạn']];
-
-    let form = 'RENEW', rs = null, tablesReady = true, viewingOld = false;
 
     async function getJson(u) { const r = await fetch(u); return r.json(); }
     async function postJson(u, body) {
@@ -165,108 +230,165 @@
 
     // ── Vẽ ──────────────────────────────────────────────────────────────
     function render() {
-        const ro = viewingOld ? 'disabled' : '';
+        const renew = form === 'RENEW', nCrit = rs.CRITERIA.length;
         document.getElementById('erBanner').innerHTML =
             (!tablesReady ? '<div class="er-banner">Chưa tạo bảng quy tắc trên DB — đang hiển thị giá trị mặc định, tính thử được nhưng chưa lưu được.</div>' : '') +
-            (viewingOld ? '<div class="er-readonly">Đang xem phiên bản cũ (chỉ xem). Chọn lại phiên bản hiện hành để chỉnh sửa.</div>' : '');
+            (viewingOld ? '<div class="er-readonly">Đang xem phiên bản cũ (chỉ xem). Chọn lại phiên bản đang áp dụng để chỉnh sửa.</div>' : '');
         document.getElementById('erVer').textContent = rs.ID ? `Phiên bản ${rs.VERSION_NO}${rs.INST_DT ? ' · ' + rs.INST_DT : ''}${rs.INST_ID ? ' · ' + rs.INST_ID : ''}` : 'Mặc định (chưa lưu)';
 
-        const g = [
-            ['DAYS_BEFORE', 'Tạo danh sách trước (ngày)'],
-            ['DAYS_PER_LEVEL', 'Mỗi cấp được (ngày làm việc, bỏ CN + lễ)']
-        ];
-        if (form === 'RENEW') g.push(['PASS_WORKER', 'Ngưỡng công nhân (dưới = rớt)'], ['PASS_STAFF', 'Ngưỡng nhân viên văn phòng (dưới = rớt)']);
-        else g.push(['PASS_MANAGER', 'Điểm đạt thử việc (từ mức này = đạt)']);
-        document.getElementById('erGeneral').innerHTML = g.map(([k, l]) =>
-            `<div><label>${l}</label><input type="number" class="form-control form-control-sm" data-g="${k}" value="${rs[k] ?? ''}" min="0" ${ro}></div>`).join('');
+        // 1. Lịch
+        document.getElementById('erSchedule').innerHTML =
+            `<div class="er-line">Tạo danh sách đánh giá trước ngày hết ${renew ? 'hợp đồng' : 'thử việc'} ${gNum('DAYS_BEFORE')} ngày.</div>
+             <div class="er-line">Mỗi cấp quản lý có ${gNum('DAYS_PER_LEVEL')} ngày làm việc để chấm <span class="er-note">(không tính Chủ nhật, ngày lễ)</span>; quá hạn thì tự chuyển lên cấp trên.</div>`;
 
-        // Chính sách (HR 01/12: luật hay đổi -> HR tự đặt). Loại: term = chọn loại HĐ, text = chuỗi, còn lại = số
-        const pol = form === 'RENEW'
-            ? [['NEXT_TERM_1', 'HĐ sau HĐ có thời hạn lần 1', 'term'], ['NEXT_TERM_2', 'HĐ sau HĐ có thời hạn từ lần 2', 'term'],
-               ['STAFF_DEPTS', 'Phòng văn phòng (ngưỡng NV + cấp Expat), cách nhau dấu phẩy', 'text']]
-            : [['NEXT_TERM_1', 'HĐ sau thử việc đạt', 'term'], ['PROB_DEFAULT_DAYS', 'ERP trống ngày hết thử việc → ngày vào + (ngày)'],
-               ['STAFF_DEPTS', 'Phòng có đánh giá thử việc, cách nhau dấu phẩy', 'text']];
-        pol.push(['LONG_LEAVE_DAYS', 'Cờ nghỉ dài: nghỉ từ (ngày)'], ['LONG_LEAVE_WINDOW', '... trong (ngày gần nhất)']);
-        document.getElementById('erPolicy').innerHTML = pol.map(([k, l, t]) => {
-            const v = rs[k] ?? '';
-            const input = t === 'term'
-                ? `<select class="form-select form-select-sm" data-g="${k}" data-gt="text" ${ro}>${TERMS.map(([c, n]) => `<option value="${c}" ${v === c ? 'selected' : ''}>${n}</option>`).join('')}</select>`
-                : t === 'text'
-                    ? `<input type="text" class="form-control form-control-sm" data-g="${k}" data-gt="text" value="${esc(v)}" maxlength="200" ${ro}>`
-                    : `<input type="number" class="form-control form-control-sm" data-g="${k}" value="${v}" min="1" ${ro}>`;
-            return `<div><label>${l}</label>${input}</div>`;
-        }).join('');
+        // 2. Điều kiện. Tái ký: điểm quản lý = tổng tỉ trọng các tiêu chí "Có" (HR 02/12, tỉ trọng HR đặt tự do,
+        //    tổng tối đa 100); quản lý chỉ được Đồng ý khi điểm >= PASS_MANAGER — form chấm + API so điểm này.
+        //    Phiên bản cũ chưa có tỉ trọng (toàn 0) -> điền sẵn chia đều để HR lưu được.
+        if (renew && nCrit && rs.CRITERIA.every(c => !Number(c.WEIGHT))) {
+            const each = Math.floor(10000 / nCrit) / 100;
+            rs.CRITERIA.forEach((c, i) => c.WEIGHT = i === nCrit - 1 ? Math.round((100 - each * (nCrit - 1)) * 100) / 100 : each);
+        }
+        document.getElementById('erPassTitle').textContent = renew ? 'Điều kiện được tái ký' : 'Điều kiện đạt thử việc';
+        document.getElementById('erPass').innerHTML = renew
+            ? `<div class="er-line"><b>Điểm nhân sự</b> (mục 3) đạt khi: công nhân từ ${gNum('PASS_WORKER')} điểm, nhân viên văn phòng từ ${gNum('PASS_STAFF')} điểm trở lên.</div>
+               <div class="er-line"><b>Quản lý</b> chỉ được chọn “Đồng ý ký HĐ” khi tổng tỉ trọng các tiêu chí chấm “Có” (mục 4) đạt từ ${gNum('PASS_MANAGER')} điểm
+                    <span class="er-note" id="erPassHint"></span></div>
+               `
+            : `<div class="er-line"><b>Tổng điểm quản lý chấm</b> (mục 3) từ ${gNum('PASS_MANAGER')} điểm trở lên là đạt.</div>`;
+        document.getElementById('erPass').innerHTML += decisionHtml(renew);
+        if (!decisionReady) document.querySelectorAll('.er-dec select, .er-dec input').forEach(el => el.disabled = true);   // chưa có cột -> chỉ xem
 
-        const showItems = form === 'RENEW';
-        document.getElementById('erItemsCard').classList.toggle('d-none', !showItems);
-        document.getElementById('erPreviewCard').classList.toggle('d-none', !showItems);
-        if (showItems) {
-            document.getElementById('erItems').innerHTML = rs.ITEMS.sort((a, b) => a.SORT_ORDER - b.SORT_ORDER).map((it, i) => {
-                const m = ITEM_META[it.ITEM_CD] || { name: it.ITEM_CD, params: [], rule: () => '' };
+        // 3. Chỉ số nhân sự (chỉ tái ký)
+        document.getElementById('erItemsCard').classList.toggle('d-none', !renew);
+        document.getElementById('erPreviewCard').classList.toggle('d-none', !renew);
+        if (renew) {
+            rs.ITEMS.sort((a, b) => a.SORT_ORDER - b.SORT_ORDER);
+            document.getElementById('erItems').innerHTML = rs.ITEMS.map((it, i) => {
+                const m = ITEM_META[it.ITEM_CD] || { name: it.ITEM_CD, line: () => '' };
                 return `<div class="er-item ${it.IS_ACTIVE ? '' : 'off'}" data-i="${i}">
-                    <div class="form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-k="IS_ACTIVE" ${it.IS_ACTIVE ? 'checked' : ''} ${ro} aria-label="Bật"></div>
-                    <div class="nm">${esc(m.name)}</div>
-                    <div class="p"><span class="text-xxs text-secondary fw-bold d-block">Số ngày lùi</span><input type="number" class="form-control form-control-sm" data-k="WINDOW_DAYS" value="${it.WINDOW_DAYS}" min="1" ${ro}></div>
-                    <div class="er-params">${m.params.map(([k, l]) =>
-                        `<div class="p"><span>${l}</span><input type="number" step="0.5" class="form-control form-control-sm" data-k="${k}" value="${it[k] ?? ''}" min="0" ${ro}></div>`).join('')}${m.codes
-                        ? `<div class="p"><span>${m.codes}</span><input type="text" class="form-control form-control-sm codes" data-k="CODES" value="${esc(it.CODES)}" maxlength="200" ${ro}></div>` : ''}</div>
-                    <div class="er-rule">${esc(m.rule(it))}</div>
+                    <div class="sw form-check form-switch mb-0"><input class="form-check-input" type="checkbox" data-k="IS_ACTIVE" ${it.IS_ACTIVE ? 'checked' : ''} ${ro()} aria-label="Bật / tắt"></div>
+                    <div class="bd"><div class="nm">${esc(m.name)}</div><div class="er-line">${m.line(it)}</div></div>
                 </div>`;
             }).join('');
         }
 
-        const isProb = form === 'PROBATION';
-        document.getElementById('erCritTitle').textContent = isProb ? 'Tiêu chí quản lý chấm điểm (thử việc)' : 'Tiêu chí quản lý chấm Có / Không (tái ký)';
-        document.getElementById('erCritSub').textContent = isProb
-            ? 'Mỗi tiêu chí chấm từ 0 đến tỉ trọng; tổng tỉ trọng phải bằng 100. Tên tiếng Anh / Hàn để trống thì Expat thấy tiếng Việt.'
-            : 'Cấp đầu chấm Có / Không từng tiêu chí và chọn đồng ý / không đồng ý ký HĐ. Tên tiếng Anh / Hàn để trống thì Expat thấy tiếng Việt.';
-        const cls = isProb ? 'er-crit' : 'er-crit yn';
-        document.getElementById('erCrit').innerHTML =
-            `<div class="${cls} er-crit-head"><span>#</span><span>Tiếng Việt *</span><span>English</span><span>한국어</span>${isProb ? '<span>Tỉ trọng</span>' : ''}<span></span></div>` +
-            rs.CRITERIA.map((c, i) => `<div class="${cls}" data-c="${i}">
+        // 4. Tiêu chí (thử việc là mục 3 vì không có điểm nhân sự)
+        document.getElementById('erCritStep').textContent = renew ? '4' : '3';
+        document.getElementById('erPolStep').textContent = renew ? '5' : '4';
+        document.getElementById('erCritTitle').textContent = renew ? 'Tiêu chí quản lý chấm Có / Không' : 'Tiêu chí quản lý chấm điểm';
+        document.getElementById('erCritHint').innerHTML = renew
+            ? 'Mỗi tiêu chí chấm “Có” được số điểm bên phải; tổng tối đa 100.<br>Anh / Hàn để trống thì Expat thấy tiếng Việt.'
+            : 'Mỗi tiêu chí chấm từ 0 đến tỉ trọng; tổng tỉ trọng = 100.<br>Anh / Hàn để trống thì Expat thấy tiếng Việt.';
+        document.getElementById('erCrit').innerHTML = rs.CRITERIA.map((c, i) => `<div class="er-crit" data-c="${i}">
                 <span class="no">${i + 1}</span>
-                <input class="form-control form-control-sm" data-ck="NAME_VI" value="${esc(c.NAME_VI)}" maxlength="300" ${ro}>
-                <input class="form-control form-control-sm" data-ck="NAME_EN" value="${esc(c.NAME_EN)}" maxlength="300" ${ro}>
-                <input class="form-control form-control-sm" data-ck="NAME_KO" value="${esc(c.NAME_KO)}" maxlength="300" ${ro}>
-                ${isProb ? `<input type="number" class="form-control form-control-sm" data-ck="WEIGHT" value="${c.WEIGHT}" min="0" ${ro}>` : ''}
-                <div class="d-flex gap-1">
-                    <button type="button" class="btn btn-sm btn-outline-secondary mb-0 px-2" data-act="up" ${ro || i === 0 ? 'disabled' : ''} title="Lên">▲</button>
-                    <button type="button" class="btn btn-sm btn-outline-secondary mb-0 px-2" data-act="down" ${ro || i === rs.CRITERIA.length - 1 ? 'disabled' : ''} title="Xuống">▼</button>
-                    <button type="button" class="btn btn-sm btn-outline-danger mb-0 px-2" data-act="del" ${ro} title="Xoá">✕</button>
+                <div class="bd">
+                    <input class="form-control form-control-sm" data-ck="NAME_VI" value="${esc(c.NAME_VI)}" maxlength="300" placeholder="Tên tiêu chí (tiếng Việt)" ${ro()}>
+                    <div class="tr">
+                        <input class="form-control form-control-sm" data-ck="NAME_EN" value="${esc(c.NAME_EN)}" maxlength="300" placeholder="English" ${ro()}>
+                        <input class="form-control form-control-sm" data-ck="NAME_KO" value="${esc(c.NAME_KO)}" maxlength="300" placeholder="한국어" ${ro()}>
+                    </div>
+                </div>
+                <div class="wt">${renew ? 'Điểm nếu “Có”' : 'Tỉ trọng'}<br><input type="number" class="form-control form-control-sm" data-ck="WEIGHT" value="${c.WEIGHT}" min="0" step="0.5" ${ro()}></div>
+                <div class="act">
+                    <button type="button" data-act="up" ${ro() || i === 0 ? 'disabled' : ''} title="Lên">▲</button>
+                    <button type="button" data-act="down" ${ro() || i === nCrit - 1 ? 'disabled' : ''} title="Xuống">▼</button>
+                    <button type="button" class="del" data-act="del" ${ro()} title="Xoá">✕</button>
                 </div>
             </div>`).join('');
         renderWeightSum();
+
+        // 5. HĐ tiếp theo & khác
+        document.getElementById('erPolicy').innerHTML = (renew
+            ? `<div class="er-line">Hết HĐ có thời hạn <b>lần 1</b> → ký tiếp ${gTerm('NEXT_TERM_1')}; <b>từ lần 2</b> trở đi → ký tiếp ${gTerm('NEXT_TERM_2')}.</div>
+               <div class="er-line">Phòng tính là <b>nhân viên văn phòng</b> (dùng ngưỡng văn phòng + có cấp Expat chấm): ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>`
+            : `<div class="er-line">Thử việc đạt → ký ${gTerm('NEXT_TERM_1')}.</div>
+               <div class="er-line">Phòng có đánh giá thử việc: ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>
+               <div class="er-line">ERP chưa có ngày hết thử việc thì lấy ngày vào làm + ${gNum('PROB_DEFAULT_DAYS', 1)} ngày.</div>`)
+            + `<div class="er-line">Gắn cờ <b>nghỉ dài / thai sản</b> khi nhân viên nghỉ từ ${gNum('LONG_LEAVE_DAYS', 1)} ngày trong ${gNum('LONG_LEAVE_WINDOW', 1)} ngày gần nhất.</div>`;
+
         document.getElementById('erAddCrit').disabled = viewingOld;
-        document.getElementById('erSave').disabled = viewingOld || !tablesReady;
+        markDirty();
+    }
+
+    // ── Hệ thống quyết định kết quả (02/12/2026, khớp HR_api EmpEvalDecision) ──
+    const CELL = [['RENEW', 'Tái ký'], ['NOT_RENEW', 'Không tái ký'], ['HR', 'HR xem từng hồ sơ']];
+    function decisionHtml(renew) {
+        const scope = '<div class="er-note mb-1">Phần này áp dụng <b>ngay khi lưu cho mọi hồ sơ đang chờ chốt</b>, kể cả hồ sơ tạo trước; ngưỡng điểm và tỉ trọng của hồ sơ cũ vẫn giữ theo lúc tạo.</div>';
+        const warn = decisionReady ? scope : '<div class="er-banner mt-2 mb-1">Chưa thêm cột cài đặt trên DB (Scripts/alter_emp_eval_decision.sql) — phần dưới đang chạy theo mặc định, chưa lưu thay đổi được.</div>';
+        const agg = `<div class="er-line">Kết luận của quản lý lấy theo ${gSel('MGR_AGG', [['LAST', 'cấp cuối cùng đã chấm'], ['ANY_NO', 'chỉ cần 1 cấp không đồng ý là không'], ['MAJORITY', 'đa số các cấp (hoà thì HR xem)']])}.</div>
+            <div class="er-line">Nếu <b>không cấp nào chấm</b> (đều quá hạn) thì ${gSel('NO_RESPONSE', [['HR', 'HR xem từng hồ sơ'], ['AGREE', 'coi như đồng ý'], ['DISAGREE', 'coi như không đồng ý']])}.</div>`;
+        const auto = `<div class="er-line"><label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer">
+                <input type="checkbox" class="form-check-input mt-0" data-auto="1" ${rs.AUTO_FINAL === 'Y' ? 'checked' : ''} ${ro()}>
+                <b>Hệ thống tự chốt</b> khi các cấp chấm xong hoặc quá hạn</label>
+                <span class="er-note">— hồ sơ rơi vào “HR xem” vẫn chờ HR. Tắt: hệ thống chỉ đề xuất, HR bấm chốt. HR luôn sửa lại được kết quả (ghi lý do).</span></div>`;
+        if (!renew) return `<div class="er-dec"><div class="er-dec-h">Hệ thống quyết định kết quả</div>${warn}${agg}
+            <div class="er-line">Kết quả: quản lý <b>đồng ý</b> (điểm từ ngưỡng trên) → <b>Đạt</b>; <b>không đồng ý</b> → <b>Không đạt</b>.</div>${auto}</div>`;
+        const mix = rs.DEC_MODE === 'MIX';
+        return `<div class="er-dec"><div class="er-dec-h">Hệ thống quyết định kết quả</div>${warn}
+            <div class="er-line">Cách quyết định: ${gSel('DEC_MODE', [['GATE', 'Xét riêng điểm nhân sự và kết luận quản lý'], ['MIX', 'Gộp điểm nhân sự + điểm quản lý']])}</div>
+            ${mix
+                ? `<div class="er-line">Điểm gộp = điểm nhân sự × ${gNum('MIX_HR_PCT')} % + điểm quản lý (quy về thang 100) × phần còn lại.
+                       Điểm gộp dưới ngưỡng điểm nhân sự ở trên (công nhân <b id="erMixW">${rs.PASS_WORKER ?? '?'}</b>, văn phòng <b id="erMixS">${rs.PASS_STAFF ?? '?'}</b>) → <b>Không tái ký</b>.</div>
+                   <div class="er-line">Đủ điểm gộp và quản lý <b>đồng ý</b> → <b>Tái ký</b>; đủ điểm gộp nhưng quản lý <b>không đồng ý</b> → ${gSel('DEC_PASS_NO', CELL)}.</div>`
+                : `<table class="er-dt"><thead><tr><th>Điểm nhân sự</th><th>Quản lý</th><th>Kết quả</th></tr></thead><tbody>
+                       <tr><td class="ok">Đạt</td><td class="ok">Đồng ý</td><td><b class="ok">Tái ký</b></td></tr>
+                       <tr><td class="bad">Rớt</td><td class="bad">Không đồng ý</td><td><b class="bad">Không tái ký</b></td></tr>
+                       <tr><td class="ok">Đạt</td><td class="bad">Không đồng ý</td><td>${gSel('DEC_PASS_NO', CELL)}</td></tr>
+                       <tr><td class="bad">Rớt</td><td class="ok">Đồng ý</td><td>${gSel('DEC_FAIL_YES', CELL)}</td></tr></tbody></table>`}
+            ${agg}${auto}</div>`;
     }
 
     function renderWeightSum() {
         const el = document.getElementById('erWeightSum');
-        if (form !== 'PROBATION') { el.innerHTML = ''; return; }
-        const sum = rs.CRITERIA.reduce((s, c) => s + (Number(c.WEIGHT) || 0), 0);
-        el.innerHTML = `Tổng tỉ trọng: <span class="er-sum ${sum === 100 ? 'ok' : 'bad'}">${sum}</span> / 100`;
+        const sum = Math.round(rs.CRITERIA.reduce((s, c) => s + (Number(c.WEIGHT) || 0), 0) * 100) / 100;
+        if (form === 'PROBATION') { el.innerHTML = `Tổng tỉ trọng: <span class="er-sum ${sum === 100 ? 'ok' : 'bad'}">${sum}</span> / 100`; return; }
+        // Tái ký: tự do, chỉ cần 0 < tổng <= 100 và ngưỡng Đồng ý không cao hơn tổng (khớp EmpEvalRuleService.Validate)
+        const line = Number(rs.PASS_MANAGER) || 0, bad = sum <= 0 || sum > 100, unreachable = !bad && line > sum;
+        el.innerHTML = `Tổng điểm tối đa: <span class="er-sum ${bad || unreachable ? 'bad' : 'ok'}">${sum}</span> / 100`
+            + (sum > 100 ? ' <span class="er-sum bad">— vượt quá 100</span>' : '')
+            + (unreachable ? ` <span class="er-sum bad">— thấp hơn ngưỡng Đồng ý (${line}), không ai đạt được</span>` : '');
+        const h = document.getElementById('erPassHint');
+        if (h) h.textContent = `(tổng điểm tối đa hiện là ${sum})`;
+    }
+
+    // Có thay đổi chưa lưu? (so với lúc tải, không tính ô lý do)
+    const snapshot = () => JSON.stringify({ ...payload(), NOTE: null });
+    function markDirty() {
+        const dirty = !viewingOld && orig !== '' && snapshot() !== orig;
+        const el = document.getElementById('erDirty');
+        el.textContent = viewingOld ? 'Đang xem phiên bản cũ' : dirty ? '● Có thay đổi chưa lưu' : 'Chưa có thay đổi';
+        el.classList.toggle('on', dirty);
+        document.getElementById('erSave').disabled = viewingOld || !tablesReady || !dirty;
     }
 
     // ── Nhập liệu -> state ──────────────────────────────────────────────
     document.addEventListener('input', e => {
         const t = e.target;
-        if (t.dataset.g) { rs[t.dataset.g] = t.dataset.gt === 'text' ? (t.value.trim() || null) : num(t.value); return; }
-        const row = t.closest('.er-item');
-        if (row && t.dataset.k) {
-            const it = rs.ITEMS[+row.dataset.i];
+        if (!rs || !t.closest('.er-wrap')) return;
+        if (t.dataset.g) {
+            rs[t.dataset.g] = t.dataset.gt === 'text' ? (t.value.trim() || null) : num(t.value);
+            if (t.dataset.g === 'PASS_MANAGER') renderWeightSum();
+            if (t.dataset.g === 'PASS_WORKER' && document.getElementById('erMixW')) document.getElementById('erMixW').textContent = rs.PASS_WORKER ?? '?';
+            if (t.dataset.g === 'PASS_STAFF' && document.getElementById('erMixS')) document.getElementById('erMixS').textContent = rs.PASS_STAFF ?? '?';
+            if (t.dataset.g === 'DEC_MODE') { render(); return; }
+        }
+        else if (t.dataset.auto) rs.AUTO_FINAL = t.checked ? 'Y' : 'N';
+        else if (t.closest('.er-item') && t.dataset.k) {
+            const row = t.closest('.er-item'), it = rs.ITEMS[+row.dataset.i];
             it[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'text' ? (t.value.trim() || null) : num(t.value);
             row.classList.toggle('off', !it.IS_ACTIVE);
-            row.querySelector('.er-rule').textContent = (ITEM_META[it.ITEM_CD]?.rule(it)) || '';
-            return;
         }
-        const crow = t.closest('[data-c]');
-        if (crow && t.dataset.ck) {
-            const c = rs.CRITERIA[+crow.dataset.c];
-            c[t.dataset.ck] = t.dataset.ck === 'WEIGHT' ? (Number(t.value) || 0) : t.value;
+        else if (t.closest('[data-c]') && t.dataset.ck) {
+            const c = rs.CRITERIA[+t.closest('[data-c]').dataset.c];
+            c[t.dataset.ck] = t.dataset.ck === 'WEIGHT' ? (Number(t.value) || 0) : (t.value === '' ? null : t.value);
             if (t.dataset.ck === 'WEIGHT') renderWeightSum();
         }
+        markDirty();
     });
-    document.addEventListener('change', e => { if (e.target.type === 'checkbox' && e.target.closest('.er-item')) e.target.dispatchEvent(new Event('input', { bubbles: true })); });
+    document.addEventListener('change', e => {
+        if ((e.target.type === 'checkbox' && (e.target.closest('.er-item') || e.target.dataset.auto)) || e.target.tagName === 'SELECT' && e.target.dataset.g)
+            e.target.dispatchEvent(new Event('input', { bubbles: true }));
+    });
 
     document.getElementById('erCrit').addEventListener('click', e => {
         const b = e.target.closest('button[data-act]'); if (!b) return;
@@ -279,12 +401,14 @@
     document.getElementById('erAddCrit').addEventListener('click', () => {
         rs.CRITERIA.push({ SEQ: rs.CRITERIA.length + 1, NAME_VI: '', NAME_EN: '', NAME_KO: '', SCORE_TYPE: form === 'PROBATION' ? 'POINT' : 'YESNO', WEIGHT: 0 });
         render();
+        document.querySelector('.er-crit:last-child [data-ck=NAME_VI]')?.focus();
     });
 
     function payload() {
         // Ô số nguyên bị xoá trống -> gửi 0 để API báo đúng lỗi (null vào kiểu int thì API không đọc được body)
+        const base = rs;
         return {
-            ...rs,
+            ...base,
             FORM_TYPE: form,
             DAYS_BEFORE: rs.DAYS_BEFORE ?? 0,
             DAYS_PER_LEVEL: rs.DAYS_PER_LEVEL ?? 0,
@@ -296,15 +420,16 @@
 
     // ── Lưu ─────────────────────────────────────────────────────────────
     document.getElementById('erSave').addEventListener('click', () => {
-        window.showConfirm('Lưu thành phiên bản mới? Hồ sơ tạo sau khi lưu sẽ tính theo quy tắc này.', async () => {
+        window.showConfirm('Lưu thành phiên bản mới? Ngưỡng điểm, tỉ trọng, chỉ số nhân sự áp dụng cho hồ sơ tạo sau khi lưu; phần “Hệ thống quyết định kết quả” áp dụng ngay cho mọi hồ sơ đang chờ chốt.', async () => {
             const btn = document.getElementById('erSave'); btn.disabled = true;
             try {
                 const d = await postJson(URL.save, payload());
                 window.showToast?.(d.message || (d.success ? 'Đã lưu' : 'Lưu thất bại'), d.success ? 'success' : 'error');
                 if (d.success) { document.getElementById('erNote').value = ''; await load(); }
-            } finally { btn.disabled = false; }
-        }, { okText: 'Lưu' });
+            } finally { markDirty(); }
+        }, { okText: 'Lưu', okClass: 'btn-success', icon: 'save', iconColor: '#15803d', iconBg: '#dcfce7' });
     });
+    window.addEventListener('beforeunload', e => { if (rs && !viewingOld && orig && snapshot() !== orig) { e.preventDefault(); e.returnValue = ''; } });
 
     // ── Tính thử ────────────────────────────────────────────────────────
     document.getElementById('erPvBtn').addEventListener('click', async () => {
@@ -312,7 +437,8 @@
         const out = document.getElementById('erPvResult');
         if (!emps.length) { window.showToast?.('Nhập ít nhất 1 mã NV', 'warning'); return; }
         out.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>';
-        const d = await postJson(URL.preview, { Ruleset: payload(), Empcds: emps, Window: document.getElementById('erPvWindow').value });
+        let d; try { d = await postJson(URL.preview, { Ruleset: payload(), Empcds: emps, Window: document.getElementById('erPvWindow').value }); }
+        catch { d = { success: false, message: 'Lỗi kết nối' }; }
         if (!d.success) { out.innerHTML = `<div class="alert alert-danger py-2 mt-2 text-sm">${esc(d.message || 'Lỗi')}</div>`; return; }
         out.innerHTML = (d.data || []).map(x => {
             if (x.error) return `<div class="pv-emp"><b>${esc(x.EMPCD)}</b> — <span class="text-danger">${esc(x.error)}</span></div>`;
@@ -346,21 +472,31 @@
                                     : '<option value="">Chưa có phiên bản</option>';
         sel.dataset.current = (list.find(v => v.IS_CURRENT) || {}).ID || '';
     }
+    let loadSeq = 0;
     async function load() {
-        const d = await getJson(URL.rules + '?form=' + form);
+        const seq = ++loadSeq;
+        let d; try { d = await getJson(URL.rules + '?form=' + form); } catch { d = { success: false, message: 'Lỗi kết nối' }; }
+        if (seq !== loadSeq) return;
         if (!d.success) { window.showToast?.(d.message || 'Không tải được quy tắc', 'error'); return; }
-        rs = d.data; tablesReady = d.tablesReady !== false; viewingOld = false;
+        rs = d.data; tablesReady = d.tablesReady !== false; decisionReady = d.decisionReady !== false; viewingOld = false; orig = '';
         await loadVersions();
+        if (seq !== loadSeq) return;
         render();
+        orig = snapshot(); markDirty();
     }
     document.getElementById('erVersions').addEventListener('change', async function () {
         if (!this.value) return;
+        if (!viewingOld && orig && snapshot() !== orig && !confirm('Có thay đổi chưa lưu — xem phiên bản khác sẽ bỏ các thay đổi này?')) {
+            this.value = this.dataset.current; return;
+        }
         if (this.value === this.dataset.current) { await load(); return; }
-        const d = await getJson(URL.ruleset + '?id=' + this.value);
-        if (!d.success) return;
+        const seq = ++loadSeq;
+        let d; try { d = await getJson(URL.ruleset + '?id=' + this.value); } catch { d = { success: false }; }
+        if (seq !== loadSeq || !d.success) return;
         rs = d.data; viewingOld = true; render();
     });
     document.querySelectorAll('.er-tab').forEach(b => b.addEventListener('click', () => {
+        if (rs && !viewingOld && orig && snapshot() !== orig && !confirm('Có thay đổi chưa lưu — chuyển tab sẽ bỏ các thay đổi này?')) return;
         document.querySelectorAll('.er-tab').forEach(x => x.classList.toggle('active', x === b));
         form = b.dataset.form;
         document.getElementById('erPvResult').innerHTML = '';

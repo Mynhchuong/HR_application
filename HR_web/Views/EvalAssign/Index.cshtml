@@ -232,7 +232,7 @@ const eaLevelLabel = c => (EA_LEVELS.find(l => l.code === c) || {}).label || c;
 const eaEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const eaDebounce = (fn, d) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), d); }; };
 
-let eaPage = 1, eaPageSize = 50, eaTotalPages = 0, eaRows = [], eaLoading = false;
+let eaPage = 1, eaPageSize = 50, eaTotalPages = 0, eaRows = [], eaSeq = 0;
 
 function eaFilters() {
     return {
@@ -246,8 +246,14 @@ function eaFilters() {
 }
 
 function eaCellHtml(row, lv, idx) {
-    if (lv === 'EXPAT' && !EA_EXPAT_DEPTS.includes(row.DEPTCD))
-        return `<div class="ea-cell na">—</div>`;
+    if (lv === 'EXPAT' && !EA_EXPAT_DEPTS.includes(row.DEPTCD)) {
+        // tổ ngoài phòng văn phòng không có cấp Expat; nếu còn người gán từ trước (HR đổi phòng văn phòng ở Quy tắc)
+        // thì vẫn hiện để HR bấm xoá — hệ thống đã bỏ qua người này khi gửi đánh giá
+        const old = row[lv];
+        return old ? `<div class="ea-cell" data-i="${idx}" data-lv="${lv}" title="Tổ không thuộc phòng văn phòng — người này không được giao chấm, bấm để xoá">
+                <span class="emp text-secondary">${eaEsc(old.EMPCD)}</span><span class="ea-resigned">KHÔNG ÁP DỤNG</span></div>`
+                   : `<div class="ea-cell na">—</div>`;
+    }
     const c = row[lv];
     if (!c) return `<div class="ea-cell empty" data-i="${idx}" data-lv="${lv}"><i class="bi bi-plus-circle me-1"></i>Gán</div>`;
     return `<div class="ea-cell" data-i="${idx}" data-lv="${lv}">
@@ -286,12 +292,14 @@ function eaRenderChips(s) {
         chip('EXPAT', 'Thiếu Expat (văn phòng)', s.NO_EXP, true));
 }
 
+// Đổi lọc khi lần tải trước chưa xong: trước đây lần đổi sau bị BỎ QUA -> ô lọc ghi một đằng, bảng hiện một nẻo
+// (lỗi 02/12/2026). Giờ lần nào cũng tải, chỉ giữ kết quả của lần bấm cuối.
 function eaLoad(page = 1) {
-    if (eaLoading) return;
-    eaLoading = true; eaPage = page;
+    const seq = ++eaSeq; eaPage = page;
     $('#eaBody').html('<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>');
     $.get(EA_URL.list, { ...eaFilters(), page, page_size: eaPageSize })
         .done(res => {
+            if (seq !== eaSeq) return;
             if (!res.success) {
                 $('#eaBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">${eaEsc(res.message || 'Lỗi')}</td></tr>`);
                 return;
@@ -306,8 +314,7 @@ function eaLoad(page = 1) {
             eaRenderChips(res.summary);
             eaRenderPager(res.total || 0);
         })
-        .fail(xhr => $('#eaBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`))
-        .always(() => { eaLoading = false; });
+        .fail(xhr => { if (seq === eaSeq) $('#eaBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`); });
 }
 
 function eaRenderPager(total) {
@@ -339,6 +346,13 @@ async function eaPost(url, body) {
 let eaEditing = null;
 $(document).on('click', '.ea-cell[data-lv]', function () {
     const row = eaRows[+this.dataset.i], lv = this.dataset.lv, cur = row[lv];
+    // Expat còn sót ở tổ ngoài phòng văn phòng: chỉ cho xoá, không mở ô gán người mới
+    if (lv === 'EXPAT' && !EA_EXPAT_DEPTS.includes(row.DEPTCD)) {
+        eaEditing = { row, lv };
+        window.showConfirm(`Xoá Expat ${cur?.EMPCD || ''} khỏi tổ ${row.DEPTCD} · ${row.LINECD} · ${row.WORKCD}? (tổ không thuộc phòng văn phòng)`,
+            () => eaSaveCell(null), { okText: 'Xoá', okClass: 'btn-danger' });
+        return;
+    }
     eaEditing = { row, lv };
     $('#eaEditTitle').text(`Gán ${eaLevelLabel(lv)}`);
     $('#eaEditTeam').html(`Tổ: <b>${eaEsc(row.DEPTCD)} · ${eaEsc(row.LINECD)} · ${eaEsc(row.WORKCD)}</b> <span class="text-secondary">${eaEsc(row.WORK_NAME || '')}</span>`);

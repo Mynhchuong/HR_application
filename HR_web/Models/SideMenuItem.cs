@@ -36,6 +36,7 @@ public static class MenuGroupCatalog
         ["gift"]       = ("Quà",                   "#db2777", "Gifts",                "선물"),           // hồng
         ["canteen"]    = ("Ăn uống",               "#0ea5e9", "Canteen",              "식당"),           // xanh dương
         ["training"]   = ("Đào tạo",               "#8b5cf6", "Training",             "교육"),           // tím
+        ["contract"]   = ("Đánh giá hợp đồng",     "#0d9488", "Contract Evaluation",  "계약 평가"),      // xanh ngọc
         ["chat"]       = ("Hội thoại",             "#eab308", "Chat",                 "문의"),           // vàng
         ["system"]     = ("Tài khoản & Hệ thống",  "#64748b", "Account & System",     "계정 및 시스템"), // xám
     };

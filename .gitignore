@@ -181,3 +181,5 @@ PRINT-ASSESSMENT-Worker Form 2026.xlsx
 HR_api/Scripts/create_emp_eval_cases.sql
 HR_api/Scripts/create_emp_eval_rules.sql
 HR_api/Scripts/create_leave_time_rule.sql
+HR_api/Scripts/alter_emp_eval_case_job_desc.sql
+HR_api/Scripts/alter_emp_eval_decision.sql

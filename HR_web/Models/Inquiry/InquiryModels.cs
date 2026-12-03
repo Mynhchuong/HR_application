@@ -59,6 +59,7 @@ public class InquiryListItemDto
     public int?      Rating       { get; set; }
     public string?   RatingNote   { get; set; }
     public int       DraftPending { get; set; }
+    public bool      HasReply     { get; set; }
 }
 
 [JsonObject(NamingStrategyType = typeof(CamelCaseNamingStrategy))]

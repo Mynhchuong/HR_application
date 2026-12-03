@@ -2016,7 +2016,9 @@ public class InquiryController : ControllerBase
             string whereAssign   = string.IsNullOrEmpty(assignedTo)
                                     ? ""
                                     : assignedTo == "UNASSIGNED"
-                                        ? "AND i.ASSIGNED_TO IS NULL"
+                                        // "Chưa phụ trách" = chưa ai nhận VÀ chưa có tin trả lời nào tới NV. CSR/Admin trả lời giùm
+                                        // (không khoá PIC — người phụ trách vẫn là phòng được chỉ định) cũng tính đã xử lý (03/12/2026)
+                                        ? $"AND i.ASSIGNED_TO IS NULL AND NOT {RepliedSql}"
                                         : "AND i.ASSIGNED_TO = :ASSIGNED";
             string whereEmpCd    = string.IsNullOrEmpty(empCd)     ? "" : "AND i.EMPCD LIKE :EMPCD";
             // Phạm vi theo phòng (2026-11-06): HR/GA... chỉ thấy hội thoại CSR đã phân loại cho phòng mình.
@@ -2076,6 +2078,7 @@ public class InquiryController : ControllerBase
                                b.DEPTNM AS DEPT_NAME, b.TEAMNM AS LINE_NAME, b.WORKNM AS WORK_NAME,
                                i.ANON_DISPLAY, NULL AS ANON_TOKEN, i.STATUS,
                                i.ASSIGNED_TO, i.ASSIGNED_NAME,
+                               CASE WHEN {RepliedSql} THEN 1 ELSE 0 END AS HAS_REPLY,
                                {unreadHrExpr} UNREAD_HR,
                                i.UNREAD_EMP, i.MSG_COUNT, i.LAST_MSG_DT, i.INST_DT,
                                i.CLOSED_DT, i.CLOSED_BY_NAME, i.CLOSED_BY_TYPE, i.RATING{draftSel}
@@ -2132,7 +2135,7 @@ public class InquiryController : ControllerBase
                 SELECT COUNT(*)                                                       AS TOTAL,
                        NVL(SUM(CASE WHEN i.STATUS = 'OPEN'   THEN 1 ELSE 0 END), 0) AS CNT_OPEN,
                        NVL(SUM(CASE WHEN i.STATUS = 'CLOSED' THEN 1 ELSE 0 END), 0) AS CNT_CLOSED,
-                       NVL(SUM(CASE WHEN i.STATUS = 'OPEN' AND i.ASSIGNED_TO IS NULL THEN 1 ELSE 0 END), 0) AS CNT_OPEN_UNASSIGNED,
+                       NVL(SUM(CASE WHEN i.STATUS = 'OPEN' AND i.ASSIGNED_TO IS NULL AND NOT {RepliedSql} THEN 1 ELSE 0 END), 0) AS CNT_OPEN_UNASSIGNED,
                        NVL(SUM({unreadHrExpr}), 0)                                   AS TOTAL_UNREAD
                 FROM HRMS.HR_INQUIRY i
                 LEFT JOIN HRMS.HR_INQUIRY_READER rd ON rd.INQUIRY_ID = i.ID AND rd.VIEWER_EMPCD = :VIEWER_EMPCD
@@ -2685,10 +2688,14 @@ public class InquiryController : ControllerBase
             ClosedByName = S(r["CLOSED_BY_NAME"]),
             ClosedByType = S(r["CLOSED_BY_TYPE"]),
             Rating       = N(r["RATING"]),
-            DraftPending = HasCol(r, "DRAFT_PENDING") ? I(r["DRAFT_PENDING"]) : 0
+            DraftPending = HasCol(r, "DRAFT_PENDING") ? I(r["DRAFT_PENDING"]) : 0,
+            HasReply     = HasCol(r, "HAS_REPLY") && I(r["HAS_REPLY"]) > 0
             // CloseNote, LockedDt, RatingNote chỉ có trong GetMessages (không có trong list queries)
         };
     }
+
+    // Đã có tin trả lời thật tới công nhân (HR/CSR/phòng phụ trách/Admin; bản nháp chờ duyệt chưa tính) — alias i
+    private const string RepliedSql = "EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_MSG rm WHERE rm.INQUIRY_ID = i.ID AND rm.SENDER_TYPE IN ('HR','ADMIN') AND rm.IS_DELETED = 0)";
 
     private static InquiryListItemDto MapListItemDetail(OracleDataReader r)
     {

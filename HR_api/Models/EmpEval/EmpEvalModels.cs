@@ -18,6 +18,14 @@ public class EvalRuleset
     public int?    LONG_LEAVE_WINDOW { get; set; }   // ... trong M ngày gần nhất
     public int?    PROB_DEFAULT_DAYS { get; set; }   // ERP trống ngày hết thử việc -> ngày vào + N
     public string? STAFF_DEPTS       { get; set; }   // phòng văn phòng, cách nhau dấu phẩy
+    // Hệ thống quyết định kết quả (02/12/2026, xem EmpEvalDecision) — mặc định = cách chốt cũ
+    public string? DEC_MODE      { get; set; } = "GATE";   // GATE (2 cửa) | MIX (gộp điểm)
+    public decimal? MIX_HR_PCT   { get; set; } = 50;       // MIX: % điểm nhân sự
+    public string? DEC_PASS_NO   { get; set; } = "HR";     // NS đạt + QL không đồng ý: RENEW | NOT_RENEW | HR
+    public string? DEC_FAIL_YES  { get; set; } = "HR";     // NS rớt + QL đồng ý
+    public string? MGR_AGG       { get; set; } = "LAST";   // LAST | ANY_NO | MAJORITY
+    public string? NO_RESPONSE   { get; set; } = "HR";     // không cấp nào chấm: HR | AGREE | DISAGREE
+    public string? AUTO_FINAL    { get; set; } = "N";      // Y = hệ thống tự chốt
     public string? NOTE           { get; set; }
     public string? INST_ID        { get; set; }
     public string? INST_DT        { get; set; }
@@ -139,6 +147,8 @@ public class EvalSubmitRequest
     public string?               AGREE       { get; set; }   // RENEW: Y đồng ý ký HĐ / N không
     public string?               REMARK      { get; set; }
     public List<EvalTaskInput>   TASKS       { get; set; } = new();   // thử việc, cấp chấm chi tiết đầu tiên
+    public string?               JOB_DESC_VI { get; set; }   // tái ký + IS_STAFF, cấp chấm chi tiết đầu tiên
+    public string?               JOB_DESC_EN { get; set; }
 }
 
 public class EvalBulkConfirmRequest

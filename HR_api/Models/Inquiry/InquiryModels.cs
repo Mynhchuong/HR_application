@@ -179,6 +179,7 @@ public class InquiryListItemDto
     public int?    Rating       { get; set; }
     public string? RatingNote   { get; set; }
     public int     DraftPending { get; set; }   // số bản nháp trả lời đang chờ CSR duyệt (chỉ có trong hr-list)
+    public bool    HasReply     { get; set; }   // đã có tin trả lời tới NV (CSR trả lời giùm mà chưa ai nhận vẫn tính đã xử lý)
 }
 
 public class InquiryMsgDto

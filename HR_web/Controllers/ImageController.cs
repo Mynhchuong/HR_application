@@ -736,12 +736,29 @@ public class ImageController : BaseController
     // HR cập nhật ảnh minh hoạ WorkCd không thường xuyên — cache 1 ngày như GetSignature.
     [HttpGet, AllowAnonymous]
     [ResponseCache(Duration = 86400)]
-    public IActionResult GetWorkCdImage(string interestCd)
+    public async Task<IActionResult> GetWorkCdImage(string interestCd)
     {
         if (string.IsNullOrWhiteSpace(interestCd) || !InterestCdPattern.IsMatch(interestCd))
             return BadRequest();
         var fileName = GetWorkCdKey(interestCd);
-        return ServeNetworkImage(Path.Combine(WorkCdFolder, fileName), fileName);
+        var res = ServeNetworkImage(Path.Combine(WorkCdFolder, fileName), fileName);
+        // Máy dev không vào được ổ mạng: EmpPhoto:WorkCdFallbackUrl (chỉ appsettings.Development.json) lấy ảnh
+        // từ server thật (action này AllowAnonymous nên gọi thẳng được). Production để trống -> giữ 404 như cũ.
+        if (res is NotFoundResult)
+        {
+            var baseUrl = HttpContext.RequestServices.GetService<IConfiguration>()?["EmpPhoto:WorkCdFallbackUrl"];
+            if (!string.IsNullOrWhiteSpace(baseUrl))
+            {
+                try
+                {
+                    using var r = await _photoHttp.GetAsync(baseUrl + (baseUrl.Contains('?') ? "&" : "?") + "interestCd=" + Uri.EscapeDataString(interestCd));
+                    if (r.IsSuccessStatusCode && r.Content.Headers.ContentType?.MediaType?.StartsWith("image/") == true)
+                        return File(await r.Content.ReadAsByteArrayAsync(), r.Content.Headers.ContentType.MediaType);
+                }
+                catch { }
+            }
+        }
+        return res;
     }
 
     // Lưu nhiều ảnh cùng lúc. Mỗi file phải đặt tên đúng {INTEREST_CD}.<ext>

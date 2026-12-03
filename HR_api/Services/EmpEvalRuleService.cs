@@ -28,6 +28,19 @@ public class EmpEvalRuleService
         _ => cd
     };
 
+    // Tái ký: quản lý chỉ được "Đồng ý ký HĐ" khi điểm tiêu chí của chính mình >= ngưỡng này. Bug 02/12/2026:
+    // Supervisor chấm 2/5 "Có" vẫn bấm Đồng ý -> lọt qua chốt hàng loạt.
+    public const decimal RenewAgreeDefault = 80;
+
+    // Điểm tái ký = tổng tỉ trọng các tiêu chí chấm "Có" (HR 02/12: tiêu chí Có/Không có tỉ trọng, tổng tối đa 100).
+    // Bộ quy tắc lưu trước đó chưa có tỉ trọng (toàn 0) -> chia đều 100 / số tiêu chí như cũ.
+    public static decimal RenewScore(IReadOnlyList<EvalCriterion> crit, Func<int, bool> isYes)
+    {
+        if (crit.Count == 0) return 0;
+        bool noWeight = crit.All(c => c.WEIGHT <= 0);
+        return Math.Round(crit.Where(c => isYes(c.SEQ)).Sum(c => noWeight ? 100m / crit.Count : c.WEIGHT), 2);
+    }
+
     // Giá trị mặc định = bảng chỉ số HR 28/11/2026 + mẫu Word tái ký (3 thứ tiếng) / thử việc
     public static EvalRuleset Defaults(string formType) => formType == "PROBATION"
         ? new EvalRuleset
@@ -50,6 +63,7 @@ public class EmpEvalRuleService
         : new EvalRuleset
         {
             FORM_TYPE = "RENEW", VERSION_NO = 1, DAYS_BEFORE = 30, DAYS_PER_LEVEL = 3, PASS_WORKER = 60, PASS_STAFF = 70,
+            PASS_MANAGER = RenewAgreeDefault,
             NEXT_TERM_1 = "3Y", NEXT_TERM_2 = "KXD", LONG_LEAVE_DAYS = 10, LONG_LEAVE_WINDOW = 14, STAFF_DEPTS = "A01001",
             NOTE = "Bản đầu theo bảng chỉ số HR 28/11/2026",
             ITEMS = new()
@@ -63,11 +77,11 @@ public class EmpEvalRuleService
             },
             CRITERIA = new()
             {
-                C(1, "Thực hiện công việc theo sự chỉ đạo của trưởng bộ phận", "Carry out the work under the direction of Manager", "상관의 지시에 따라 업무를 정확히 수행한다", "YESNO", 0),
-                C(2, "Hoàn thành công việc đúng thời hạn yêu cầu",            "Complete the work on time as required",             "정해진 기간안에 업무를 완벽히 수행한다", "YESNO", 0),
-                C(3, "Hài lòng với kết quả công việc đạt được",               "Satisfied with the results of the work as achieved", "업무성과에 만족한다", "YESNO", 0),
-                C(4, "Có tính kỷ luật, đam mê trong công việc",               "Disciplined, passionate about the job",             "규정방침을 준수하고, 업무에 대한 열정이 있다", "YESNO", 0),
-                C(5, "Phù hợp với văn hóa công ty",                           "Consistent with company culture",                   "조직문화에 부합한다", "YESNO", 0),
+                C(1, "Thực hiện công việc theo sự chỉ đạo của trưởng bộ phận", "Carry out the work under the direction of Manager", "상관의 지시에 따라 업무를 정확히 수행한다", "YESNO", 20),
+                C(2, "Hoàn thành công việc đúng thời hạn yêu cầu",            "Complete the work on time as required",             "정해진 기간안에 업무를 완벽히 수행한다", "YESNO", 20),
+                C(3, "Hài lòng với kết quả công việc đạt được",               "Satisfied with the results of the work as achieved", "업무성과에 만족한다", "YESNO", 20),
+                C(4, "Có tính kỷ luật, đam mê trong công việc",               "Disciplined, passionate about the job",             "규정방침을 준수하고, 업무에 대한 열정이 있다", "YESNO", 20),
+                C(5, "Phù hợp với văn hóa công ty",                           "Consistent with company culture",                   "조직문화에 부합한다", "YESNO", 20),
             }
         };
 
@@ -108,6 +122,26 @@ public class EmpEvalRuleService
         return ok;
     }
 
+    // Cột cấu hình "hệ thống quyết định" (Scripts/alter_emp_eval_decision.sql) đã thêm chưa — chưa thì dùng mặc định
+    private static volatile bool _decReady;
+    private static DateTime _decProbeUtc = DateTime.MinValue;
+    public async Task<bool> DecisionColsReadyAsync()
+    {
+        if (_decReady) return true;
+        if (DateTime.UtcNow < _decProbeUtc) return false;
+        bool ok;
+        try
+        {
+            ok = (await _db.ExecuteQueryAsync(@"
+                SELECT COUNT(*) AS C FROM ALL_TAB_COLUMNS WHERE OWNER = 'HRMS' AND TABLE_NAME = 'HR_EVAL_RULESET' AND COLUMN_NAME = 'AUTO_FINAL'",
+                r => Convert.ToInt32(r["C"]))).FirstOrDefault() > 0;
+        }
+        catch { ok = false; }
+        _decReady = ok;
+        _decProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
+        return ok;
+    }
+
     // ── Đọc ─────────────────────────────────────────────────────────────────
 
     public async Task<EvalRuleset> GetCurrentAsync(string formType)
@@ -119,6 +153,19 @@ public class EmpEvalRuleService
             r => Convert.ToInt32(r["ID"]),
             new OracleParameter("F", formType))).FirstOrDefault();
         return id > 0 ? (await GetByIdAsync(id))! : Defaults(formType);
+    }
+
+    // Bộ quy tắc dùng để QUYẾT ĐỊNH kết quả 1 hồ sơ (user chốt 02/12/2026): ngưỡng điểm + tỉ trọng theo phiên bản
+    // lúc tạo hồ sơ (điểm đã tính theo đó), còn CÁCH quyết định (bảng quyết định, lấy kết luận các cấp, không ai
+    // chấm, tự chốt) luôn theo phiên bản HIỆN HÀNH -> HR đổi là áp ngay cho cả hồ sơ đang chờ chốt.
+    public async Task<EvalRuleset?> GetForDecisionAsync(int caseRulesetId, string formType, EvalRuleset? current = null)
+    {
+        var rs = await GetByIdAsync(caseRulesetId);
+        if (rs == null) return null;
+        var cur = current ?? await GetCurrentAsync(formType);
+        rs.DEC_MODE = cur.DEC_MODE; rs.MIX_HR_PCT = cur.MIX_HR_PCT; rs.DEC_PASS_NO = cur.DEC_PASS_NO; rs.DEC_FAIL_YES = cur.DEC_FAIL_YES;
+        rs.MGR_AGG = cur.MGR_AGG; rs.NO_RESPONSE = cur.NO_RESPONSE; rs.AUTO_FINAL = cur.AUTO_FINAL;
+        return rs;
     }
 
     public async Task<EvalRuleset?> GetByIdAsync(int id)
@@ -137,7 +184,8 @@ public class EmpEvalRuleService
                 DAYS_PER_LEVEL = Convert.ToInt32(r["DAYS_PER_LEVEL"]),
                 PASS_WORKER    = Dec(r["PASS_WORKER"]),
                 PASS_STAFF     = Dec(r["PASS_STAFF"]),
-                PASS_MANAGER   = Dec(r["PASS_MANAGER"]),
+                // tái ký: phiên bản lưu trước 02/12/2026 chưa có ngưỡng này -> mặc định 80
+                PASS_MANAGER   = Dec(r["PASS_MANAGER"]) ?? (r["FORM_TYPE"].ToString() == "RENEW" ? RenewAgreeDefault : null),
                 NEXT_TERM_1       = Txt(r["NEXT_TERM_1"]),
                 NEXT_TERM_2       = Txt(r["NEXT_TERM_2"]),
                 LONG_LEAVE_DAYS   = Int(r["LONG_LEAVE_DAYS"]),
@@ -158,6 +206,17 @@ public class EmpEvalRuleService
         head.LONG_LEAVE_WINDOW ??= def.LONG_LEAVE_WINDOW;
         head.PROB_DEFAULT_DAYS ??= def.PROB_DEFAULT_DAYS;
         head.STAFF_DEPTS       ??= def.STAFF_DEPTS;
+        if (await DecisionColsReadyAsync())
+        {
+            var dec = (await _db.ExecuteQueryAsync(@"
+                SELECT DEC_MODE, MIX_HR_PCT, DEC_PASS_NO, DEC_FAIL_YES, MGR_AGG, NO_RESPONSE, AUTO_FINAL FROM HRMS.HR_EVAL_RULESET WHERE ID = :ID",
+                r => (Mode: Txt(r["DEC_MODE"]), Pct: Dec(r["MIX_HR_PCT"]), PassNo: Txt(r["DEC_PASS_NO"]), FailYes: Txt(r["DEC_FAIL_YES"]),
+                      Agg: Txt(r["MGR_AGG"]), NoResp: Txt(r["NO_RESPONSE"]), Auto: Txt(r["AUTO_FINAL"])),
+                new OracleParameter("ID", id))).First();
+            head.DEC_MODE = dec.Mode; head.MIX_HR_PCT = dec.Pct; head.DEC_PASS_NO = dec.PassNo; head.DEC_FAIL_YES = dec.FailYes;
+            head.MGR_AGG = dec.Agg; head.NO_RESPONSE = dec.NoResp; head.AUTO_FINAL = dec.Auto;
+        }
+        EmpEvalDecision.ApplyDefaults(head);
 
         head.ITEMS = await _db.ExecuteQueryAsync(@"
             SELECT ITEM_CD, IS_ACTIVE, SORT_ORDER, WINDOW_DAYS, P1, P2, P3, CODES
@@ -249,6 +308,12 @@ public class EmpEvalRuleService
         {
             if (r.PASS_WORKER is null or < 0 or > 100 || r.PASS_STAFF is null or < 0 or > 100)
                 return "Ngưỡng điểm công nhân / nhân viên phải từ 0 đến 100";
+            if (r.PASS_MANAGER is null or < 0 or > 100) return "Điểm tối thiểu để quản lý được đồng ý tái ký phải từ 0 đến 100";
+            if (r.CRITERIA.Any(c => c.WEIGHT < 0)) return "Tỉ trọng tiêu chí không được âm";
+            // HR 02/12: tỉ trọng đặt tự do, chỉ cần tổng không vượt 100 và ngưỡng Đồng ý không cao hơn tổng (không ai đạt nổi)
+            decimal sumW = r.CRITERIA.Sum(c => c.WEIGHT);
+            if (sumW <= 0 || sumW > 100) return $"Tổng tỉ trọng các tiêu chí tái ký phải lớn hơn 0 và không vượt quá 100 (hiện {sumW:0.##})";
+            if (r.PASS_MANAGER > sumW) return $"Điểm tối thiểu để đồng ý tái ký ({r.PASS_MANAGER:0.##}) cao hơn tổng tỉ trọng ({sumW:0.##}) — không ai đạt được";
             if (!r.ITEMS.Any(i => i.IS_ACTIVE)) return "Cần bật ít nhất 1 chỉ số nhân sự";
             foreach (var i in r.ITEMS)
             {
@@ -270,6 +335,9 @@ public class EmpEvalRuleService
             if (r.PROB_DEFAULT_DAYS is < 1 or > 365) return "Số ngày thử việc mặc định phải từ 1 đến 365";
             if (r.CRITERIA.Sum(c => c.WEIGHT) != 100) return $"Tổng tỉ trọng các tiêu chí thử việc phải bằng 100 (hiện {r.CRITERIA.Sum(c => c.WEIGHT)})";
         }
+        var decErr = EmpEvalDecision.Validate(r);   // kiểm giá trị gốc trước, rồi mới điền mặc định cho ô trống
+        if (decErr != null) return decErr;
+        EmpEvalDecision.ApplyDefaults(r);
         return null;
     }
 
@@ -278,6 +346,9 @@ public class EmpEvalRuleService
     {
         var err = Validate(r);
         if (err != null) throw new InvalidOperationException(err);
+        bool decReady = await DecisionColsReadyAsync();
+        if (!decReady && !EmpEvalDecision.IsDefault(r))
+            throw new InvalidOperationException("Chưa thêm cột cài đặt quyết định trên DB (Scripts/alter_emp_eval_decision.sql) — để mặc định hoặc nhờ IT chạy script");
 
         await using var tx = await _db.BeginTransactionAsync();
         // Khoá các phiên bản của loại này -> 2 HR lưu cùng lúc không ra 2 bản "hiện hành"
@@ -313,6 +384,14 @@ public class EmpEvalRuleService
             new OracleParameter("ACTOR", actor),
             outId);
         int id = outId.Value is OracleDecimal od && !od.IsNull ? (int)od.Value : 0;
+        if (decReady)
+            await _db.ExecuteNonQueryAsync(tx, @"
+                UPDATE HRMS.HR_EVAL_RULESET SET DEC_MODE = :M, MIX_HR_PCT = :P, DEC_PASS_NO = :PN, DEC_FAIL_YES = :FY,
+                       MGR_AGG = :AG, NO_RESPONSE = :NR, AUTO_FINAL = :AF WHERE ID = :ID",
+                new OracleParameter("M", r.DEC_MODE), new OracleParameter("P", OracleDbType.Decimal) { Value = (object?)r.MIX_HR_PCT ?? DBNull.Value },
+                new OracleParameter("PN", r.DEC_PASS_NO), new OracleParameter("FY", r.DEC_FAIL_YES),
+                new OracleParameter("AG", r.MGR_AGG), new OracleParameter("NR", r.NO_RESPONSE),
+                new OracleParameter("AF", r.AUTO_FINAL == "Y" ? "Y" : "N"), new OracleParameter("ID", id));
 
         foreach (var i in r.ITEMS)
             await _db.ExecuteNonQueryAsync(tx, @"

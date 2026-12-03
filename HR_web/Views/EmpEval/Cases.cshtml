@@ -6,13 +6,46 @@
 
 @section Styles {
 <style>
-    .ec-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
+    /* Làm lại 02/12/2026 (HR: khó dùng, ô tháng không chọn được trên Safari) — ô tháng có số hồ sơ, thanh thao tác
+       luôn hiện, bấm cả dòng mở chi tiết, kết quả gửi / chốt hiện ngay trên trang */
+    .ec-wrap { max-width: 1280px; margin: 0 auto; }
+    .ec-wrap .form-control, .ec-wrap .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .32rem .6rem !important; background-color: #fff; }
+    .ec-wrap .form-select { padding-right: 2rem !important; }
+    .ec-top { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    .ec-top h5 { margin: 0 .6rem 0 0; font-weight: 800; color: #0f172a; }
+    .ec-card { background: #fff; border-radius: 16px; box-shadow: 0 1px 8px rgba(15,23,42,.06); padding: 1rem 1.2rem; }
+    .ec-filters { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+    .ec-month { display: flex; align-items: center; gap: .3rem; }
+    .ec-month select { min-width: 290px; font-weight: 700; }
+    .ec-month button, .ec-seg button { border: 1px solid #cbd5e1; background: #fff; color: #334155; height: 32px; border-radius: 8px; font-weight: 700; font-size: .82rem; }
+    .ec-month button { width: 32px; padding: 0; }
+    .ec-month button:hover, .ec-seg button:hover { background: #f1f5f9; }
+    .ec-seg { display: inline-flex; }
+    .ec-seg button { padding: 0 .8rem; border-radius: 0; margin-left: -1px; }
+    .ec-seg button:first-child { border-radius: 8px 0 0 8px; } .ec-seg button:last-child { border-radius: 0 8px 8px 0; }
+    .ec-seg button.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; position: relative; }
+    #ecSearch { width: 170px; }
+    .ec-actions { position: sticky; top: 70px; z-index: 6; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; background: #f8fafc;
+                  border: 1px solid #e2e8f0; border-radius: 12px; padding: .45rem .7rem; margin: .4rem 0 .6rem; }
+    .ec-actions.has { background: #eff6ff; border-color: #bfdbfe; }
+    .ec-actions .txt { font-size: .82rem; font-weight: 700; color: #334155; margin-right: .3rem; }
+    .ec-actions .btn { margin: 0; }
+    .ec-actions .btn:disabled { opacity: .4; }
+    #ecBody tr { cursor: pointer; }
+    #ecBody tr.sel { background: #eff6ff; }
+    .ec-result { border-radius: 12px; padding: .6rem .9rem; font-size: .82rem; margin-bottom: .6rem; display: flex; gap: .6rem; align-items: flex-start; }
+    .ec-result.ok { background: #f0fdf4; border: 1px solid #bbf7d0; color: #166534; }
+    .ec-result.warn { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
+    .ec-result ul { margin: .3rem 0 0; padding-left: 1.1rem; max-height: 160px; overflow: auto; }
+    .ec-result .x { margin-left: auto; border: 0; background: none; color: inherit; font-size: 1rem; line-height: 1; }
+    .ec-tabs { display: flex; gap: .5rem; flex-wrap: wrap; }
     .ec-tab { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .4rem 1rem; font-weight: 700; font-size: .85rem; color: #334155; cursor: pointer; }
     .ec-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
     .ec-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
     .ec-chip { border: 1px solid #e2e8f0; border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; font-weight: 700; color: #334155; background: #fff; cursor: pointer; }
     .ec-chip b { margin-left: .25rem; }
     .ec-chip.active { background: #0f172a; border-color: #0f172a; color: #fff; }
+    .ec-chip.todo:not(.active) b { color: #c2410c; }
     #ecBody td { vertical-align: middle; font-size: .8rem; }
     .ec-emp b { color: #0f172a; } .ec-emp .nm { display: block; font-size: .72rem; color: #475569; text-transform: uppercase; }
     .ec-sub { font-size: .7rem; color: #64748b; }
@@ -30,8 +63,6 @@
     .lv-ACTIVE { background: #dbeafe; color: #1d4ed8; }
     .lv-DONE-Y { background: #dcfce7; color: #15803d; } .lv-DONE-N { background: #fee2e2; color: #b91c1c; } .lv-DONE- { background: #e2e8f0; color: #334155; }
     .lv-TIMEOUT { background: #ffedd5; color: #c2410c; }
-    .ec-bulk { position: sticky; bottom: .5rem; z-index: 5; display: none; background: #0f172a; color: #fff; border-radius: 12px; padding: .6rem 1rem; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .6rem; }
-    .ec-bulk.show { display: flex; }
     .dt-sec { font-weight: 800; color: #0f172a; margin: .9rem 0 .4rem; }
     .dt-table { width: 100%; font-size: .78rem; }
     .dt-table td, .dt-table th { padding: .3rem .4rem; border-top: 1px solid #f1f5f9; vertical-align: top; }
@@ -47,79 +78,67 @@
 }
 
 @Html.AntiForgeryToken()
-<div class="container-fluid py-4">
-    <div class="card my-4">
-        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-            <div class="bg-gradient-primary shadow-primary border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h6 class="text-white mb-0"><span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">fact_check</span>Hồ sơ đánh giá hợp đồng</h6>
-                <div class="d-flex gap-2 flex-wrap">
-                    <button type="button" class="btn btn-sm btn-white mb-0" id="ecGenerate"><i class="bi bi-arrow-repeat me-1"></i>Tạo danh sách ngay</button>
-                    <button type="button" class="btn btn-sm mb-0" id="ecExport" style="background:#1d6f42;color:#fff"><i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel tháng</button>
-                    <a class="btn btn-sm btn-white mb-0" href="@Url.Action("Rules", "EmpEval")"><i class="bi bi-sliders me-1"></i>Quy tắc</a>
-                </div>
+<div class="container-fluid py-4 ec-wrap">
+    <div class="ec-top">
+        <h5>Hồ sơ đánh giá HĐ</h5>
+        <div class="ec-tabs">
+            <button type="button" class="ec-tab active" data-form="RENEW">Tái ký hợp đồng</button>
+            <button type="button" class="ec-tab" data-form="PROBATION">Thử việc (văn phòng)</button>
+        </div>
+        <div class="ms-auto d-flex gap-2 flex-wrap">
+            <button type="button" class="btn btn-sm btn-outline-secondary mb-0" id="ecGenerate" title="Hệ thống tự quét mỗi 10 phút; bấm để quét ngay các HĐ sắp hết hạn"><i class="bi bi-arrow-repeat me-1"></i>Quét hồ sơ mới</button>
+            <button type="button" class="btn btn-sm mb-0" id="ecExport" style="background:#1d6f42;color:#fff"><i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel tháng</button>
+            <a class="btn btn-sm btn-outline-secondary mb-0" href="@Url.Action("Rules", "EmpEval")"><i class="bi bi-sliders me-1"></i>Quy tắc</a>
+        </div>
+    </div>
+
+    <div class="ec-card">
+        <div class="ec-filters">
+            <div class="ec-month">
+                <button type="button" id="ecPrev" title="Tháng trước">‹</button>
+                <select id="ecMonth" class="form-select form-select-sm" title="Tháng hết hạn HĐ"></select>
+                <button type="button" id="ecNext" title="Tháng sau">›</button>
             </div>
+            <div class="ec-seg" id="ecGroupWrap">
+                <button type="button" data-g="" class="on">Tất cả</button><button type="button" data-g="W">Công nhân</button><button type="button" data-g="S">Văn phòng</button>
+            </div>
+            <input type="text" id="ecSearch" class="form-control form-control-sm" placeholder="🔍 Tìm mã NV" />
+            <span id="ecInfo" class="ms-auto text-sm text-secondary"></span>
+        </div>
+        <div class="ec-chips mt-3 mb-1" id="ecChips"></div>
+        <div id="ecResult"></div>
+
+        <div class="ec-actions" id="ecBulk">
+            <input type="checkbox" id="ecAll" title="Chọn tất cả hồ sơ chọn được trong trang">
+            <span class="txt" id="ecSelTxt">Tick hồ sơ để gửi / chốt</span>
+            <button type="button" class="btn btn-link btn-sm px-1 d-none" id="ecSelAllBtn"></button>
+            <span class="ms-auto d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-success" id="ecSend" disabled><i class="bi bi-send me-1"></i>Gửi đánh giá <b id="ecSendN"></b></button>
+                <button type="button" class="btn btn-sm btn-warning" id="ecFinal" disabled><i class="bi bi-check2-all me-1"></i>Chốt theo đề xuất <b id="ecFinalN"></b></button>
+                <button type="button" class="btn btn-sm btn-outline-primary" id="ecRecalcAll" disabled><i class="bi bi-arrow-clockwise me-1"></i>Cập nhật điểm NS</button>
+                <button type="button" class="btn btn-sm btn-outline-danger" id="ecCancel" disabled><i class="bi bi-x-circle me-1"></i>Loại khỏi DS</button>
+                <button type="button" class="btn btn-sm btn-link text-secondary px-1 d-none" id="ecClear">Bỏ chọn</button>
+            </span>
         </div>
 
-        <div class="px-4 pt-3">
-            <div class="ec-tabs">
-                <button type="button" class="ec-tab active" data-form="RENEW">Tái ký hợp đồng</button>
-                <button type="button" class="ec-tab" data-form="PROBATION">Thử việc (văn phòng)</button>
-            </div>
-            <div class="row g-2 align-items-end filter-bar">
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold mb-0 text-primary">Tháng hết hạn</label>
-                    <input type="month" id="ecMonth" class="form-control form-control-sm" />
-                </div>
-                <div class="col-md-2" id="ecGroupWrap">
-                    <label class="form-label small fw-bold mb-0 text-primary">Đối tượng</label>
-                    <select id="ecGroup" class="form-select form-select-sm">
-                        <option value="">Tất cả</option><option value="W">Công nhân</option><option value="S">Nhân viên văn phòng</option>
-                    </select>
-                </div>
-                <div class="col-md-2">
-                    <label class="form-label small fw-bold mb-0 text-primary">Mã NV</label>
-                    <input type="text" id="ecSearch" class="form-control form-control-sm" placeholder="🔍 Mã NV..." />
-                </div>
-                <div class="col-md-6 text-end"><span id="ecInfo" class="text-xs text-secondary"></span></div>
-            </div>
-            <div class="ec-chips mt-3" id="ecChips"></div>
-            <div class="text-xs text-secondary mb-2">
-                Danh sách tự tạo trước ngày hết hạn theo <a href="@Url.Action("Rules", "EmpEval")">Quy tắc</a>.
-                Chọn hồ sơ "Chờ HR gửi" rồi bấm Gửi: người chấm lấy từ <a href="@Url.Action("Index", "EvalAssign")">Phân công đánh giá HĐ</a> theo tổ của NV, cấp trống bỏ qua.
-            </div>
+        <div class="table-responsive">
+            <table class="table table-hover align-items-center mb-0 w-100">
+                <thead class="bg-light">
+                    <tr class="text-uppercase text-secondary text-xxs font-weight-bolder">
+                        <th class="px-2" style="width:34px"></th>
+                        <th class="px-2">Nhân viên</th>
+                        <th class="px-2">Tổ</th>
+                        <th class="px-2">Hết hạn</th>
+                        <th class="px-2 ec-renew-only">Điểm NS</th>
+                        <th class="px-2">Trạng thái / các cấp</th>
+                    </tr>
+                </thead>
+                <tbody id="ecBody"></tbody>
+            </table>
         </div>
-
-        <div class="card-body px-0 pt-0 pb-2">
-            <div class="table-responsive px-4">
-                <table class="table table-hover align-items-center mb-0 w-100">
-                    <thead class="bg-light">
-                        <tr class="text-uppercase text-secondary text-xxs font-weight-bolder">
-                            <th class="px-2"><input type="checkbox" id="ecAll" title="Chọn tất cả hồ sơ chờ gửi trong trang"></th>
-                            <th class="px-2">Nhân viên</th>
-                            <th class="px-2">Tổ</th>
-                            <th class="px-2">Hết hạn</th>
-                            <th class="px-2 ec-renew-only">Điểm NS</th>
-                            <th class="px-2">Trạng thái / các cấp</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody id="ecBody"></tbody>
-                </table>
-            </div>
-            <div class="d-flex justify-content-between align-items-center px-4 mt-3">
-                <div id="ecPageCount" class="text-sm text-secondary"></div>
-                <nav><ul class="pagination pagination-sm mb-0" id="ecPager"></ul></nav>
-            </div>
-            <div class="px-4">
-                <div class="ec-bulk" id="ecBulk">
-                    <span>Đã chọn <b id="ecSelN">0</b> hồ sơ</span>
-                    <button type="button" class="btn btn-sm btn-success mb-0" id="ecSend"><i class="bi bi-send me-1"></i>Gửi đánh giá <b id="ecSendN"></b></button>
-                    <button type="button" class="btn btn-sm btn-warning mb-0" id="ecFinal"><i class="bi bi-check2-all me-1"></i>Chốt theo đề xuất <b id="ecFinalN"></b></button>
-                    <button type="button" class="btn btn-sm btn-info mb-0" id="ecRecalcAll"><i class="bi bi-arrow-clockwise me-1"></i>Cập nhật điểm NS</button>
-                    <button type="button" class="btn btn-sm btn-outline-light mb-0" id="ecCancel"><i class="bi bi-x-circle me-1"></i>Loại khỏi danh sách</button>
-                    <button type="button" class="btn btn-sm btn-link text-white mb-0" id="ecClear">Bỏ chọn</button>
-                </div>
-            </div>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+            <div id="ecPageCount" class="text-sm text-secondary"></div>
+            <nav><ul class="pagination pagination-sm mb-0" id="ecPager"></ul></nav>
         </div>
     </div>
 </div>
@@ -141,7 +160,7 @@
 <script>
 (function () {
     const URL = {
-        list: "@Url.Action("GetCases", "EmpEval")", one: "@Url.Action("GetCase", "EmpEval")",
+        list: "@Url.Action("GetCases", "EmpEval")", months: "@Url.Action("GetMonths", "EmpEval")", one: "@Url.Action("GetCase", "EmpEval")",
         gen: "@Url.Action("Generate", "EmpEval")", send: "@Url.Action("Send", "EmpEval")",
         cancel: "@Url.Action("Cancel", "EmpEval")", recalc: "@Url.Action("Recalc", "EmpEval")",
         toggle: "@Url.Action("DayToggle", "EmpEval")", add: "@Url.Action("DayAdd", "EmpEval")", del: "@Url.Action("DayDelete", "EmpEval")",
@@ -159,13 +178,38 @@
     const nextTxt = r => `${r.FORM_TYPE === 'PROBATION' ? 'Nếu đạt: ' : ''}${esc(TERM[r.NEXT_TERM] || '')}`
         + (r.NEXT_FROM ? ` (${dmy(r.NEXT_FROM)} – ${r.NEXT_TO ? dmy(r.NEXT_TO) : 'không thời hạn'})` : '');
 
-    let form = 'RENEW', status = '', page = 1, pageSize = 50, rows = [];
+    let form = 'RENEW', status = '', group = '', page = 1, pageSize = 100, rows = [], total = 0, months = [], loadSeq = 0;
+    const OK_GREEN = { okClass: 'btn-success', icon: 'task_alt', iconColor: '#15803d', iconBg: '#dcfce7' };   // xác nhận thao tác không phải xoá
+    const selRow = new Map();      // id -> dòng (đếm "HR cần xem" khi chọn nhiều trang)
     const selected = new Map();   // id -> trạng thái hồ sơ (chọn được "Chờ HR gửi" và "Chờ HR chốt")
-    const conflict = r => r.STATUS === 'WAITING_HR' && (r.MGR_AGREE == null || (r.FORM_TYPE !== 'PROBATION' && r.HR_SCORE != null && (r.HR_PASS === 'Y') !== (r.MGR_AGREE === 'Y')));
+    // Hồ sơ chờ HR chốt mà hệ thống không tự quyết được (ô "HR xem" theo cài đặt ở Quy tắc) — API trả SUGGEST / SUGGEST_REASON
+    const conflict = r => r.STATUS === 'WAITING_HR' && !r.SUGGEST;
+    const RES = { RENEW: 'Tái ký', NOT_RENEW: 'Không tái ký', PASS: 'Đạt', FAIL: 'Không đạt' };
 
-    // Mặc định: tháng của hôm nay + 30 ngày (danh sách tạo trước 1 tháng)
-    const d0 = new Date(); d0.setDate(d0.getDate() + 30);
-    document.getElementById('ecMonth').value = d0.getFullYear() + '-' + String(d0.getMonth() + 1).padStart(2, '0');
+    // ── Ô tháng: danh sách tháng có hồ sơ (kèm số việc HR còn làm) + nút ‹ › ─────────────────
+    // (trước dùng <input type="month"> — Safari máy tính không có lịch chọn, HR chỉ thấy chữ "2026-12")
+    const ym = (y, m) => y + '-' + String(m).padStart(2, '0');
+    const shiftMonth = (v, k) => { const [y, m] = v.split('-').map(Number); const d = new Date(y, m - 1 + k, 1); return ym(d.getFullYear(), d.getMonth() + 1); };
+    const monthLabel = v => { const o = months.find(x => x.v === v); const [y, m] = v.split('-');
+        return `Tháng ${m}/${y} — ` + (o ? `${o.N} hồ sơ` + [o.LISTED ? `${o.LISTED} chờ gửi` : '', o.WAITING_HR ? `${o.WAITING_HR} chờ chốt` : ''].filter(Boolean).map(t => ' · ' + t).join('') : 'chưa có hồ sơ'); };
+    function fillMonths(pick) {
+        const sel = document.getElementById('ecMonth');
+        const list = [...new Set([...months.map(x => x.v), pick].filter(Boolean))].sort().reverse();
+        sel.innerHTML = '<option value="">Tất cả các tháng</option>' + list.map(v => `<option value="${v}">${monthLabel(v)}</option>`).join('');
+        sel.value = pick ?? '';
+    }
+    async function loadMonths(keep) {
+        let d; try { d = await (await fetch(URL.months + '?form=' + form)).json(); } catch { d = {}; }
+        months = (d.data || []).map(x => ({ ...x, v: x.MONTH.slice(0, 4) + '-' + x.MONTH.slice(4, 6) }));
+        const cur = document.getElementById('ecMonth').value;
+        // Mặc định: tháng sớm nhất HR còn việc (chờ gửi / chờ chốt) -> không thì tháng gần hôm nay + 30 ngày
+        const d0 = new Date(); d0.setDate(d0.getDate() + 30);
+        const pick = keep && cur !== undefined && document.getElementById('ecMonth').options.length ? cur
+                   : (months.find(x => x.LISTED + x.WAITING_HR > 0) || {}).v || ym(d0.getFullYear(), d0.getMonth() + 1);
+        fillMonths(pick);
+    }
+    const stepMonth = k => { const sel = document.getElementById('ecMonth'); const base = sel.value || ym(new Date().getFullYear(), new Date().getMonth() + 1);
+        fillMonths(shiftMonth(base, k)); page = 1; clearSel(); load(); };
 
     async function post(u, body) {
         const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body || {}) });
@@ -183,34 +227,37 @@
     function render() {
         const renew = form === 'RENEW';
         document.querySelectorAll('.ec-renew-only').forEach(e => e.classList.toggle('d-none', !renew));
-        if (!rows.length) { document.getElementById('ecBody').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Không có hồ sơ</td></tr>'; return; }
+        if (!rows.length) { document.getElementById('ecBody').innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">Không có hồ sơ${document.getElementById('ecMonth').value ? ' trong tháng này — đổi tháng hoặc chọn "Tất cả các tháng"' : ''}</td></tr>`; return; }
         document.getElementById('ecBody').innerHTML = rows.map(r => {
             const expected = r.IS_STAFF ? 5 : 4;
             const flags = (r.LONG_LEAVE ? '<span class="ec-flag leave">Nghỉ dài / thai sản</span>' : '')
                         + (r.STATUS === 'LISTED' && r.ASSIGNED_LEVELS < expected ? `<span class="ec-flag miss" title="Tổ mới có ${r.ASSIGNED_LEVELS}/${expected} cấp được phân công">Thiếu cấp ${r.ASSIGNED_LEVELS}/${expected}</span>` : '')
                         + (r.STATUS === 'LISTED' && r.ASSIGNED_LEVELS === 0 ? '<span class="ec-flag miss">Chưa có người chấm</span>' : '')
-                        + (conflict(r) ? '<span class="ec-flag conflict" title="Điểm nhân sự và kết luận quản lý khác nhau / chưa có kết luận — HR chốt riêng">Lệch kết quả</span>' : '');
-            return `<tr>
+                        + (conflict(r) ? `<span class="ec-flag conflict" title="${esc(r.SUGGEST_REASON || '')}">HR cần xem</span>` : '')
+                        + (r.MGR_BAD && ['IN_PROGRESS', 'WAITING_HR'].includes(r.STATUS) ? '<span class="ec-flag conflict" title="Có cấp chấm Đồng ý tái ký nhưng số tiêu chí Có chưa đủ ngưỡng — chốt hàng loạt sẽ bỏ qua">Đồng ý dù thiếu tiêu chí</span>' : '');
+            return `<tr data-id="${r.ID}" class="${selected.has(r.ID) ? 'sel' : ''}">
                 <td class="px-2">${['LISTED', 'WAITING_HR'].includes(r.STATUS) ? `<input type="checkbox" class="ec-sel" value="${r.ID}" data-st="${r.STATUS}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}</td>
-                <td class="px-2 ec-emp"><b>${esc(r.EMPCD)}</b> <span class="ec-sub">${r.IS_STAFF ? 'Nhân viên' : 'Công nhân'}</span><span class="nm vni-font">${esc(r.CNAME)}</span>${flags}</td>
-                <td class="px-2">${esc(r.DEPTCD)} · ${esc(r.LINECD)} · ${esc(r.WORKCD)}<div class="ec-sub">${esc(r.LINE_NAME || '')} / ${esc(r.WORK_NAME || '')}</div></td>
-                <td class="px-2"><b>${dmy(r.END_DATE)}</b><div class="ec-sub">${r.CONTRACT_ST ? 'HĐ từ ' + dmy(r.CONTRACT_ST) + (r.CONTRACT_SEQ ? ' (lần ' + r.CONTRACT_SEQ + ')' : '') : 'Hết thử việc'}</div><div class="ec-sub">→ ${nextTxt(r)}</div></td>
+                <td class="px-2 ec-emp"><b>${esc(r.EMPCD)}</b> <span class="ec-sub">${r.IS_STAFF ? 'Văn phòng' : 'Công nhân'}</span><span class="nm vni-font">${esc(r.CNAME)}</span>${flags}</td>
+                <td class="px-2" title="${esc(r.DEPTCD)} · ${esc(r.LINECD)} · ${esc(r.WORKCD)}">${esc(r.LINE_NAME || r.LINECD)}<div class="ec-sub">${esc(r.WORK_NAME || '')}</div></td>
+                <td class="px-2 text-nowrap" title="${r.CONTRACT_ST ? 'HĐ từ ' + dmy(r.CONTRACT_ST) + (r.CONTRACT_SEQ ? ' (lần ' + r.CONTRACT_SEQ + ')' : '') : 'Hết thử việc'}"><b>${dmy(r.END_DATE)}</b><div class="ec-sub">→ ${esc((r.FORM_TYPE === 'PROBATION' ? 'Nếu đạt: ' : '') + (TERM[r.NEXT_TERM] || ''))}</div></td>
                 <td class="px-2 ${renew ? '' : 'd-none'}">${r.HR_SCORE == null ? '—' : `<span class="ec-score ${r.HR_PASS === 'Y' ? 'ec-pass' : 'ec-fail'}">${r.HR_SCORE}</span>`}</td>
-                <td class="px-2"><span class="ec-st st-${r.STATUS}">${STATUS[r.STATUS] || r.STATUS}</span><div>${levelChips(r)}</div></td>
-                <td class="px-1"><button type="button" class="btn btn-link btn-sm mb-0 px-1 ec-open" data-id="${r.ID}">Chi tiết</button></td>
+                <td class="px-2"><span class="ec-st st-${r.STATUS}">${STATUS[r.STATUS] || r.STATUS}</span>
+                    ${r.STATUS === 'WAITING_HR' ? (r.SUGGEST ? `<span class="ec-sub" title="${esc(r.SUGGEST_REASON || '')}">→ đề xuất <b class="${['RENEW', 'PASS'].includes(r.SUGGEST) ? 'ec-pass' : 'ec-fail'}">${RES[r.SUGGEST]}</b></span>` : `<div class="ec-sub text-danger">${esc(r.SUGGEST_REASON || '')}</div>`)
+                       : r.STATUS === 'FINAL' && r.FINAL_RESULT ? `<b class="${['RENEW', 'PASS'].includes(r.FINAL_RESULT) ? 'ec-pass' : 'ec-fail'}">${RES[r.FINAL_RESULT] || r.FINAL_RESULT}</b>` : ''}
+                    <div>${levelChips(r)}</div></td>
             </tr>`;
         }).join('');
     }
 
     function renderChips(summary) {
-        const grp = document.getElementById('ecGroup').value;
+        const grp = group;
         const cnt = st => (summary || []).filter(s => (!st || s.STATUS === st) && (!grp || s.IS_STAFF === (grp === 'S'))).reduce((a, s) => a + s.N, 0);
         document.getElementById('ecChips').innerHTML = [['', 'Tất cả'], ...Object.entries(STATUS)].map(([k, l]) =>
-            `<span class="ec-chip ${status === k ? 'active' : ''}" data-st="${k}">${l}<b>${cnt(k)}</b></span>`).join('');
+            `<span class="ec-chip ${status === k ? 'active' : ''} ${['LISTED', 'WAITING_HR'].includes(k) && cnt(k) ? 'todo' : ''}" data-st="${k}">${l}<b>${cnt(k)}</b></span>`).join('');
     }
 
     function renderPager(total, pages) {
-        document.getElementById('ecInfo').textContent = total + ' hồ sơ';
+        document.getElementById('ecInfo').textContent = total + ' hồ sơ' + (pages > 1 ? ` · trang ${page}/${pages}` : '');
         document.getElementById('ecPageCount').innerHTML = pages > 1 ? `Trang <b>${page}</b> / ${pages}` : '';
         const bar = document.getElementById('ecPager'); bar.innerHTML = '';
         if (pages <= 1) return;
@@ -223,33 +270,64 @@
 
     const idsOf = st => [...selected].filter(([, v]) => v === st).map(([k]) => k);
     function updateBulk() {
-        const nSend = idsOf('LISTED').length, nFinal = idsOf('WAITING_HR').length;
-        document.getElementById('ecSelN').textContent = selected.size;
+        const nSend = idsOf('LISTED').length, nFinal = idsOf('WAITING_HR').length, n = selected.size;
+        document.getElementById('ecSelTxt').textContent = n ? `Đã chọn ${n} hồ sơ` : 'Tick hồ sơ để gửi / chốt';
         document.getElementById('ecSendN').textContent = nSend ? '(' + nSend + ')' : '';
         document.getElementById('ecFinalN').textContent = nFinal ? '(' + nFinal + ')' : '';
-        document.getElementById('ecSend').classList.toggle('d-none', !nSend);
-        document.getElementById('ecFinal').classList.toggle('d-none', !nFinal);
+        document.getElementById('ecSend').disabled = !nSend;
+        document.getElementById('ecFinal').disabled = !nFinal;
+        document.getElementById('ecRecalcAll').disabled = !n;
         document.getElementById('ecRecalcAll').classList.toggle('d-none', form !== 'RENEW');
-        document.getElementById('ecBulk').classList.toggle('show', selected.size > 0);
+        document.getElementById('ecCancel').disabled = !n;
+        document.getElementById('ecClear').classList.toggle('d-none', !n);
+        document.getElementById('ecBulk').classList.toggle('has', n > 0);
+        document.querySelectorAll('#ecBody tr[data-id]').forEach(tr => tr.classList.toggle('sel', selected.has(+tr.dataset.id)));
+        // Chọn hết theo bộ lọc (nhiều trang): chỉ khi đang lọc "Chờ HR gửi" / "Chờ HR chốt"
+        const allBtn = document.getElementById('ecSelAllBtn');
+        const can = ['LISTED', 'WAITING_HR'].includes(status) && total > 0 && n < total;
+        allBtn.classList.toggle('d-none', !can);
+        if (can) allBtn.textContent = `Chọn tất cả ${total} hồ sơ “${STATUS[status]}”`;
+    }
+    const clearSel = () => { selected.clear(); selRow.clear(); updateBulk(); };
+    // Kết quả gửi / chốt / loại: hiện ngay trên trang (trước chỉ ghi console, HR không biết hồ sơ nào bị bỏ qua)
+    function showResult(ok, msg, list) {
+        document.getElementById('ecResult').innerHTML = `<div class="ec-result ${ok && !(list || []).length ? 'ok' : 'warn'}">
+            <div><b>${esc(msg || (ok ? 'Xong' : 'Lỗi'))}</b>${(list || []).length ? `<ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>
+            <button type="button" class="x" title="Đóng" onclick="this.closest('.ec-result').remove()">×</button></div>`;
     }
 
     async function load() {
-        document.getElementById('ecBody').innerHTML = '<tr><td colspan="7" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>';
+        document.getElementById('ecBody').innerHTML = '<tr><td colspan="6" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>';
         const m = document.getElementById('ecMonth').value.replace('-', '');
-        const qs = new URLSearchParams({ form, page, page_size: pageSize, month: m, group: form === 'RENEW' ? document.getElementById('ecGroup').value : '', status, search: document.getElementById('ecSearch').value.trim() });
-        const d = await (await fetch(URL.list + '?' + qs)).json();
-        if (!d.success) { document.getElementById('ecBody').innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(d.message || 'Lỗi')}</td></tr>`; return; }
-        rows = d.data || [];
-        render(); renderChips(d.summary); renderPager(d.total || 0, d.total_pages || 0);
+        const qs = new URLSearchParams({ form, page, page_size: pageSize, month: m, group: form === 'RENEW' ? group : '', status, search: document.getElementById('ecSearch').value.trim() });
+        const seq = ++loadSeq;   // bấm đổi lọc liên tiếp: chỉ giữ kết quả của lần bấm cuối
+        let d;
+        try { d = await (await fetch(URL.list + '?' + qs)).json(); }
+        catch { d = { success: false, message: 'Lỗi kết nối — thử tải lại trang' }; }
+        if (seq !== loadSeq) return;
+        if (!d.success) { document.getElementById('ecBody').innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(d.message || 'Lỗi')}</td></tr>`; return; }
+        rows = d.data || []; total = d.total || 0;
+        render(); renderChips(d.summary); renderPager(total, d.total_pages || 0); updateBulk();
+        document.getElementById('ecAll').checked = false;
     }
 
     // ── Chọn + gửi / huỷ ────────────────────────────────────────────────
     document.getElementById('ecBody').addEventListener('change', e => {
         if (!e.target.classList.contains('ec-sel')) return;
-        const id = +e.target.value; e.target.checked ? selected.set(id, e.target.dataset.st) : selected.delete(id); updateBulk();
+        const id = +e.target.value; e.target.checked ? (selected.set(id, e.target.dataset.st), selRow.set(id, rows.find(r => r.ID === id))) : selected.delete(id); updateBulk();
+    });
+    document.getElementById('ecSelAllBtn').addEventListener('click', async () => {
+        const seq = loadSeq;   // đổi lọc trong lúc đang lấy -> bỏ kết quả cũ
+        const qs = new URLSearchParams({ form, page: 1, page_size: 2000, month: document.getElementById('ecMonth').value.replace('-', ''),
+                                         group: form === 'RENEW' ? group : '', status, search: document.getElementById('ecSearch').value.trim() });
+        let d; try { d = await (await fetch(URL.list + '?' + qs)).json(); } catch { window.showToast?.('Lỗi kết nối', 'error'); return; }
+        if (seq !== loadSeq) return;
+        (d.data || []).filter(r => ['LISTED', 'WAITING_HR'].includes(r.STATUS)).forEach(r => { selected.set(r.ID, r.STATUS); selRow.set(r.ID, r); });
+        document.querySelectorAll('.ec-sel').forEach(c => c.checked = selected.has(+c.value));
+        updateBulk();
     });
     document.getElementById('ecAll').addEventListener('change', e => {
-        document.querySelectorAll('.ec-sel').forEach(c => { c.checked = e.target.checked; e.target.checked ? selected.set(+c.value, c.dataset.st) : selected.delete(+c.value); });
+        document.querySelectorAll('.ec-sel').forEach(c => { c.checked = e.target.checked; e.target.checked ? (selected.set(+c.value, c.dataset.st), selRow.set(+c.value, rows.find(r => r.ID === +c.value))) : selected.delete(+c.value); });
         updateBulk();
     });
     // Cập nhật điểm nhân sự theo dữ liệu ERP mới nhất (tới hôm qua) — giữ kỳ lấy dữ liệu + phần HR đã sửa của từng hồ sơ
@@ -267,45 +345,44 @@
             btn.disabled = false; btn.innerHTML = '<i class="bi bi-arrow-clockwise me-1"></i>Cập nhật điểm NS';
             window.showToast?.(`Đã cập nhật ${ok}/${ids.length} hồ sơ` + (errs.length ? ' — lỗi: ' + errs.slice(0, 3).join('; ') : ''), errs.length ? 'warning' : 'success');
             load();
-        }, { okText: 'Cập nhật' });
+        }, { okText: 'Cập nhật', ...OK_GREEN });
     });
-    document.getElementById('ecClear').addEventListener('click', () => { selected.clear(); document.querySelectorAll('.ec-sel').forEach(c => c.checked = false); updateBulk(); });
+    document.getElementById('ecClear').addEventListener('click', () => { selected.clear(); document.querySelectorAll('.ec-sel').forEach(c => c.checked = false); document.getElementById('ecAll').checked = false; updateBulk(); });
+    const reloadAll = async () => { selected.clear(); updateBulk(); await loadMonths(true); load(); };
 
     document.getElementById('ecSend').addEventListener('click', () => {
         const ids = idsOf('LISTED');
         window.showConfirm(`Gửi đánh giá ${ids.length} hồ sơ? Người chấm lấy theo trang Phân công đánh giá HĐ, cấp đầu nhận thông báo trên app.`, async () => {
             const d = await post(URL.send, { Ids: ids });
-            window.showToast?.(d.message || 'Lỗi', d.success ? 'success' : 'error');
-            if (d.errors?.length) console.warn(d.errors);
-            selected.clear(); updateBulk(); load();
-        }, { okText: 'Gửi' });
+            showResult(d.success, d.message, d.errors);
+            reloadAll();
+        }, { okText: 'Gửi', ...OK_GREEN });
     });
     document.getElementById('ecCancel').addEventListener('click', () => {
         window.showConfirm(`Loại ${selected.size} hồ sơ khỏi danh sách đánh giá?`, async () => {
             const d = await post(URL.cancel, { Ids: [...selected.keys()], Reason: 'HR loại khỏi danh sách' });
-            window.showToast?.(d.message || 'Lỗi', d.success ? 'success' : 'error');
-            selected.clear(); updateBulk(); load();
+            showResult(d.success, d.message);
+            reloadAll();
         }, { okText: 'Loại', okClass: 'btn-danger' });
     });
     document.getElementById('ecFinal').addEventListener('click', () => {
         const ids = idsOf('WAITING_HR');
-        const nConf = rows.filter(r => ids.includes(r.ID) && conflict(r)).length;
-        window.showConfirm(`Chốt ${ids.length} hồ sơ theo đề xuất (điểm nhân sự + kết luận quản lý cùng chiều)?`
-            + (nConf ? `<div class="mt-2 text-danger fw-bold">⚠ ${nConf} hồ sơ lệch kết quả sẽ bị bỏ qua — HR mở chi tiết để chốt riêng.</div>` : ''), async () => {
+        const nConf = ids.filter(id => { const r = selRow.get(id); return r && conflict(r); }).length;
+        window.showConfirm(`Chốt ${ids.length} hồ sơ theo đề xuất của hệ thống (cài đặt ở trang Quy tắc)?`
+            + (nConf ? `<div class="mt-2 text-danger fw-bold">⚠ ${nConf} hồ sơ “HR cần xem” sẽ bị bỏ qua — mở chi tiết để chốt riêng.</div>` : ''), async () => {
             const d = await post(URL.final, { Ids: ids });
-            window.showToast?.(d.message || 'Lỗi', d.success ? 'success' : 'error');
-            if (d.skipped?.length) console.warn(d.skipped);
-            selected.clear(); updateBulk(); load();
-        }, { okText: 'Chốt', html: true });
+            showResult(d.success, d.message, d.skipped);
+            reloadAll();
+        }, { okText: 'Chốt', html: true, ...OK_GREEN });
     });
     document.getElementById('ecExport').addEventListener('click', () => {
         const m = document.getElementById('ecMonth').value.replace('-', '');
-        if (!m) { window.showToast?.('Chọn tháng trước', 'warning'); return; }
+        if (!m) { window.showToast?.('Chọn 1 tháng để xuất Excel', 'warning'); return; }
         window.location.href = URL.excel + '?month=' + m + '&form=' + form;
     });
     document.getElementById('ecGenerate').addEventListener('click', async function () {
         this.disabled = true;
-        try { const d = await post(URL.gen); window.showToast?.(d.message || 'Lỗi', d.success ? 'success' : 'error'); load(); }
+        try { const d = await post(URL.gen); showResult(d.success, d.message); await loadMonths(true); load(); }
         finally { this.disabled = false; }
     });
 
@@ -314,18 +391,30 @@
         const body = document.getElementById('ecDtBody');
         body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
         bootstrap.Modal.getOrCreateInstance(document.getElementById('ecDetail')).show();
-        const d = await (await fetch(URL.one + '?id=' + id)).json();
+        let d; try { d = await (await fetch(URL.one + '?id=' + id)).json(); } catch { d = { success: false, message: 'Lỗi kết nối' }; }
         if (!d.success) { body.innerHTML = `<div class="text-danger">${esc(d.message || 'Lỗi')}</div>`; return; }
         const x = d.data, h = x.head, renew = h.FORM_TYPE === 'RENEW';
         document.getElementById('ecDtTitle').innerHTML = `${esc(h.EMPCD)} <span class="vni-font">${esc(h.CNAME)}</span> · ${renew ? 'Tái ký' : 'Thử việc'}`;
         const crit = x.criteria || [];
-        let html = `<div class="text-sm">
-            <span class="ec-st st-${h.STATUS}">${STATUS[h.STATUS]}</span>
-            · Tổ ${esc(h.DEPTCD)} · ${esc(h.LINECD)} · ${esc(h.WORKCD)} <span class="ec-sub">${esc(h.LINE_NAME || '')} / ${esc(h.WORK_NAME || '')}</span>
-            · Hết hạn <b>${dmy(h.END_DATE)}</b> → ${nextTxt(h)}
-            ${h.LONG_LEAVE === 'Y' ? '<span class="ec-flag leave">Nghỉ dài / thai sản</span>' : ''}
-            ${h.CANCEL_REASON ? `<div class="text-danger mt-1">Huỷ: ${esc(h.CANCEL_REASON)}</div>` : ''}
+        // Ảnh + bộ phận / tổ / công việc thực hiện như trang Hồ sơ (2026-12-02)
+        let html = `<div class="d-flex gap-3 align-items-start text-sm">
+            <img src="@Url.Action("GetEmployeeThumb", "Image")?empCd=${encodeURIComponent(h.EMPCD)}&s=160" alt="" onerror="this.style.visibility='hidden'"
+                 style="width:72px;height:90px;object-fit:cover;border-radius:10px;background:#f1f5f9;flex:0 0 auto">
+            <div class="flex-grow-1">
+                <span class="ec-st st-${h.STATUS}">${STATUS[h.STATUS]}</span>
+                ${h.LONG_LEAVE === 'Y' ? '<span class="ec-flag leave">Nghỉ dài / thai sản</span>' : ''}
+                <div class="mt-1"><span class="ec-sub">Bộ phận</span> ${esc(h.DEPT_NAME || h.DEPTCD)} · <span class="ec-sub">Tổ</span> ${esc(h.LINECD)} · ${esc(h.WORKCD)} ${esc(h.LINE_NAME || '')} / ${esc(h.WORK_NAME || '')}</div>
+                <div><span class="ec-sub">Công việc thực hiện</span> ${h.JOB_NAME ? `<span class="vni-font">${esc(h.JOB_NAME)}</span>` : esc(h.JOB_CD || '—')}</div>
+                <div>Hết hạn <b>${dmy(h.END_DATE)}</b> → ${nextTxt(h)}</div>
+                ${h.CANCEL_REASON ? `<div class="text-danger mt-1">Huỷ: ${esc(h.CANCEL_REASON)}</div>` : ''}
+            </div>
+            ${h.JOB_CD ? `<img src="@Url.Action("GetWorkCdImage", "Image")?interestCd=${encodeURIComponent(h.JOB_CD)}" alt="" onerror="this.remove()"
+                 style="width:110px;max-height:90px;object-fit:contain;border-radius:10px;background:#f8fafc;flex:0 0 auto">` : ''}
         </div>`;
+        // Mô tả công việc Staff (VI + EN) do cấp chấm chi tiết đầu tiên nhập — HR/Expat/quản lý đối chiếu
+        if (h.JOB_DESC_VI || h.JOB_DESC_EN)
+            html += `<div class="mt-2 text-sm" style="white-space:pre-line"><span class="ec-sub">Mô tả công việc (VI)</span> ${esc(h.JOB_DESC_VI || '—')}<br>
+                <span class="ec-sub">Job description (EN)</span> ${esc(h.JOB_DESC_EN || '—')}</div>`;
 
         const canEdit = ['LISTED', 'IN_PROGRESS', 'WAITING_HR'].includes(h.STATUS);
         if (renew) {
@@ -341,7 +430,7 @@
                 const ds = x.days.filter(dd => dd.ITEM_CD === it.ITEM_CD);
                 return `<tr><td><b>${esc(it.ITEM_NAME)}</b><div class="ec-sub">${esc(it.RULE_TEXT || '')}</div></td>
                     <td class="text-nowrap">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td>
-                    <td class="dt-days">${ds.length ? ds.map(dd => `<div class="dt-day"><span class="${dd.EXCLUDED ? 'ex' : ''}">${dmy(dd.DAT)}${dd.KIND ? ' · ' + esc(dd.KIND) : ''}${dd.VAL != null ? ' · ' + dd.VAL : ''}${dd.MINUS ? ' (-' + dd.MINUS + ')' : ''}${dd.IS_MANUAL ? ' <b>[HR thêm]</b>' : ''}${dd.NOTE ? ' <span class="vni-font">' + esc(dd.NOTE) + '</span>' : ''}</span>
+                    <td class="dt-days">${ds.length ? ds.map(dd => `<div class="dt-day"><span class="${dd.EXCLUDED ? 'ex' : ''}">${dmy(dd.DAT)}${dd.KIND ? ' · ' + esc(dd.KIND) : ''}${dd.VAL != null ? ' · ' + dd.VAL : ''}${dd.MINUS ? ' (-' + dd.MINUS + ')' : ''}${dd.IS_MANUAL ? ' <b>[HR thêm]</b>' : ''}${dd.NOTE ? ` <span class="${dd.IS_MANUAL ? '' : 'vni-font'}">` + esc(dd.NOTE) + '</span>' : ''}</span>
                         ${canEdit ? (dd.IS_MANUAL ? `<button type="button" data-act="del" data-day="${dd.ID}">Xoá</button>`
                                                   : `<button type="button" data-act="tog" data-day="${dd.ID}" data-ex="${dd.EXCLUDED ? 0 : 1}">${dd.EXCLUDED ? 'Tính lại' : 'Bỏ tính'}</button>`) : ''}</div>`).join('') : '—'}
                         ${canEdit ? `<button type="button" class="btn btn-link btn-sm p-0 mt-1" data-act="addopen" data-item="${it.ITEM_CD}">＋ Thêm dòng</button>
@@ -364,7 +453,7 @@
             }).join('')}</tbody></table>`
             // Tiêu chí (tên đầy đủ) x cấp đã chấm — thay cột "1 2 3 4 5" khó đọc
             + (mxLv.length && crit.length ? `<table class="dt-table mt-2"><thead><tr class="text-secondary"><th>Tiêu chí</th>${mxLv.map(l => `<th class="text-center">${esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</th>`).join('')}</tr></thead><tbody>`
-                + crit.map(c => `<tr><td>${c.SEQ}. ${esc(c.NAME_VI)}</td>${mxLv.map(l => {
+                + crit.map(c => `<tr><td>${c.SEQ}. ${esc(c.NAME_VI)}${renew ? ` <span class="ec-sub">(${crit.every(x => !Number(x.WEIGHT)) ? Math.round(10000 / crit.length) / 100 : Number(c.WEIGHT)} điểm)</span>` : ''}</td>${mxLv.map(l => {
                     const a = x.answers.find(z => z.LEVEL_SEQ === l.SEQ && z.CRIT_SEQ === c.SEQ);
                     return `<td class="text-center">${a == null ? '—' : renew ? (a.VAL >= 1 ? '<b class="ec-pass">Có</b>' : '<b class="ec-fail">Không</b>') : `<b>${a.VAL}</b> / ${c.WEIGHT}`}</td>`;
                 }).join('')}</tr>`).join('') + '</tbody></table>' : '')
@@ -386,12 +475,12 @@
         }
         if (['IN_PROGRESS', 'WAITING_HR'].includes(h.STATUS)) {
             const opts = renew ? [['RENEW', 'Tái ký'], ['NOT_RENEW', 'Không tái ký']] : [['PASS', 'Đạt'], ['FAIL', 'Không đạt']];
-            const sug = renew ? (h.HR_PASS === 'Y' && h.MGR_AGREE === 'Y' ? 'RENEW' : h.HR_PASS === 'N' && h.MGR_AGREE === 'N' ? 'NOT_RENEW' : null)
-                              : (h.MGR_AGREE === 'Y' ? 'PASS' : h.MGR_AGREE === 'N' ? 'FAIL' : null);
+            const sug = x.suggest?.result || null;   // hệ thống quyết định theo cài đặt ở Quy tắc
             html += `<div class="dt-box"><b>Chốt kết quả</b>
                 ${renew ? `<div class="ec-sub">Điểm nhân sự: <b class="${h.HR_PASS === 'Y' ? 'ec-pass' : 'ec-fail'}">${h.HR_SCORE ?? '—'} ${h.HR_PASS === 'Y' ? 'đạt' : 'không đủ ĐK'}</b> · Quản lý: <b>${h.MGR_AGREE === 'Y' ? 'đồng ý ký' : h.MGR_AGREE === 'N' ? 'không đồng ý' : 'chưa có kết luận'}</b></div>`
                         : `<div class="ec-sub">Điểm quản lý: <b>${h.MGR_SCORE ?? '—'}</b> · ${h.MGR_AGREE === 'Y' ? 'đạt' : h.MGR_AGREE === 'N' ? 'không đạt' : 'chưa chấm'}</div>`}
-                ${sug ? '' : '<div class="text-danger fw-bold text-sm">⚠ Lệch kết quả / chưa có kết luận — HR tự quyết</div>'}
+                ${x.suggest ? (sug ? `<div class="text-sm mt-1">Hệ thống đề xuất: <b class="${['RENEW', 'PASS'].includes(sug) ? 'ec-pass' : 'ec-fail'}">${RES[sug]}</b> <span class="ec-sub">— ${esc(x.suggest.reason)}</span></div>`
+                                    : `<div class="text-danger fw-bold text-sm mt-1">⚠ HR cần xem: ${esc(x.suggest.reason)}</div>`) : ''}
                 ${h.STATUS === 'IN_PROGRESS' ? '<div class="text-warning text-sm">Các cấp chưa chấm xong — chốt bây giờ sẽ dừng các cấp còn lại.</div>' : ''}
                 <div class="d-flex gap-3 mt-2 flex-wrap">${opts.map(([k, l]) => `<label class="text-sm"><input type="radio" name="ecFin" value="${k}" ${sug === k ? 'checked' : ''}> ${l}</label>`).join('')}</div>
                 <div class="d-flex gap-2 mt-2"><input type="text" class="form-control form-control-sm" id="ecFinNote" placeholder="Ghi chú HR (không bắt buộc)" maxlength="1000">
@@ -399,15 +488,22 @@
         }
         if (h.STATUS === 'FINAL') {
             const lbl = { RENEW: 'Tái ký', NOT_RENEW: 'Không tái ký', PASS: 'Đạt', FAIL: 'Không đạt' };
-            html += `<div class="dt-box"><b>Kết quả HR chốt:</b> <b class="${['RENEW', 'PASS'].includes(h.FINAL_RESULT) ? 'ec-pass' : 'ec-fail'}">${lbl[h.FINAL_RESULT] || h.FINAL_RESULT}</b>
-                <span class="ec-sub">· ${esc(h.FINAL_BY || '')} · ${esc(h.FINAL_DT || '')}</span>${h.FINAL_NOTE ? `<div class="text-sm">${esc(h.FINAL_NOTE)}</div>` : ''}</div>`;
+            const opts = renew ? [['RENEW', 'Tái ký'], ['NOT_RENEW', 'Không tái ký']] : [['PASS', 'Đạt'], ['FAIL', 'Không đạt']];
+            html += `<div class="dt-box"><b>${h.FINAL_BY === 'SYSTEM' ? 'Hệ thống tự chốt' : 'Kết quả HR chốt'}:</b> <b class="${['RENEW', 'PASS'].includes(h.FINAL_RESULT) ? 'ec-pass' : 'ec-fail'}">${lbl[h.FINAL_RESULT] || h.FINAL_RESULT}</b>
+                <span class="ec-sub">· ${esc(h.FINAL_BY === 'SYSTEM' ? 'hệ thống' : h.FINAL_BY || '')} · ${esc(h.FINAL_DT || '')}</span>${h.FINAL_NOTE ? `<div class="text-sm">${esc(h.FINAL_NOTE)}</div>` : ''}
+                <details class="mt-2"><summary class="text-sm text-primary" style="cursor:pointer">Sửa kết quả</summary>
+                    <div class="d-flex gap-3 mt-2 flex-wrap">${opts.filter(([k]) => k !== h.FINAL_RESULT).map(([k, l]) => `<label class="text-sm"><input type="radio" name="ecRefin" value="${k}" checked> ${l}</label>`).join('')}</div>
+                    <div class="d-flex gap-2 mt-2"><input type="text" class="form-control form-control-sm" id="ecRefinNote" placeholder="Lý do sửa (bắt buộc)" maxlength="1000">
+                        <button type="button" class="btn btn-sm btn-outline-danger mb-0" id="ecRefinBtn">Sửa kết quả</button></div>
+                </details></div>`;
         }
 
         html += `<div class="dt-sec">Lịch sử</div><div class="dt-days">${x.logs.map(g => `${esc(g.INST_DT)} · <b>${esc(g.ACTION)}</b> · ${esc(g.DETAIL || '')} <span class="text-secondary">(${esc(g.ACTOR_EMPCD || '')})</span>`).join('<br>')}</div>`;
         body.innerHTML = html;
 
         const after = async (r, keep = true) => {
-            window.showToast?.(r.message || 'Lỗi', r.success ? 'success' : 'error');
+            // chốt / sửa kết quả bị bỏ qua -> hiện lý do (API trả trong skipped)
+            window.showToast?.((r.message || 'Lỗi') + (!r.success && r.skipped?.length ? ' — ' + r.skipped.join('; ') : ''), r.success ? 'success' : 'error');
             if (r.success) { if (keep) openDetail(h.ID); else bootstrap.Modal.getOrCreateInstance(document.getElementById('ecDetail')).hide(); load(); }
         };
         body.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', async () => {
@@ -429,13 +525,20 @@
         document.getElementById('ecRedoBtn')?.addEventListener('click', () => {
             window.showConfirm('Yêu cầu cấp này làm lại? Người chấm nhận thông báo trên app.', async () =>
                 after(await post(URL.redo, { Id: h.ID, LevelSeq: +document.getElementById('ecRedoLv').value, Due: document.getElementById('ecRedoDue').value, Note: document.getElementById('ecRedoNote').value })),
-                { okText: 'Gửi' });
+                { okText: 'Gửi', ...OK_GREEN });
         });
         document.getElementById('ecFinBtn')?.addEventListener('click', () => {
             const v = body.querySelector('input[name="ecFin"]:checked')?.value;
             if (!v) { window.showToast?.('Chọn kết quả', 'warning'); return; }
             window.showConfirm('Chốt kết quả hồ sơ này? Các quản lý đã chấm sẽ nhận thông báo.', async () =>
-                after(await post(URL.final, { Ids: [h.ID], Result: v, Note: document.getElementById('ecFinNote').value })), { okText: 'Chốt' });
+                after(await post(URL.final, { Ids: [h.ID], Result: v, Note: document.getElementById('ecFinNote').value })), { okText: 'Chốt', ...OK_GREEN });
+        });
+
+        document.getElementById('ecRefinBtn')?.addEventListener('click', () => {
+            const v = body.querySelector('input[name="ecRefin"]:checked')?.value, note = document.getElementById('ecRefinNote').value.trim();
+            if (!note) { window.showToast?.('Ghi lý do sửa kết quả', 'warning'); return; }
+            window.showConfirm('Sửa kết quả đã chốt? Thay đổi được ghi vào lịch sử hồ sơ, các quản lý đã chấm nhận thông báo.', async () =>
+                after(await post(URL.final, { Ids: [h.ID], Result: v, Note: note })), { okText: 'Sửa', okClass: 'btn-danger' });
         });
 
         document.getElementById('ecRecalc')?.addEventListener('click', async function () {
@@ -445,20 +548,31 @@
             if (r.success) { openDetail(+this.dataset.id); load(); } else this.disabled = false;
         });
     }
-    document.getElementById('ecBody').addEventListener('click', e => { const b = e.target.closest('.ec-open'); if (b) openDetail(+b.dataset.id); });
+    document.getElementById('ecBody').addEventListener('click', e => {
+        if (e.target.closest('input, button, a')) return;
+        const tr = e.target.closest('tr[data-id]'); if (tr) openDetail(+tr.dataset.id);
+    });
 
     // ── Bộ lọc ──────────────────────────────────────────────────────────
-    document.getElementById('ecChips').addEventListener('click', e => { const c = e.target.closest('.ec-chip'); if (!c) return; status = c.dataset.st; page = 1; load(); });
-    document.querySelectorAll('.ec-tab').forEach(b => b.addEventListener('click', () => {
+    document.getElementById('ecChips').addEventListener('click', e => { const c = e.target.closest('.ec-chip'); if (!c) return; status = c.dataset.st; page = 1; clearSel(); load(); });
+    document.querySelectorAll('.ec-tab').forEach(b => b.addEventListener('click', async () => {
         document.querySelectorAll('.ec-tab').forEach(x => x.classList.toggle('active', x === b));
-        form = b.dataset.form; page = 1; selected.clear(); updateBulk();
+        form = b.dataset.form; page = 1; status = ''; clearSel();
         document.getElementById('ecGroupWrap').classList.toggle('d-none', form !== 'RENEW');
-        load();
+        document.getElementById('ecResult').innerHTML = '';
+        await loadMonths(false); load();
     }));
-    ['ecMonth', 'ecGroup'].forEach(id => document.getElementById(id).addEventListener('change', () => { page = 1; load(); }));
-    let t; document.getElementById('ecSearch').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { page = 1; load(); }, 400); });
+    document.getElementById('ecMonth').addEventListener('change', () => { page = 1; clearSel(); load(); });
+    document.getElementById('ecPrev').addEventListener('click', () => stepMonth(-1));
+    document.getElementById('ecNext').addEventListener('click', () => stepMonth(1));
+    document.getElementById('ecGroupWrap').addEventListener('click', e => {
+        const b = e.target.closest('button[data-g]'); if (!b) return;
+        group = b.dataset.g; document.querySelectorAll('#ecGroupWrap button').forEach(x => x.classList.toggle('on', x === b));
+        page = 1; clearSel(); load();
+    });
+    let t; document.getElementById('ecSearch').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { page = 1; clearSel(); load(); }, 400); });
 
-    load();
+    loadMonths(false).then(load);
 })();
 </script>
 }

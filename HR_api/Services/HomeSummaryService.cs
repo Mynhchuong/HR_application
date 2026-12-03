@@ -124,7 +124,9 @@ public class HomeSummaryService
                     END), 0)
                  FROM HRMS.HR_INQUIRY i
                  LEFT JOIN HRMS.HR_INQUIRY_READER rd ON rd.INQUIRY_ID = i.ID AND rd.VIEWER_EMPCD = :E2)     AS UNREAD_MSG,
-                (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE STATUS = 'OPEN' AND ASSIGNED_TO IS NULL)        AS OPEN_INQ,
+                -- hội thoại mở chưa ai xử lý: chưa người nhận VÀ chưa có tin trả lời (CSR trả lời giùm = đã xử lý, 03/12)
+                (SELECT COUNT(*) FROM HRMS.HR_INQUIRY i WHERE i.STATUS = 'OPEN' AND i.ASSIGNED_TO IS NULL
+                    AND NOT EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_MSG rm WHERE rm.INQUIRY_ID = i.ID AND rm.SENDER_TYPE IN ('HR','ADMIN') AND rm.IS_DELETED = 0)) AS OPEN_INQ,
                 (SELECT COUNT(DISTINCT BULLETIN_ID) FROM HRMS.HR_BULLETIN_COMMENT
                   WHERE IS_DELETED = 0 AND INST_DT >= SYSDATE - 1)                                          AS NEW_CMT_BULL,
                 -- Bình luận mới nhất trong 24h: ô Bản tin có bình luận mới mở thẳng tới bình luận đó

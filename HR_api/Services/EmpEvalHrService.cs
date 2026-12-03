@@ -183,7 +183,7 @@ public class EmpEvalHrService
 
     // ── Chốt ────────────────────────────────────────────────────────────────
 
-    public async Task<(int ok, List<string> skipped)> FinalizeAsync(EvalFinalizeRequest req)
+    public async Task<(int ok, List<string> skipped)> FinalizeAsync(EvalFinalizeRequest req, bool onlyWaitingHr = false)
     {
         string actor = req.ACTOR_EMPCD ?? "SYSTEM";
         string? forced = req.RESULT?.Trim().ToUpper();
@@ -197,22 +197,31 @@ public class EmpEvalHrService
         {
             await using var tx = await _db.BeginTransactionAsync();
             var c = (await _db.ExecuteQueryAsync(tx, @"
-                SELECT EMPCD, FORM_TYPE, STATUS, HR_PASS, MGR_AGREE FROM HRMS.HR_EVAL_CASE WHERE ID = :C FOR UPDATE",
+                SELECT EMPCD, FORM_TYPE, STATUS, FINAL_RESULT FROM HRMS.HR_EVAL_CASE K WHERE ID = :C FOR UPDATE OF K.STATUS",
                 r => new { Emp = r["EMPCD"].ToString()!, Form = r["FORM_TYPE"].ToString()!, Status = r["STATUS"].ToString()!,
-                           HrPass = r["HR_PASS"] == DBNull.Value ? null : r["HR_PASS"].ToString(),
-                           Agree = r["MGR_AGREE"] == DBNull.Value ? null : r["MGR_AGREE"].ToString() },
+                           Prev = r["FINAL_RESULT"] == DBNull.Value ? null : r["FINAL_RESULT"].ToString() },
                 new OracleParameter("C", id))).FirstOrDefault();
             if (c == null) { skipped.Add($"#{id}: không tìm thấy"); continue; }
-            if (c.Status is not ("WAITING_HR" or "IN_PROGRESS")) { skipped.Add($"{c.Emp}: chưa gửi / đã chốt / đã huỷ"); continue; }
+            // Sửa kết quả đã chốt (kể cả hệ thống tự chốt): chỉ chốt từng hồ sơ, bắt buộc lý do (02/12/2026)
+            bool reFinal = c.Status == "FINAL" && forced != null;
+            if (reFinal && req.IDS.Distinct().Count() > 1) { skipped.Add($"{c.Emp}: sửa kết quả đã chốt làm từng hồ sơ"); continue; }
+            if (reFinal && string.IsNullOrWhiteSpace(req.NOTE)) { skipped.Add($"{c.Emp}: sửa kết quả đã chốt phải ghi lý do"); continue; }
+            if (!reFinal && c.Status is not ("WAITING_HR" or "IN_PROGRESS")) { skipped.Add($"{c.Emp}: chưa gửi / đã chốt / đã huỷ"); continue; }
+            if (reFinal && c.Prev == forced) { skipped.Add($"{c.Emp}: kết quả không đổi"); continue; }
+            if (onlyWaitingHr)   // tự chốt: hồ sơ phải VẪN chờ HR và quyết định tính lại TRONG transaction vẫn ra đúng kết quả đó
+            {
+                if (c.Status != "WAITING_HR") { skipped.Add($"{c.Emp}: không còn chờ HR chốt"); continue; }
+                var again = await _cases.DecideAsync(id, tx);
+                if (again.Result != forced) { skipped.Add($"{c.Emp}: dữ liệu vừa thay đổi — để lần sau"); continue; }
+            }
 
             string? result = forced;
             if (result == null)
             {
                 if (c.Status != "WAITING_HR") { skipped.Add($"{c.Emp}: các cấp chưa đánh giá xong"); continue; }
-                result = c.Form == "RENEW"
-                    ? (c.HrPass == "Y" && c.Agree == "Y" ? "RENEW" : c.HrPass == "N" && c.Agree == "N" ? "NOT_RENEW" : null)
-                    : (c.Agree == "Y" ? "PASS" : c.Agree == "N" ? "FAIL" : null);
-                if (result == null) { skipped.Add($"{c.Emp}: điểm nhân sự và kết luận quản lý lệch nhau / chưa có kết luận — HR chốt riêng"); continue; }
+                var oc = await _cases.DecideAsync(id, tx);   // theo cài đặt "Hệ thống quyết định" trên Quy tắc
+                result = oc.Result;
+                if (result == null) { skipped.Add($"{c.Emp}: {oc.Reason} — HR chốt riêng"); continue; }
             }
             if ((c.Form == "RENEW") != (result is "RENEW" or "NOT_RENEW")) { skipped.Add($"{c.Emp}: kết quả không đúng loại đánh giá"); continue; }
 
@@ -230,7 +239,9 @@ public class EmpEvalHrService
             // (không ghi "quá hạn" cho người chưa từng được giao, danh sách quản lý đã lọc theo trạng thái hồ sơ)
             await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_CASE_LEVEL SET STATUS = 'TIMEOUT', DONE_DT = SYSDATE WHERE CASE_ID = :C AND STATUS = 'ACTIVE'",
                 new OracleParameter("C", id));
-            await _cases.LogAsync(tx, id, "FINAL", null, $"HR chốt: {result}" + (forced == null ? " (theo đề xuất)" : "")
+            await _cases.LogAsync(tx, id, reFinal ? "REFINAL" : "FINAL", null,
+                (reFinal ? $"HR sửa kết quả: {c.Prev} → {result}" : $"{(actor == "SYSTEM" ? "Hệ thống tự chốt" : "HR chốt")}: {result}")
+                + (forced == null ? " (theo đề xuất)" : "")
                 + (string.IsNullOrWhiteSpace(req.NOTE) ? "" : $" — {req.NOTE.Trim()}"), actor);
             await tx.CommitAsync();
 
@@ -240,6 +251,46 @@ public class EmpEvalHrService
         }
         await NotifyResultAsync(notify);
         return (ok, skipped);
+    }
+
+    // Hệ thống tự chốt (bộ quy tắc bật AUTO_FINAL): hồ sơ chờ HR chốt mà hàm quyết định ra được kết quả.
+    // Ô "HR xem" / chưa có điểm -> để nguyên chờ HR. ids = null: quét tất cả (job 10 phút).
+    public async Task<int> AutoFinalizeAsync(IEnumerable<int>? ids = null)
+    {
+        if (!await _rules.DecisionColsReadyAsync()) return 0;
+        // Chỉ 7h–20h như nhắc hạn (thông báo cho quản lý) — chấm lúc tối thì sáng hôm sau job 10 phút tự chốt
+        var hour = DateTime.Now.Hour;
+        if (hour < 7 || hour >= 20) return 0;
+        var only = ids?.Distinct().ToList();
+        if (only != null && only.Count == 0) return 0;
+        const string baseSql = @"
+            SELECT K.ID FROM HRMS.HR_EVAL_CASE K
+              JOIN HRMS.HR_EVAL_RULESET R ON R.FORM_TYPE = K.FORM_TYPE AND R.IS_CURRENT = 'Y'   -- tự chốt theo quy tắc HIỆN HÀNH
+             WHERE K.STATUS = 'WAITING_HR' AND R.AUTO_FINAL = 'Y'
+               AND NVL(K.LONG_LEAVE, 'N') <> 'Y'   -- nghỉ dài / thai sản: hệ thống không tự chốt, để HR xem";
+        var cand = new List<int>();
+        if (only == null) cand = await _db.ExecuteQueryAsync(baseSql, r => Convert.ToInt32(r["ID"]));
+        else
+            foreach (var chunk in only.Chunk(500))   // Oracle: IN tối đa 1000 phần tử
+            {
+                var ps = chunk.Select((v, i) => new OracleParameter($"I{i}", v)).ToArray();
+                cand.AddRange(await _db.ExecuteQueryAsync($"{baseSql} AND K.ID IN ({string.Join(",", ps.Select(p => ":" + p.ParameterName))})",
+                    r => Convert.ToInt32(r["ID"]), ps));
+            }
+        int n = 0;
+        foreach (var id in cand)
+        {
+            try   // 1 hồ sơ lỗi không chặn các hồ sơ sau (job 10 phút sẽ thử lại hồ sơ đó)
+            {
+                var oc = await _cases.DecideAsync(id);
+                if (oc.Result == null) continue;
+                var (ok, _) = await FinalizeAsync(new EvalFinalizeRequest { IDS = new() { id }, RESULT = oc.Result, NOTE = oc.Reason, ACTOR_EMPCD = "SYSTEM" },
+                                                  onlyWaitingHr: true);
+                n += ok;
+            }
+            catch (Exception ex) { Console.Error.WriteLine($"EmpEval auto-final #{id} failed: {ex.Message}"); }
+        }
+        return n;
     }
 
     // 1 tin / quản lý: "HR đã chốt kết quả đánh giá ... của NV 25120113" hoặc "... của 5 NV"

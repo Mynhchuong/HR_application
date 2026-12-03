@@ -16,6 +16,7 @@ public class EmpEvalService
 
     // ── Hồ sơ đánh giá (bước 2) ──
     public Task<string> CasesRawAsync(string qs)             => GetRawAsync("EmpEval/cases", qs);
+    public Task<string> MonthsRawAsync(string form)          => GetRawAsync("EmpEval/cases/months", $"form={Uri.EscapeDataString(form)}");
     public Task<string> CaseRawAsync(int id)                 => GetRawAsync($"EmpEval/cases/{id}", "");
     public Task<string> GenerateRawAsync()                   => PostRawAsync("EmpEval/cases/generate", new { });
     public Task<string> SendRawAsync(object body)            => PostRawAsync("EmpEval/cases/send", body);

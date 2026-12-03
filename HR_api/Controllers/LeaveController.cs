@@ -3652,55 +3652,90 @@ END;";
             if (!DateTime.TryParse(date_from, out var frDate) || !DateTime.TryParse(date_to, out var toDate))
                 return Ok(new { success = false, message = "Ngày không hợp lệ" });
 
-            var empcdP = string.IsNullOrWhiteSpace(empcd) ? "%" : $"%{empcd.Trim()}%";
-
-            var rows = await _oracleService.ExecuteQueryAsync(@"
-                SELECT D.EMPCD, D.LEAVE_TYPE, D.REQUEST_ID, D.APPROVER, D.DAY, EC.CNAME AS EMP_NAME
-                FROM (
-                    SELECT ML.EMPCD, ML.LEAVE_TYPE, ML.REQUEST_ID, MR.FINAL_APPROVER AS APPROVER,
-                           ML.FROM_DATE + N.LVL - 1 AS DAY
-                    FROM HRMS.HR_LEAVE_REQUEST ML
-                    JOIN HRMS.HR_REQUEST MR ON MR.REQUEST_ID = ML.REQUEST_ID
-                    JOIN (SELECT LEVEL AS LVL FROM DUAL CONNECT BY LEVEL <= 400) N
-                      ON N.LVL <= (ML.TO_DATE - ML.FROM_DATE + 1)
-                    WHERE MR.STATUS IN ('APPROVED','ASSIGNED')
-                      AND ML.EMPCD LIKE :EMPCD
-                      AND ML.FROM_DATE <= :TO_DATE AND ML.TO_DATE >= :FR_DATE
-                ) D
-                LEFT JOIN HRMS.ECM100 EC ON EC.EMPCD = D.EMPCD
-                WHERE D.DAY BETWEEN :FR_DATE AND :TO_DATE
-                  AND NOT EXISTS (SELECT 1 FROM HRMS.EFM410 E WHERE E.EMPCD = D.EMPCD AND E.FR_DAT = D.DAY)
-                  AND NOT EXISTS (SELECT 1 FROM HRMS.EFM410_WAIT W WHERE W.EMPCD = D.EMPCD AND W.FR_DAT = D.DAY AND W.FLAG_APPROVE = 'N')
-                  AND (
-                        NOT EXISTS (SELECT 1 FROM HRMS.EAM800 H WHERE TRUNC(H.HUILDAY) = TRUNC(D.DAY))
-                        OR (
-                              TO_CHAR(D.DAY,'D') = '1'
-                              AND (D.LEAVE_TYPE = 'DS' OR EXISTS (
-                                     SELECT 1 FROM HRMS.HR_SUNDAY_LEAVE_ALLOWED S
-                                     WHERE S.EMPCD = D.EMPCD AND S.IS_ACTIVE = 1))
-                           )
-                      )
-                ORDER BY D.DAY, D.EMPCD",
-                r => new {
-                    Empcd     = r["EMPCD"]?.ToString() ?? "",
-                    EmpName   = r["EMP_NAME"] == DBNull.Value ? null : r["EMP_NAME"]?.ToString(),
-                    LeaveType = r["LEAVE_TYPE"]?.ToString() ?? "",
-                    RequestId = r["REQUEST_ID"]?.ToString() ?? "",
-                    Approver  = r["APPROVER"] == DBNull.Value ? null : r["APPROVER"]?.ToString(),
-                    Day       = Convert.ToDateTime(r["DAY"]).ToString("yyyy-MM-dd")
-                },
-                new OracleParameter("EMPCD", empcdP),
-                new OracleParameter("FR_DATE", OracleDbType.Date) { Value = frDate.Date },
-                new OracleParameter("TO_DATE", OracleDbType.Date) { Value = toDate.Date });
-
+            var rows = await LoadErpMissingAsync(frDate, toDate, empcd);
             var data = rows.Select(x => new {
-                x.Empcd, x.EmpName, x.RequestId, x.Day, x.LeaveType, x.Approver,
-                ErpCd = x.LeaveType switch { "AL" => "PN", "CL" => "BH", "CT" => "CT", _ => "CP" }
+                x.Empcd, x.EmpName, x.RequestId, Day = x.Day.ToString("yyyy-MM-dd"), x.LeaveType, x.Approver, x.ErpCd,
+                x.HasPunch, x.TimeIn, x.TimeOut, x.WorkHours, x.CalcBy, x.SkipReason
             });
-
             return Ok(new { success = true, total = rows.Count, data });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    // Dòng "đã duyệt trên MySamho mà ERP (EFM410) không có" — dùng CHUNG cho kiểm tra + khôi phục (03/12/2026).
+    // Bám đúng cách SP_015_NEW xử lý để không báo nhầm / báo "đã bù" mà ERP không ghi:
+    //   - Chủ Nhật: SP_015_NEW luôn bỏ (lịch nghỉ EAM800 KHÔNG chứa Chủ Nhật) -> chỉ giữ NV whitelist làm CN
+    //     (HR_SUNDAY_LEAVE_ALLOWED, ghi qua SP_015_FORHRAPP) và Dưỡng sức (DS).
+    //   - SkipReason: ERP sẽ im lặng không ghi (phép năm hết theo năm hiện tại / ngày trước ngày vào làm).
+    //   - HasPunch: ngày đó NV có quẹt thẻ (EBM200) — ERP tính công lại thường XOÁ dòng nghỉ của ngày có
+    //     giờ công (vụ đơn công tác QA 03/12) -> HR xem trước khi khôi phục, mặc định không chọn.
+    private record ErpMissingRow(string Empcd, string? EmpName, string LeaveType, string RequestId, string? Approver, string? Reason,
+                                 DateTime Day, string ErpCd, bool HasPunch, string? TimeIn, string? TimeOut, decimal? WorkHours,
+                                 string? CalcBy, string? SkipReason);
+
+    private async Task<List<ErpMissingRow>> LoadErpMissingAsync(DateTime frDate, DateTime toDate, string? empcd)
+    {
+        var empcdP = string.IsNullOrWhiteSpace(empcd) ? "%" : $"%{empcd.Trim()}%";
+        return await _oracleService.ExecuteQueryAsync(@"
+            SELECT D.EMPCD, D.LEAVE_TYPE, D.REQUEST_ID, D.APPROVER, D.REASON, D.DAY, EC.CNAME AS EMP_NAME,
+                   (SELECT MAX(B.TIME_IN)  FROM HRMS.EBM200 B WHERE B.EMPCD = D.EMPCD AND TRUNC(B.DAT) = D.DAY) AS TIME_IN,
+                   (SELECT MAX(B.TIME_OUT) FROM HRMS.EBM200 B WHERE B.EMPCD = D.EMPCD AND TRUNC(B.DAT) = D.DAY) AS TIME_OUT,
+                   (SELECT MAX(B.T_FORMAL) FROM HRMS.EBM200 B WHERE B.EMPCD = D.EMPCD AND TRUNC(B.DAT) = D.DAY) AS T_FORMAL,
+                   (SELECT MAX(B.IN_ID)    FROM HRMS.EBM200 B WHERE B.EMPCD = D.EMPCD AND TRUNC(B.DAT) = D.DAY) AS CALC_BY,
+                   CASE WHEN D.LEAVE_TYPE = 'AL' AND NVL((SELECT MAX(F.LEFT_NUM) FROM HRMS.EFM100 F
+                                                          WHERE F.EMPCD = D.EMPCD AND F.CAL_MONTH = TO_CHAR(SYSDATE,'YYYY') || '01'), 0) <= 0
+                             THEN 'Hết phép năm trên ERP (năm ' || TO_CHAR(SYSDATE,'YYYY') || ')'
+                        WHEN EC.IGENTDAT >= TO_CHAR(D.DAY,'YYYYMMDD') THEN 'Trước ngày vào làm'
+                   END AS SKIP_REASON
+            FROM (
+                SELECT ML.EMPCD, ML.LEAVE_TYPE, ML.REQUEST_ID, ML.REASON, MR.FINAL_APPROVER AS APPROVER,
+                       ML.FROM_DATE + N.LVL - 1 AS DAY
+                FROM HRMS.HR_LEAVE_REQUEST ML
+                JOIN HRMS.HR_REQUEST MR ON MR.REQUEST_ID = ML.REQUEST_ID
+                JOIN (SELECT LEVEL AS LVL FROM DUAL CONNECT BY LEVEL <= 400) N
+                  ON N.LVL <= (ML.TO_DATE - ML.FROM_DATE + 1)
+                WHERE MR.STATUS IN ('APPROVED','ASSIGNED')
+                  AND ML.EMPCD LIKE :EMPCD
+                  AND ML.FROM_DATE <= :TO_DATE AND ML.TO_DATE >= :FR_DATE
+            ) D
+            LEFT JOIN HRMS.ECM100 EC ON EC.EMPCD = D.EMPCD
+            WHERE D.DAY BETWEEN :FR_DATE AND :TO_DATE
+              AND NOT EXISTS (SELECT 1 FROM HRMS.EFM410 E WHERE E.EMPCD = D.EMPCD AND E.FR_DAT = D.DAY)
+              AND NOT EXISTS (SELECT 1 FROM HRMS.EFM410_WAIT W WHERE W.EMPCD = D.EMPCD AND W.FR_DAT = D.DAY AND W.FLAG_APPROVE = 'N')
+              -- Chủ Nhật / ngày lễ: chỉ tính khi NV được phép (whitelist) hoặc Dưỡng sức — như lúc Approve()
+              AND (
+                    (TO_CHAR(D.DAY, 'DY', 'NLS_DATE_LANGUAGE=AMERICAN') <> 'SUN'
+                     AND NOT EXISTS (SELECT 1 FROM HRMS.EAM800 H WHERE TRUNC(H.HUILDAY) = TRUNC(D.DAY)))
+                    OR (
+                          TO_CHAR(D.DAY, 'DY', 'NLS_DATE_LANGUAGE=AMERICAN') = 'SUN'
+                          AND (D.LEAVE_TYPE = 'DS' OR EXISTS (
+                                 SELECT 1 FROM HRMS.HR_SUNDAY_LEAVE_ALLOWED S
+                                 WHERE S.EMPCD = D.EMPCD AND S.IS_ACTIVE = 1))
+                       )
+                  )
+            ORDER BY D.DAY, D.EMPCD",
+            r => {
+                string lt = r["LEAVE_TYPE"]?.ToString() ?? "";
+                bool punch = r["TIME_IN"] != DBNull.Value;
+                return new ErpMissingRow(
+                    r["EMPCD"]?.ToString() ?? "",
+                    r["EMP_NAME"] == DBNull.Value ? null : r["EMP_NAME"].ToString(),
+                    lt,
+                    r["REQUEST_ID"]?.ToString() ?? "",
+                    r["APPROVER"] == DBNull.Value ? null : r["APPROVER"].ToString(),
+                    r["REASON"] == DBNull.Value ? null : r["REASON"].ToString(),
+                    Convert.ToDateTime(r["DAY"]).Date,
+                    lt switch { "AL" => "PN", "CL" => "BH", "CT" => "CT", _ => "CP" },
+                    punch,
+                    punch ? Convert.ToDateTime(r["TIME_IN"]).ToString("HH:mm") : null,
+                    r["TIME_OUT"] == DBNull.Value ? null : Convert.ToDateTime(r["TIME_OUT"]).ToString("HH:mm"),
+                    r["T_FORMAL"] == DBNull.Value ? null : Convert.ToDecimal(r["T_FORMAL"]),
+                    r["CALC_BY"] == DBNull.Value ? null : r["CALC_BY"].ToString(),
+                    r["SKIP_REASON"] == DBNull.Value ? null : r["SKIP_REASON"].ToString());
+            },
+            new OracleParameter("EMPCD", empcdP),
+            new OracleParameter("FR_DATE", OracleDbType.Date) { Value = frDate.Date },
+            new OracleParameter("TO_DATE", OracleDbType.Date) { Value = toDate.Date });
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -3728,45 +3763,14 @@ END;";
             if (role != "HR" && role != "Admin" && !await DeptRoleHelper.HasAnyRoleAsync(_oracleService, model.ACTOR_EMPCD, "HR"))
                 return Ok(new { success = false, message = "Bạn không có quyền" });
 
-            var missingRows = await _oracleService.ExecuteQueryAsync(@"
-                SELECT D.EMPCD, D.LEAVE_TYPE, D.REQUEST_ID, D.APPROVER, D.DAY, D.REASON
-                FROM (
-                    SELECT ML.EMPCD, ML.LEAVE_TYPE, ML.REQUEST_ID, ML.REASON, MR.FINAL_APPROVER AS APPROVER,
-                           ML.FROM_DATE + N.LVL - 1 AS DAY
-                    FROM HRMS.HR_LEAVE_REQUEST ML
-                    JOIN HRMS.HR_REQUEST MR ON MR.REQUEST_ID = ML.REQUEST_ID
-                    JOIN (SELECT LEVEL AS LVL FROM DUAL CONNECT BY LEVEL <= 400) N
-                      ON N.LVL <= (ML.TO_DATE - ML.FROM_DATE + 1)
-                    WHERE MR.STATUS IN ('APPROVED','ASSIGNED')
-                      AND ML.FROM_DATE <= :TO_DATE AND ML.TO_DATE >= :FR_DATE
-                ) D
-                WHERE D.DAY BETWEEN :FR_DATE AND :TO_DATE
-                  AND NOT EXISTS (SELECT 1 FROM HRMS.EFM410 E WHERE E.EMPCD = D.EMPCD AND E.FR_DAT = D.DAY)
-                  AND NOT EXISTS (SELECT 1 FROM HRMS.EFM410_WAIT W WHERE W.EMPCD = D.EMPCD AND W.FR_DAT = D.DAY AND W.FLAG_APPROVE = 'N')
-                  AND (
-                        NOT EXISTS (SELECT 1 FROM HRMS.EAM800 H WHERE TRUNC(H.HUILDAY) = TRUNC(D.DAY))
-                        OR (
-                              TO_CHAR(D.DAY,'D') = '1'
-                              AND (D.LEAVE_TYPE = 'DS' OR EXISTS (
-                                     SELECT 1 FROM HRMS.HR_SUNDAY_LEAVE_ALLOWED S
-                                     WHERE S.EMPCD = D.EMPCD AND S.IS_ACTIVE = 1))
-                           )
-                      )",
-                r => new {
-                    Empcd     = r["EMPCD"]?.ToString() ?? "",
-                    LeaveType = r["LEAVE_TYPE"]?.ToString() ?? "",
-                    RequestId = r["REQUEST_ID"]?.ToString() ?? "",
-                    Approver  = r["APPROVER"] == DBNull.Value ? null : r["APPROVER"]?.ToString(),
-                    Reason    = r["REASON"] == DBNull.Value ? null : r["REASON"]?.ToString(),
-                    Day       = Convert.ToDateTime(r["DAY"]).Date
-                },
-                new OracleParameter("FR_DATE", OracleDbType.Date) { Value = frDate.Date },
-                new OracleParameter("TO_DATE", OracleDbType.Date) { Value = toDate.Date });
+            var missingRows = await LoadErpMissingAsync(frDate, toDate, null);
 
+            // Có ROWS = đúng các dòng HR tick; ROWS rỗng = tất cả. Dòng có quẹt thẻ (NV đi làm) / ERP không nhận
+            // luôn bị bỏ qua trong vòng lặp dưới.
             var targets = (model.ROWS != null && model.ROWS.Count > 0)
                 ? missingRows.Where(m => model.ROWS.Any(x =>
                     x.EMPCD == m.Empcd && x.REQUEST_ID == m.RequestId && x.DAY == m.Day.ToString("yyyy-MM-dd"))).ToList()
-                : missingRows;
+                : missingRows.Where(m => !m.HasPunch && m.SkipReason == null).ToList();
 
             int okCount = 0;
             var errors = new List<string>();
@@ -3774,7 +3778,10 @@ END;";
             {
                 try
                 {
-                    string erpCd = m.LeaveType switch { "AL" => "PN", "CL" => "BH", "CT" => "CT", _ => "CP" };
+                    if (m.SkipReason != null) { errors.Add($"{m.Empcd} {m.Day:dd/MM/yyyy}: ERP không nhận — {m.SkipReason}"); continue; }
+                    // Có quẹt thẻ = hôm đó NV đi làm -> ERP bỏ dòng nghỉ là ĐÚNG, không khôi phục (user chốt 03/12)
+                    if (m.HasPunch) { errors.Add($"{m.Empcd} {m.Day:dd/MM/yyyy}: NV có quẹt thẻ đi làm — không khôi phục"); continue; }
+                    string erpCd = m.ErpCd;
                     bool isSundayAllowed = m.LeaveType == "DS" || (await _oracleService.ExecuteQueryAsync(
                         "SELECT 1 AS X FROM HRMS.HR_SUNDAY_LEAVE_ALLOWED WHERE EMPCD = :EMPCD AND IS_ACTIVE = 1",
                         r => 1, new OracleParameter("EMPCD", m.Empcd))).Any();
@@ -3791,11 +3798,14 @@ END;";
                         new OracleParameter("AS_IN_ID",   approver),
                         new OracleParameter("AS_REMAR",   erpRemark));
 
-                    await _oracleService.ExecuteNonQueryAsync(
+                    // SP_015_NEW bỏ qua êm nhiều trường hợp -> kiểm tra lại dòng đã thật sự vào ERP chưa (trước đây
+                    // vẫn báo "Đã bù" dù ERP không ghi, dòng nằm mãi trong danh sách)
+                    int upd = await _oracleService.ExecuteNonQueryAsync(
                         "UPDATE HRMS.EFM410 SET APPROVED_BY = :APPROVED_BY WHERE EMPCD = :EMPCD AND FR_DAT = :FR_DAT",
                         new OracleParameter("APPROVED_BY", approver),
                         new OracleParameter("EMPCD", m.Empcd),
                         new OracleParameter { ParameterName = "FR_DAT", OracleDbType = OracleDbType.Date, Value = m.Day });
+                    if (upd == 0) { errors.Add($"{m.Empcd} {m.Day:dd/MM/yyyy}: ERP không ghi (thủ tục ERP bỏ qua ngày này)"); continue; }
 
                     okCount++;
                 }
@@ -3807,10 +3817,12 @@ END;";
 
             return Ok(new {
                 success = errors.Count == 0,
-                message = errors.Count == 0
-                    ? $"Đã bù {okCount} dòng ERP"
-                    : $"Bù được {okCount}/{targets.Count} dòng, còn lỗi: " + string.Join("; ", errors),
-                inserted = okCount
+                message = targets.Count == 0
+                    ? "Không có dòng nào cần khôi phục"
+                    : errors.Count == 0
+                        ? $"Đã khôi phục {okCount} dòng vào ERP"
+                        : $"Khôi phục được {okCount}/{targets.Count} dòng, còn lỗi: " + string.Join("; ", errors),
+                inserted = okCount, errors
             });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }

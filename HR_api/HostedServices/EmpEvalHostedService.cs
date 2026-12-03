@@ -42,6 +42,13 @@ public class EmpEvalHostedService : BackgroundService
                 {
                     await svc.CancelResignedAsync();
                     await svc.EscalateAsync();
+                    // Hồ sơ vừa hết cấp (chấm xong / quá hạn) -> tự chốt nếu HR bật trên Quy tắc
+                    try
+                    {
+                        int auto = await scope.ServiceProvider.GetRequiredService<EmpEvalHrService>().AutoFinalizeAsync();
+                        if (auto > 0) _log.LogInformation("EmpEval: hệ thống tự chốt {N} hồ sơ", auto);
+                    }
+                    catch (Exception ex) { _log.LogError(ex, "EmpEval auto-final failed"); }   // không chặn nhắc hạn / tạo danh sách
                     await svc.RemindDueSoonAsync();
                     var (renew, prob) = await svc.GenerateAsync();
                     if (renew + prob > 0) _log.LogInformation("EmpEval: tạo {Renew} hồ sơ tái ký, {Prob} thử việc", renew, prob);

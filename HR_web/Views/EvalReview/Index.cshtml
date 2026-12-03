@@ -13,8 +13,17 @@
         ["probation"]   = new[] { "Thử việc", "Probation", "수습" },
         ["emp"]         = new[] { "Nhân viên", "Employee", "직원" },
         ["team"]        = new[] { "Tổ", "Team", "팀" },
+        ["dept"]        = new[] { "Bộ phận", "Department", "부서" },
+        ["job"]         = new[] { "Công việc thực hiện", "Job", "담당 업무" },
         ["end"]         = new[] { "Hết hạn", "Ends", "만료일" },
         ["hrScore"]     = new[] { "Điểm nhân sự", "HR score", "HR 점수" },
+        // Tên mục điểm nhân sự theo ITEM_CD (API chỉ trả tên tiếng Việt — EmpEvalRuleService.ItemName)
+        ["it_KP"]          = new[] { "Vắng không phép", "Unauthorized absence", "무단 결근" },
+        ["it_DISCIPLINE"]  = new[] { "Vi phạm kỷ luật", "Disciplinary violations", "징계 위반" },
+        ["it_LATE_EARLY"]  = new[] { "Đi trễ / về sớm", "Late arrival / early leave", "지각 / 조퇴" },
+        ["it_ATTENDANCE"]  = new[] { "Tỷ lệ chuyên cần", "Attendance rate", "출근율" },
+        ["it_EARLY_LUNCH"] = new[] { "Ăn cơm sớm", "Early lunch", "조기 식사" },
+        ["it_MISS_PUNCH"]  = new[] { "Quên chấm công", "Missed punch", "출퇴근 기록 누락" },
         ["prev"]        = new[] { "Cấp trước", "Previous level", "이전 단계" },
         ["due"]         = new[] { "Hạn chấm", "Due", "마감" },
         ["review"]      = new[] { "Chấm", "Review", "평가" },
@@ -59,8 +68,19 @@
         ["ifPass"]      = new[] { "nếu đạt", "if passed", "합격 시" },
         ["indefinite"]  = new[] { "không thời hạn", "indefinite", "무기한" },
         ["needAll"]     = new[] { "Chấm đủ tất cả tiêu chí", "Please review every criterion", "모든 항목을 평가하세요" },
+        ["needYes"]     = new[] { "Cần ít nhất {0} điểm mới được đồng ý tái ký", "At least {0} points are needed to agree to renew", "재계약에 동의하려면 최소 {0}점이 필요합니다" },
+        ["pts"]         = new[] { "điểm", "pts", "점" },
+        ["yourScore"]   = new[] { "Điểm của bạn", "Your score", "내 점수" },
+        ["prevBad"]     = new[] { "Cấp trước đồng ý nhưng chưa đủ tiêu chí “Có” — bạn cần chấm chi tiết", "The previous level agreed without enough “Yes” criteria — please review in detail", "이전 단계가 ‘예’ 항목이 부족한데 동의했습니다 — 직접 평가해 주세요" },
         ["needAgree"]   = new[] { "Chọn đồng ý hoặc không đồng ý ký hợp đồng", "Choose agree or disagree", "동의 여부를 선택하세요" },
         ["needTask"]    = new[] { "Điền ít nhất 1 công việc chính", "Enter at least 1 main task", "주요 업무를 1개 이상 입력하세요" },
+        ["jobDesc"]     = new[] { "Mô tả công việc (Staff)", "Job description (Staff)", "직무 설명 (Staff)" },
+        ["jobDescVi"]   = new[] { "Mô tả công việc - Tiếng Việt", "Job description - Vietnamese", "직무 설명 - 베트남어" },
+        ["jobDescEn"]   = new[] { "Mô tả công việc - Tiếng Anh", "Job description - English", "직무 설명 - 영어" },
+        ["limitHit"]    = new[] { "Đã đến giới hạn {0} ký tự", "Reached the {0}-character limit", "{0}자 제한에 도달했습니다" },
+        ["optional"]    = new[] { "không bắt buộc", "optional", "선택" },
+        ["needJobDescEn"] = new[] { "Nhập mô tả công việc tiếng Anh", "Enter the job description in English", "직무 설명을 영어로 입력하세요" },
+        ["needJobDesc"] = new[] { "Nhập mô tả công việc cả tiếng Việt và tiếng Anh", "Enter the job description in both Vietnamese and English", "직무 설명을 베트남어와 영어로 모두 입력하세요" },
         ["hint"]        = new[] { "Thông tin đánh giá là bảo mật — nhân viên không nhận thông báo và không xem được kết quả.",
                                   "Evaluations are confidential — employees are not notified and cannot see results.",
                                   "평가 내용은 기밀이며 직원에게 알림이 가지 않고 결과를 볼 수 없습니다." },
@@ -90,6 +110,18 @@
     .rv-bulk { position: sticky; bottom: .5rem; z-index: 5; display: none; background: #0f172a; color: #fff; border-radius: 12px; padding: .6rem 1rem; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .6rem; }
     .rv-bulk.show { display: flex; }
     .rv-sec { font-weight: 800; color: #0f172a; margin: 1rem 0 .4rem; }
+    /* theme bỏ viền .form-control -> ô gõ trong form chấm không thấy đâu mà nhập */
+    #rvMBody textarea.form-control, #rvMBody input.form-control { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .4rem .6rem !important; background: #fff; }
+    #rvMBody textarea.form-control:focus, #rvMBody input.form-control:focus { border-color: #6366f1 !important; box-shadow: 0 0 0 3px rgba(99,102,241,.15) !important; }
+    .rv-cnt { display: block; text-align: right; font-size: .68rem; color: #94a3b8; margin-top: .1rem; }
+    .rv-cnt.warn { color: #c2410c; font-weight: 700; } .rv-cnt.full { color: #b91c1c; font-weight: 800; }
+    .rv-head { display: flex; gap: .9rem; align-items: flex-start; padding: .2rem 0 .6rem; border-bottom: 1px solid #f1f5f9; }   /* khối đầu form chấm (khác ô .rv-emp của danh sách) */
+    .ep-av.rv-av-row { width: 44px; height: 55px; border-radius: 10px; margin: 0 .6rem 0 0; }
+    .ep-av.rv-av-big { width: 72px; height: 90px; border-radius: 12px; margin: 0; }
+    .rv-emp-info { flex: 1 1 auto; font-size: .85rem; color: #0f172a; line-height: 1.55; }
+    .rv-emp-info .rv-k { color: #64748b; font-size: .75rem; font-weight: 700; margin-right: .25rem; }
+    .rv-emp-job { width: 110px; max-height: 90px; object-fit: contain; border-radius: 10px; background: #f8fafc; flex: 0 0 auto; }
+    @@media (max-width: 576px) { .rv-emp-job { width: 76px; max-height: 76px; } .ep-av.rv-av-big { width: 60px; height: 75px; } }
     /* Bảng tiêu chí x cấp: mỗi hàng 1 tiêu chí (tên đầy đủ), mỗi cột 1 cấp đã chấm */
     .rv-mx { margin-top: .5rem; }
     .rv-mx th { font-size: .72rem; color: #64748b; font-weight: 800; text-align: center; white-space: nowrap; }
@@ -107,6 +139,8 @@
     .rv-agree input { display: none; }
     .rv-agree label.on.Y { border-color: #16a34a; background: #f0fdf4; color: #15803d; }
     .rv-agree label.on.N { border-color: #dc2626; background: #fef2f2; color: #b91c1c; }
+    .rv-agree label.off { opacity: .4; cursor: not-allowed; }
+    .rv-agree-hint { font-size: .78rem; color: #b91c1c; font-weight: 700; margin-top: .35rem; }
     .rv-table { width: 100%; font-size: .78rem; } .rv-table td, .rv-table th { padding: .3rem .4rem; border-top: 1px solid #f1f5f9; vertical-align: top; }
     .rv-total { font-size: 1.05rem; font-weight: 800; }
 </style>
@@ -167,6 +201,8 @@
 <script>
 (function () {
     const T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T));
+    const URL_THUMB  = '@Url.Action("GetEmployeeThumb", "Image")';   // ảnh NV thu nhỏ (đã đăng nhập)
+    const URL_JOBIMG = '@Url.Action("GetWorkCdImage", "Image")';     // ảnh minh hoạ công việc (như Hồ sơ)
     const LANG = "@lang";
     const URL = {
         list: "@Url.Action("GetList", "EvalReview")", one: "@Url.Action("GetCase", "EvalReview")",
@@ -184,6 +220,7 @@
     };
     const nextTxt = r => esc(term(r.NEXT_TERM)) + (r.FORM_TYPE === 'PROBATION' ? ' (' + T.ifPass + ')' : '')
         + (r.NEXT_FROM ? ` ${dmy(r.NEXT_FROM)} – ${r.NEXT_TO ? dmy(r.NEXT_TO) : T.indefinite}` : '');
+    const critPts = (crit, c) => crit.every(x => !Number(x.WEIGHT)) ? Math.round(10000 / crit.length) / 100 : Number(c.WEIGHT) || 0;
     const critName = c => (LANG === 'ko' && c.NAME_KO) || (LANG !== 'vi' && c.NAME_EN) || c.NAME_VI;   // EN/KO trống -> tiếng Việt
 
     let tab = 'TODO', rows = [], cur = null;
@@ -212,9 +249,10 @@
             const due = r.MY_DUE ? new Date(r.MY_DUE.replace(' ', 'T')) : null;
             return `<tr>
                 <td class="px-2">${canBulk ? `<input type="checkbox" class="rv-sel" value="${r.ID}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}</td>
-                <td class="px-2 rv-emp"><b>${esc(r.EMPCD)}</b> <span class="rv-form ${r.FORM_TYPE}">${r.FORM_TYPE === 'RENEW' ? T.renew : T.probation}</span>
-                    ${r.LONG_LEAVE ? `<span class="rv-flag">${T.onLeave}</span>` : ''}<span class="nm vni-font">${esc(r.CNAME)}</span></td>
-                <td class="px-2">${esc(r.LINECD)} · ${esc(r.WORKCD)}<div class="rv-sub">${esc(r.WORK_NAME || '')}</div></td>
+                <td class="px-2 rv-emp"><div class="d-flex align-items-center">${avatar(r.EMPCD, r.CNAME, 'rv-av-row')}<div>
+                    <b>${esc(r.EMPCD)}</b> <span class="rv-form ${r.FORM_TYPE}">${r.FORM_TYPE === 'RENEW' ? T.renew : T.probation}</span>
+                    ${r.LONG_LEAVE ? `<span class="rv-flag">${T.onLeave}</span>` : ''}<span class="nm vni-font">${esc(r.CNAME)}</span></div></div></td>
+                <td class="px-2">${esc(r.LINE_NAME || r.LINECD)} · ${esc(r.WORKCD)}<div class="rv-sub">${esc(r.WORK_NAME || '')}</div></td>
                 <td class="px-2"><b>${dmy(r.END_DATE)}</b><div class="rv-sub">${T.next}: ${nextTxt(r)}</div></td>
                 <td class="px-2">${hrCell(r)}</td>
                 <td class="px-2">${prevCell(r)}${tab !== 'TODO' && r.MY_STATUS === 'TIMEOUT' ? `<div><span class="rv-chip T">${T.timeout}</span></div>` : ''}
@@ -269,22 +307,34 @@
         const mine = myLevel && myLevel.STATUS === 'DONE' ? ansOf(myLevel.SEQ) : { ...prevAns };
         // Gợi ý sẵn theo cùng 1 nguồn: đã chấm -> kết quả của mình; chưa (kể cả được HR yêu cầu làm lại) -> kết quả cấp trước
         const passLine = x.passManager ?? 80;
-        cur = { id, renew, crit, prevAns, ans: mine, passLine,
-                agree: (myLevel && myLevel.STATUS === 'DONE' ? myLevel.AGREE : prevDone?.AGREE) || null, firstDetailed: !prevDone };
+        cur = { id, renew, crit, prevAns, ans: mine, passLine, isStaff: h.IS_STAFF === 'Y',
+                agree: (myLevel && myLevel.STATUS === 'DONE' ? myLevel.AGREE : prevDone?.AGREE) || null, firstDetailed: !prevDone,
+                // Expat là cấp chấm đầu tiên (các cấp dưới trống): chỉ bắt buộc mô tả tiếng Anh — khớp EmpEvalReviewService
+                expatLv: myLevel?.LEVEL_CD === 'EXPAT' };
 
         document.getElementById('rvMTitle').innerHTML = `${esc(h.EMPCD)} <span class="vni-font">${esc(h.CNAME)}</span> · <span class="rv-form ${h.FORM_TYPE}">${renew ? T.renew : T.probation}</span>`;
-        let html = `<div class="rv-sub">${esc(h.LINECD)} · ${esc(h.WORKCD)} ${esc(h.WORK_NAME || '')} · ${T.end} <b>${dmy(h.END_DATE)}</b> · ${T.next}: ${nextTxt(h)}
-            ${h.LONG_LEAVE === 'Y' ? `<span class="rv-flag">${T.onLeave}</span>` : ''}</div>`;
+        // Thông tin NV như trang Hồ sơ (2026-12-02): ảnh, bộ phận, tổ, công việc thực hiện (+ ảnh minh hoạ công việc)
+        let html = `<div class="rv-head">
+            ${avatar(h.EMPCD, h.CNAME, 'rv-av-big')}
+            <div class="rv-emp-info">
+                <div><span class="rv-k">${T.dept}</span> ${esc(h.DEPT_NAME || h.DEPTCD || '—')}</div>
+                <div><span class="rv-k">${T.team}</span> ${esc(h.LINE_NAME || h.LINECD || '')} · ${esc(h.WORK_NAME || h.WORKCD || '')}</div>
+                <div><span class="rv-k">${T.job}</span> ${h.JOB_NAME ? `<span class="vni-font">${esc(h.JOB_NAME)}</span>` : esc(h.JOB_CD || '—')}</div>
+                <div class="rv-sub">${T.end} <b>${dmy(h.END_DATE)}</b> · ${T.next}: ${nextTxt(h)}
+                    ${h.LONG_LEAVE === 'Y' ? `<span class="rv-flag">${T.onLeave}</span>` : ''}</div>
+            </div>
+            ${h.JOB_CD ? `<img class="rv-emp-job" src="${URL_JOBIMG}?interestCd=${encodeURIComponent(h.JOB_CD)}" alt="" onerror="this.remove()">` : ''}
+        </div>`;
 
         if (renew) {
             html += `<div class="rv-sec">${T.hrScore}: <span class="${h.HR_PASS === 'Y' ? 'rv-ok' : 'rv-bad'}">${h.HR_SCORE ?? '—'}</span></div>
-                <table class="rv-table"><tbody>${x.items.map(it => `<tr><td>${esc(it.ITEM_NAME)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td><td class="rv-sub">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td></tr>`).join('')}</tbody></table>`;
+                <table class="rv-table"><tbody>${x.items.map(it => `<tr><td>${esc(T['it_' + it.ITEM_CD] || it.ITEM_NAME)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td><td class="rv-sub">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td></tr>`).join('')}</tbody></table>`;
         }
 
         if (done.length || x.levels.some(l => l.STATUS === 'TIMEOUT')) {
             html += `<div class="rv-sec">${T.levels}</div><table class="rv-table"><tbody>` + x.levels.filter(l => l.STATUS === 'DONE' || l.STATUS === 'TIMEOUT').filter(l => l.SEQ !== row.MY_SEQ || !editable).map(l => {
-                if (l.STATUS === 'TIMEOUT') return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b></td><td colspan="2"><span class="rv-chip T">${T.timeout}</span></td></tr>`;
-                return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b><div class="rv-sub">${esc(l.EMPCD)}</div></td>
+                if (l.STATUS === 'TIMEOUT') return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b><div class="rv-sub">${esc(l.EMPCD)}${l.CNAME ? ' - <span class="vni-font">' + esc(l.CNAME) + '</span>' : ''}</div></td><td colspan="2"><span class="rv-chip T">${T.timeout}</span></td></tr>`;
+                return `<tr><td><b>${esc(LV[l.LEVEL_CD])}</b><div class="rv-sub">${esc(l.EMPCD)}${l.CNAME ? ' - <span class="vni-font">' + esc(l.CNAME) + '</span>' : ''}</div></td>
                     <td colspan="2"><span class="rv-chip ${l.AGREE}">${renew ? (l.AGREE === 'Y' ? T.agreeSign : T.noSign) : (l.AGREE === 'Y' ? T.pass : T.fail) + ' · ' + (l.MGR_SCORE ?? '')}</span>
                         ${l.CONFIRM_ALL ? `<div class="rv-sub">${T.confirmPrev}</div>` : ''}${l.REMARK ? `<div class="rv-sub">${esc(l.REMARK)}</div>` : ''}</td></tr>`;
             }).join('') + '</tbody></table>';
@@ -292,7 +342,7 @@
             const mx = x.levels.filter(l => l.STATUS === 'DONE' && (l.SEQ !== row.MY_SEQ || !editable));
             if (mx.length && crit.length)
                 html += `<table class="rv-table rv-mx"><thead><tr><th>${T.criteria}</th>${mx.map(l => `<th>${esc(LV[l.LEVEL_CD])}</th>`).join('')}</tr></thead><tbody>`
-                    + crit.map(c => `<tr><td>${c.SEQ}. ${esc(critName(c))}</td>${mx.map(l => {
+                    + crit.map(c => `<tr><td>${c.SEQ}. ${esc(critName(c))}${renew ? ` <span class="rv-sub">(${critPts(crit, c)} ${T.pts})</span>` : ''}</td>${mx.map(l => {
                         const v = ansOf(l.SEQ)[c.SEQ];
                         return `<td>${v == null ? '—' : renew ? `<span class="rv-chip ${v >= 1 ? 'Y' : 'N'}">${v >= 1 ? T.yes : T.no}</span>` : `<b>${v}</b><span class="rv-sub"> / ${c.WEIGHT}</span>`}</td>`;
                     }).join('')}</tr>`).join('') + '</tbody></table>';
@@ -301,23 +351,68 @@
         if (x.tasks.length && !(editable && cur.firstDetailed && !renew))
             html += `<div class="rv-sec">${T.tasksView}</div>` + x.tasks.map(t => `<div class="text-sm"><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');
 
+        // Tái ký + Staff: hiện mô tả công việc đã nhập (song ngữ) cho mọi cấp xem sau, trừ chính cấp
+        // đang nhập (input bên dưới mới là nơi họ gõ).
+        if (renew && cur.isStaff && (h.JOB_DESC_VI || h.JOB_DESC_EN) && !(editable && cur.firstDetailed))
+            html += `<div class="rv-sec">${T.jobDesc}</div>
+                <div class="text-sm" style="white-space:pre-line"><b>${T.jobDescVi}:</b> ${esc(h.JOB_DESC_VI || '')}</div>
+                <div class="text-sm" style="white-space:pre-line"><b>${T.jobDescEn}:</b> ${esc(h.JOB_DESC_EN || '')}</div>`;
+
         if (editable) {
             html += `<div class="rv-sec">${T.yourEval}</div><div id="rvCrit"></div>`;
             if (renew) html += `<div class="rv-agree" id="rvAgree">
                 <label class="Y"><input type="radio" name="rvAg" value="Y">✓ ${T.agreeSign}</label>
-                <label class="N"><input type="radio" name="rvAg" value="N">✗ ${T.noSign}</label></div>`;
+                <label class="N"><input type="radio" name="rvAg" value="N">✗ ${T.noSign}</label></div><div class="rv-agree-hint" id="rvAgreeHint"></div>`;
             else html += `<div class="mt-2">${T.total}: <span class="rv-total" id="rvTotal"></span> <span class="rv-sub">(${T.passLine} ${passLine})</span></div>`;
             if (!renew && cur.firstDetailed) html += `<div class="rv-sec">${T.tasks}</div>` + [1, 2, 3].map(i => {
                 const t = x.tasks.find(z => z.SEQ === i) || {};
                 return `<div class="row g-2 mb-1"><div class="col-md-5"><input class="form-control form-control-sm rv-tn" data-i="${i}" maxlength="300" placeholder="${T.taskName} ${i}" value="${esc(t.TASK_NAME || '')}"></div>
                     <div class="col-md-7"><input class="form-control form-control-sm rv-td" data-i="${i}" maxlength="1000" placeholder="${T.taskDetail}" value="${esc(t.TASK_DETAIL || '')}"></div></div>`;
             }).join('');
+            if (renew && cur.firstDetailed && cur.isStaff) html += `<div class="rv-sec">${T.jobDesc}</div>
+                <div class="mb-2"><textarea class="form-control form-control-sm" id="rvJobDescVi" rows="4" maxlength="1200" placeholder="${T.jobDescVi}${cur.expatLv ? ' (' + T.optional + ')' : ''}">${esc(h.JOB_DESC_VI || '')}</textarea></div>
+                <div class="mb-2"><textarea class="form-control form-control-sm" id="rvJobDescEn" rows="4" maxlength="1200" placeholder="${T.jobDescEn}">${esc(h.JOB_DESC_EN || '')}</textarea></div>`;
             html += `<div class="mt-3"><label class="form-label small fw-bold mb-0">${T.remark}</label><textarea class="form-control form-control-sm" id="rvRemark" rows="2" maxlength="1000"></textarea></div>`;
-            foot.innerHTML = `<div>${prevDone ? `<button type="button" class="btn btn-outline-success btn-sm mb-0" id="rvConfirmPrev"><i class="bi bi-check2 me-1"></i>${T.confirmPrev}</button>` : ''}</div>
+            const prevBad = renew && prevDone?.AGREE === 'Y' && prevDone.MGR_SCORE != null && prevDone.MGR_SCORE < passLine;
+            if (prevBad) html = `<div class="alert alert-warning text-sm py-2 mb-2">${T.prevBad}</div>` + html;
+            foot.innerHTML = `<div>${prevDone && !prevBad ? `<button type="button" class="btn btn-outline-success btn-sm mb-0" id="rvConfirmPrev"><i class="bi bi-check2 me-1"></i>${T.confirmPrev}</button>` : ''}</div>
                 <button type="button" class="btn btn-primary btn-sm mb-0" id="rvSave"><i class="bi bi-send me-1"></i>${T.save}</button>`;
         }
         mBody.innerHTML = html;
-        if (editable) { renderCrit(); wireForm(); }
+        if (editable) { renderCrit(); wireForm(); initCounters(mBody); }
+    }
+
+    // Bộ đếm ký tự cho ô có maxlength (= độ dài cột DB). Chuẩn hoá NFC: gõ kiểu "Unicode tổ hợp" thì
+    // "ế" = e + 2 dấu = 3 ký tự, đổi về dựng sẵn 1 ký tự để không ăn hụt giới hạn (2026-12-02).
+    // Textarea luôn hiện "n / max"; ô 1 dòng chỉ hiện khi đã dùng ≥ 80%. Chạm trần -> đỏ + toast 1 lần.
+    // Ảnh NV: LUÔN hiện ở trang này (không theo Cài đặt "Hiện ảnh nhân viên") — quản lý chấm cần nhìn mặt
+    // để biết đang chấm ai (yêu cầu 2026-12-02). Bấm ảnh → xem to (lightbox của emp-photo.js); chưa có ảnh → hình người xám.
+    function avatar(code, name, cls) {
+        return window.HrEmpPhoto ? window.HrEmpPhoto.avatarHtml(code, name, cls)
+            : `<img class="${cls}" src="${URL_THUMB}?empCd=${encodeURIComponent(code)}&s=160" alt="" onerror="this.style.visibility='hidden'">`;
+    }
+
+    function initCounters(root) {
+        root.querySelectorAll('input[maxlength], textarea[maxlength]').forEach(el => {
+            const max = +el.getAttribute('maxlength'); if (!max) return;
+            const cnt = document.createElement('small'); cnt.className = 'rv-cnt';
+            el.insertAdjacentElement('afterend', cnt);
+            let warned = false;
+            const upd = e => {
+                if (!e?.isComposing && el.value !== el.value.normalize('NFC')) {
+                    const caret = el.value.slice(0, el.selectionStart ?? el.value.length).normalize('NFC').length;   // giữ vị trí con trỏ
+                    el.value = el.value.normalize('NFC').slice(0, max);
+                    el.selectionStart = el.selectionEnd = Math.min(caret, el.value.length);
+                }
+                const n = el.value.length, full = n >= max;
+                cnt.textContent = `${n} / ${max}`;
+                cnt.classList.toggle('full', full); cnt.classList.toggle('warn', !full && n >= max * 0.9);
+                cnt.style.display = el.tagName === 'TEXTAREA' || n >= max * 0.8 ? '' : 'none';
+                if (full && !warned) { warned = true; window.showToast?.(T.limitHit.replace('{0}', max), 'warning'); }
+                if (!full) warned = false;
+            };
+            el.addEventListener('input', upd); el.addEventListener('compositionend', upd); upd();
+        });
     }
 
     function renderCrit() {
@@ -329,11 +424,22 @@
                 ? `<span class="rv-yn" data-seq="${c.SEQ}"><button type="button" class="y ${v === 1 ? 'on' : ''}" data-v="1">${T.yes}</button><button type="button" class="n ${v === 0 ? 'on' : ''}" data-v="0">${T.no}</button></span>`
                 : `<input type="number" class="form-control form-control-sm rv-pt" data-seq="${c.SEQ}" min="0" max="${c.WEIGHT}" step="0.5" value="${v ?? ''}" style="width:90px"> <span class="rv-sub">/ ${c.WEIGHT}</span>`;
             const prevTxt = pv == null ? '' : `${T.prev}: ${renew ? (pv >= 1 ? T.yes : T.no) : pv}`;
-            return `<div class="rv-crit ${changed ? 'changed' : ''}"><div><div class="nm">${c.SEQ}. ${esc(critName(c))}</div>
+            return `<div class="rv-crit ${changed ? 'changed' : ''}"><div><div class="nm">${c.SEQ}. ${esc(critName(c))}${renew ? ` <span class="rv-sub">(${critPts(crit, c)} ${T.pts})</span>` : ''}</div>
                 <div class="prev rv-sub">${prevTxt}${changed ? ' · <b class="text-warning">' + T.changed + '</b>' : ''}</div></div><div>${input}</div></div>`;
         }).join('');
         if (!renew) document.getElementById('rvTotal').innerHTML = (() => { const s = crit.reduce((a, c) => a + (Number(ans[c.SEQ]) || 0), 0); return `<span class="${s >= cur.passLine ? 'rv-ok' : 'rv-bad'}">${s}</span>`; })();
+        // Tái ký: điểm = tổng tỉ trọng các tiêu chí "Có"; dưới ngưỡng HR đặt -> khoá "Đồng ý ký HĐ" (API chặn y vậy)
+        if (renew && document.getElementById('rvAgree')) {
+            const score = Math.round(crit.filter(c => Number(ans[c.SEQ]) >= 1).reduce((a, c) => a + critPts(crit, c), 0) * 100) / 100;
+            const maxPts = Math.round(crit.reduce((a, c) => a + critPts(crit, c), 0) * 100) / 100;
+            const canY = score >= cur.passLine, yl = document.querySelector('#rvAgree label.Y');
+            if (!canY && cur.agree === 'Y') cur.agree = null;
+            yl.classList.toggle('off', !canY); yl.querySelector('input').disabled = !canY;
+            document.getElementById('rvAgreeHint').innerHTML = `<span class="${canY ? 'rv-ok' : 'rv-bad'}">${T.yourScore}: ${score} / ${maxPts}</span>`
+                + (canY ? '' : ' — ' + esc(T.needYes.replace('{0}', cur.passLine)));
+        }
         document.querySelectorAll('#rvAgree label').forEach(l => l.classList.toggle('on', l.querySelector('input').value === cur.agree));
+        document.querySelectorAll('#rvAgree input').forEach(i => i.checked = i.value === cur.agree);
     }
 
     function wireForm() {
@@ -362,6 +468,11 @@
                 body.TASKS = [1, 2, 3].map(i => ({ SEQ: i, TASK_NAME: document.querySelector(`.rv-tn[data-i="${i}"]`)?.value.trim(), TASK_DETAIL: document.querySelector(`.rv-td[data-i="${i}"]`)?.value.trim() }))
                                       .filter(t => t.TASK_NAME);
                 if (!body.TASKS.length) { window.showToast?.(T.needTask, 'warning'); return; }
+            }
+            if (renew && cur.firstDetailed && cur.isStaff) {
+                body.JOB_DESC_VI = document.getElementById('rvJobDescVi')?.value.trim() || '';
+                body.JOB_DESC_EN = document.getElementById('rvJobDescEn')?.value.trim() || '';
+                if (cur.expatLv ? !body.JOB_DESC_EN : (!body.JOB_DESC_VI || !body.JOB_DESC_EN)) { window.showToast?.(cur.expatLv ? T.needJobDescEn : T.needJobDesc, 'warning'); return; }
             }
         }
         const btns = document.querySelectorAll('#rvMFoot button'); btns.forEach(b => b.disabled = true);

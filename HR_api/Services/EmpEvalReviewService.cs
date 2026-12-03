@@ -1,3 +1,4 @@
+using System.Text;
 using HR_api.Data;
 using HR_api.Models.EmpEval;
 using Oracle.ManagedDataAccess.Client;
@@ -108,12 +109,12 @@ public class EmpEvalReviewService
         await using (var tx = await _db.BeginTransactionAsync())
         {
             var lv = (await _db.ExecuteQueryAsync(tx, @"
-                SELECT L.SEQ, L.LEVEL_CD, K.FORM_TYPE, K.STATUS, K.RULESET_ID
+                SELECT L.SEQ, L.LEVEL_CD, K.FORM_TYPE, K.STATUS, K.RULESET_ID, K.IS_STAFF
                   FROM HRMS.HR_EVAL_CASE_LEVEL L JOIN HRMS.HR_EVAL_CASE K ON K.ID = L.CASE_ID
                  WHERE L.CASE_ID = :C AND L.EMPCD = :A AND L.STATUS = 'ACTIVE'
                    FOR UPDATE OF L.STATUS",
                 r => new { Seq = Convert.ToInt32(r["SEQ"]), Lv = r["LEVEL_CD"].ToString()!, Form = r["FORM_TYPE"].ToString()!,
-                           Status = r["STATUS"].ToString()!, Rid = Convert.ToInt32(r["RULESET_ID"]) },
+                           Status = r["STATUS"].ToString()!, Rid = Convert.ToInt32(r["RULESET_ID"]), IsStaff = Str(r["IS_STAFF"]) == "Y" },
                 new OracleParameter("C", req.CASE_ID), new OracleParameter("A", approver))).FirstOrDefault();
             if (lv == null) return (false, "Hồ sơ không còn chờ bạn chấm (đã chấm, đã quá hạn hoặc HR đã thu hồi)");
             if (lv.Status != "IN_PROGRESS") return (false, "Hồ sơ không còn đang đánh giá");
@@ -160,11 +161,16 @@ public class EmpEvalReviewService
             }
 
             decimal score = renew
-                ? Math.Round(answers.Count(a => a.VAL >= 1) * 100m / crit.Count, 2)
+                ? EmpEvalRuleService.RenewScore(crit, seq => answers.Any(a => a.CRIT_SEQ == seq && a.VAL >= 1))
                 : answers.Sum(a => a.VAL);
             if (renew)
             {
                 if (agree is not ("Y" or "N")) return (false, "Chọn đồng ý hoặc không đồng ý ký hợp đồng");
+                decimal line = rules.PASS_MANAGER ?? EmpEvalRuleService.RenewAgreeDefault;
+                if (agree == "Y" && score < line)
+                    return (false, req.CONFIRM_ALL
+                        ? $"Cấp trước đồng ý nhưng chỉ đạt {score:0.##} điểm (cần {line:0.##}) — bạn cần chấm chi tiết"
+                        : $"Chỉ đạt {score:0.##} điểm — cần ít nhất {line:0.##} điểm mới được đồng ý tái ký");
             }
             else agree = score >= (rules.PASS_MANAGER ?? 80) ? "Y" : "N";
 
@@ -173,6 +179,21 @@ public class EmpEvalReviewService
             var tasks = (req.TASKS ?? new()).Where(t => !string.IsNullOrWhiteSpace(t.TASK_NAME)).Take(3).ToList();
             if (!renew && firstDetailed && !req.CONFIRM_ALL && tasks.Count == 0)
                 return (false, "Điền ít nhất 1 công việc chính hiện tại của nhân viên");
+
+            // Tái ký + nhân viên Staff (IS_STAFF): cấp chấm chi tiết đầu tiên phải điền mô tả công
+            // việc CẢ tiếng Việt lẫn tiếng Anh, để Expat/HR/quản lý không biết tiếng Việt vẫn đọc
+            // được Staff đó đang làm gì.
+            bool needJobDesc = renew && firstDetailed && lv.IsStaff;
+            string? jobDescVi = req.JOB_DESC_VI?.Trim().Normalize(NormalizationForm.FormC);
+            string? jobDescEn = req.JOB_DESC_EN?.Trim().Normalize(NormalizationForm.FormC);
+            // Expat là cấp chấm đầu tiên (các cấp dưới trống): không bắt viết tiếng Việt, chỉ cần tiếng Anh
+            bool expatLv = lv.Lv == "EXPAT";
+            if (needJobDesc && expatLv && string.IsNullOrWhiteSpace(jobDescEn))
+                return (false, "Staff: please enter the job description in English");
+            if (needJobDesc && !expatLv && (string.IsNullOrWhiteSpace(jobDescVi) || string.IsNullOrWhiteSpace(jobDescEn)))
+                return (false, "Nhân viên Staff: nhập mô tả công việc cả tiếng Việt và tiếng Anh");
+            if (needJobDesc && ((jobDescVi?.Length ?? 0) > 1200 || (jobDescEn?.Length ?? 0) > 1200))
+                return (false, "Mô tả công việc tối đa 1200 ký tự mỗi ngôn ngữ");
 
             await _db.ExecuteNonQueryAsync(tx, "DELETE FROM HRMS.HR_EVAL_CASE_ANSWER WHERE CASE_ID = :C AND LEVEL_SEQ = :S",
                 new OracleParameter("C", req.CASE_ID), new OracleParameter("S", lv.Seq));
@@ -194,6 +215,15 @@ public class EmpEvalReviewService
                         new OracleParameter("C", req.CASE_ID), new OracleParameter("S", ++i),
                         new OracleParameter("N", OracleDbType.NVarchar2) { Value = Cut(t.TASK_NAME!.Trim(), 300) },
                         new OracleParameter("D", OracleDbType.NVarchar2) { Value = (object?)Cut(t.TASK_DETAIL?.Trim(), 1000) ?? DBNull.Value });
+            }
+
+            if (needJobDesc)
+            {
+                await _db.ExecuteNonQueryAsync(tx,
+                    "UPDATE HRMS.HR_EVAL_CASE SET JOB_DESC_VI = :VI, JOB_DESC_EN = :EN WHERE ID = :C",
+                    new OracleParameter("VI", OracleDbType.NVarchar2) { Value = (object?)Cut(jobDescVi, 1200) ?? DBNull.Value },
+                    new OracleParameter("EN", OracleDbType.NVarchar2) { Value = Cut(jobDescEn, 1200) },
+                    new OracleParameter("C", req.CASE_ID));
             }
 
             await _db.ExecuteNonQueryAsync(tx, @"
@@ -240,5 +270,6 @@ public class EmpEvalReviewService
     private static string? Str(object v) => v == DBNull.Value ? null : v.ToString();
     private static string? DateStr(object v) => v == DBNull.Value ? null : ((DateTime)v).ToString("yyyy-MM-dd");
     private static string? DateTimeStr(object v) => v == DBNull.Value ? null : ((DateTime)v).ToString("yyyy-MM-dd HH:mm");
-    private static string? Cut(string? s, int max) => s == null ? null : s.Length <= max ? s : s[..max];
+    // Chuẩn hoá NFC trước khi cắt: chữ Việt kiểu tổ hợp ("e" + dấu) tốn 2-3 ký tự trong cột NVARCHAR2
+    private static string? Cut(string? s, int max) { if (s == null) return null; s = s.Normalize(NormalizationForm.FormC); return s.Length <= max ? s : s[..max]; }
 }

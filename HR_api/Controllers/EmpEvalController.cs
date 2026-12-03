@@ -35,7 +35,7 @@ public class EmpEvalController : ControllerBase
             form = (form ?? "").ToUpper();
             if (!EmpEvalRuleService.FormTypes.Contains(form)) return Ok(new { success = false, message = "Loại đánh giá không hợp lệ" });
             var data = await _rules.GetCurrentAsync(form);
-            return Ok(new { success = true, tablesReady = await _rules.TablesReadyAsync(), data });
+            return Ok(new { success = true, tablesReady = await _rules.TablesReadyAsync(), decisionReady = await _rules.DecisionColsReadyAsync(), data });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
@@ -144,6 +144,27 @@ public class EmpEvalController : ControllerBase
         => await _cases.TablesReadyAsync() ? null
            : Ok(new { success = false, message = "Chưa tạo bảng hồ sơ đánh giá (create_emp_eval_rules.sql + create_emp_eval_cases.sql)" });
 
+    // Tự chốt ngay sau khi chấm / gửi (nếu Quy tắc bật). Lỗi ở đây không làm hỏng thao tác vừa lưu — job 10 phút quét lại.
+    private async Task TryAutoFinalAsync(IEnumerable<int> ids)
+    {
+        try { await _hr.AutoFinalizeAsync(ids); }
+        catch (Exception ex) { Console.Error.WriteLine($"EmpEval auto-final failed: {ex.Message}"); }
+    }
+
+    // GET /apiHR/EmpEval/cases/months?form= — tháng có hồ sơ + số chờ gửi / chờ chốt
+    [HttpGet("cases/months")]
+    public async Task<IActionResult> CaseMonths(string form = "RENEW")
+    {
+        try
+        {
+            if (await NotReady() is { } nr) return nr;
+            form = (form ?? "RENEW").ToUpper();
+            if (!EmpEvalRuleService.FormTypes.Contains(form)) return Ok(new { success = false, message = "Loại đánh giá không hợp lệ" });
+            return Ok(new { success = true, data = await _cases.MonthsAsync(form) });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
     // GET /apiHR/EmpEval/cases?month=YYYYMM&form=RENEW&group=W|S&status=&deptcd=&search=&page=&page_size=
     [HttpGet("cases")]
     public async Task<IActionResult> Cases(string? month, string form = "RENEW", string? group = null, string? status = null,
@@ -195,6 +216,7 @@ public class EmpEvalController : ControllerBase
             if (await NotReady() is { } nr) return nr;
             if (req?.IDS == null || req.IDS.Count == 0) return Ok(new { success = false, message = "Chưa chọn hồ sơ" });
             var (sent, errors) = await _cases.SendAsync(req.IDS, req.ACTOR_EMPCD ?? "SYSTEM");
+            if (sent > 0) await TryAutoFinalAsync(req.IDS);
             return Ok(new { success = sent > 0, message = $"Đã gửi {sent} hồ sơ" + (errors.Count > 0 ? $", {errors.Count} hồ sơ lỗi" : ""), errors });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
@@ -278,6 +300,7 @@ public class EmpEvalController : ControllerBase
             if (await NotReady() is { } nr) return nr;
             if (req == null) return Ok(new { success = false, message = "Thiếu dữ liệu" });
             var (ok, msg) = await _review.SubmitAsync(req);
+            if (ok) await TryAutoFinalAsync(new[] { req.CASE_ID });
             return Ok(new { success = ok, message = msg });
         }
         catch (Exception ex) { return Ok(new { success = false, message = "Lưu thất bại: " + ex.Message }); }
@@ -293,6 +316,7 @@ public class EmpEvalController : ControllerBase
             if (req?.CASE_IDS == null || req.CASE_IDS.Count == 0 || string.IsNullOrWhiteSpace(req.APPROVER))
                 return Ok(new { success = false, message = "Chưa chọn hồ sơ" });
             var (n, errors) = await _review.BulkConfirmAsync(req.CASE_IDS, req.APPROVER.Trim());
+            if (n > 0) await TryAutoFinalAsync(req.CASE_IDS);
             return Ok(new { success = n > 0, ok = n, failed = errors.Count,
                             message = $"Đã đồng ý {n} hồ sơ" + (errors.Count > 0 ? $", {errors.Count} hồ sơ không xử lý được" : ""), errors });
         }

@@ -394,7 +394,7 @@ public class EvalAssignController : ControllerBase
                 foreach (var (lv, val) in values)
                 {
                     if (val == null) continue;
-                    if (lv == "EXPAT" && !expat.Contains(dept)) { errors.Add($"Cột EXPAT chỉ nhập cho tổ thuộc phòng văn phòng ({string.Join(", ", expat)})"); continue; }
+                    if (lv == "EXPAT" && !expat.Contains(dept)) { warnings.Add($"Bỏ qua cột EXPAT — tổ không thuộc phòng văn phòng ({string.Join(", ", expat)})"); continue; }
                     var err = EmpError(val, empInfo.GetValueOrDefault(val));
                     if (err != null) errors.Add($"{lv}: {err}");
                 }
@@ -405,9 +405,9 @@ public class EvalAssignController : ControllerBase
 
                 if (errors.Count == 0)
                 {
+                    if (!expat.Contains(dept)) values["EXPAT"] = null;   // tổ ngoài văn phòng không có cấp Expat -> xoá người còn sót (nếu có)
                     foreach (var (lv, val) in values)
                     {
-                        if (lv == "EXPAT" && !expat.Contains(dept)) continue;   // tổ ngoài phòng văn phòng không có cấp Expat
                         var old = current.GetValueOrDefault(CellKey(dept, line, work, lv));
                         if (old == val) continue;
                         changes.Add((dept, line, work, lv, old, val));

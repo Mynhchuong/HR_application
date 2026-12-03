@@ -556,6 +556,24 @@ public class EmpEvalCaseService
     //  TRANG HR: DANH SÁCH + CHI TIẾT
     // ════════════════════════════════════════════════════════════════════
 
+    // Các tháng hết hạn có hồ sơ + số việc HR còn phải làm (ô chọn tháng ở trang Hồ sơ đánh giá HĐ, 02/12/2026)
+    public async Task<List<object>> MonthsAsync(string form)
+        => (await _db.ExecuteQueryAsync(@"
+            SELECT PERIOD_MONTH M, COUNT(*) N,
+                   SUM(CASE WHEN STATUS = 'LISTED' THEN 1 ELSE 0 END) L,
+                   SUM(CASE WHEN STATUS = 'IN_PROGRESS' THEN 1 ELSE 0 END) P,
+                   SUM(CASE WHEN STATUS = 'WAITING_HR' THEN 1 ELSE 0 END) W
+              FROM HRMS.HR_EVAL_CASE
+             WHERE FORM_TYPE = :F AND STATUS <> 'CANCELLED' AND PERIOD_MONTH IS NOT NULL
+             GROUP BY PERIOD_MONTH ORDER BY PERIOD_MONTH",
+            r => (object)new
+            {
+                MONTH = r["M"].ToString(), N = Convert.ToInt32(r["N"]), LISTED = Convert.ToInt32(r["L"]),
+                IN_PROGRESS = Convert.ToInt32(r["P"]), WAITING_HR = Convert.ToInt32(r["W"])
+            }, new OracleParameter("F", form))).ToList();
+
+    private record ListLevel(int CASE_ID, int SEQ, string? LEVEL_CD, string? EMPCD, string? STATUS, string? AGREE, string? DUE_DT, decimal? MGR_SCORE);
+
     public async Task<object> ListAsync(string? month, string form, string? group, string? status, string? deptcd, string? search, int page, int pageSize)
     {
         page = Math.Max(1, page);
@@ -594,7 +612,12 @@ public class EmpEvalCaseService
                 SELECT Q.*, ROW_NUMBER() OVER (ORDER BY Q.END_DATE, Q.DEPTCD, Q.LINECD, Q.WORKCD, Q.EMPCD) RN FROM (
                     SELECT K.ID, K.FORM_TYPE, K.EMPCD, E.CNAME, K.DEPTCD, K.LINECD, K.WORKCD, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME,
                            K.IS_STAFF, K.CONTRACT_ST, K.END_DATE, K.CONTRACT_SEQ, K.NEXT_TERM, K.STATUS, K.HR_SCORE, K.HR_PASS,
-                           K.LONG_LEAVE, K.MGR_AGREE, K.MGR_SCORE, K.FINAL_RESULT, K.SENT_DT,
+                           K.LONG_LEAVE, K.MGR_AGREE, K.MGR_SCORE, K.FINAL_RESULT, K.SENT_DT, K.RULESET_ID,
+                           -- có cấp Đồng ý tái ký dù điểm tiêu chí < ngưỡng (dữ liệu trước 02/12) -> HR chốt riêng
+                           CASE WHEN K.FORM_TYPE = 'RENEW' AND EXISTS (
+                               SELECT 1 FROM HRMS.HR_EVAL_CASE_LEVEL L2, HRMS.HR_EVAL_RULESET R2
+                                WHERE L2.CASE_ID = K.ID AND R2.ID = K.RULESET_ID AND L2.STATUS = 'DONE' AND L2.AGREE = 'Y'
+                                  AND L2.MGR_SCORE < NVL(R2.PASS_MANAGER, 80)) THEN 'Y' ELSE 'N' END MGR_BAD,
                            (SELECT COUNT(*) FROM HRMS.HR_EVAL_ASSIGN A JOIN HRMS.ECM100 P ON P.EMPCD = A.EMPCD AND P.JEAJIKGB = 'Y'
                              WHERE A.DEPTCD = K.DEPTCD AND A.LINECD = K.LINECD AND A.WORKCD = K.WORKCD
                                AND (A.LEVEL_CD <> 'EXPAT' OR K.IS_STAFF = 'Y')) ASSIGNED_LEVELS
@@ -621,7 +644,9 @@ public class EmpEvalCaseService
                 ["MGR_AGREE"] = Str(r["MGR_AGREE"]),
                 ["MGR_SCORE"] = r["MGR_SCORE"] == DBNull.Value ? null : Convert.ToDecimal(r["MGR_SCORE"]),
                 ["FINAL_RESULT"] = Str(r["FINAL_RESULT"]), ["SENT_DT"] = DateStr(r["SENT_DT"]),
-                ["ASSIGNED_LEVELS"] = Convert.ToInt32(r["ASSIGNED_LEVELS"])
+                ["ASSIGNED_LEVELS"] = Convert.ToInt32(r["ASSIGNED_LEVELS"]),
+                ["MGR_BAD"] = r["MGR_BAD"].ToString() == "Y",
+                ["RULESET_ID"] = Convert.ToInt32(r["RULESET_ID"])
             },
             ps.ToArray());
 
@@ -631,31 +656,75 @@ public class EmpEvalCaseService
         if (rows.Count > 0)
         {
             var ids = rows.Select(r => (int)r["ID"]!).ToList();
-            var lp = ids.Select((id, i) => new OracleParameter($"I{i}", id)).ToArray();
-            var levels = await _db.ExecuteQueryAsync($@"
-                SELECT CASE_ID, SEQ, LEVEL_CD, EMPCD, STATUS, AGREE, DUE_DT FROM HRMS.HR_EVAL_CASE_LEVEL
-                 WHERE CASE_ID IN ({string.Join(",", lp.Select(p => ":" + p.ParameterName))}) ORDER BY CASE_ID, SEQ",
-                r => new
-                {
-                    CASE_ID = Convert.ToInt32(r["CASE_ID"]), SEQ = Convert.ToInt32(r["SEQ"]), LEVEL_CD = r["LEVEL_CD"].ToString(),
-                    EMPCD = r["EMPCD"].ToString(), STATUS = r["STATUS"].ToString(), AGREE = Str(r["AGREE"]), DUE_DT = DateStr(r["DUE_DT"])
-                }, lp);
+            var levels = new List<ListLevel>();
+            foreach (var chunk in ids.Chunk(500))   // Oracle: IN tối đa 1000 phần tử ("Chọn tất cả" lấy tới 2000 hồ sơ)
+            {
+                var lp = chunk.Select((id, i) => new OracleParameter($"I{i}", id)).ToArray();
+                levels.AddRange(await _db.ExecuteQueryAsync($@"
+                    SELECT CASE_ID, SEQ, LEVEL_CD, EMPCD, STATUS, AGREE, DUE_DT, MGR_SCORE FROM HRMS.HR_EVAL_CASE_LEVEL
+                     WHERE CASE_ID IN ({string.Join(",", lp.Select(p => ":" + p.ParameterName))}) ORDER BY CASE_ID, SEQ",
+                    r => new ListLevel(Convert.ToInt32(r["CASE_ID"]), Convert.ToInt32(r["SEQ"]), r["LEVEL_CD"].ToString(),
+                        r["EMPCD"].ToString(), r["STATUS"].ToString(), Str(r["AGREE"]), DateStr(r["DUE_DT"]),
+                        r["MGR_SCORE"] == DBNull.Value ? null : Convert.ToDecimal(r["MGR_SCORE"])), lp));
+            }
+            var rsCache = new Dictionary<int, EvalRuleset?>();
+            EvalRuleset? curRs = null;   // cách quyết định theo quy tắc hiện hành (cả trang cùng 1 loại đánh giá)
             foreach (var row in rows)
-                row["LEVELS"] = levels.Where(l => l.CASE_ID == (int)row["ID"]!).ToList();
+            {
+                var lvs = levels.Where(l => l.CASE_ID == (int)row["ID"]!).ToList();
+                row["LEVELS"] = lvs;
+                // Đề xuất của hệ thống cho hồ sơ chờ HR chốt (null = HR xem, kèm lý do)
+                if ((string?)row["STATUS"] != "WAITING_HR") continue;
+                int rid = (int)row["RULESET_ID"]!;
+                curRs ??= await _rules.GetCurrentAsync(form);
+                if (!rsCache.TryGetValue(rid, out var rs)) rsCache[rid] = rs = await _rules.GetForDecisionAsync(rid, form, curRs);
+                if (rs == null) continue;
+                var oc = EmpEvalDecision.Decide(rs, (string)row["FORM_TYPE"]!, (bool)row["IS_STAFF"]!, (string?)row["HR_PASS"], (decimal?)row["HR_SCORE"],
+                    lvs.Select(l => new EmpEvalDecision.Level(l.SEQ, l.LEVEL_CD!, l.STATUS!, l.AGREE, l.MGR_SCORE)));
+                row["SUGGEST"] = oc.Result; row["SUGGEST_REASON"] = oc.Reason;
+            }
         }
 
         return new { success = true, total, page, page_size = pageSize, total_pages = (int)Math.Ceiling(total / (double)pageSize), summary, data = rows };
     }
 
+    // Hệ thống quyết định cho 1 hồ sơ theo cài đặt HR trên bộ quy tắc của hồ sơ (EmpEvalDecision)
+    public async Task<EmpEvalDecision.Outcome> DecideAsync(int caseId, OracleTxScope? tx = null)
+    {
+        const string hs = "SELECT FORM_TYPE, IS_STAFF, HR_SCORE, HR_PASS, RULESET_ID FROM HRMS.HR_EVAL_CASE WHERE ID = :C";
+        const string ls = "SELECT SEQ, LEVEL_CD, STATUS, AGREE, MGR_SCORE FROM HRMS.HR_EVAL_CASE_LEVEL WHERE CASE_ID = :C";
+        Func<System.Data.IDataReader, (string Form, bool Staff, decimal? Hr, string? Pass, int Rid)> mh = r =>
+            (r["FORM_TYPE"].ToString()!, Str(r["IS_STAFF"]) == "Y", r["HR_SCORE"] == DBNull.Value ? null : Convert.ToDecimal(r["HR_SCORE"]),
+             Str(r["HR_PASS"]), Convert.ToInt32(r["RULESET_ID"]));
+        Func<System.Data.IDataReader, EmpEvalDecision.Level> ml = r =>
+            new(Convert.ToInt32(r["SEQ"]), r["LEVEL_CD"].ToString()!, r["STATUS"].ToString()!, Str(r["AGREE"]),
+                r["MGR_SCORE"] == DBNull.Value ? null : Convert.ToDecimal(r["MGR_SCORE"]));
+        var h = (tx == null ? await _db.ExecuteQueryAsync(hs, mh, new OracleParameter("C", caseId))
+                            : await _db.ExecuteQueryAsync(tx, hs, mh, new OracleParameter("C", caseId))).First();
+        var lv = tx == null ? await _db.ExecuteQueryAsync(ls, ml, new OracleParameter("C", caseId))
+                            : await _db.ExecuteQueryAsync(tx, ls, ml, new OracleParameter("C", caseId));
+        var rules = await _rules.GetForDecisionAsync(h.Rid, h.Form);   // cách quyết định theo quy tắc hiện hành
+        if (rules == null) return new(null, "Không tìm thấy bộ quy tắc của hồ sơ");
+        return EmpEvalDecision.Decide(rules, h.Form, h.Staff, h.Pass, h.Hr, lv);
+    }
+
     public async Task<object?> DetailAsync(int caseId)
     {
         var head = (await _db.ExecuteQueryAsync(@"
-            SELECT K.*, E.CNAME, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME
+            SELECT K.*, E.CNAME, B.DEPTNM DEPT_NAME, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME,
+                   -- Công việc thực hiện (như trang Hồ sơ): ECM100.INTEREST -> EAM420.TEN; ảnh minh hoạ theo mã này
+                   E.INTEREST JOB_CD, J.TEN JOB_NAME,
+                   CASE WHEN K.FORM_TYPE = 'RENEW' AND EXISTS (
+                   SELECT 1 FROM HRMS.HR_EVAL_CASE_LEVEL L2, HRMS.HR_EVAL_RULESET R2
+                    WHERE L2.CASE_ID = K.ID AND R2.ID = K.RULESET_ID AND L2.STATUS = 'DONE' AND L2.AGREE = 'Y'
+                      AND L2.MGR_SCORE < NVL(R2.PASS_MANAGER, 80)) THEN 'Y' ELSE 'N' END MGR_BAD
               FROM HRMS.HR_EVAL_CASE K
               JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD
-              LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
+              LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(DEPTNM) DEPTNM, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
                           GROUP BY DEPTCD, LINECD, WORKCD) B
                      ON B.DEPTCD = K.DEPTCD AND B.LINECD = K.LINECD AND B.WORKCD = K.WORKCD
+              LEFT JOIN (SELECT STT, TEN, ROW_NUMBER() OVER (PARTITION BY STT ORDER BY MONTHID DESC) RN
+                           FROM HRMS.EAM420 WHERE TEN IS NOT NULL) J ON J.STT = E.INTEREST AND J.RN = 1
              WHERE K.ID = :C",
             r =>
             {
@@ -719,7 +788,10 @@ public class EmpEvalCaseService
             }, p());
         var rules = await _rules.GetByIdAsync(Convert.ToInt32(head["RULESET_ID"]));
 
-        return new { head, items, days, levels, answers, tasks, logs, criteria = rules?.CRITERIA, passManager = rules?.PASS_MANAGER };
+        var st = head["STATUS"]?.ToString();
+        var suggest = st == "WAITING_HR" ? await DecideAsync(caseId) : null;
+        return new { head, items, days, levels, answers, tasks, logs, criteria = rules?.CRITERIA, passManager = rules?.PASS_MANAGER,
+                     suggest = suggest == null ? null : new { result = suggest.Result, reason = suggest.Reason } };
     }
 
     // ════════════════════════════════════════════════════════════════════

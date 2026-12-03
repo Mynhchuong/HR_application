@@ -424,9 +424,12 @@ async function loadNormalData(page = 1, silent = false) {
                     empDisplay = `<div class="emp-name-row vni-font">${esc(name)}</div>`
                                + `<div class="emp-meta">${i.empCd ? `<span class="empcd">${esc(i.empCd)}</span>${meta ? ' · ' : ''}` : ''}${meta ? `<span class="vni-font">${esc(meta)}</span>` : ''}</div>`;
                 }
+                // Chưa ai nhận nhưng CSR/Admin đã trả lời giùm -> coi như đã xử lý (03/12/2026)
                 const assigned = i.assignedName
                     ? `<span class="assigned-chip vni-font">${esc(i.assignedName)}</span>`
-                    : '<span class="text-muted" style="font-size:.78rem">Chưa có</span>';
+                    : i.hasReply
+                        ? '<span class="assigned-chip" style="background:#dcfce7;color:#166534" title="CSR đã trả lời, phòng phụ trách chưa trả lời">Đã trả lời</span>'
+                        : '<span class="text-muted" style="font-size:.78rem">Chưa có</span>';
                 const topicStyle = i.topicColor ? `background:${i.topicColor}22;color:${i.topicColor}` : 'background:#e0e7ff;color:#4f46e5';
                 const canClose = i.status === 'OPEN' && i.assignedTo === MY_EMPCD;
                 const reviewBtn = (i.draftPending > 0 && IS_CSR)

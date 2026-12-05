@@ -39,6 +39,10 @@ public static class MenuGroupCatalog
         ["contract"]   = ("Đánh giá hợp đồng",     "#0d9488", "Contract Evaluation",  "계약 평가"),      // xanh ngọc
         ["chat"]       = ("Hội thoại",             "#eab308", "Chat",                 "문의"),           // vàng
         ["system"]     = ("Tài khoản & Hệ thống",  "#64748b", "Account & System",     "계정 및 시스템"), // xám
+        // Menu HR tách theo chức năng (05/12/2026)
+        ["media"]      = ("Truyền thông",          "#e11d48", "Communication",        "소통"),           // đỏ hồng
+        ["account"]    = ("Tài khoản & nhân viên", "#2563eb", "Accounts & Employees", "계정 및 직원"),    // xanh đậm
+        ["config"]     = ("Cấu hình ứng dụng",     "#64748b", "App Settings",         "앱 설정"),        // xám
     };
 
     /// <summary>Nhãn cụm theo ngôn ngữ giao diện ("vi" | "en" | "ko" — xem UserInfoModel.Lang).</summary>

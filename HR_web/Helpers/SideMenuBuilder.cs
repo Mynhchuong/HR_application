@@ -191,18 +191,14 @@ public static class SideMenuBuilder
                 Title = "Nhân sự",
                 Icon = "groups",
                 VisibleWhen = () => isHR || isAdmin,
+                // Menu HR tách theo chức năng (05/12/2026: "nhiều quá HR không kiểm soát hết"): Nhân sự / Social / Quản trị / Hệ thống.
                 Children = new List<SideMenuItem>
                 {
-                    // Menu HR khá dài (23 mục) — HR yêu cầu 2026-09-10 gom cụm theo màu cho lẹ, mỗi
-                    // cụm liền nhau + có nhãn màu riêng (xem MenuGroupCatalog).
                     new SideMenuItem { Title = "Log Sắp Lịch Nghỉ",    Url = "~/Leave/LeaveAssignmentLog",   Icon = "assignment_late",        Group = "leave" },
                     new SideMenuItem { Title = "Danh sách Nghỉ phép",  Url = "~/Leave/LeaveListForHR",       Icon = "event_busy",             Group = "leave" },
                     new SideMenuItem { Title = "Sửa Absent Code ERP",  Url = "~/Leave/ErpAbsentManage",      Icon = "edit_note",              Group = "leave" },
                     new SideMenuItem { Title = "Thời hạn đăng ký nghỉ", Url = "~/Leave/TimeRules",           Icon = "schedule",               Group = "leave" },
                     new SideMenuItem { Title = "DS làm Chủ Nhật",       Url = "~/SundayLeave/Index",           Icon = "wb_sunny",               Group = "leave" },
-                    // Dưới đây là các mục vốn chỉ Admin mới có. HR cần dùng luôn (yêu cầu 2026-11-16)
-                    // nên gộp thẳng vào đây thay vì hiện thêm cụm "Quản trị" riêng — hiện 2 cụm thì
-                    // 4 mục bị lặp y hệt nhau. Quyền ở controller cũng đã mở cho HR tương ứng.
                     new SideMenuItem { Title = "Sắp Lịch Toàn Công Ty", Url = "~/Leave/AdminAssignLeave",    Icon = "event_available",        Group = "leave", VisibleWhen = () => !isAdmin },
                     new SideMenuItem { Title = "Theo Dõi Yêu Cầu",      Url = "~/Leave/AdminManageRequests", Icon = "manage_history",         Group = "leave", VisibleWhen = () => !isAdmin },
 
@@ -211,46 +207,79 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Xác nhận chấm công",   Url = "~/AttendanceConfirm/Index",    Icon = "schedule",                Group = "attendance" },
                     new SideMenuItem { Title = "Quản lý Tăng ca",      Url = "~/OT/OtListForAdmin",          Icon = "edit_calendar",          Group = "attendance", VisibleWhen = () => !isAdmin },
 
+                    new SideMenuItem { Title = "Hồ sơ đánh giá HĐ",     Url = "~/EmpEval/Cases",              Icon = "fact_check",              Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
+                    new SideMenuItem { Title = "Phân công đánh giá HĐ", Url = "~/EvalAssign/Index",           Icon = "assignment_ind",          Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn cả Phân công trên production (03/12/2026)
+                    new SideMenuItem { Title = "Quy tắc đánh giá HĐ",   Url = "~/EmpEval/Rules",              Icon = "rule",                    Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
+
+                    new SideMenuItem { Title = "Chứng chỉ Đào tạo",    Url = "~/TrainingAdmin/Certificates",        Icon = "card_membership", Group = "training" },
+                    new SideMenuItem { Title = "Quản lý Đào tạo",      Url = "~/TrainingAdmin/Index",             Icon = "school",             Group = "training" },
+                }
+            },
+
+            new SideMenuItem
+            {
+                Id = "HR_SOCIAL",
+                Title = "Social",
+                Icon = "campaign",
+                VisibleWhen = () => isHR || isAdmin,
+                // Social: hội thoại với NV, truyền thông nội bộ (bản tin, thông báo, survey, kaizen), quà
+                Children = new List<SideMenuItem>
+                {
+                    new SideMenuItem { Title = "Quản lý hội thoại",     Url = "~/HrInquiry/Index",             Icon = "forum",                 Group = "chat", BadgeId = "sideHrInqBadge" },
+                    new SideMenuItem { Title = "Câu trả lời mẫu",       Url = "~/HrInquiry/CannedReplies",     Icon = "quickreply",            Group = "chat" },
+                    new SideMenuItem { Title = "Báo cáo & Dashboard",     Url = "~/AdminInquiry/Report",        Icon = "bar_chart",              Group = "chat" },
+                    new SideMenuItem { Title = "Đóng hội thoại hàng loạt", Url = "~/AdminInquiry/BulkClose",  Icon = "playlist_add_check",     Group = "chat", VisibleWhen = () => !isAdmin },
+
+                    new SideMenuItem { Title = "Quản lý Bản tin",       Url = "~/BulletinAdmin/Manage",       Icon = "campaign",               Group = "media" },
+                    new SideMenuItem { Title = "Bình luận bản tin",       Url = "~/BulletinAdmin/Comments",       Icon = "forum",                  Group = "media" },
+                    new SideMenuItem { Title = "Thông báo",             Url = "~/AdminNoti/Index",            Icon = "campaign",               Group = "media" },
+                    new SideMenuItem { Title = "Quản lý Survey",        Url = "~/SurveyAdmin/Index",           Icon = "poll",                   Group = "media" },
+                    new SideMenuItem { Title = "Quản lý Kaizen",        Url = "~/KaizenAdmin/Index",           Icon = "tips_and_updates",       Group = "media", VisibleWhen = () => !isAdmin },
+
                     new SideMenuItem { Title = "Đợt quà",              Url = "~/GiftAdmin/BatchList",        Icon = "card_giftcard",          Group = "gift" },
                     new SideMenuItem { Title = "Danh mục Quà",         Url = "~/GiftAdmin/Catalog",          Icon = "redeem",                 Group = "gift" },
                     new SideMenuItem { Title = "Báo cáo Quà",          Url = "~/GiftAdmin/Report",           Icon = "bar_chart",              Group = "gift" },
+                }
+            },
+
+            new SideMenuItem
+            {
+                Id = "HR_MANAGE",
+                Title = "Quản trị",
+                Icon = "manage_accounts",
+                VisibleWhen = () => isHR || isAdmin,
+                // Quản trị: tài khoản / nhân viên / phân quyền / phiếu lương / quy định, ăn uống
+                Children = new List<SideMenuItem>
+                {
+                    new SideMenuItem { Title = "Quản lý Tài khoản",   Url = "~/User/UserManager",            Icon = "manage_accounts",          Group = "account" },
+                    new SideMenuItem { Title = "Toàn bộ nhân viên",   Url = "~/Employee/AllEmployees",       Icon = "groups",                   Group = "account" },
+                    new SideMenuItem { Title = "Phân Quyền Phạm Vi",   Url = "~/UserDept/Index",              Icon = "shield",                  Group = "account" },
+                    new SideMenuItem { Title = "Quản lý Phiếu lương",  Url = "~/Payslip/Admin",              Icon = "account_balance_wallet",   Group = "account" },
+                    new SideMenuItem { Title = "Quy định công ty",      Url = "~/Policy/Manage",              Icon = "policy",                 Group = "account" },
 
                     new SideMenuItem { Title = "Quản lý Thực đơn",     Url = "~/Menu/Manage",                Icon = "restaurant_menu",        Group = "canteen" },
                     new SideMenuItem { Title = "Quản lý Món ăn",       Url = "~/Menu/FoodManage",            Icon = "set_meal",               Group = "canteen" },
                     new SideMenuItem { Title = "Khoá đổi món",         Url = "~/MealLock/Index",                    Icon = "lock_clock",       Group = "canteen" },
                     new SideMenuItem { Title = "Phiếu Bánh",          Url = "~/CanteenBread/BreadQuota",           Icon = "bakery_dining",     Group = "canteen" },
                     new SideMenuItem { Title = "Log Đổi Món",         Url = "~/CanteenBread/ChangeLog",            Icon = "history",           Group = "canteen" },
+                }
+            },
 
-                    new SideMenuItem { Title = "Chứng chỉ Đào tạo",    Url = "~/TrainingAdmin/Certificates",        Icon = "card_membership", Group = "training" },
-                    new SideMenuItem { Title = "Quản lý Đào tạo",      Url = "~/TrainingAdmin/Index",             Icon = "school",             Group = "training" },
-
-                    // Đánh giá hợp đồng (tái ký / thử việc) gom 1 cụm riêng — yêu cầu 2026-12-02
-                    new SideMenuItem { Title = "Hồ sơ đánh giá HĐ",     Url = "~/EmpEval/Cases",              Icon = "fact_check",              Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
-                    new SideMenuItem { Title = "Phân công đánh giá HĐ", Url = "~/EvalAssign/Index",           Icon = "assignment_ind",          Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn cả Phân công trên production (03/12/2026)
-                    new SideMenuItem { Title = "Quy tắc đánh giá HĐ",   Url = "~/EmpEval/Rules",              Icon = "rule",                    Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
-
-                    new SideMenuItem { Title = "Quản lý hội thoại",     Url = "~/HrInquiry/Index",             Icon = "forum",                 Group = "chat", BadgeId = "sideHrInqBadge" },
-                    new SideMenuItem { Title = "Câu trả lời mẫu",       Url = "~/HrInquiry/CannedReplies",     Icon = "quickreply",            Group = "chat" },
-                    new SideMenuItem { Title = "Báo cáo & Dashboard",     Url = "~/AdminInquiry/Report",        Icon = "bar_chart",              Group = "chat" },
-                    new SideMenuItem { Title = "Đóng hội thoại hàng loạt", Url = "~/AdminInquiry/BulkClose",  Icon = "playlist_add_check",     Group = "chat", VisibleWhen = () => !isAdmin },
-
-                    new SideMenuItem { Title = "Quản lý Bản tin",       Url = "~/BulletinAdmin/Manage",       Icon = "campaign",               Group = "system" },
-                    new SideMenuItem { Title = "Bình luận bản tin",       Url = "~/BulletinAdmin/Comments",       Icon = "forum",                  Group = "system" },
-                    new SideMenuItem { Title = "Thông báo",             Url = "~/AdminNoti/Index",            Icon = "campaign",               Group = "system" },
-                    new SideMenuItem { Title = "Quy định công ty",      Url = "~/Policy/Manage",              Icon = "policy",                 Group = "system" },
-                    new SideMenuItem { Title = "Quản lý Tài khoản",   Url = "~/User/UserManager",            Icon = "manage_accounts",          Group = "system" },
-                    new SideMenuItem { Title = "Toàn bộ nhân viên",   Url = "~/Employee/AllEmployees",       Icon = "groups",                   Group = "system" },
-                    new SideMenuItem { Title = "Hình minh hoạ Work Cd", Url = "~/WorkCdImage/Index",         Icon = "image",                   Group = "system" },
-                    new SideMenuItem { Title = "Quản lý Phiếu lương",  Url = "~/Payslip/Admin",              Icon = "account_balance_wallet",   Group = "system" },
-                    new SideMenuItem { Title = "Phân Quyền Phạm Vi",   Url = "~/UserDept/Index",              Icon = "shield",                  Group = "system" },
-                    new SideMenuItem { Title = "Cấu hình Trang chủ",    Url = "~/HomeAdmin/Index",             Icon = "home_app_logo",           Group = "system" },
-                    new SideMenuItem { Title = "Quản lý Survey",        Url = "~/SurveyAdmin/Index",           Icon = "poll",                   Group = "system" },
-                //    new SideMenuItem { Title = "DS miễn làm Survey",    Url = "~/SurveyExempt/Index",          Icon = "person_off"             },
-                    new SideMenuItem { Title = "Kho link cài app",      Url = "~/AppLinkAdmin/Index",          Icon = "phone_iphone",           Group = "system" },
-                    new SideMenuItem { Title = "Quản lý Hướng dẫn",     Url = "~/Guide/Manage",                Icon = "menu_book",              Group = "system", VisibleWhen = () => !isAdmin },
-                    new SideMenuItem { Title = "Quản lý Mẫu thông báo", Url = "~/NotiTemplate/Index",          Icon = "notifications",          Group = "system", VisibleWhen = () => !isAdmin },
-                    new SideMenuItem { Title = "Quản lý Kaizen",        Url = "~/KaizenAdmin/Index",           Icon = "tips_and_updates",       Group = "system", VisibleWhen = () => !isAdmin },
-                    new SideMenuItem { Title = "Báo cáo thiết bị",      Url = "~/DeviceReport/Index",          Icon = "devices",                Group = "system", VisibleWhen = () => !isAdmin },
+            new SideMenuItem
+            {
+                Id = "HR_SYSTEM",
+                Title = "Hệ thống",
+                Icon = "admin_panel_settings",
+                VisibleWhen = () => isHR || isAdmin,
+                // Hệ thống: cấu hình app (trang chủ, link cài app, hướng dẫn, mẫu thông báo, hình work cd, thiết bị)
+                Children = new List<SideMenuItem>
+                {
+                    new SideMenuItem { Title = "Cấu hình Trang chủ",    Url = "~/HomeAdmin/Index",             Icon = "home_app_logo",           Group = "config" },
+                    new SideMenuItem { Title = "Kho link cài app",      Url = "~/AppLinkAdmin/Index",          Icon = "phone_iphone",           Group = "config" },
+                    new SideMenuItem { Title = "Quản lý Hướng dẫn",     Url = "~/Guide/Manage",                Icon = "menu_book",              Group = "config", VisibleWhen = () => !isAdmin },
+                    new SideMenuItem { Title = "Quản lý Mẫu thông báo", Url = "~/NotiTemplate/Index",          Icon = "notifications",          Group = "config", VisibleWhen = () => !isAdmin },
+                    new SideMenuItem { Title = "Hình minh hoạ Work Cd", Url = "~/WorkCdImage/Index",         Icon = "image",                   Group = "config" },
+                    new SideMenuItem { Title = "Báo cáo thiết bị",      Url = "~/DeviceReport/Index",          Icon = "devices",                Group = "config", VisibleWhen = () => !isAdmin },
                 }
             },
 
@@ -373,7 +402,7 @@ public static class SideMenuBuilder
             new()
             {
                 Id = "Admin",
-                Title = "Quản trị",
+                Title = "Admin",   // đổi từ "Quản trị" (05/12/2026) — trùng tên menu "Quản trị" mới của HR (Admin cũng thấy menu HR)
                 Icon = "admin_panel_settings",
                 VisibleWhen = () => isAdmin,
                 // Menu Admin cũng khá dài — gom cụm theo màu như menu HR (yêu cầu 2026-09-10).

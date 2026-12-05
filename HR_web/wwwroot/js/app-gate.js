@@ -29,9 +29,23 @@
         window.location.href = json.redirect_url;
     }
 
+    // Phiên đăng nhập hết hạn (cookie tuyệt đối 24h) -> server trả 401 cho $.ajax (fetch thì bị chuyển
+    // sang trang Login). Trước đây từng trang tự bắt lỗi và hiện "Lỗi kết nối" mơ hồ: NV để app mở qua
+    // đêm, sáng ra tạo đơn nghỉ bấm Gửi mãi không được (báo lỗi 05/12/2026). Nay chuyển thẳng về trang
+    // đăng nhập kèm lời nhắc. URL Login do layout đặt (đúng PathBase /HR_Web).
+    var sessionExpiredHandled = false;
+    function onSessionExpired() {
+        var loginUrl = window.APP_LOGIN_URL;
+        if (sessionExpiredHandled || !loginUrl) return;
+        if (window.location.pathname.toLowerCase().indexOf('/account/') !== -1) return;   // đang ở Login / Quên MK
+        sessionExpiredHandled = true;
+        window.location.href = loginUrl + (loginUrl.indexOf('?') === -1 ? '?' : '&') + 'expired=1';
+    }
+
     var $ = window.jQuery;
     if ($ && $(document).ajaxError) {
         $(document).ajaxError(function (event, xhr) {
+            if (xhr && xhr.status === 401) { onSessionExpired(); return; }
             if (xhr && xhr.status === 409) {
                 try { checkGateBlocked(JSON.parse(xhr.responseText)); }
                 catch (e) { /* không phải JSON, bỏ qua */ }
@@ -43,6 +57,10 @@
         var originalFetch = window.fetch;
         window.fetch = function () {
             return originalFetch.apply(this, arguments).then(function (response) {
+                if (response && (response.status === 401
+                    || (response.redirected && /\/account\/login/i.test(response.url || '')))) {
+                    onSessionExpired();
+                }
                 if (response && response.status === 409) {
                     response.clone().json().then(checkGateBlocked).catch(function () { /* không phải JSON, bỏ qua */ });
                 }

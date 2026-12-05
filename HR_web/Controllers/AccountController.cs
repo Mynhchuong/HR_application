@@ -65,6 +65,10 @@ public class AccountController : Controller
 
         var model = new LoginModel();
 
+        // app-gate.js chuyển về đây khi AJAX nhận 401 (phiên 24h đã hết) — báo rõ thay vì để NV tưởng lỗi mạng
+        if (Request.Query["expired"] == "1" && TempData["ErrorMessage"] == null)
+            TempData["ErrorMessage"] = "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại / Your session has expired, please sign in again";
+
         if (Request.Cookies.TryGetValue("EMP_CD", out var savedEmpCd))
         {
             model.EMPCD = savedEmpCd;

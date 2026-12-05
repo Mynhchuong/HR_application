@@ -25,7 +25,12 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
 
     // HR dùng chung bộ công cụ quản trị hội thoại với Admin (yêu cầu 2026-11-16). Dùng HasAnyRole
     // để bắt cả role chính lẫn role phòng ban, giống AdminNotiController.IsAdmin().
-    private bool IsAdmin => CurrentUser.HasAnyRole("Admin", "HR");
+    // CSR toàn quyền Hộp thư như Admin (yêu cầu 05/12/2026: "chuyển csr full quyền inquiry như admin")
+    private bool IsAdmin => CurrentUser.HasAnyRole("Admin", "HR", "CSR");
+    // Admin thuần (không thuộc phòng HR/CSR) CHỈ XEM — không nhắn / thu hồi / đóng (05/12/2026: "admin xem thôi ko có cho chat").
+    // Admin nhắn vào không nhận phụ trách nên CSR thấy "Đã trả lời" mà không biết ai xử lý.
+    private bool CanChat => CurrentUser.HasAnyRole("HR", "CSR");
+    private const string ViewOnlyMsg = "Tài khoản Admin chỉ được xem hội thoại, không nhắn / đóng được";
 
     // Report/GetReport/ExportReport (thống kê, read-only) mở thêm cho CSR xem — các action khác vẫn Admin-only
     // Sheet "Dữ liệu biểu đồ" (bảng số) + sheet "Biểu đồ" (biểu đồ Excel thật) — giống các biểu đồ trên trang Báo cáo.
@@ -246,6 +251,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     public IActionResult Index()
     {
         if (!IsAdmin) return Forbid();
+        ViewBag.CanChat = CanChat;
         return View();
     }
 
@@ -291,10 +297,11 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
         ViewBag.CurrentEmpCd = CurrentUser!.EmpCd;
         ViewBag.CurrentName  = CurrentUser.FullName;
         ViewBag.IsAiSource   = isAi;
+        ViewBag.CanChat      = CanChat;
 
         if (isAi)
         {
-            _ = _aiCsr.CsrMarkReadRawAsync(new { chatId = id });
+            if (CanChat) _ = _aiCsr.CsrMarkReadRawAsync(new { chatId = id });   // cờ đọc cả thread của CSR — Admin chỉ xem thì không đánh dấu
         }
         else
         {
@@ -382,7 +389,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AiSend([FromBody] AdminSendRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanChat) return Json(new { success = false, message = ViewOnlyMsg });
         if (req.InquiryId <= 0) return Json(new { success = false, message = "Thiếu ID hội thoại" });
         if (string.IsNullOrWhiteSpace(req.Content)) return Json(new { success = false, message = "Tin nhắn không được để trống" });
 
@@ -399,7 +406,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AiClose([FromBody] AdminCloseRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanChat) return Json(new { success = false, message = ViewOnlyMsg });
         if (req.InquiryId <= 0) return Json(new { success = false, message = "Thiếu ID hội thoại" });
 
         var payload = new { chatId = req.InquiryId, actorEmpcd = CurrentUser?.EmpCd, status = "CLOSED" };
@@ -437,7 +444,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> AiRecall([FromBody] IdRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanChat) return Json(new { success = false, message = ViewOnlyMsg });
         var payload = new { msgId = req.Id, actorEmpcd = CurrentUser?.EmpCd };
         return Content(await _aiCsr.CsrRecallRawAsync(payload), "application/json");
     }
@@ -497,7 +504,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Send([FromBody] AdminSendRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanChat) return Json(new { success = false, message = ViewOnlyMsg });
         if (req.InquiryId <= 0) return Json(new { success = false, message = "Thiếu ID hội thoại" });
 
         bool hasContent = !string.IsNullOrWhiteSpace(req.Content);
@@ -517,6 +524,21 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
             finalFiles = MoveFilesToFinal(req.Files!, no, DateTime.Now.Year.ToString());
         }
 
+        // Chỉ ADMIN thật nhắn vào mới "không nhận phụ trách". HR dùng chung màn hình này (16/11) — trả lời hội thoại mà
+        // phòng của mình là phòng chính và chưa ai nhận thì NHẬN phụ trách như ở màn hình HR (bug 05/12: chị Hằng trả lời
+        // ở đây, CSR chỉ thấy "Đã trả lời" chứ không thấy tên người phụ trách).
+        // CSR: nhận khi chưa chỉ định phòng / chỉ định CSR (giống HrInquiry — chỉ định phòng khác thì không giành).
+        bool takeOwner = false;
+        try
+        {
+            var ci = JObject.Parse(await _inquiry.GetCaseInfoRawAsync(req.InquiryId));
+            var pic = ci["data"]?["picDeptName"]?.Value<string>();
+            takeOwner = CurrentUser.HasRole("CSR")
+                ? string.IsNullOrEmpty(pic) || pic == "CSR"
+                : !string.IsNullOrEmpty(pic) && CurrentUser.HasRole(pic);
+        }
+        catch { /* không đọc được phòng phụ trách -> không nhận */ }
+
         var result = await _inquiry.SendAsync(
             inquiryId:  req.InquiryId,
             empCd:      CurrentUser!.EmpCd,
@@ -529,7 +551,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
             refs:       req.Refs?.Count > 0 ? req.Refs : null,
             // 2026-12-01: Admin nhắn vào KHÔNG đổi người phụ trách (trước đây Admin giành lock) — PIC giữ theo người được chỉ định
             skipLockCheck: true,
-            noLock:        true);
+            noLock:        !takeOwner);   // takeOwner: API chỉ nhận khi hội thoại CHƯA có người phụ trách
 
         return Json(result);
     }
@@ -566,7 +588,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Recall([FromBody] IdRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanChat) return Json(new { success = false, message = ViewOnlyMsg });
         var result = await _inquiry.RecallAsync(req.Id, "HR", CurrentUser!.EmpCd, null);
         return Json(result);
     }
@@ -578,7 +600,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Close([FromBody] AdminCloseRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanChat) return Json(new { success = false, message = ViewOnlyMsg });
         if (req.InquiryId <= 0) return Json(new { success = false, message = "Thiếu ID hội thoại" });
 
         var result = await _inquiry.CloseAsync(
@@ -631,7 +653,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> BulkCloseUpload(IFormFile file, [FromForm] string message)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanChat) return Json(new { success = false, message = ViewOnlyMsg });   // đóng kèm lời nhắn gửi NV
         if (file == null || file.Length == 0)
             return Json(new { success = false, message = "Vui lòng chọn file Excel" });
         if (string.IsNullOrWhiteSpace(message))
@@ -677,7 +699,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Unlock([FromBody] IdRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Chỉ Admin mới có quyền mở khóa" });
+        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền mở khóa" });
         var result = await _inquiry.UnlockAsync(req.Id, CurrentUser!.EmpCd, CurrentUser.FullName);
         return Json(result);
     }
@@ -689,7 +711,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Delete([FromBody] IdRequest req)
     {
-        if (!IsAdmin) return Json(new { success = false, message = "Chỉ Admin mới có quyền xoá" });
+        if (!IsAdmin) return Json(new { success = false, message = "Không có quyền xoá" });
         if (req.Id <= 0) return Json(new { success = false, message = "Thiếu ID hội thoại" });
 
         var raw = await _inquiry.DeleteConversationRawAsync(req.Id);

@@ -843,7 +843,10 @@ function addDaysStr(dateStr, n) {
 async function fetchMinDate(lt) {
     try {
         const r = await $.ajax({ url: '@Url.Action("DateRule", "Leave")', type: 'GET', data: { leave_type: lt } });
-        if (r && r.success && r.minDate) return r.minDate;
+        if (r && r.success && r.minDate) {
+            // Ngày nhỏ nhất rơi vào Chủ Nhật mà loại này không được nghỉ CN -> lấy thứ Hai (tránh form tự điền CN rồi báo lỗi)
+            return !sundayOkFor(lt) && isSunday(r.minDate) ? addDaysStr(r.minDate, 1) : r.minDate;
+        }
     } catch (e) { /* lỗi mạng: không khoá thêm, server sẽ chặn khi gửi */ }
     return localDateStr();
 }
@@ -874,7 +877,10 @@ async function openCreateModal() {
     $('#createTotalDays').val(1);
     $('#createReason').val('').trigger('input');
     $('#createError').addClass('d-none').text('');
-    $('#createLeaveType').val('AL').trigger('change'); // trigger 'change' tự gọi updateCreateDateMin
+    // Phát sự kiện change GỐC: jQuery .trigger('change') KHÔNG gọi listener gắn bằng addEventListener
+    // (updateCreateDateMin / updateLTNote / giờ CT) — trước đây mở lại form không cập nhật hạn chọn ngày + ghi chú.
+    $('#createLeaveType').val('AL');
+    document.getElementById('createLeaveType').dispatchEvent(new Event('change', { bubbles: true }));
     new bootstrap.Modal('#createModal').show();
 }
 
@@ -1069,7 +1075,7 @@ async function saveCreate() {
         } else {
             $('#createError').removeClass('d-none').text(res.message || 'Lỗi tạo đơn');
         }
-    } catch { $('#createError').removeClass('d-none').text('Lỗi kết nối'); }
+    } catch (e) { $('#createError').removeClass('d-none').text('Lỗi kết nối' + (e && e.status ? ` (${e.status})` : '')); }
     finally  { $btn.prop('disabled', false).html('<i class="bi bi-send me-1"></i> Gửi đơn'); }
 }
 
@@ -1077,17 +1083,21 @@ async function saveCreate() {
 // min=hôm nay bất kể loại nghỉ (openEditBtn), KHÔNG re-check theo giờ ca như lúc Tạo mới, nên
 // NV có thể tạo đơn hợp lệ rồi Sửa lại FROM_DATE về ngày/giờ đã quá hạn đăng ký mà UI không cản
 // (server đã chặn — xem ValidateSelfLeaveDateRulesAsync — nhưng UI cần báo trước cho đỡ rối).
-async function updateEditDateMin() {
+// keepDates = true khi vừa MỞ form Sửa: không tự dời ngày đơn đang có (NV chỉ sửa lý do thì không bị đổi ngày ngầm) —
+// hạ min xuống ngày đang có; server vẫn kiểm luật khi lưu.
+async function updateEditDateMin(keepDates) {
     const editLT = $('#editLeaveType').val() || 'AL';
-    const minDate = await fetchMinDate(editLT);
+    let minDate = await fetchMinDate(editLT);
     if ($('#editLeaveType').val() !== editLT) return;   // đổi loại trong lúc chờ AJAX
+    const curFrom = $('#editFromDate').val();
+    if (keepDates === true && curFrom && curFrom < minDate) minDate = curFrom;
     $('#editFromDate').attr('min', minDate);
     if ($('#editFromDate').val() < minDate) $('#editFromDate').val(minDate);
     $('#editToDate').attr('min', minDate);
     if ($('#editToDate').val() < minDate) $('#editToDate').val(minDate);
     calcDays();
 }
-document.getElementById('editLeaveType')?.addEventListener('change', updateEditDateMin);
+document.getElementById('editLeaveType')?.addEventListener('change', () => updateEditDateMin(false));
 
 function calcDays() {
     const f = $('#editFromDate').val(), t = $('#editToDate').val();
@@ -1142,7 +1152,9 @@ function openEditBtn(btn) {
     $('#editReason').val($b.data('reason') || '');
     setCtTime('editCtOut', toHHMM($b.data('ct-out')));
     setCtTime('editCtIn', toHHMM($b.data('ct-in')));
-    $('#editLeaveType').trigger('change'); // tự gọi updateLTNote('edit') + updateEditDateMin() + updateEditCtTimeVisibility()
+    // Gọi thẳng (jQuery .trigger('change') trước đây KHÔNG chạy các listener addEventListener này): hạn chọn ngày + giờ CT
+    updateEditCtTimeVisibility();
+    updateEditDateMin(true);
     $('#editError').addClass('d-none').text('');
     new bootstrap.Modal('#editModal').show();
 }
@@ -1201,7 +1213,7 @@ async function saveEdit() {
         } else {
             $('#editError').removeClass('d-none').text(res.message || 'Lỗi cập nhật');
         }
-    } catch { $('#editError').removeClass('d-none').text('Lỗi kết nối'); }
+    } catch (e) { $('#editError').removeClass('d-none').text('Lỗi kết nối' + (e && e.status ? ` (${e.status})` : '')); }
     finally  { $btn.prop('disabled', false).html('<i class="bi bi-check-lg me-1"></i> Lưu'); }
 }
 

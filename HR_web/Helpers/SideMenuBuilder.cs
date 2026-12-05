@@ -269,6 +269,8 @@ public static class SideMenuBuilder
 
                     new SideMenuItem { Title = "Phân loại nhanh",       Url = "~/HrInquiry/Triage",           Icon = "bolt",            Group = "chat" },
                     new SideMenuItem { Title = "Quản lý hội thoại",     Url = "~/HrInquiry/Index",            Icon = "forum",           Group = "chat", BadgeId = "sideHrInqBadge" },
+                    // CSR toàn quyền như Admin (05/12/2026): danh sách quản trị có Mở khoá phụ trách / Xoá
+                    new SideMenuItem { Title = "Quản trị hội thoại",    Url = "~/AdminInquiry/Index",         Icon = "admin_panel_settings", Group = "chat" },
                     new SideMenuItem { Title = "Chủ đề hội thoại",      Url = "~/AdminInquiry/Topics",        Icon = "topic",           Group = "chat" },
                     new SideMenuItem { Title = "Email nhắc hạn",        Url = "~/AdminInquiry/RemindEmails",  Icon = "forward_to_inbox", Group = "chat" },
                     new SideMenuItem { Title = "Câu trả lời mẫu",       Url = "~/HrInquiry/CannedReplies",    Icon = "quickreply",      Group = "chat" },
@@ -385,7 +387,7 @@ public static class SideMenuBuilder
                     new() { Title = "Chủ đề hội thoại",      Url = "~/AdminInquiry/Topics",       Icon = "topic",           Group = "chat" },
                     new() { Title = "Email nhắc hạn",        Url = "~/AdminInquiry/RemindEmails", Icon = "forward_to_inbox", Group = "chat" },
                     new() { Title = "Câu trả lời mẫu",       Url = "~/AdminInquiry/CannedReplies", Icon = "quickreply",     Group = "chat" },
-                    new() { Title = "Đóng hội thoại hàng loạt", Url = "~/AdminInquiry/BulkClose", Icon = "playlist_add_check", Group = "chat" },
+                    // "Đóng hội thoại hàng loạt" bỏ khỏi menu Admin: Admin chỉ xem hội thoại (05/12/2026) — CSR dùng HrInquiry/BulkClose
                     new() { Title = "Báo cáo & Dashboard",    Url = "~/AdminInquiry/Report",       Icon = "bar_chart",       Group = "chat" },
 
                     new() { Title = "Quản lý Hướng dẫn",     Url = "~/Guide/Manage",              Icon = "menu_book",       Group = "system" },

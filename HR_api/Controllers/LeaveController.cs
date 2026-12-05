@@ -64,7 +64,8 @@ public class LeaveController : ControllerBase
     // bug thật đã tái hiện: NV 14040127 xin SI lúc 11h06 dù ca N6 đã vào lúc 07h10, báo 2026-09-10).
     private static readonly HashSet<string> SameDayShiftStartTypes = new() { "NL", "SI" };
 
-    private async Task<string?> CheckSameDayShiftStartAsync(string empcd, DateTime fromDate, string leaveTypeName)
+    // afterHours: HR cho thêm N giờ sau giờ vào ca (05/12/2026: "ca 7h + 1h => 8h"); 0 = đúng giờ vào ca như cũ
+    private async Task<string?> CheckSameDayShiftStartAsync(string empcd, DateTime fromDate, string leaveTypeName, double afterHours = 0)
     {
         if (fromDate.Date != DateTime.Today) return null;
 
@@ -75,9 +76,12 @@ public class LeaveController : ControllerBase
             return null;
 
         var shiftStart = fromDate.Date.AddHours(sh).AddMinutes(sm);
+        var deadline   = shiftStart.AddHours(afterHours);
 
-        if (DateTime.Now > shiftStart)
-            return $"Ca {shift.SHIFTCD} hôm nay đã bắt đầu lúc {sh:D2}:{sm:D2}, không thể đăng ký {leaveTypeName} cho hôm nay. Vui lòng chọn ngày khác.";
+        if (DateTime.Now > deadline)
+            return afterHours > 0
+                ? $"Ca {shift.SHIFTCD} hôm nay vào lúc {sh:D2}:{sm:D2}, chỉ được đăng ký {leaveTypeName} cho hôm nay trước {deadline:HH:mm}. Vui lòng chọn ngày khác."
+                : $"Ca {shift.SHIFTCD} hôm nay đã bắt đầu lúc {sh:D2}:{sm:D2}, không thể đăng ký {leaveTypeName} cho hôm nay. Vui lòng chọn ngày khác.";
 
         return null;
     }
@@ -107,7 +111,7 @@ public class LeaveController : ControllerBase
             case LeaveTimeRuleService.UntilShiftEnd:
                 return await CheckSameDayShiftEndAsync(empcd, fromDate, name);
             case LeaveTimeRuleService.UntilShiftStart:
-                return await CheckSameDayShiftStartAsync(empcd, fromDate, name);
+                return await CheckSameDayShiftStartAsync(empcd, fromDate, name, (double)rule.Value);
             default:   // DAYS_BEFORE
                 int n = (int)rule.Value;
                 return fromDate.Date < DateTime.Today.AddDays(n) ? $"{name} phải đăng ký trước ít nhất {n} ngày" : null;
@@ -4789,8 +4793,10 @@ END;";
                 return Ok(new { success = false, message = "Ngày không hợp lệ" });
 
             string leaveTypeName = NewLeaveTypeNames.GetValueOrDefault(leave_type, leave_type);
+            var ssRule = await _timeRules.GetAsync(leave_type ?? "");
             string? error = SameDayShiftStartTypes.Contains(leave_type)
-                ? await CheckSameDayShiftStartAsync(empcd, fromDate, leaveTypeName)
+                ? await CheckSameDayShiftStartAsync(empcd, fromDate, leaveTypeName,
+                    ssRule.Mode == LeaveTimeRuleService.UntilShiftStart ? (double)ssRule.Value : 0)
                 : SameDaySuddenLeaveTypes.Contains(leave_type)
                     ? await CheckSameDayShiftEndAsync(empcd, fromDate, leaveTypeName)
                     : null;

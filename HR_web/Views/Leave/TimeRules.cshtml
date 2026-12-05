@@ -9,6 +9,7 @@
     .tr-table td, .tr-table th { vertical-align: middle; }
     .tr-table .form-control, .tr-table .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .3rem .5rem !important; background: #fff; }
     .tr-table .num { width: 90px; }
+    .tr-table select[data-k=mode] { min-width: 250px; }
     .tr-row-dirty { background: #fffbeb; }
     .tr-text { font-size: .8rem; color: #1d4ed8; }
     .tr-banner { background: #fef3c7; color: #92400e; border-radius: 10px; padding: .6rem .9rem; font-size: .85rem; margin-bottom: .8rem; }
@@ -38,7 +39,7 @@
                 </table>
             </div>
             <div class="text-xs text-secondary mt-2">
-                "Số" là số ngày (đăng ký trước N ngày) hoặc số giờ (trước giờ vào ca N giờ). Khai lùi = 0: không được chọn ngày đã qua.
+                "Số" là số ngày (đăng ký trước N ngày) hoặc số giờ (trước giờ vào ca N giờ / sau giờ vào ca N giờ, vd ca 7:00 + 1 giờ = đăng ký tới 8:00; 0 = đúng giờ vào ca). Khai lùi = 0: không được chọn ngày đã qua.
             </div>
 
             <h6 class="mt-4 mb-2">Lịch sử thay đổi</h6>
@@ -58,15 +59,16 @@
     const MODES = [
         ['DAYS_BEFORE', 'Trước ít nhất N ngày'],
         ['HOURS_BEFORE_SHIFT', 'Trước giờ vào ca N giờ'],
-        ['UNTIL_SHIFT_START', 'Trong ngày, trước giờ vào ca'],
+        ['UNTIL_SHIFT_START', 'Trong ngày, tới giờ vào ca + N giờ'],
         ['UNTIL_SHIFT_END', 'Trong ngày, trước giờ hết ca']
     ];
-    const needNum = m => m === 'DAYS_BEFORE' || m === 'HOURS_BEFORE_SHIFT';
+    const needNum = m => m === 'DAYS_BEFORE' || m === 'HOURS_BEFORE_SHIFT' || m === 'UNTIL_SHIFT_START';
+    const isHours = m => m === 'HOURS_BEFORE_SHIFT' || m === 'UNTIL_SHIFT_START';
     // Mô tả giống LeaveTimeRuleService.Describe (server)
     const describe = r => ({
         DAYS_BEFORE: Number(r.value) === 0 ? 'được đăng ký trong ngày' : `trước ít nhất ${r.value} ngày`,
         HOURS_BEFORE_SHIFT: `trước giờ vào ca ${r.value} giờ`,
-        UNTIL_SHIFT_START: 'trong ngày, trước giờ vào ca',
+        UNTIL_SHIFT_START: Number(r.value) > 0 ? `trong ngày, tới ${r.value} giờ sau giờ vào ca` : 'trong ngày, trước giờ vào ca',
         UNTIL_SHIFT_END: 'trong ngày, trước giờ hết ca'
     }[r.mode] || r.mode) + (Number(r.backDays) > 0 ? `, khai lùi tối đa ${r.backDays} ngày` : '');
 
@@ -81,7 +83,7 @@
         document.getElementById('trBody').innerHTML = rows.map(r => `<tr data-t="${esc(r.leaveType)}">
             <td><b>${esc(r.name)}</b> <span class="text-xs text-secondary">${esc(r.leaveType)}</span></td>
             <td><select class="form-select form-select-sm" data-k="mode">${MODES.map(([v, l]) => `<option value="${v}" ${v === r.mode ? 'selected' : ''}>${l}</option>`).join('')}</select></td>
-            <td><input type="number" class="form-control form-control-sm num" data-k="value" min="0" step="${r.mode === 'HOURS_BEFORE_SHIFT' ? '0.5' : '1'}" value="${needNum(r.mode) ? r.value : ''}" ${needNum(r.mode) ? '' : 'disabled'}></td>
+            <td><input type="number" class="form-control form-control-sm num" data-k="value" min="0" step="${isHours(r.mode) ? '0.5' : '1'}" placeholder="0" value="${needNum(r.mode) ? r.value : ''}" ${needNum(r.mode) ? '' : 'disabled'}></td>
             <td><input type="number" class="form-control form-control-sm num" data-k="backDays" min="0" max="60" step="1" value="${r.backDays}"></td>
             <td class="tr-text" data-k="text">${esc(r.text)}</td>
             <td class="text-xs text-secondary">${r.updtDt ? esc(r.updtDt) + ' · ' + esc(r.updtId || '') : '—'}</td></tr>`).join('');
@@ -96,7 +98,7 @@
         r.mode = tr.querySelector('[data-k=mode]').value;
         const v = tr.querySelector('[data-k=value]');
         v.disabled = !needNum(r.mode);
-        v.step = r.mode === 'HOURS_BEFORE_SHIFT' ? '0.5' : '1';
+        v.step = isHours(r.mode) ? '0.5' : '1';
         if (!needNum(r.mode)) v.value = '';
         r.value = needNum(r.mode) ? (Number(v.value) || 0) : 0;
         r.backDays = Math.max(0, Math.floor(Number(tr.querySelector('[data-k=backDays]').value) || 0));   // số nguyên ≥ 0

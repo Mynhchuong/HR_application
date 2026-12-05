@@ -78,6 +78,7 @@ public class LeaveTimeRuleService
         if (!Modes.Contains(r.Mode)) return $"{r.LeaveType}: kiểu luật không hợp lệ";
         if (r.Mode == DaysBefore && (r.Value < 0 || r.Value > 365 || r.Value != Math.Floor(r.Value))) return $"{r.LeaveType}: số ngày báo trước phải là số nguyên 0–365";
         if (r.Mode == HoursBeforeShift && (r.Value < 0 || r.Value > 720)) return $"{r.LeaveType}: số giờ trước giờ vào ca phải từ 0 đến 720";
+        if (r.Mode == UntilShiftStart && (r.Value < 0 || r.Value > 24)) return $"{r.LeaveType}: số giờ sau giờ vào ca phải từ 0 đến 24";
         if (r.BackDays < 0 || r.BackDays > 60) return $"{r.LeaveType}: số ngày khai lùi phải từ 0 đến 60";
         return null;
     }
@@ -92,7 +93,7 @@ public class LeaveTimeRuleService
         await using var tx = await _db.BeginTransactionAsync();
         foreach (var r in rules)
         {
-            decimal val = r.Mode is UntilShiftStart or UntilShiftEnd ? 0 : r.Value;
+            decimal val = r.Mode == UntilShiftEnd ? 0 : r.Value;   // UNTIL_SHIFT_START: VALUE = số giờ cho thêm sau giờ vào ca
             var old = cur.TryGetValue(r.LeaveType, out var o) ? o : null;
             if (old != null && old.Mode == r.Mode && old.Value == val && old.BackDays == r.BackDays) continue;   // không đổi
 
@@ -139,7 +140,7 @@ public class LeaveTimeRuleService
         {
             DaysBefore       => r.Value == 0 ? "được đăng ký trong ngày" : $"trước ít nhất {r.Value:0.#} ngày",
             HoursBeforeShift => $"trước giờ vào ca {r.Value:0.#} giờ",
-            UntilShiftStart  => "trong ngày, trước giờ vào ca",
+            UntilShiftStart  => r.Value > 0 ? $"trong ngày, tới {r.Value:0.##} giờ sau giờ vào ca" : "trong ngày, trước giờ vào ca",
             UntilShiftEnd    => "trong ngày, trước giờ hết ca",
             _                => r.Mode
         };

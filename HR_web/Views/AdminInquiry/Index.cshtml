@@ -199,6 +199,7 @@
 const LIST_URL   = '@Url.Action("GetList","AdminInquiry")';
 const CHAT_URL   = '@Url.Action("Chat","AdminInquiry")';
 const CLOSE_URL  = '@Url.Action("Close","AdminInquiry")';
+const CAN_CHAT = @(ViewBag.CanChat is true ? "true" : "false");   // Admin thuần chỉ xem — ẩn nút Đóng
 const UNLOCK_URL = '@Url.Action("Unlock","AdminInquiry")';
 const DELETE_URL = '@Url.Action("Delete","AdminInquiry")';
 // "AI SAMHO - CSR" — nguồn dữ liệu RIÊNG (HR_AI_CHAT, không chung HR_INQUIRY), gộp hiển thị vào
@@ -350,7 +351,7 @@ async function loadNormalData(page = 1, silent = false) {
                     if (i.assignedTo) {
                         actionHtml += `<button class="row-unlock-btn" onclick="event.stopPropagation();unlockRow(${i.id})" title="Mở khóa phụ trách"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">lock_open</span> Mở khóa</button>`;
                     }
-                    actionHtml += `<button class="row-close-btn" onclick="event.stopPropagation();closeRow(${i.id})" title="Đóng hội thoại"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">close</span> Đóng</button>`;
+                    if (CAN_CHAT) actionHtml += `<button class="row-close-btn" onclick="event.stopPropagation();closeRow(${i.id})" title="Đóng hội thoại"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">close</span> Đóng</button>`;
                 }
                 actionHtml += `<button class="row-del-btn" onclick="event.stopPropagation();deleteRow(${i.id}, '${esc(i.inquiryNo)}')" title="Xoá hẳn (dọn data test)"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">delete</span> Xoá</button>`;
                 const actionCell = `<div class="row-action-grp">${actionHtml}</div>`;

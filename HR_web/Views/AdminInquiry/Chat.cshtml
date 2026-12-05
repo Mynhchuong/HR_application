@@ -7,7 +7,8 @@
     bool isClosed  = inq.Status == "CLOSED";
     string myEmpCd = ViewBag.CurrentEmpCd as string ?? "";
     bool isLocked  = !string.IsNullOrEmpty(inq.AssignedTo) && inq.AssignedTo != myEmpCd;
-    bool canClose  = !isClosed;
+    bool canChat   = ViewBag.CanChat is true;   // Admin thuần chỉ xem (05/12/2026)
+    bool canClose  = !isClosed && canChat;
     bool canUnlock = isLocked;
     // "AI SAMHO - CSR" (HR_AI_CHAT) dùng CHUNG trang chat này (yêu cầu 2026-10-01) nhưng không có
     // đính kèm file/trích dẫn thật (bảng gốc không lưu) — ẩn 2 nút đó, Send/Close/GetMessages phải
@@ -77,7 +78,7 @@
             bool isMine = msg.SenderType == "HR" && msg.SenderCd == myEmpCd;
             string cls = Cls(msg.SenderType);
             string displayName = msg.SenderName ?? (msg.SenderType == "EMP" ? (inq.EmpName ?? "Nhân viên") : "HR");
-            bool canRecall = isMine && !msg.IsDeleted && !msg.IsReadEmp;
+            bool canRecall = isMine && !msg.IsDeleted && !msg.IsReadEmp && canChat;
             <div class="msg-row @cls" data-msg-id="@msg.Id" data-sender-cd="@msg.SenderCd" data-sender-type="@msg.SenderType"
                  data-is-mine="@(isMine ? "1" : "0")"
                  data-is-read-hr="@(msg.IsReadHr ? "1" : "0")"
@@ -174,6 +175,13 @@
             @if (inq.Rating != null) { <div class="mt-1 text-warning small fw-bold">@string.Concat(Enumerable.Repeat("★",(int)inq.Rating)) NV đánh giá @inq.Rating/5 @(inq.RatingNote!=null?$"— {inq.RatingNote}":"")</div> }
         </div>
     }
+    else if (!canChat)
+    {
+        <div class="chat-closed-bar">
+            <span class="material-symbols-rounded text-secondary" style="font-size:1rem;vertical-align:middle">visibility</span>
+            Chế độ xem — tài khoản Admin không nhắn / đóng hội thoại. CSR / phòng phụ trách xử lý ở màn hình Quản lý hội thoại.
+        </div>
+    }
     else
     {
         <div class="chat-input-wrap">
@@ -228,7 +236,7 @@
 @section Scripts {
 <script src="~/js/media-viewer.js" asp-append-version="true"></script>
 <script src="~/js/inquiry-chat.js" asp-append-version="true"></script>
-@if (!isClosed)
+@if (!isClosed && canChat)
 {
     <script type="module" src="~/js/inquiry-chat-editor.js" asp-append-version="true"></script>
 }

@@ -89,6 +89,107 @@ public class EmpEvalReviewService
              WHERE L.EMPCD = :A AND L.STATUS = 'ACTIVE' AND K.STATUS = 'IN_PROGRESS'",
             r => Convert.ToInt32(r["N"]), new OracleParameter("A", approver))).FirstOrDefault();
 
+    // Tab "Khu vực" (05/12/2026): quản lý / Expat xem ai đang chấm đánh giá các tổ mình QUẢN LÝ, vị trí nào đang trống,
+    // muốn đổi thì nhắn HR. Phạm vi = tổ trong phạm vi quản lý (HR_USERS_DEPT, cùng phạm vi duyệt phép / OT)
+    // + tổ mình được gán chấm; chỉ tổ đang có nhân viên làm việc. Cấp Expat chỉ áp dụng cho phòng văn phòng (quy tắc tái ký).
+    private static readonly string[] AssignLevels = { "TEAMLEAD", "SUP", "DEPUTY", "MANAGER", "EXPAT" };
+
+    public async Task<object> MyAssignmentsAsync(string approver)
+    {
+        var expatDepts = new HashSet<string>(EmpEvalRuleService.SplitCodes((await _rules.GetCurrentAsync("RENEW")).STAFF_DEPTS), StringComparer.OrdinalIgnoreCase);
+
+        var teams = await _db.ExecuteQueryAsync(@"
+            WITH EC AS (
+                SELECT DEPTCD, LINECD, WORKCD, COUNT(*) EMP_CNT
+                  FROM HRMS.ECM100
+                 WHERE JEAJIKGB = 'Y' AND DEPTCD IS NOT NULL
+                 GROUP BY DEPTCD, LINECD, WORKCD
+            ), NM AS (
+                SELECT DEPTCD, LINECD, WORKCD, MAX(DEPTNM) DEPT_NAME, MAX(TEAMNM) LINE_NAME, MAX(WORKNM) WORK_NAME
+                  FROM HRMS.EAM410
+                 GROUP BY DEPTCD, LINECD, WORKCD
+            )
+            SELECT EC.DEPTCD, EC.LINECD, EC.WORKCD, EC.EMP_CNT, NM.DEPT_NAME, NM.LINE_NAME, NM.WORK_NAME
+              FROM EC
+              LEFT JOIN NM ON NM.DEPTCD = EC.DEPTCD AND NM.LINECD = EC.LINECD AND NM.WORKCD = EC.WORKCD
+             WHERE (EC.DEPTCD, EC.LINECD, EC.WORKCD) IN (SELECT DEPTCD, LINECD, WORKCD FROM HRMS.HR_USERS_DEPT WHERE EMPCD = :A)
+                OR (EC.DEPTCD, EC.LINECD, EC.WORKCD) IN (SELECT DEPTCD, LINECD, WORKCD FROM HRMS.HR_EVAL_ASSIGN WHERE EMPCD = :A2)
+             ORDER BY EC.DEPTCD, EC.LINECD, EC.WORKCD",
+            r => new
+            {
+                Dept = Str(r["DEPTCD"]) ?? "", Line = Str(r["LINECD"]) ?? "", Work = Str(r["WORKCD"]) ?? "",
+                EmpCnt = Convert.ToInt32(r["EMP_CNT"]),
+                DeptName = Str(r["DEPT_NAME"]), LineName = Str(r["LINE_NAME"]), WorkName = Str(r["WORK_NAME"])
+            },
+            new OracleParameter("A", approver), new OracleParameter("A2", approver));
+
+        string Key(string d, string l, string w) => d + "|" + l + "|" + w;
+        var keys = teams.Select(t => Key(t.Dept, t.Line, t.Work)).ToHashSet();
+
+        // Người đang được gán ở các tổ đó (+ cờ đã nghỉ / không còn role quản lý — vị trí đó coi như đang trống)
+        var assign = new Dictionary<string, Dictionary<string, object>>();
+        if (teams.Count > 0)
+        {
+            var rows = await _db.ExecuteQueryAsync($@"
+                SELECT A.DEPTCD, A.LINECD, A.WORKCD, A.LEVEL_CD, A.EMPCD, E.CNAME, E.JEAJIKGB, R.ROLE_NAME
+                  FROM HRMS.HR_EVAL_ASSIGN A
+                  LEFT JOIN HRMS.ECM100 E   ON E.EMPCD = A.EMPCD
+                  LEFT JOIN HRMS.HR_USERS U ON U.EMPCD = A.EMPCD
+                  LEFT JOIN HRMS.HR_ROLES R ON R.ID = U.ROLE_ID
+                 WHERE (A.DEPTCD, A.LINECD, A.WORKCD) IN (
+                        SELECT DEPTCD, LINECD, WORKCD FROM HRMS.HR_USERS_DEPT WHERE EMPCD = :A
+                        UNION SELECT DEPTCD, LINECD, WORKCD FROM HRMS.HR_EVAL_ASSIGN WHERE EMPCD = :A2)",
+                r => new
+                {
+                    K = Key(Str(r["DEPTCD"]) ?? "", Str(r["LINECD"]) ?? "", Str(r["WORKCD"]) ?? ""),
+                    Lv = Str(r["LEVEL_CD"]) ?? "", Emp = Str(r["EMPCD"]) ?? "", Name = Str(r["CNAME"]),
+                    Resigned = Str(r["JEAJIKGB"]) != "Y",
+                    NotManager = !EvalAssignRoles.Contains(Str(r["ROLE_NAME"]) ?? "")
+                },
+                new OracleParameter("A", approver), new OracleParameter("A2", approver));
+            foreach (var x in rows.Where(x => keys.Contains(x.K)))
+            {
+                if (!assign.TryGetValue(x.K, out var m)) assign[x.K] = m = new();
+                m[x.Lv] = new { EMPCD = x.Emp, NAME = x.Name, RESIGNED = x.Resigned, NOT_MANAGER = !x.Resigned && x.NotManager };
+            }
+        }
+
+        var assignments = teams.Select(t =>
+        {
+            var m = assign.GetValueOrDefault(Key(t.Dept, t.Line, t.Work)) ?? new();
+            var d = new Dictionary<string, object?>
+            {
+                ["DEPTCD"] = t.Dept, ["LINECD"] = t.Line, ["WORKCD"] = t.Work,
+                ["DEPT_NAME"] = t.DeptName, ["LINE_NAME"] = t.LineName, ["WORK_NAME"] = t.WorkName,
+                ["EMP_CNT"] = t.EmpCnt,
+                ["EXPAT_APPLIES"] = expatDepts.Contains(t.Dept)   // tổ ngoài phòng văn phòng: không có cấp Expat
+            };
+            foreach (var lv in AssignLevels) d[lv] = m.GetValueOrDefault(lv);
+            return d;
+        }).ToList();
+
+        // Tiến độ hồ sơ đang chấm theo tổ / cấp (người chấm trong hồ sơ là người được gán LÚC GỬI)
+        var progress = teams.Count == 0 ? new List<Dictionary<string, object?>>() : (await _db.ExecuteQueryAsync(@"
+            SELECT K.DEPTCD, K.LINECD, K.WORKCD, L.LEVEL_CD,
+                   COUNT(CASE WHEN L.STATUS = 'ACTIVE'  THEN 1 END) ACTIVE_COUNT,
+                   COUNT(CASE WHEN L.STATUS = 'TIMEOUT' THEN 1 END) TIMEOUT_COUNT
+              FROM HRMS.HR_EVAL_CASE K
+              JOIN HRMS.HR_EVAL_CASE_LEVEL L ON L.CASE_ID = K.ID
+             WHERE K.STATUS IN ('IN_PROGRESS','WAITING_HR')
+             GROUP BY K.DEPTCD, K.LINECD, K.WORKCD, L.LEVEL_CD",
+            r => new Dictionary<string, object?>
+            {
+                ["DEPTCD"] = Str(r["DEPTCD"]), ["LINECD"] = Str(r["LINECD"]), ["WORKCD"] = Str(r["WORKCD"]),
+                ["LEVEL_CD"] = Str(r["LEVEL_CD"]),
+                ["ACTIVE_COUNT"] = Convert.ToInt32(r["ACTIVE_COUNT"]), ["TIMEOUT_COUNT"] = Convert.ToInt32(r["TIMEOUT_COUNT"])
+            })).Where(p => keys.Contains(Key(p["DEPTCD"] as string ?? "", p["LINECD"] as string ?? "", p["WORKCD"] as string ?? ""))).ToList();
+
+        return new { assignments, progress, expat_depts = expatDepts.ToList() };
+    }
+
+    // Role được phép làm người chấm (khớp EvalAssignController.ManagerRoles)
+    private static readonly HashSet<string> EvalAssignRoles = new(StringComparer.OrdinalIgnoreCase) { "Supervisor", "DeputyManager", "Manager", "Expat" };
+
     // Chi tiết để chấm — chỉ người có cấp trong hồ sơ mới xem được
     public async Task<object?> MyCaseAsync(int caseId, string approver)
     {

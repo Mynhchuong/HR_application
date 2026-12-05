@@ -27,6 +27,7 @@ public class EmpEvalService
     // ── Quản lý chấm (bước 3) ──
     public Task<string> MyListRawAsync(string approver, string tab) => GetRawAsync("EmpEval/my", $"approver={Uri.EscapeDataString(approver)}&tab={Uri.EscapeDataString(tab)}");
     public Task<string> MyCountRawAsync(string approver)            => GetRawAsync("EmpEval/my/count", $"approver={Uri.EscapeDataString(approver)}");
+    public Task<string> MyAssignmentsRawAsync(string approver)       => GetRawAsync("EmpEval/my/assignments", $"approver={Uri.EscapeDataString(approver)}");
     public Task<string> MyCaseRawAsync(int id, string approver)     => GetRawAsync($"EmpEval/my/{id}", $"approver={Uri.EscapeDataString(approver)}");
     public Task<string> SubmitRawAsync(object body)                 => PostRawAsync("EmpEval/my/submit", body);
     public Task<string> ConfirmBulkRawAsync(object body)            => PostRawAsync("EmpEval/my/confirm-bulk", body);

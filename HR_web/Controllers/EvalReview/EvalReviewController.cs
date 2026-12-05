@@ -29,6 +29,11 @@ public class EvalReviewController : BaseController
            : Content(await _service.MyCountRawAsync(CurrentUser.EmpCd), "application/json");
 
     [HttpGet]
+    public async Task<IActionResult> GetAssignments()
+        => string.IsNullOrEmpty(CurrentUser?.EmpCd) ? Content(NoSession, "application/json")
+           : Content(await _service.MyAssignmentsRawAsync(CurrentUser.EmpCd), "application/json");
+
+    [HttpGet]
     public async Task<IActionResult> GetCase(int id)
         => string.IsNullOrEmpty(CurrentUser?.EmpCd) ? Content(NoSession, "application/json")
            : Content(await _service.MyCaseRawAsync(id, CurrentUser.EmpCd), "application/json");

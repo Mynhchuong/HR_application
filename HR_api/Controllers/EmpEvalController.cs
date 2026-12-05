@@ -279,6 +279,19 @@ public class EmpEvalController : ControllerBase
         catch { return Ok(new { success = true, count = 0 }); }
     }
 
+    // GET /apiHR/EmpEval/my/assignments?approver= — sơ đồ phân công và tiến độ các tổ người này được giao
+    [HttpGet("my/assignments")]
+    public async Task<IActionResult> MyAssignments(string approver)
+    {
+        try
+        {
+            if (await NotReady() is { } nr) return nr;
+            if (string.IsNullOrWhiteSpace(approver)) return Ok(new { success = false, message = "Thiếu người chấm" });
+            return Ok(new { success = true, data = await _review.MyAssignmentsAsync(approver.Trim()) });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
     // GET /apiHR/EmpEval/my/{id}?approver=
     [HttpGet("my/{id:int}")]
     public async Task<IActionResult> MyCase(int id, string approver)

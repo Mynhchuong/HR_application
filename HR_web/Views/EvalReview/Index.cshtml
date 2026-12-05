@@ -6,6 +6,31 @@
     var dict = new Dictionary<string, string[]>
     {
         ["title"]       = new[] { "Đánh giá nhân viên", "Employee Evaluation", "직원 평가" },
+        ["areaTab"]     = new[] { "Khu vực", "My area", "내 구역" },
+        ["assignTitle"] = new[] { "Người đánh giá khu vực của tôi", "Reviewers in my area", "내 담당 구역 평가자" },
+        ["assignHint"]  = new[] { "Các tổ bạn quản lý hoặc được giao chấm. Muốn đổi người chấm thì nhắn HR — HR sẽ cập nhật. Hồ sơ đã gửi vẫn giữ người chấm lúc gửi.",
+                      "Teams you manage or review. To change a reviewer, message HR — HR will update it. Cases already sent keep their reviewers.",
+                      "관리하거나 평가하는 팀입니다. 평가자를 바꾸려면 HR에 메시지를 보내세요. 이미 발송된 건은 발송 당시 평가자를 유지합니다." },
+        ["assignEmpty"] = new[] { "Bạn chưa quản lý hoặc được giao chấm tổ nào.", "You do not manage or review any team yet.", "관리하거나 평가하는 팀이 없습니다." },
+        ["askHr"]       = new[] { "Nhắn HR đổi người chấm", "Message HR to change", "HR에 변경 요청" },
+        ["teamsSum"]    = new[] { "{0} tổ", "{0} teams", "{0}개 팀" },
+        ["noneSum"]     = new[] { "{0} tổ chưa có ai chấm", "{0} teams without any reviewer", "평가자 없는 팀 {0}개" },
+        ["badSum"]      = new[] { "{0} người chấm đã nghỉ / không còn role quản lý", "{0} reviewers resigned / no longer managers", "퇴사·관리자 아닌 평가자 {0}명" },
+        ["allOk"]       = new[] { "không có vấn đề cần xử lý", "nothing needs attention", "조치할 사항 없음" },
+        ["noneTeam"]    = new[] { "Chưa có ai chấm — hồ sơ sẽ chuyển thẳng HR", "No reviewer — cases go straight to HR", "평가자 없음 — 바로 HR로 이동" },
+        ["searchTeam"]  = new[] { "Tìm tổ / line / mã NV...", "Search team / line / employee ID...", "팀 / 라인 / 사번 검색..." },
+        ["onlyIssue"]   = new[] { "Chỉ tổ cần xem", "Only teams needing attention", "확인 필요 팀만" },
+        ["noMatch"]     = new[] { "Không có tổ nào khớp.", "No matching teams.", "일치하는 팀이 없습니다." },
+        ["you"]         = new[] { "Bạn", "You", "나" },
+        ["skipped"]     = new[] { "Không có người (bỏ qua cấp)", "No one (level skipped)", "미배정 (단계 생략)" },
+        ["resignedTag"] = new[] { "đã nghỉ việc", "resigned", "퇴사" },
+        ["notMgrTag"]   = new[] { "không còn role quản lý", "no longer a manager", "관리자 아님" },
+        ["assignLoading"] = new[] { "Đang tải phân công...", "Loading assignments...", "배정 정보를 불러오는 중..." },
+        ["assignedLevels"] = new[] { "{0}/{1} cấp có người", "{0}/{1} levels assigned", "{0}/{1}개 단계 배정" },
+        ["empCount"]    = new[] { "NV đang làm", "Active employees", "재직 직원" },
+        ["skipLevel"]   = new[] { "Chưa có người · cấp này được bỏ qua", "Nobody · this level is skipped", "미배정 · 이 단계는 생략" },
+        ["needReview"]  = new[] { "Cần chấm", "To review", "평가 필요" },
+        ["overdueShort"] = new[] { "Quá hạn", "Overdue", "기한 초과" },
         ["todo"]        = new[] { "Cần chấm", "To review", "평가 대기" },
         ["done"]        = new[] { "Đã chấm", "Reviewed", "평가 완료" },
         ["final"]       = new[] { "HR đã chốt", "Finalized by HR", "HR 확정" },
@@ -112,7 +137,7 @@
     @@media (max-width: 991.98px) {
         .rv-tablewrap { display: none; }
         .rv-cards { display: block; }
-        .rv-tabs { width: 100%; flex-wrap: nowrap; } .rv-tab { flex: 1 1 0; min-width: 0; height: auto; min-height: 38px; padding: .3rem .3rem; font-size: .82rem; line-height: 1.15; white-space: normal; }
+        .rv-tabs { width: 100%; flex-wrap: nowrap; } .rv-tab { flex: 1 1 0; min-width: 0; height: auto; min-height: 38px; padding: .3rem .2rem; font-size: .76rem; line-height: 1.15; white-space: normal; word-break: keep-all; overflow-wrap: normal; hyphens: none; }
     }
     .rv-emp b { color: #0f172a; } .rv-emp .nm { display: block; font-size: .72rem; color: #475569; text-transform: uppercase; }
     .rv-sub { font-size: .7rem; color: #64748b; }
@@ -160,6 +185,79 @@
     .rv-agree-hint { font-size: .78rem; color: #b91c1c; font-weight: 700; margin-top: .35rem; }
     .rv-table { width: 100%; font-size: .78rem; } .rv-table td, .rv-table th { padding: .3rem .4rem; border-top: 1px solid #f1f5f9; vertical-align: top; }
     .rv-total { font-size: 1.05rem; font-weight: 800; }
+    .rv-assignment { margin: 0 0 1.25rem; padding: 0 0 1rem; border-bottom: 1px solid #e9ecef; }
+    .rv-assignment-title { font-size: .95rem; font-weight: 800; color: #0f172a; margin: 0; }
+    .rv-assignment-hint { font-size: .75rem; color: #64748b; margin: .25rem 0 .65rem; }
+    .rv-assignment-person { font-weight: 800; color: #0f172a; }
+    .rv-assignment-code { display: block; color: #64748b; font-size: .68rem; }
+    .rv-assignment-empty { color: #94a3b8; font-size: .7rem; }
+    .rv-assignment-top { display: flex; justify-content: space-between; align-items: flex-start; gap: .8rem; flex-wrap: wrap; }
+    .rv-assignment-sum { font-size: .8rem; color: #334155; font-weight: 700; margin-bottom: .4rem; }
+    .rv-assignment-sum .gap { color: #c2410c; }
+    .rv-assignment-flag { display: inline-block; margin-left: .3rem; font-size: .66rem; font-weight: 800; color: #b91c1c; background: #fee2e2; border-radius: 6px; padding: 0 .35rem; }
+    .rv-assignment-you { display: inline-block; margin-left: .3rem; font-size: .64rem; font-weight: 800; color: #166534; background: #dcfce7; border-radius: 6px; padding: 0 .35rem; }
+    .rv-assignment-summary-meta.none { color: #c2410c; font-weight: 700; }
+    .rv-assignment-summary-meta.bad { color: #b91c1c; font-weight: 700; }
+    .rv-assignment-tools { display: flex; gap: .6rem; align-items: center; flex-wrap: wrap; margin-bottom: .5rem; }
+    .rv-assignment-tools input[type=text] { flex: 1 1 220px; max-width: 360px; border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .35rem .6rem !important; font-size: .82rem; }
+    .rv-assignment-tools label { font-size: .8rem; font-weight: 700; color: #334155; display: inline-flex; align-items: center; gap: .35rem; margin: 0; cursor: pointer; }
+    .rv-assignment-sum .bad { color: #b91c1c; }
+    #rvAssignmentCards b.rv-emp-n { display: inline; font-weight: 800; color: #0f172a; font-size: inherit; }   /* số NV in đậm (bỏ "x/y cấp có người", 05/12/2026) */
+    /* Máy tính: bảng kiểu Excel (dòng = tổ, cột = cấp), tiêu đề + cột tổ cố định khi cuộn. Điện thoại: thẻ mở / đóng. */
+    .rv-area-tablewrap { overflow: auto; max-height: 72vh; border: 1px solid #e2e8f0; border-radius: 10px; }
+    .rv-area-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .78rem; }
+    .rv-area-table th { position: sticky; top: 0; z-index: 2; background: #f1f5f9; color: #475569; font-size: .68rem; font-weight: 800;
+                        text-transform: uppercase; letter-spacing: .02em; padding: .55rem .6rem; border-bottom: 1px solid #cbd5e1; white-space: nowrap; text-align: left; }
+    .rv-area-table td { padding: .45rem .6rem; border-bottom: 1px solid #eef2f7; border-right: 1px solid #f1f5f9; vertical-align: top; min-width: 150px; background: #fff; }
+    .rv-area-table tbody tr:nth-child(even) td { background: #fafbfd; }
+    .rv-area-table tbody tr:hover td { background: #f0fdf4; }
+    .rv-area-table .c-team { position: sticky; left: 0; z-index: 1; min-width: 240px; max-width: 300px; border-right: 1px solid #cbd5e1; }
+    .rv-area-table th.c-team { z-index: 3; }
+    .rv-area-table .c-team b { display: block; color: #0f172a; font-size: .8rem; }
+    .rv-area-table .c-team .meta { display: block; color: #64748b; font-size: .7rem; margin-top: .1rem; }
+    .rv-area-table .c-team .meta.none { color: #c2410c; font-weight: 700; }
+    .rv-area-table .c-team .meta.bad { color: #b91c1c; font-weight: 700; }
+    .rv-area-table tr.issue .c-team { box-shadow: inset 3px 0 0 #f97316; }
+    .rv-area-table td.na { background: repeating-linear-gradient(135deg, #f8fafc, #f8fafc 6px, #f1f5f9 6px, #f1f5f9 12px) !important; }
+    .rv-area-table .dash { color: #cbd5e1; font-weight: 700; }
+    .rv-area-table .rv-assignment-status { justify-content: flex-start; margin-top: .15rem; }
+    .rv-area-cards { display: none; }
+    @@media (max-width: 991.98px) {
+        .rv-area-tablewrap { display: none; }
+        .rv-area-cards { display: block; }
+        /* Điện thoại: thẻ mở sẵn, các cấp xếp lưới 2 cột (nhãn cấp nhỏ trên, người dưới) — lướt là thấy như bảng */
+        .rv-area-cards .rv-assignment-card { border: 1px solid #e2e8f0; border-radius: 12px; padding: 0 .7rem; margin-bottom: .55rem; background: #fff; }
+        .rv-area-cards .rv-assignment-summary { padding: .55rem 0 .35rem; }
+        .rv-area-cards .rv-assignment-levels { grid-template-columns: 1fr 1fr; gap: .35rem; padding: 0 0 .65rem; }
+        .rv-area-cards .rv-assignment-level { display: block; border: 1px solid #f1f5f9; border-radius: 8px; padding: .3rem .45rem; background: #fafbfd; }
+        .rv-area-cards .rv-assignment-level-label { display: block; font-size: .66rem; text-transform: uppercase; letter-spacing: .02em; margin-bottom: .1rem; }
+        .rv-area-cards .rv-assignment-person { font-size: .82rem; }
+        .rv-area-cards .rv-assignment-empty { font-size: .68rem; }
+        .rv-area-cards .rv-assignment-status { justify-content: flex-start; }
+        .rv-area-cards .rv-assignment-skip { font-size: .72rem; color: #94a3b8; padding: 0 0 .6rem; margin-top: -.25rem; }
+    }
+    .rv-assignment-cards { display: block; }
+    .rv-assignment-card { border-top: 1px solid #e9ecef; }
+    .rv-assignment-summary { display: flex; justify-content: space-between; align-items: center; gap: .6rem; padding: .55rem .1rem; cursor: pointer; list-style: none; }
+    .rv-assignment-summary::-webkit-details-marker { display: none; }
+    .rv-assignment-summary:focus-visible { outline: 2px solid #15803d; outline-offset: 2px; }
+    .rv-assignment-card-head { display: block; font-size: .84rem; font-weight: 800; color: #0f172a; }
+    .rv-assignment-summary-main { flex: 1 1 auto; min-width: 0; }
+    .rv-assignment-summary-meta { display: block; font-size: .69rem; color: #64748b; margin-top: .12rem; }
+    .rv-assignment-chevron { color: #64748b; transition: transform .15s ease; }
+    .rv-assignment-card[open] .rv-assignment-chevron { transform: rotate(180deg); }
+    .rv-assignment-levels { display: grid; grid-template-columns: 1fr; padding: 0 .15rem .5rem; }
+    .rv-assignment-level { display: grid; grid-template-columns: minmax(105px, 135px) minmax(0, 1fr) auto; align-items: center; gap: .35rem .7rem; padding: .3rem 0; border-top: 1px solid #f1f5f9; }
+    .rv-assignment-level-label { font-size: .74rem; font-weight: 700; color: #64748b; }
+    .rv-assignment-status { display: flex; flex-wrap: wrap; gap: .25rem; justify-content: flex-end; }
+    .rv-assignment-status span { font-size: .68rem; font-weight: 800; white-space: nowrap; color: #9a3412; }
+    .rv-assignment-status .late { color: #b91c1c; }
+    @@media (max-width: 576px) {
+        .rv-assignment-summary { align-items: flex-start; }
+        .rv-assignment-summary > .rv-assignment-status { padding-top: .15rem; }
+        .rv-assignment-level { grid-template-columns: minmax(90px, 105px) minmax(0, 1fr); }
+        .rv-assignment-status { grid-column: 2; justify-content: flex-start; }
+    }
 </style>
 }
 
@@ -173,31 +271,52 @@
                     <button type="button" class="rv-tab active" data-tab="TODO">@T["todo"] <b id="rvTodoN"></b></button>
                     <button type="button" class="rv-tab" data-tab="DONE">@T["done"]</button>
                     <button type="button" class="rv-tab" data-tab="FINAL">@T["final"]</button>
+                    <button type="button" class="rv-tab" data-tab="AREAS">@T["areaTab"]</button>
                 </div>
             </div>
         </div>
         <div class="card-body pt-4">
-            <div class="rv-cards" id="rvCards"></div>
-            <div class="table-responsive rv-tablewrap">
-                <table class="table table-hover align-items-center mb-0 w-100">
-                    <thead class="bg-light">
-                        <tr>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2"><input type="checkbox" id="rvAll"></th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["emp"]</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["team"]</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["end"]</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["hrScore"]</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["prev"]</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["due"]</th>
-                            <th></th>
-                        </tr>
-                    </thead>
-                    <tbody id="rvBody"></tbody>
-                </table>
-            </div>
-            <div class="rv-bulk" id="rvBulk">
-                <span>@T["selected"] <b id="rvSelN">0</b></span>
-                <button type="button" class="btn btn-sm btn-success mb-0" id="rvBulkBtn"><i class="bi bi-check2-all me-1"></i>@T["bulk"]</button>
+            <section class="rv-assignment" id="rvAssignment" aria-labelledby="rvAssignmentTitle" hidden>
+                <div class="rv-assignment-top">
+                    <div>
+                        <h2 class="rv-assignment-title" id="rvAssignmentTitle">@T["assignTitle"]</h2>
+                        <p class="rv-assignment-hint">@T["assignHint"]</p>
+                    </div>
+                    @* Nhắn HR: mở Hộp thư, chọn sẵn "trực tiếp" + chủ đề G04 Tuyển dụng và hợp đồng (phòng phụ trách HR) — người dùng ghi tổ + người muốn đổi *@
+                    <a class="btn btn-sm btn-outline-success mb-0 text-nowrap" href="@Url.Action("Create", "EmployeeInquiry")?chatType=DIRECT&topicCd=G04">
+                        <i class="bi bi-chat-dots me-1"></i>@T["askHr"]
+                    </a>
+                </div>
+                <div class="rv-assignment-sum" id="rvAssignmentSum"></div>
+                <div class="rv-assignment-tools">
+                    <input type="text" id="rvAreaSearch" placeholder="@T["searchTeam"]" autocomplete="off">
+                    <label><input type="checkbox" id="rvAreaIssue" style="appearance:auto;-webkit-appearance:checkbox;width:16px;height:16px;margin:0"> @T["onlyIssue"]</label>
+                </div>
+                <div class="rv-assignment-cards" id="rvAssignmentCards"><p class="text-secondary py-2">@T["assignLoading"]</p></div>
+            </section>
+            <div id="rvWorkArea">
+                <div class="rv-cards" id="rvCards"></div>
+                <div class="table-responsive rv-tablewrap">
+                    <table class="table table-hover align-items-center mb-0 w-100">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2"><input type="checkbox" id="rvAll"></th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["emp"]</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["team"]</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["end"]</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["hrScore"]</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["prev"]</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["due"]</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody id="rvBody"></tbody>
+                    </table>
+                </div>
+                <div class="rv-bulk" id="rvBulk">
+                    <span>@T["selected"] <b id="rvSelN">0</b></span>
+                    <button type="button" class="btn btn-sm btn-success mb-0" id="rvBulkBtn"><i class="bi bi-check2-all me-1"></i>@T["bulk"]</button>
+                </div>
             </div>
         </div>
     </div>
@@ -225,7 +344,8 @@
     const LANG = "@lang";
     const URL = {
         list: "@Url.Action("GetList", "EvalReview")", one: "@Url.Action("GetCase", "EvalReview")",
-        submit: "@Url.Action("Submit", "EvalReview")", bulk: "@Url.Action("ConfirmBulk", "EvalReview")"
+        submit: "@Url.Action("Submit", "EvalReview")", bulk: "@Url.Action("ConfirmBulk", "EvalReview")",
+        assignments: "@Url.Action("GetAssignments", "EvalReview")"
     };
     const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -244,6 +364,10 @@
 
     let tab = 'TODO', rows = [], cur = null;
     const selected = new Set();
+    const assignLevels = [
+        { key: 'TEAMLEAD', label: 'Team Lead' }, { key: 'SUP', label: 'Supervisor' },
+        { key: 'DEPUTY', label: 'Deputy' }, { key: 'MANAGER', label: 'Manager' }, { key: 'EXPAT', label: 'Expat' }
+    ];
 
     async function post(u, body) {
         const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body) });
@@ -305,6 +429,127 @@
                 <td class="px-1"><button type="button" class="btn btn-sm ${tab === 'TODO' ? 'btn-primary' : 'btn-outline-secondary'} mb-0 rv-open" data-id="${r.ID}">${tab === 'TODO' ? T.review : T.view}</button></td>
             </tr>`;
         }).join('');
+    }
+
+    const ME = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(AuthHelper.GetCurrentUser(User)?.EmpCd ?? ""));
+    function renderAssignments(payload) {
+        const cards = document.getElementById('rvAssignmentCards');
+        const sum = document.getElementById('rvAssignmentSum');
+        const assignments = payload.assignments || [];
+        const progress = payload.progress || [];
+        if (!assignments.length) {
+            sum.innerHTML = '';
+            cards.innerHTML = `<div class="text-secondary py-2">${T.assignEmpty}</div>`;
+            return;
+        }
+        // Cấp áp dụng cho tổ: Expat chỉ có ở phòng văn phòng (API trả EXPAT_APPLIES)
+        const levelsOf = area => assignLevels.filter(l => l.key !== 'EXPAT' || area.EXPAT_APPLIES);
+        // Vị trí "có người thật": có người được gán, chưa nghỉ việc, còn role quản lý
+        const filled = p => p && !p.RESIGNED && !p.NOT_MANAGER;
+        const statsFor = (area, level) => progress.find(p => p.DEPTCD === area.DEPTCD && p.LINECD === area.LINECD
+            && p.WORKCD === area.WORKCD && p.LEVEL_CD === level) || {};
+        const statusHtml = (active, overdue) => {
+            const states = [];
+            if (active) states.push(`<span>${active} ${T.needReview}</span>`);
+            if (overdue) states.push(`<span class="late">${overdue} ${T.overdueShort}</span>`);
+            return states.length ? `<span class="rv-assignment-status">${states.join('')}</span>` : '';
+        };
+        const progressHtml = (area, level) => { const s = statsFor(area, level); return statusHtml(Number(s.ACTIVE_COUNT) || 0, Number(s.TIMEOUT_COUNT) || 0); };
+        const areaStatusHtml = area => {
+            let active = 0, overdue = 0;
+            levelsOf(area).forEach(level => { const s = statsFor(area, level.key); active += Number(s.ACTIVE_COUNT) || 0; overdue += Number(s.TIMEOUT_COUNT) || 0; });
+            return statusHtml(active, overdue);
+        };
+        const cellHtml = (area, level) => {
+            const person = area[level.key];
+            if (!person) return `<span class="rv-assignment-empty">${T.skipLevel}</span>`;
+            const flag = person.RESIGNED ? `<span class="rv-assignment-flag">${T.resignedTag}</span>`
+                       : person.NOT_MANAGER ? `<span class="rv-assignment-flag">${T.notMgrTag}</span>` : '';
+            const you = person.EMPCD === ME ? `<span class="rv-assignment-you">${T.you}</span>` : '';
+            return `<div><span class="rv-assignment-person vni-font">${esc(person.NAME || person.EMPCD)}</span>${you}${flag}
+                <span class="rv-assignment-code">${esc(person.EMPCD)}</span></div>${progressHtml(area, level.key)}`;
+        };
+        const areaTitle = area => `${esc(area.DEPT_NAME || area.DEPTCD)} · ${esc(area.LINE_NAME || area.LINECD)} · ${esc(area.WORK_NAME || area.WORKCD)}`;
+
+        // Chỉ báo điều THẬT SỰ cần xử lý: tổ không có ai chấm (hồ sơ chuyển thẳng HR) + người chấm đã nghỉ / mất role.
+        // Cấp trống còn lại là cơ cấu từng phòng (bỏ qua cấp), không tính là thiếu.
+        const isNone = a => !levelsOf(a).some(l => filled(a[l.key]));
+        const badOf = a => levelsOf(a).filter(l => a[l.key] && !filled(a[l.key])).length;
+        const nNone = assignments.filter(isNone).length;
+        const nBad = assignments.reduce((n, a) => n + badOf(a), 0);
+        const parts = [T.teamsSum.replace('{0}', assignments.length)];
+        if (nNone) parts.push(`<span class="gap">${T.noneSum.replace('{0}', nNone)}</span>`);
+        if (nBad) parts.push(`<span class="bad">${T.badSum.replace('{0}', nBad)}</span>`);
+        if (!nNone && !nBad) parts.push(T.allOk);
+        sum.innerHTML = parts.join(' · ');
+
+        // Cột cấp của bảng: Expat chỉ hiện khi có ít nhất 1 tổ thuộc phòng văn phòng
+        const tableLevels = assignLevels.filter(l => l.key !== 'EXPAT' || assignments.some(a => a.EXPAT_APPLIES));
+        const tableRows = assignments.map(area => {
+            const lv = levelsOf(area);
+            const none = isNone(area), bad = badOf(area) > 0;
+            const search = [area.DEPTCD, area.LINECD, area.WORKCD, area.DEPT_NAME, area.LINE_NAME, area.WORK_NAME,
+                            ...lv.map(l => area[l.key]?.EMPCD)].filter(Boolean).join(' ').toLowerCase();
+            return `<tr class="rv-area-row ${none || bad ? 'issue' : ''}" data-issue="${none || bad ? 1 : 0}" data-search="${esc(search)}">
+                <td class="c-team"><b>${areaTitle(area)}</b>
+                    <span class="meta ${none ? 'none' : bad ? 'bad' : ''}"><b class="rv-emp-n">${area.EMP_CNT || 0}</b> ${T.empCount}${none ? ' · ' + T.noneTeam : ''}</span>
+                    ${areaStatusHtml(area)}</td>
+                ${tableLevels.map(level => {
+                    if (level.key === 'EXPAT' && !area.EXPAT_APPLIES) return `<td class="na" title="${esc(T.skipLevel)}"></td>`;
+                    return area[level.key] ? `<td>${cellHtml(area, level)}</td>` : `<td title="${esc(T.skipLevel)}"><span class="dash">—</span></td>`;
+                }).join('')}
+            </tr>`;
+        }).join('');
+        const tableHtml = `<div class="rv-area-tablewrap"><table class="rv-area-table">
+            <thead><tr><th class="c-team">${T.team}</th>${tableLevels.map((l, i) => `<th>${i + 1}. ${l.label}</th>`).join('')}</tr></thead>
+            <tbody>${tableRows}</tbody></table></div>`;
+
+        cards.innerHTML = tableHtml + '<div class="rv-area-cards">' + assignments.map(area => {
+            const lv = levelsOf(area);
+            const none = isNone(area), bad = badOf(area) > 0;
+            const search = [area.DEPTCD, area.LINECD, area.WORKCD, area.DEPT_NAME, area.LINE_NAME, area.WORK_NAME,
+                            ...lv.map(l => area[l.key]?.EMPCD)].filter(Boolean).join(' ').toLowerCase();
+            return `<details class="rv-assignment-card" open data-issue="${none || bad ? 1 : 0}" data-search="${esc(search)}">
+                <summary class="rv-assignment-summary">
+                    <span class="rv-assignment-summary-main">
+                        <span class="rv-assignment-card-head">${areaTitle(area)}</span>
+                        <span class="rv-assignment-summary-meta ${none ? 'none' : bad ? 'bad' : ''}"><b class="rv-emp-n">${area.EMP_CNT || 0}</b> ${T.empCount}${none ? ' · ' + T.noneTeam : ''}</span>
+                    </span>
+                    ${areaStatusHtml(area)}
+                    <span class="material-symbols-rounded rv-assignment-chevron" aria-hidden="true">expand_more</span>
+                </summary>
+                <div class="rv-assignment-levels">${lv.filter(level => area[level.key]).map(level => `<div class="rv-assignment-level"><span class="rv-assignment-level-label">${level.label}</span>${cellHtml(area, level)}</div>`).join('')}</div>
+                ${lv.some(level => !area[level.key]) ? `<div class="rv-assignment-skip">${T.skipped}: ${lv.filter(level => !area[level.key]).map(level => level.label).join(', ')}</div>` : ''}
+            </details>`;
+        }).join('') + '</div>' + `<div class="text-secondary py-2 d-none" id="rvAreaNoMatch">${T.noMatch}</div>`;
+        filterAreas();
+    }
+
+    // Lọc tổ (người quản lý nhiều tổ, vd GM ~600 tổ): theo chữ + "Chỉ tổ cần xem"
+    function filterAreas() {
+        const q = (document.getElementById('rvAreaSearch').value || '').trim().toLowerCase();
+        const onlyIssue = document.getElementById('rvAreaIssue').checked;
+        let shown = 0;
+        document.querySelectorAll('#rvAssignmentCards .rv-assignment-card, #rvAssignmentCards .rv-area-row').forEach(c => {
+            const ok = (!q || c.dataset.search.includes(q)) && (!onlyIssue || c.dataset.issue === '1');
+            c.style.display = ok ? '' : 'none';
+            if (ok && c.classList.contains('rv-area-row')) shown++;
+        });
+        document.getElementById('rvAreaNoMatch')?.classList.toggle('d-none', shown > 0);
+    }
+    document.getElementById('rvAreaSearch').addEventListener('input', filterAreas);
+    document.getElementById('rvAreaIssue').addEventListener('change', filterAreas);
+
+    async function loadAssignments() {
+        const cards = document.getElementById('rvAssignmentCards');
+        try {
+            const d = await (await fetch(URL.assignments)).json();
+            if (!d.success) throw new Error(d.message || '');
+            renderAssignments(d.data || {});
+        } catch (error) {
+            const message = esc(error.message || '');
+            cards.innerHTML = `<div class="text-danger py-2">${message}</div>`;
+        }
     }
 
     async function load() {
@@ -537,12 +782,16 @@
     document.getElementById('rvCards').addEventListener('click', e => { const b = e.target.closest('.rv-open'); if (b) openCase(+b.dataset.id); });
     document.querySelectorAll('.rv-tab').forEach(b => b.addEventListener('click', () => {
         document.querySelectorAll('.rv-tab').forEach(x => x.classList.toggle('active', x === b));
-        tab = b.dataset.tab; selected.clear(); updBulk(); load();
+        tab = b.dataset.tab; selected.clear(); updBulk();
+        const viewingAreas = tab === 'AREAS';
+        document.getElementById('rvAssignment').hidden = !viewingAreas;
+        document.getElementById('rvWorkArea').hidden = viewingAreas;
+        if (viewingAreas) loadAssignments(); else load();
     }));
 
     // Mở từ thông báo "HR đã chốt" -> ?tab=FINAL
     const qTab = new URLSearchParams(location.search).get('tab');
-    if (qTab && ['DONE', 'FINAL'].includes(qTab.toUpperCase())) document.querySelector(`.rv-tab[data-tab="${qTab.toUpperCase()}"]`)?.click();
+    if (qTab && ['DONE', 'FINAL', 'AREAS'].includes(qTab.toUpperCase())) document.querySelector(`.rv-tab[data-tab="${qTab.toUpperCase()}"]`)?.click();
     else load();
 })();
 </script>

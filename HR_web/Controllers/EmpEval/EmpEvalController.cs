@@ -71,7 +71,12 @@ public class EmpEvalController : BaseController
     public async Task<IActionResult> GetCase(int id) => Content(await _service.CaseRawAsync(id), "application/json");
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Generate() => Content(await _service.GenerateRawAsync(), "application/json");
+    public async Task<IActionResult> Generate(string? month = null)
+    {
+        if (!string.IsNullOrEmpty(month) && !System.Text.RegularExpressions.Regex.IsMatch(month, "^[0-9]{6}$"))
+            return Json(new { success = false, message = "Tháng không hợp lệ" });
+        return Content(await _service.GenerateRawAsync(month), "application/json");
+    }
 
     public class IdsBody { public List<int> Ids { get; set; } = new(); public string? Reason { get; set; } }
 

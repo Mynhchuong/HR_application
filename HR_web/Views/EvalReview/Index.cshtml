@@ -92,11 +92,28 @@
 
 @section Styles {
 <style>
-    .rv-tabs { display: flex; gap: .5rem; flex-wrap: wrap; margin-bottom: .8rem; }
-    .rv-tab { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .4rem 1rem; font-weight: 700; font-size: .85rem; color: #334155; cursor: pointer; }
-    .rv-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-    .rv-tab b { margin-left: .25rem; }
-    #rvBody td { vertical-align: middle; font-size: .8rem; }
+    /* Đồng bộ giao diện chung hệ thống (05/12/2026): card header gradient + tab trong header như các trang HR;
+       điện thoại hiện dạng thẻ (bảng 8 cột bị cắt, chỉ còn thấy 2 cột). */
+    .rv-tabs { display: inline-flex; background: rgba(255,255,255,.18); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+    .rv-tab { border: 0; background: transparent; color: #fff; border-radius: 8px; padding: 0 .9rem; height: 32px; font-weight: 700; font-size: .82rem; cursor: pointer; }
+    .rv-tab.active { background: #fff; color: #2e7d32; }
+    .rv-tab b { margin-left: .25rem; background: #ef4444; color: #fff; border-radius: 999px; padding: 0 .4rem; font-size: .7rem; }
+    .rv-tab b:empty { display: none; }
+    #rvBody td { vertical-align: middle; font-size: .8rem; white-space: normal; }
+    #rvBody td.rv-due, #rvBody td:last-child { white-space: nowrap; }
+    .rv-cards { display: none; }
+    .rv-card { border: 1px solid #e9ecef; border-radius: 14px; padding: .8rem .9rem; margin-bottom: .7rem; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+    .rv-card .top { display: flex; align-items: flex-start; gap: .2rem; }
+    .rv-card .top .who { flex: 1 1 auto; min-width: 0; font-size: .88rem; }
+    .rv-card .top .who .nm { display: block; font-size: .8rem; color: #475569; text-transform: uppercase; }
+    .rv-card .rows { margin: .55rem 0 .65rem; display: grid; grid-template-columns: auto 1fr; gap: .3rem .7rem; font-size: .82rem; }
+    .rv-card .rows .k { color: #64748b; font-weight: 700; font-size: .76rem; }
+    .rv-card .rv-open { width: 100%; height: 42px; font-size: .92rem; }
+    @@media (max-width: 991.98px) {
+        .rv-tablewrap { display: none; }
+        .rv-cards { display: block; }
+        .rv-tabs { width: 100%; flex-wrap: nowrap; } .rv-tab { flex: 1 1 0; min-width: 0; height: auto; min-height: 38px; padding: .3rem .3rem; font-size: .82rem; line-height: 1.15; white-space: normal; }
+    }
     .rv-emp b { color: #0f172a; } .rv-emp .nm { display: block; font-size: .72rem; color: #475569; text-transform: uppercase; }
     .rv-sub { font-size: .7rem; color: #64748b; }
     .rv-form { display: inline-block; border-radius: 6px; padding: 0 .35rem; font-size: .66rem; font-weight: 800; background: #e0e7ff; color: #3730a3; }
@@ -149,27 +166,29 @@
 @Html.AntiForgeryToken()
 <div class="container-fluid py-4">
     <div class="card my-4">
-        <div class="card-header pb-0">
-            <h6 class="mb-1"><span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">fact_check</span>@T["title"]</h6>
-            <div class="rv-sub">@T["hint"]</div>
-        </div>
-        <div class="card-body pt-3">
-            <div class="rv-tabs">
-                <button type="button" class="rv-tab active" data-tab="TODO">@T["todo"] <b id="rvTodoN"></b></button>
-                <button type="button" class="rv-tab" data-tab="DONE">@T["done"]</button>
-                <button type="button" class="rv-tab" data-tab="FINAL">@T["final"]</button>
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-success shadow-success border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">fact_check</span>@T["title"]</h6>
+                <div class="rv-tabs">
+                    <button type="button" class="rv-tab active" data-tab="TODO">@T["todo"] <b id="rvTodoN"></b></button>
+                    <button type="button" class="rv-tab" data-tab="DONE">@T["done"]</button>
+                    <button type="button" class="rv-tab" data-tab="FINAL">@T["final"]</button>
+                </div>
             </div>
-            <div class="table-responsive">
+        </div>
+        <div class="card-body pt-4">
+            <div class="rv-cards" id="rvCards"></div>
+            <div class="table-responsive rv-tablewrap">
                 <table class="table table-hover align-items-center mb-0 w-100">
                     <thead class="bg-light">
-                        <tr class="text-uppercase text-secondary text-xxs font-weight-bolder">
-                            <th class="px-2"><input type="checkbox" id="rvAll"></th>
-                            <th class="px-2">@T["emp"]</th>
-                            <th class="px-2">@T["team"]</th>
-                            <th class="px-2">@T["end"]</th>
-                            <th class="px-2">@T["hrScore"]</th>
-                            <th class="px-2">@T["prev"]</th>
-                            <th class="px-2">@T["due"]</th>
+                        <tr>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2"><input type="checkbox" id="rvAll"></th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["emp"]</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["team"]</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["end"]</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["hrScore"]</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["prev"]</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">@T["due"]</th>
                             <th></th>
                         </tr>
                     </thead>
@@ -242,8 +261,33 @@
 
     function render() {
         const body = document.getElementById('rvBody');
-        if (!rows.length) { body.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">${T.empty}</td></tr>`; return; }
+        if (!rows.length) {
+            body.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-4">${T.empty}</td></tr>`;
+            document.getElementById('rvCards').innerHTML = `<div class="text-center text-muted py-4">${T.empty}</div>`;
+            return;
+        }
         const soon = Date.now() + 86400000;
+        // Điện thoại: mỗi hồ sơ 1 thẻ (cùng dữ liệu / nút với bảng)
+        document.getElementById('rvCards').innerHTML = rows.map(r => {
+            const canBulk = tab === 'TODO' && r.PREV_SEQ != null;
+            const due = r.MY_DUE ? new Date(r.MY_DUE.replace(' ', 'T')) : null;
+            const late = due && due.getTime() < soon && tab === 'TODO';
+            return `<div class="rv-card">
+                <div class="top">${avatar(r.EMPCD, r.CNAME, 'rv-av-row')}
+                    <div class="who"><b>${esc(r.EMPCD)}</b> <span class="rv-form ${r.FORM_TYPE}">${r.FORM_TYPE === 'RENEW' ? T.renew : T.probation}</span>
+                        ${r.LONG_LEAVE ? `<span class="rv-flag">${T.onLeave}</span>` : ''}<span class="nm vni-font">${esc(r.CNAME)}</span></div>
+                    ${canBulk ? `<input type="checkbox" class="rv-sel form-check-input mt-1" value="${r.ID}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}
+                </div>
+                <div class="rows">
+                    <span class="k">${T.team}</span><span>${esc(r.LINE_NAME || r.LINECD)} · ${esc(r.WORKCD)}</span>
+                    <span class="k">${T.end}</span><span><b>${dmy(r.END_DATE)}</b> <span class="rv-sub">${T.next}: ${nextTxt(r)}</span></span>
+                    ${r.FORM_TYPE === 'RENEW' ? `<span class="k">${T.hrScore}</span><span>${hrCell(r)}</span>` : ''}
+                    ${r.PREV_LEVEL || (tab === 'FINAL' && r.FINAL_RESULT) ? `<span class="k">${T.prev}</span><span>${prevCell(r)}${tab === 'FINAL' && r.FINAL_RESULT ? ` · <b class="${['RENEW', 'PASS'].includes(r.FINAL_RESULT) ? 'rv-ok' : 'rv-bad'}">${esc(({ RENEW: T.finRenew, NOT_RENEW: T.finNot, PASS: T.pass, FAIL: T.fail })[r.FINAL_RESULT] || r.FINAL_RESULT)}</b>` : ''}</span>` : ''}
+                    ${r.MY_DUE ? `<span class="k">${T.due}</span><span class="rv-due ${late ? 'soon' : ''}">${dmy(r.MY_DUE)} ${r.MY_DUE.slice(11, 16)}</span>` : ''}
+                </div>
+                <button type="button" class="btn ${tab === 'TODO' ? 'btn-primary' : 'btn-outline-secondary'} mb-0 rv-open" data-id="${r.ID}">${tab === 'TODO' ? T.review : T.view}</button>
+            </div>`;
+        }).join('');
         body.innerHTML = rows.map(r => {
             const canBulk = tab === 'TODO' && r.PREV_SEQ != null;
             const due = r.MY_DUE ? new Date(r.MY_DUE.replace(' ', 'T')) : null;
@@ -265,6 +309,7 @@
 
     async function load() {
         document.getElementById('rvBody').innerHTML = '<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>';
+        document.getElementById('rvCards').innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
         const d = await (await fetch(URL.list + '?tab=' + tab)).json();
         if (!d.success) { document.getElementById('rvBody').innerHTML = `<tr><td colspan="8" class="text-center text-danger py-4">${esc(d.message || '')}</td></tr>`; return; }
         rows = d.data || [];
@@ -274,7 +319,11 @@
 
     // ── Đồng ý hàng loạt ────────────────────────────────────────────────
     function updBulk() { document.getElementById('rvSelN').textContent = selected.size; document.getElementById('rvBulk').classList.toggle('show', selected.size > 0); }
-    document.getElementById('rvBody').addEventListener('change', e => { if (!e.target.classList.contains('rv-sel')) return; const id = +e.target.value; e.target.checked ? selected.add(id) : selected.delete(id); updBulk(); });
+    // Ô chọn có ở cả bảng lẫn thẻ (điện thoại) — đồng bộ 2 nơi
+    const onSel = e => { if (!e.target.classList.contains('rv-sel')) return; const id = +e.target.value; e.target.checked ? selected.add(id) : selected.delete(id);
+        document.querySelectorAll(`.rv-sel[value="${id}"]`).forEach(c => c.checked = e.target.checked); updBulk(); };
+    document.getElementById('rvBody').addEventListener('change', onSel);
+    document.getElementById('rvCards').addEventListener('change', onSel);
     document.getElementById('rvAll').addEventListener('change', e => { document.querySelectorAll('.rv-sel').forEach(c => { c.checked = e.target.checked; e.target.checked ? selected.add(+c.value) : selected.delete(+c.value); }); updBulk(); });
     document.getElementById('rvBulkBtn').addEventListener('click', () => {
         const pick = rows.filter(r => selected.has(r.ID));
@@ -354,9 +403,10 @@
         // Tái ký + Staff: hiện mô tả công việc đã nhập (song ngữ) cho mọi cấp xem sau, trừ chính cấp
         // đang nhập (input bên dưới mới là nơi họ gõ).
         if (renew && cur.isStaff && (h.JOB_DESC_VI || h.JOB_DESC_EN) && !(editable && cur.firstDetailed))
+            // Chỉ hiện 1 bản theo ngôn ngữ người xem (05/12/2026): Expat xem tiếng Anh, quản lý Việt xem tiếng Việt;
+            // bản đó trống thì lấy bản còn lại để không mất thông tin.
             html += `<div class="rv-sec">${T.jobDesc}</div>
-                <div class="text-sm" style="white-space:pre-line"><b>${T.jobDescVi}:</b> ${esc(h.JOB_DESC_VI || '')}</div>
-                <div class="text-sm" style="white-space:pre-line"><b>${T.jobDescEn}:</b> ${esc(h.JOB_DESC_EN || '')}</div>`;
+                <div class="text-sm" style="white-space:pre-line">${esc((LANG === 'vi' ? (h.JOB_DESC_VI || h.JOB_DESC_EN) : (h.JOB_DESC_EN || h.JOB_DESC_VI)) || '')}</div>`;
 
         if (editable) {
             html += `<div class="rv-sec">${T.yourEval}</div><div id="rvCrit"></div>`;
@@ -484,6 +534,7 @@
     }
 
     document.getElementById('rvBody').addEventListener('click', e => { const b = e.target.closest('.rv-open'); if (b) openCase(+b.dataset.id); });
+    document.getElementById('rvCards').addEventListener('click', e => { const b = e.target.closest('.rv-open'); if (b) openCase(+b.dataset.id); });
     document.querySelectorAll('.rv-tab').forEach(b => b.addEventListener('click', () => {
         document.querySelectorAll('.rv-tab').forEach(x => x.classList.toggle('active', x === b));
         tab = b.dataset.tab; selected.clear(); updBulk(); load();

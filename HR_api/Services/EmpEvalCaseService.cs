@@ -59,11 +59,26 @@ public class EmpEvalCaseService
     //  TẠO DANH SÁCH
     // ════════════════════════════════════════════════════════════════════
 
-    public async Task<(int renew, int probation)> GenerateAsync()
+    // month (yyyyMM, tuỳ chọn): HR chọn tháng ở trang Hồ sơ -> quét HĐ hết hạn từ hôm nay tới HẾT tháng đó (05/12/2026:
+    // "chọn filter tự quét, bỏ nút quét"). Không truyền = như job 10 phút: từ hôm nay tới + DAYS_BEFORE ngày.
+    // Tháng đã qua hẳn thì không quét (HĐ đã hết hạn). Điểm nhân sự tính lúc tạo; HR bấm Gửi sẽ tính lại (SendAsync).
+    public async Task<(int renew, int probation)> GenerateAsync(string? month = null)
     {
         var renewRules = await _rules.GetCurrentAsync("RENEW");
         var probRules  = await _rules.GetCurrentAsync("PROBATION");
         if (renewRules.ID == 0 || probRules.ID == 0) return (0, 0);   // chưa có phiên bản quy tắc trên DB
+
+        DateTime today = DateTime.Today;
+        DateTime renewFrom = today, renewTo = today.AddDays(renewRules.DAYS_BEFORE + 1);
+        DateTime probFrom  = today, probTo  = today.AddDays(probRules.DAYS_BEFORE + 1);
+        if (!string.IsNullOrEmpty(month))
+        {
+            if (!DateTime.TryParseExact(month, "yyyyMM", null, System.Globalization.DateTimeStyles.None, out var m1)) return (0, 0);
+            var mEnd = m1.AddMonths(1);                       // loại trừ
+            if (mEnd <= today) return (0, 0);                 // tháng đã qua
+            renewFrom = probFrom = m1 < today ? today : m1;
+            renewTo = probTo = mEnd;
+        }
 
         // HĐ có thời hạn sắp hết, NV đang làm, chưa có HĐ mới nối tiếp, chưa có hồ sơ
         var renew = await _db.ExecuteQueryAsync(@"
@@ -73,7 +88,7 @@ public class EmpEvalCaseService
               FROM HRMS.EAM900 C
               JOIN HRMS.ECM100 E ON E.EMPCD = C.EMPCD AND E.JEAJIKGB = 'Y'
              WHERE C.DEFINITE = 'T'
-               AND C.ED_DATE >= TRUNC(SYSDATE) AND C.ED_DATE < TRUNC(SYSDATE) + :DAYS + 1
+               AND C.ED_DATE >= :D_FROM AND C.ED_DATE < :D_TO
                AND NOT EXISTS (SELECT 1 FROM HRMS.EAM900 N
                                 WHERE N.EMPCD = C.EMPCD AND N.DEFINITE IN ('T','F') AND N.ST_DATE > C.ST_DATE)
                AND NOT EXISTS (SELECT 1 FROM HRMS.HR_EVAL_CASE K
@@ -84,7 +99,8 @@ public class EmpEvalCaseService
                 Dept = Str(r["DEPTCD"]), Line = Str(r["LINECD"]), Work = Str(r["WORKCD"]),
                 Seq = Convert.ToInt32(r["SEQ_NO"])
             },
-            new OracleParameter("DAYS", renewRules.DAYS_BEFORE));
+            new OracleParameter("D_FROM", OracleDbType.Date) { Value = renewFrom },
+            new OracleParameter("D_TO", OracleDbType.Date) { Value = renewTo });
 
         int nRenew = 0;
         foreach (var c in renew)
@@ -113,7 +129,8 @@ public class EmpEvalCaseService
         if (probDepts.Count == 0) return (nRenew, 0);
         var probPs = probDepts.Select((d, i) => new OracleParameter($"SD{i}", d)).ToList();
         probPs.Add(new OracleParameter("PD", probRules.PROB_DEFAULT_DAYS ?? 59));
-        probPs.Add(new OracleParameter("DAYS", probRules.DAYS_BEFORE));
+        probPs.Add(new OracleParameter("D_FROM", OracleDbType.Date) { Value = probFrom });
+        probPs.Add(new OracleParameter("D_TO", OracleDbType.Date) { Value = probTo });
         var prob = await _db.ExecuteQueryAsync($@"
             SELECT P.EMPCD, P.DEPTCD, P.LINECD, P.WORKCD, P.END_DT FROM (
                 SELECT E.EMPCD, E.DEPTCD, E.LINECD, E.WORKCD, TRIM(E.END_PROBATION) END_PROBATION, E.IGENTDAT,   -- ERP có dòng toàn dấu cách
@@ -123,7 +140,7 @@ public class EmpEvalCaseService
                  WHERE E.JEAJIKGB = 'Y' AND E.DEPTCD IN ({string.Join(",", probDepts.Select((_, i) => ":SD" + i))})
                    AND REGEXP_LIKE(E.IGENTDAT, '^[0-9]{{8}}$')
             ) P
-             WHERE P.END_DT >= TRUNC(SYSDATE) AND P.END_DT < TRUNC(SYSDATE) + :DAYS + 1
+             WHERE P.END_DT >= :D_FROM AND P.END_DT < :D_TO
                AND (P.END_PROBATION IS NOT NULL
                     OR NOT EXISTS (SELECT 1 FROM HRMS.EAM900 X WHERE X.EMPCD = P.EMPCD AND X.DEFINITE = 'T'
                                       AND X.ST_DATE = TO_DATE(P.IGENTDAT, 'YYYYMMDD')))
@@ -320,6 +337,9 @@ public class EmpEvalCaseService
         {
             try
             {
+                // Tính lại điểm nhân sự ngay trước khi gửi: hồ sơ có thể tạo sớm (HR quét tháng xa) — dữ liệu chuyên cần /
+                // kỷ luật tới lúc gửi mới đủ. Giữ kỳ HR đã chọn + ngày HR sửa tay (RecalcAsync). Thử việc / đã gửi: bỏ qua.
+                try { await RecalcIfListedAsync(id, actor); } catch { /* lỗi tính điểm không chặn gửi — vẫn giữ điểm cũ */ }
                 var r = await SendOneAsync(id, actor);
                 if (r.error != null) { errors.Add($"#{id}: {r.error}"); continue; }
                 sent++;
@@ -329,6 +349,13 @@ public class EmpEvalCaseService
         }
         await NotifyTodoAsync(notify);
         return (sent, errors);
+    }
+
+    private async Task RecalcIfListedAsync(int caseId, string actor)
+    {
+        var st = (await _db.ExecuteQueryAsync("SELECT FORM_TYPE, STATUS FROM HRMS.HR_EVAL_CASE WHERE ID = :C",
+            r => (Form: r["FORM_TYPE"].ToString(), Status: r["STATUS"].ToString()), new OracleParameter("C", caseId))).FirstOrDefault();
+        if (st.Form == "RENEW" && st.Status == "LISTED") await RecalcAsync(caseId, null, actor);
     }
 
     private async Task<(string? error, string? firstApprover, DateTime? due, string? form)> SendOneAsync(int caseId, string actor)

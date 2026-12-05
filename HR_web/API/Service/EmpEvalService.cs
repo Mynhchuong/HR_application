@@ -18,7 +18,8 @@ public class EmpEvalService
     public Task<string> CasesRawAsync(string qs)             => GetRawAsync("EmpEval/cases", qs);
     public Task<string> MonthsRawAsync(string form)          => GetRawAsync("EmpEval/cases/months", $"form={Uri.EscapeDataString(form)}");
     public Task<string> CaseRawAsync(int id)                 => GetRawAsync($"EmpEval/cases/{id}", "");
-    public Task<string> GenerateRawAsync()                   => PostRawAsync("EmpEval/cases/generate", new { });
+    public Task<string> GenerateRawAsync(string? month = null) =>
+        PostRawAsync("EmpEval/cases/generate" + (string.IsNullOrEmpty(month) ? "" : "?month=" + Uri.EscapeDataString(month)), new { });
     public Task<string> SendRawAsync(object body)            => PostRawAsync("EmpEval/cases/send", body);
     public Task<string> CancelRawAsync(object body)          => PostRawAsync("EmpEval/cases/cancel", body);
     public Task<string> RecalcRawAsync(int id, object body)  => PostRawAsync($"EmpEval/cases/{id}/recalc", body);

@@ -7,12 +7,6 @@
 
 @section Styles {
 <style>
-    .ea-chips { display: flex; flex-wrap: wrap; gap: .5rem; padding: .75rem 1.5rem 0; }
-    .ea-chip { border: 1px solid #e2e8f0; border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; font-weight: 700; color: #334155; background: #fff; cursor: pointer; }
-    .ea-chip b { color: #0f172a; margin-left: .25rem; }
-    .ea-chip.warn b { color: #c2410c; }
-    .ea-chip.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-    .ea-chip.active b { color: #fff; }
     #eaBody td { vertical-align: middle; font-size: .82rem; }
     .ea-team { min-width: 170px; max-width: 230px; }
     .ea-team-code { font-weight: 700; color: #0f172a; white-space: nowrap; }
@@ -58,12 +52,8 @@
         </div>
 
         <div class="px-4 pt-3 mb-0 text-xs text-secondary">
-            Thứ tự đánh giá: <b>Team Lead → Supervisor → Deputy → Manager</b> (→ <b>Expat</b> cho tổ thuộc phòng văn phòng: <b class="ea-expat-depts">A01001</b>). Cấp nào trống thì bỏ qua cấp đó.
-            Bấm vào ô để gán / đổi / xoá người. Chỉ gán được người có role quản lý (Supervisor / Deputy / Manager / Expat).
-            Không ảnh hưởng phân quyền duyệt phép / OT.
+            Thứ tự chấm: <b>Team Lead → Supervisor → Deputy → Manager</b> (→ <b>Expat</b> với phòng <b class="ea-expat-depts">A01001</b>) · cấp trống thì bỏ qua · bấm ô để gán / đổi / xoá.
         </div>
-
-        <div class="ea-chips" id="eaChips"></div>
 
         <div class="px-4 pt-3 pb-1 row g-3 align-items-end filter-bar">
             <div class="col-md-2">
@@ -86,12 +76,12 @@
                 <label class="form-label small fw-bold mb-0 text-primary">Tình trạng</label>
                 <select id="eaMissing" class="form-select form-select-sm">
                     <option value="">Tất cả</option>
-                    <option value="ANY">Thiếu ít nhất 1 cấp</option>
-                    <option value="TEAMLEAD">Thiếu Team Lead</option>
-                    <option value="SUP">Thiếu Supervisor</option>
-                    <option value="DEPUTY">Thiếu Deputy</option>
-                    <option value="MANAGER">Thiếu Manager</option>
-                    <option value="EXPAT">Thiếu Expat (văn phòng)</option>
+                    <option value="ANY">Không có ít nhất 1 cấp</option>
+                    <option value="TEAMLEAD">Không có Team Lead</option>
+                    <option value="SUP">Không có Supervisor</option>
+                    <option value="DEPUTY">Không có Deputy</option>
+                    <option value="MANAGER">Không có Manager</option>
+                    <option value="EXPAT">Không có Expat (văn phòng)</option>
                     <option value="RESIGNED">Có người đã nghỉ / không còn role quản lý</option>
                 </select>
             </div>
@@ -278,19 +268,6 @@ function eaRender() {
     </tr>`).join(''));
 }
 
-function eaRenderChips(s) {
-    if (!s) { $('#eaChips').empty(); return; }
-    const cur = $('#eaMissing').val();
-    const chip = (val, label, n, warn) =>
-        `<span class="ea-chip ${warn && n > 0 ? 'warn' : ''} ${cur === val ? 'active' : ''}" data-missing="${val}">${label}<b>${(n || 0).toLocaleString()}</b></span>`;
-    $('#eaChips').html(
-        chip('', 'Tổng số tổ', s.TOTAL, false) +
-        chip('TEAMLEAD', 'Thiếu Team Lead', s.NO_TL, true) +
-        chip('SUP', 'Thiếu Sup', s.NO_SUP, true) +
-        chip('DEPUTY', 'Thiếu Deputy', s.NO_DEP, true) +
-        chip('MANAGER', 'Thiếu Manager', s.NO_MGR, true) +
-        chip('EXPAT', 'Thiếu Expat (văn phòng)', s.NO_EXP, true));
-}
 
 // Đổi lọc khi lần tải trước chưa xong: trước đây lần đổi sau bị BỎ QUA -> ô lọc ghi một đằng, bảng hiện một nẻo
 // (lỗi 02/12/2026). Giờ lần nào cũng tải, chỉ giữ kết quả của lần bấm cuối.
@@ -311,7 +288,7 @@ function eaLoad(page = 1) {
             eaRows = res.data || [];
             eaTotalPages = res.total_pages || 0;
             eaRender();
-            eaRenderChips(res.summary);
+            // Bỏ hàng thẻ "Thiếu ..." (05/12/2026: không phải thiếu — cơ cấu mỗi phòng vốn vậy)
             eaRenderPager(res.total || 0);
         })
         .fail(xhr => { if (seq === eaSeq) $('#eaBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`); });
@@ -541,7 +518,6 @@ $('#eaLine').on('change', function () {
 $('#eaWork, #eaMissing, #eaOnlyEmp').on('change', () => eaLoad(1));
 $('#eaPageSize').on('change', function () { eaPageSize = +this.value; eaLoad(1); });
 $('#eaEmp').on('input', eaDebounce(() => eaLoad(1), 400));
-$(document).on('click', '.ea-chip', function () { $('#eaMissing').val(this.dataset.missing); eaLoad(1); });
 
 $(function () {
     $.get(EA_URL.dept, data => (data || []).forEach(x => $('#eaDept').append(new Option(`${x.id} - ${x.text || ''}`, x.id))));

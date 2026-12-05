@@ -8,13 +8,19 @@
 <style>
     /* Làm lại 02/12/2026 (HR: khó dùng, ô tháng không chọn được trên Safari) — ô tháng có số hồ sơ, thanh thao tác
        luôn hiện, bấm cả dòng mở chi tiết, kết quả gửi / chốt hiện ngay trên trang */
-    .ec-wrap { max-width: 1280px; margin: 0 auto; }
-    .ec-wrap .form-control, .ec-wrap .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .32rem .6rem !important; background-color: #fff; }
-    .ec-wrap .form-select { padding-right: 2rem !important; }
-    .ec-top { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-bottom: 1rem; }
-    .ec-top h5 { margin: 0 .6rem 0 0; font-weight: 800; color: #0f172a; }
-    .ec-card { background: #fff; border-radius: 16px; box-shadow: 0 1px 8px rgba(15,23,42,.06); padding: 1rem 1.2rem; }
-    .ec-filters { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+    /* Đồng bộ giao diện chung hệ thống (05/12/2026): thẻ thống kê + khung card header gradient + thanh lọc có nhãn,
+       giống Danh sách nghỉ phép / Quản lý OT / Phân công đánh giá. */
+    .stats-card .icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    .ec-chip.stats-card { cursor: pointer; border: 2px solid transparent; transition: all .15s; }
+    .ec-chip.stats-card:hover { transform: translateY(-2px); }
+    .ec-chip.stats-card.active { border-color: #43a047; box-shadow: 0 4px 14px rgba(67,160,71,.25); }
+    .ec-chip.stats-card p { word-break: keep-all; overflow-wrap: normal; }
+    .ec-hd-tabs { display: inline-flex; background: rgba(255,255,255,.18); border-radius: 10px; padding: 3px; }
+    .ec-hd-tabs .ec-tab { border: 0; background: transparent; color: #fff; border-radius: 8px; padding: 0 .9rem; height: 30px; font-weight: 700; font-size: .82rem; }
+    .ec-hd-tabs .ec-tab.active { background: #fff; color: #2e7d32; }
+    .ec-hd-btn { background: #fff; color: #344767; font-weight: 600; height: 36px; }
+    .filter-bar .form-control, .filter-bar .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .32rem .6rem !important; background-color: #fff; }
+    .filter-bar .form-select { padding-right: 2rem !important; }
     .ec-month { display: flex; align-items: center; gap: .3rem; }
     .ec-month select { min-width: 290px; font-weight: 700; }
     .ec-month button, .ec-seg button { border: 1px solid #cbd5e1; background: #fff; color: #334155; height: 32px; border-radius: 8px; font-weight: 700; font-size: .82rem; }
@@ -38,14 +44,6 @@
     .ec-result.warn { background: #fff7ed; border: 1px solid #fed7aa; color: #9a3412; }
     .ec-result ul { margin: .3rem 0 0; padding-left: 1.1rem; max-height: 160px; overflow: auto; }
     .ec-result .x { margin-left: auto; border: 0; background: none; color: inherit; font-size: 1rem; line-height: 1; }
-    .ec-tabs { display: flex; gap: .5rem; flex-wrap: wrap; }
-    .ec-tab { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .4rem 1rem; font-weight: 700; font-size: .85rem; color: #334155; cursor: pointer; }
-    .ec-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-    .ec-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .6rem; }
-    .ec-chip { border: 1px solid #e2e8f0; border-radius: 999px; padding: .3rem .8rem; font-size: .8rem; font-weight: 700; color: #334155; background: #fff; cursor: pointer; }
-    .ec-chip b { margin-left: .25rem; }
-    .ec-chip.active { background: #0f172a; border-color: #0f172a; color: #fff; }
-    .ec-chip.todo:not(.active) b { color: #c2410c; }
     #ecBody td { vertical-align: middle; font-size: .8rem; }
     .ec-emp b { color: #0f172a; } .ec-emp .nm { display: block; font-size: .72rem; color: #475569; text-transform: uppercase; }
     .ec-sub { font-size: .7rem; color: #64748b; }
@@ -78,67 +76,83 @@
 }
 
 @Html.AntiForgeryToken()
-<div class="container-fluid py-4 ec-wrap">
-    <div class="ec-top">
-        <h5>Hồ sơ đánh giá HĐ</h5>
-        <div class="ec-tabs">
-            <button type="button" class="ec-tab active" data-form="RENEW">Tái ký hợp đồng</button>
-            <button type="button" class="ec-tab" data-form="PROBATION">Thử việc (văn phòng)</button>
-        </div>
-        <div class="ms-auto d-flex gap-2 flex-wrap">
-            <button type="button" class="btn btn-sm btn-outline-secondary mb-0" id="ecGenerate" title="Hệ thống tự quét mỗi 10 phút; bấm để quét ngay các HĐ sắp hết hạn"><i class="bi bi-arrow-repeat me-1"></i>Quét hồ sơ mới</button>
-            <button type="button" class="btn btn-sm mb-0" id="ecExport" style="background:#1d6f42;color:#fff"><i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel tháng</button>
-            <a class="btn btn-sm btn-outline-secondary mb-0" href="@Url.Action("Rules", "EmpEval")"><i class="bi bi-sliders me-1"></i>Quy tắc</a>
-        </div>
-    </div>
+<div class="container-fluid py-4">
+    <!-- Thẻ thống kê theo trạng thái — bấm để lọc (renderChips) -->
+    <div class="row mb-4" id="ecChips"></div>
 
-    <div class="ec-card">
-        <div class="ec-filters">
-            <div class="ec-month">
-                <button type="button" id="ecPrev" title="Tháng trước">‹</button>
-                <select id="ecMonth" class="form-select form-select-sm" title="Tháng hết hạn HĐ"></select>
-                <button type="button" id="ecNext" title="Tháng sau">›</button>
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-success shadow-success border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><i class="bi bi-file-earmark-text me-1"></i> Hồ sơ đánh giá hợp đồng</h6>
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                    <div class="ec-hd-tabs">
+                        <button type="button" class="ec-tab active" data-form="RENEW">Tái ký hợp đồng</button>
+                        <button type="button" class="ec-tab" data-form="PROBATION">Thử việc (văn phòng)</button>
+                    </div>
+                    <button type="button" class="btn btn-sm mb-0 ec-hd-btn" id="ecExport"><i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel tháng</button>
+                    <a class="btn btn-sm mb-0 ec-hd-btn" href="@Url.Action("Rules", "EmpEval")"><i class="bi bi-sliders me-1"></i> Quy tắc</a>
+                </div>
             </div>
-            <div class="ec-seg" id="ecGroupWrap">
-                <button type="button" data-g="" class="on">Tất cả</button><button type="button" data-g="W">Công nhân</button><button type="button" data-g="S">Văn phòng</button>
+        </div>
+
+        <!-- Thanh lọc -->
+        <div class="px-3 pt-3 pb-2 d-flex flex-wrap align-items-end gap-3 filter-bar" style="background:#f8fafc;border-bottom:1px solid #e9ecef;">
+            <div>
+                <label class="form-label small fw-bold mb-1 text-primary">Tháng hết hạn HĐ</label>
+                <div class="ec-month">
+                    <button type="button" id="ecPrev" title="Tháng trước">‹</button>
+                    <select id="ecMonth" class="form-select form-select-sm" title="Tháng hết hạn HĐ"></select>
+                    <button type="button" id="ecNext" title="Tháng sau">›</button>
+                </div>
             </div>
-            <input type="text" id="ecSearch" class="form-control form-control-sm" placeholder="🔍 Tìm mã NV" />
-            <span id="ecInfo" class="ms-auto text-sm text-secondary"></span>
-        </div>
-        <div class="ec-chips mt-3 mb-1" id="ecChips"></div>
-        <div id="ecResult"></div>
-
-        <div class="ec-actions" id="ecBulk">
-            <input type="checkbox" id="ecAll" title="Chọn tất cả hồ sơ chọn được trong trang">
-            <span class="txt" id="ecSelTxt">Tick hồ sơ để gửi / chốt</span>
-            <button type="button" class="btn btn-link btn-sm px-1 d-none" id="ecSelAllBtn"></button>
-            <span class="ms-auto d-flex gap-2 flex-wrap">
-                <button type="button" class="btn btn-sm btn-success" id="ecSend" disabled><i class="bi bi-send me-1"></i>Gửi đánh giá <b id="ecSendN"></b></button>
-                <button type="button" class="btn btn-sm btn-warning" id="ecFinal" disabled><i class="bi bi-check2-all me-1"></i>Chốt theo đề xuất <b id="ecFinalN"></b></button>
-                <button type="button" class="btn btn-sm btn-outline-primary" id="ecRecalcAll" disabled><i class="bi bi-arrow-clockwise me-1"></i>Cập nhật điểm NS</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" id="ecCancel" disabled><i class="bi bi-x-circle me-1"></i>Loại khỏi DS</button>
-                <button type="button" class="btn btn-sm btn-link text-secondary px-1 d-none" id="ecClear">Bỏ chọn</button>
-            </span>
+            <div id="ecGroupWrap">
+                <label class="form-label small fw-bold mb-1 text-primary d-block">Nhóm</label>
+                <div class="ec-seg">
+                    <button type="button" data-g="" class="on">Tất cả</button><button type="button" data-g="W">Công nhân</button><button type="button" data-g="S">Văn phòng</button>
+                </div>
+            </div>
+            <div>
+                <label class="form-label small fw-bold mb-1 text-primary">Mã NV</label>
+                <input type="text" id="ecSearch" class="form-control form-control-sm" placeholder="🔍 Tìm mã NV" />
+            </div>
+            <span id="ecInfo" class="ms-auto text-sm text-secondary pb-1"></span>
         </div>
 
-        <div class="table-responsive">
-            <table class="table table-hover align-items-center mb-0 w-100">
-                <thead class="bg-light">
-                    <tr class="text-uppercase text-secondary text-xxs font-weight-bolder">
-                        <th class="px-2" style="width:34px"></th>
-                        <th class="px-2">Nhân viên</th>
-                        <th class="px-2">Tổ</th>
-                        <th class="px-2">Hết hạn</th>
-                        <th class="px-2 ec-renew-only">Điểm NS</th>
-                        <th class="px-2">Trạng thái / các cấp</th>
-                    </tr>
-                </thead>
-                <tbody id="ecBody"></tbody>
-            </table>
-        </div>
-        <div class="d-flex justify-content-between align-items-center mt-3">
-            <div id="ecPageCount" class="text-sm text-secondary"></div>
-            <nav><ul class="pagination pagination-sm mb-0" id="ecPager"></ul></nav>
+        <div class="card-body px-0 pt-0 pb-2 mt-1">
+            <div class="px-4 pt-2">
+                <div id="ecResult"></div>
+                <div class="ec-actions" id="ecBulk">
+                    <input type="checkbox" id="ecAll" title="Chọn tất cả hồ sơ chọn được trong trang">
+                    <span class="txt" id="ecSelTxt">Tick hồ sơ để gửi / chốt</span>
+                    <button type="button" class="btn btn-link btn-sm px-1 d-none" id="ecSelAllBtn"></button>
+                    <span class="ms-auto d-flex gap-2 flex-wrap">
+                        <button type="button" class="btn btn-sm btn-success" id="ecSend" disabled><i class="bi bi-send me-1"></i>Gửi đánh giá <b id="ecSendN"></b></button>
+                        <button type="button" class="btn btn-sm btn-warning" id="ecFinal" disabled><i class="bi bi-check2-all me-1"></i>Chốt theo đề xuất <b id="ecFinalN"></b></button>
+                        <button type="button" class="btn btn-sm btn-outline-primary" id="ecRecalcAll" disabled><i class="bi bi-arrow-clockwise me-1"></i>Cập nhật điểm NS</button>
+                        <button type="button" class="btn btn-sm btn-outline-danger" id="ecCancel" disabled><i class="bi bi-x-circle me-1"></i>Loại khỏi DS</button>
+                        <button type="button" class="btn btn-sm btn-link text-secondary px-1 d-none" id="ecClear">Bỏ chọn</button>
+                    </span>
+                </div>
+            </div>
+            <div class="table-responsive p-0 px-4">
+                <table class="table align-items-center mb-0 w-100 table-hover">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2" style="width:34px"></th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Nhân viên</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Tổ</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Hết hạn</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 ec-renew-only">Điểm NS</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Trạng thái / các cấp</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ecBody"></tbody>
+                </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-3 px-4">
+                <div id="ecPageCount" class="text-sm text-secondary"></div>
+                <nav><ul class="pagination pagination-sm mb-0" id="ecPager"></ul></nav>
+            </div>
         </div>
     </div>
 </div>
@@ -209,7 +223,7 @@
         fillMonths(pick);
     }
     const stepMonth = k => { const sel = document.getElementById('ecMonth'); const base = sel.value || ym(new Date().getFullYear(), new Date().getMonth() + 1);
-        fillMonths(shiftMonth(base, k)); page = 1; clearSel(); load(); };
+        fillMonths(shiftMonth(base, k)); page = 1; clearSel(); scanThenLoad(); };
 
     async function post(u, body) {
         const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN, 'X-Requested-With': 'XMLHttpRequest' }, body: JSON.stringify(body || {}) });
@@ -252,8 +266,17 @@
     function renderChips(summary) {
         const grp = group;
         const cnt = st => (summary || []).filter(s => (!st || s.STATUS === st) && (!grp || s.IS_STAFF === (grp === 'S'))).reduce((a, s) => a + s.N, 0);
-        document.getElementById('ecChips').innerHTML = [['', 'Tất cả'], ...Object.entries(STATUS)].map(([k, l]) =>
-            `<span class="ec-chip ${status === k ? 'active' : ''} ${['LISTED', 'WAITING_HR'].includes(k) && cnt(k) ? 'todo' : ''}" data-st="${k}">${l}<b>${cnt(k)}</b></span>`).join('');
+        // Thẻ thống kê kiểu chung hệ thống (màu + icon theo trạng thái), bấm để lọc
+        const CARD = { '': ['secondary', 'info', 'bi-collection'], LISTED: ['dark', 'dark', 'bi-send'], IN_PROGRESS: ['info', 'info', 'bi-hourglass-split'],
+                       WAITING_HR: ['warning', 'warning', 'bi-clipboard-check'], FINAL: ['success', 'success', 'bi-check-circle-fill'], CANCELLED: ['danger', 'danger', 'bi-x-circle-fill'] };
+        document.getElementById('ecChips').innerHTML = [['', 'Tổng'], ...Object.entries(STATUS)].map(([k, l]) => {
+            const [txt, grad, ic] = CARD[k] || ['secondary', 'secondary', 'bi-circle'];
+            return `<div class="col-6 col-md-4 col-xl-2 mb-3 mb-xl-0">
+                <div class="card stats-card ec-chip ${status === k ? 'active' : ''}" data-st="${k}"><div class="card-body p-3"><div class="row">
+                    <div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-${txt}">${l}</p><h5 class="font-weight-bolder mb-0">${cnt(k)}</h5></div>
+                    <div class="col-4 text-end"><div class="icon bg-gradient-${grad} text-white shadow-${grad} ms-auto"><i class="bi ${ic} fs-4"></i></div></div>
+                </div></div></div></div>`;
+        }).join('');
     }
 
     function renderPager(total, pages) {
@@ -380,11 +403,25 @@
         if (!m) { window.showToast?.('Chọn 1 tháng để xuất Excel', 'warning'); return; }
         window.location.href = URL.excel + '?month=' + m + '&form=' + form;
     });
-    document.getElementById('ecGenerate').addEventListener('click', async function () {
-        this.disabled = true;
-        try { const d = await post(URL.gen); showResult(d.success, d.message); await loadMonths(true); load(); }
-        finally { this.disabled = false; }
-    });
+    // Chọn tháng = tự quét HĐ hết hạn từ hôm nay tới hết tháng đó (05/12/2026: bỏ nút "Quét hồ sơ mới").
+    // Đang quét thì hiện màn chờ DÙNG CHUNG của app (page-loading.js: showLoading/hideLoading), quét xong mới tải danh sách 1 lần.
+    // Mỗi tháng quét 1 lần / lần mở trang (job 10 phút vẫn chạy). Tháng đã qua / "Tất cả các tháng": không quét.
+    const scanned = new Set();
+    async function scanMonth() {
+        const v = document.getElementById('ecMonth').value;
+        const now = new Date();
+        if (!v || v < ym(now.getFullYear(), now.getMonth() + 1) || scanned.has(v)) return;
+        scanned.add(v);
+        const [y, m] = v.split('-');
+        window.showLoading?.(`Đang quét hồ sơ tháng ${m}/${y}...`);
+        try {
+            const d = await post(URL.gen + '?month=' + v.replace('-', ''));
+            if (!d.success) { scanned.delete(v); showResult(false, d.message || 'Không quét được hồ sơ'); return; }
+            if ((d.data?.renew || 0) + (d.data?.prob || 0) > 0) { showResult(true, d.message); await loadMonths(true); }
+        } catch { scanned.delete(v); }
+        finally { window.hideLoading?.(); }
+    }
+    async function scanThenLoad() { await scanMonth(); load(); }
 
     // ── Chi tiết ────────────────────────────────────────────────────────
     async function openDetail(id) {
@@ -560,9 +597,9 @@
         form = b.dataset.form; page = 1; status = ''; clearSel();
         document.getElementById('ecGroupWrap').classList.toggle('d-none', form !== 'RENEW');
         document.getElementById('ecResult').innerHTML = '';
-        await loadMonths(false); load();
+        await loadMonths(false); scanThenLoad();
     }));
-    document.getElementById('ecMonth').addEventListener('change', () => { page = 1; clearSel(); load(); });
+    document.getElementById('ecMonth').addEventListener('change', () => { page = 1; clearSel(); scanThenLoad(); });
     document.getElementById('ecPrev').addEventListener('click', () => stepMonth(-1));
     document.getElementById('ecNext').addEventListener('click', () => stepMonth(1));
     document.getElementById('ecGroupWrap').addEventListener('click', e => {
@@ -572,7 +609,7 @@
     });
     let t; document.getElementById('ecSearch').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { page = 1; clearSel(); load(); }, 400); });
 
-    loadMonths(false).then(load);
+    loadMonths(false).then(scanThenLoad);
 })();
 </script>
 }

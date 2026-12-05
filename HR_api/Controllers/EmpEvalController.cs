@@ -194,14 +194,15 @@ public class EmpEvalController : ControllerBase
     }
 
     // POST /apiHR/EmpEval/cases/generate — HR bấm "Tạo danh sách ngay" (job 10 phút cũng tự chạy)
+    // month (yyyyMM, tuỳ chọn) — trang Hồ sơ tự gọi khi HR chọn tháng (quét tới hết tháng đó)
     [HttpPost("cases/generate")]
-    public async Task<IActionResult> Generate()
+    public async Task<IActionResult> Generate([FromQuery] string? month = null)
     {
         try
         {
             if (await NotReady() is { } nr) return nr;
             await _cases.CancelResignedAsync();
-            var (renew, prob) = await _cases.GenerateAsync();
+            var (renew, prob) = await _cases.GenerateAsync(month);
             return Ok(new { success = true, message = $"Đã tạo {renew} hồ sơ tái ký, {prob} hồ sơ thử việc mới", data = new { renew, prob } });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }

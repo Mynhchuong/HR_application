@@ -676,6 +676,38 @@ public class InquiryController : ControllerBase
     // KHÔNG tự tính lại hạn khi đổi mức độ (tránh ghi đè hạn CSR đã chỉnh tay); muốn đổi hạn thì sửa ô Hạn.
     // Role-gate nằm ở web layer (HrInquiryController, HR/CSR) theo đúng pattern của file này.
     // ─────────────────────────────────────────────────────────────────────────
+    // CSR vừa chỉ định phòng phụ trách mà hội thoại CHƯA có người phụ trách -> gán người ĐẦU TIÊN của phòng đó đã trả lời
+    // (05/12/2026: CSR trả lời TRƯỚC khi phân loại — lúc đó phòng phụ trách còn là phòng mặc định theo chủ đề nên không nhận
+    // phụ trách; phân loại xong phòng phụ trách = CSR mà danh sách không hiện tên ai). Chưa ai của phòng đó trả lời thì để trống.
+    // Phòng của người trả lời: SENDER_DEPT lúc gửi; tin cũ / gửi từ màn hình Admin chưa ghi thì tra role phòng ban hiện tại.
+    private async Task AssignFirstReplierOfPicAsync(long id)
+    {
+        var pic = (await _db.ExecuteQueryAsync(@"
+            SELECT D.ROLE_NAME FROM HRMS.HR_INQUIRY I JOIN HRMS.HR_DEPT_ROLES D ON D.ID = I.PIC_DEPT_ROLE_ID
+            WHERE I.ID = :ID AND I.ASSIGNED_TO IS NULL",
+            r => r["ROLE_NAME"]?.ToString(), new OracleParameter("ID", id))).FirstOrDefault();
+        if (string.IsNullOrEmpty(pic)) return;
+        var first = (await _db.ExecuteQueryAsync(@"
+            SELECT * FROM (
+                SELECT M.SENDER_CD, M.SENDER_NAME, M.SENT_DT
+                FROM HRMS.HR_INQUIRY_MSG M
+                LEFT JOIN HRMS.HR_USERS U       ON U.EMPCD = M.SENDER_CD
+                LEFT JOIN HRMS.HR_DEPT_ROLES DR ON DR.ID   = U.DEPT_ROLE_ID
+                LEFT JOIN HRMS.HR_ROLES R       ON R.ID    = U.ROLE_ID
+                WHERE M.INQUIRY_ID = :ID AND M.SENDER_TYPE = 'HR' AND M.IS_DELETED = 0 AND M.SENDER_CD IS NOT NULL
+                  AND NVL(M.SENDER_DEPT, NVL(DR.ROLE_NAME, R.ROLE_NAME)) = :PIC
+                ORDER BY M.ID)
+            WHERE ROWNUM = 1",
+            r => new { Cd = r["SENDER_CD"]?.ToString(), Name = r["SENDER_NAME"]?.ToString(), Dt = Convert.ToDateTime(r["SENT_DT"]) },
+            new OracleParameter("ID", id), new OracleParameter("PIC", pic))).FirstOrDefault();
+        if (first == null || string.IsNullOrEmpty(first.Cd)) return;
+        await _db.ExecuteNonQueryAsync(@"
+            UPDATE HRMS.HR_INQUIRY SET ASSIGNED_TO = :CD, ASSIGNED_NAME = :NM, LOCKED_DT = :DT
+            WHERE ID = :ID AND ASSIGNED_TO IS NULL",
+            new OracleParameter("CD", first.Cd), new OracleParameter("NM", (object?)first.Name ?? DBNull.Value),
+            new OracleParameter("DT", OracleDbType.Date) { Value = first.Dt }, new OracleParameter("ID", id));
+    }
+
     [HttpPut("{id:long}/case-info")]
     public async Task<IActionResult> UpdateCaseInfo(long id, [FromBody] InquiryCaseInfoUpdateRequest req)
     {
@@ -715,6 +747,8 @@ public class InquiryController : ControllerBase
             if (rows > 0 && await ConfirmColsAsync())
                 await _db.ExecuteNonQueryAsync("UPDATE HRMS.HR_INQUIRY SET CSR_CONFIRM_DT = SYSDATE, CSR_CONFIRM_BY = :U WHERE ID = :ID",
                     new OracleParameter("U", (object?)req.UpdtId ?? DBNull.Value), new OracleParameter("ID", id));
+            if (rows > 0)
+                try { await AssignFirstReplierOfPicAsync(id); } catch { /* không gán được thì giữ nguyên, không làm hỏng lần phân loại */ }
             return Ok(new { success = rows > 0, message = rows > 0 ? null : "Không tìm thấy hội thoại" });
         }
         catch (OracleException ex) when (ex.Number == 1)
@@ -3310,7 +3344,12 @@ public class InquiryController : ControllerBase
                         new OracleParameter("DL_MODE", OracleDbType.Varchar2) { Value = mode },
                         new OracleParameter("UPDT", OracleDbType.Varchar2) { Value = (object?)req.UpdtId ?? DBNull.Value },
                         new OracleParameter("ID", OracleDbType.Int64) { Value = id });
-                    if (n > 0) ok++; else failed.Add(new { id, message = "Không tìm thấy hội thoại" });
+                    if (n > 0)
+                    {
+                        ok++;
+                        try { await AssignFirstReplierOfPicAsync(id); } catch { }
+                    }
+                    else failed.Add(new { id, message = "Không tìm thấy hội thoại" });
                 }
                 catch (OracleException ex) when (ex.Number == 1)
                 {

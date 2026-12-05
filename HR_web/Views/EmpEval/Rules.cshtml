@@ -8,22 +8,23 @@
 
 @section Styles {
 <style>
-    .er-wrap { max-width: 1000px; margin: 0 auto; padding-bottom: 5.5rem !important; }
+    /* Đồng bộ giao diện chung hệ thống (05/12/2026): 1 card header gradient (tiêu đề + tab + phiên bản) như các trang HR khác */
+    .er-wrap { padding-bottom: 5.5rem !important; }
     /* Theme Material: .form-control không viền -> ô nhập trông như chữ tĩnh; thêm viền để HR thấy ô sửa được */
     .er-wrap .form-control, .er-wrap .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .3rem .55rem !important; background-color: #fff; }
     .er-wrap .form-select { padding-right: 2rem !important; }
     .er-wrap .form-control:focus, .er-wrap .form-select:focus { border-color: #1d4ed8 !important; box-shadow: 0 0 0 3px rgba(29,78,216,.12) !important; }
     .er-wrap .form-control:disabled, .er-wrap .form-select:disabled { background-color: #f8fafc; color: #64748b; }
 
-    .er-top { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: 1rem; }
-    .er-tab { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .45rem 1.1rem; font-weight: 700; font-size: .88rem; color: #334155; cursor: pointer; }
-    .er-tab.active { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
-    .er-ver { margin-left: auto; display: flex; align-items: center; gap: .5rem; font-size: .78rem; color: #64748b; }
-    .er-ver select { width: auto; font-size: .8rem; }
+    .er-hd-tabs { display: inline-flex; background: rgba(255,255,255,.18); border-radius: 10px; padding: 3px; }
+    .er-tab { border: 0; background: transparent; color: #fff; border-radius: 8px; padding: 0 .9rem; height: 30px; font-weight: 700; font-size: .82rem; cursor: pointer; }
+    .er-tab.active { background: #fff; color: #2e7d32; }
+    .er-ver { display: flex; align-items: center; gap: .5rem; font-size: .76rem; color: rgba(255,255,255,.9); }
+    .er-ver select { width: auto; font-size: .8rem; height: 34px; }
 
-    .er-card { background: #fff; border-radius: 16px; box-shadow: 0 1px 8px rgba(15,23,42,.06); padding: 1.1rem 1.3rem; margin-bottom: 1rem; }
+    .er-card { background: #fff; border: 1px solid #e9ecef; border-radius: 12px; padding: 1rem 1.2rem; margin-bottom: 1rem; }
     .er-h { display: flex; align-items: center; gap: .6rem; margin-bottom: .7rem; }
-    .er-h .st { width: 26px; height: 26px; border-radius: 50%; background: #1d4ed8; color: #fff; font-weight: 800; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
+    .er-h .st { width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(195deg, #66bb6a, #43a047); color: #fff; font-weight: 800; font-size: .8rem; display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; }
     .er-h h6 { margin: 0; font-weight: 800; color: #0f172a; font-size: .98rem; }
     .er-h .hint { font-size: .76rem; color: #64748b; margin-left: auto; text-align: right; }
 
@@ -106,11 +107,20 @@
 
 @Html.AntiForgeryToken()
 <div class="container-fluid py-4 er-wrap">
-    <div class="er-top">
-        <button type="button" class="er-tab active" data-form="RENEW">Tái ký hợp đồng</button>
-        <button type="button" class="er-tab" data-form="PROBATION">Thử việc (văn phòng)</button>
-        <div class="er-ver"><span id="erVer"></span><select id="erVersions" class="form-select form-select-sm"></select></div>
+  <div class="card my-4">
+    <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+        <div class="bg-gradient-success shadow-success border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <h6 class="text-white mb-0"><i class="bi bi-sliders me-1"></i> Quy tắc đánh giá hợp đồng</h6>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <div class="er-hd-tabs">
+                    <button type="button" class="er-tab active" data-form="RENEW">Tái ký hợp đồng</button>
+                    <button type="button" class="er-tab" data-form="PROBATION">Thử việc (văn phòng)</button>
+                </div>
+                <div class="er-ver"><span id="erVer"></span><select id="erVersions" class="form-select form-select-sm"></select></div>
+            </div>
+        </div>
     </div>
+  <div class="card-body pt-4">
 
     <div id="erBanner"></div>
 
@@ -126,7 +136,7 @@
 
     <div class="er-card" id="erItemsCard">
         <div class="er-h"><span class="st">3</span><h6>Điểm nhân sự (máy tự tính từ ERP)</h6>
-            <span class="hint">Mỗi mục bắt đầu 100 điểm, trừ dần, thấp nhất 0.<br>Điểm nhân sự = trung bình các mục đang bật.</span></div>
+            <span class="hint">Mỗi mục 100 điểm, trừ dần (thấp nhất 0).<br>Điểm nhân sự = trung bình các mục đang bật.</span></div>
         <div id="erItems"></div>
     </div>
 
@@ -144,20 +154,8 @@
         <div id="erPolicy"></div>
     </div>
 
-    <div class="er-card" id="erPreviewCard">
-        <div class="er-h"><i class="bi bi-calculator text-primary"></i><h6>Tính thử điểm nhân sự</h6>
-            <span class="hint">Tính theo quy tắc đang sửa (chưa cần lưu), tối đa 20 mã NV.</span></div>
-        <div class="d-flex gap-2 flex-wrap align-items-start">
-            <textarea id="erPvEmps" class="form-control form-control-sm" rows="1" style="max-width:360px" placeholder="Mã NV, vd 25120113, 25110612"></textarea>
-            <select id="erPvWindow" class="form-select form-select-sm" style="width:auto">
-                <option value="RULE">Theo số ngày từng mục</option>
-                <option value="CONTRACT">Toàn thời hạn HĐ</option>
-                <option value="6M">6 tháng gần nhất</option>
-            </select>
-            <button type="button" class="btn btn-primary btn-sm mb-0" id="erPvBtn"><i class="bi bi-calculator me-1"></i>Tính thử</button>
-        </div>
-        <div id="erPvResult"></div>
-    </div>
+  </div>
+  </div>
 </div>
 
 <div class="er-savebar">
@@ -198,25 +196,25 @@
     const gTerm = k => `<select class="form-select form-select-sm er-in w-sel" data-g="${k}" data-gt="text" ${ro()}>${TERMS.map(([c, n]) => `<option value="${c}" ${rs[k] === c ? 'selected' : ''}>${n}</option>`).join('')}</select>`;
     const kNum  = (it, k, step = 1) => `<input type="number" class="form-control form-control-sm er-in" data-k="${k}" value="${it[k] ?? ''}" min="0" step="${step}" ${ro()}>`;
     const kText = (it, k, ph) => `<input type="text" class="form-control form-control-sm er-in w-wide" data-k="${k}" value="${esc(it[k] ?? '')}" maxlength="200" placeholder="${ph}" ${ro()}>`;
-    const win   = it => `Tính trong ${kNum(it, 'WINDOW_DAYS')} ngày trước ngày hết HĐ:`;
+    const win   = it => `${kNum(it, 'WINDOW_DAYS')} ngày trước hết HĐ ·`;
 
     // Mỗi chỉ số = 1 câu (khớp HR_api EmpEvalRuleService / EmpEvalScoreService — P1/P2/P3/CODES giữ nguyên nghĩa)
     const ITEM_META = {
         KP:          { name: 'Vắng không phép',
-                       line: it => `${win(it)} mỗi ngày vắng trừ ${kNum(it, 'P1', .5)} điểm; vắng quá ${kNum(it, 'P2')} ngày thì mục này = 0 điểm.` },
+                       line: it => `${win(it)} mỗi ngày vắng −${kNum(it, 'P1', .5)} · vắng quá ${kNum(it, 'P2')} ngày = 0 điểm` },
         DISCIPLINE:  { name: 'Vi phạm kỷ luật',
-                       line: it => `${win(it)} kỷ luật nhẹ trừ ${kNum(it, 'P1', .5)} điểm / lần; kỷ luật nặng (từ ${kNum(it, 'P3')} tháng trở lên) trừ ${kNum(it, 'P2', .5)} điểm / lần.
-                                    <br>Không tính các mã ${kText(it, 'CODES', 'vd 20.3.68,%.2.4')} <span class="er-note">(% = mọi ký tự, cách nhau dấu phẩy)</span>` },
+                       line: it => `${win(it)} nhẹ −${kNum(it, 'P1', .5)} / lần · nặng (từ ${kNum(it, 'P3')} tháng) −${kNum(it, 'P2', .5)} / lần
+                                    <br>Bỏ qua mã ${kText(it, 'CODES', 'vd 20.3.68,%.2.4')} <span class="er-note">(% = mọi ký tự, cách nhau dấu phẩy)</span>` },
         LATE_EARLY:  { name: 'Đi trễ / về sớm',
-                       line: it => `${win(it)} mỗi lần trễ/sớm đến ${kNum(it, 'P1')} phút trừ ${kNum(it, 'P2', .5)} điểm; trên mốc đó trừ ${kNum(it, 'P3', .5)} điểm.
-                                    <br><span class="er-note">Không tính ngày có ra cổng / nghỉ phép / công tác.</span>` },
+                       line: it => `${win(it)} trễ/sớm tới ${kNum(it, 'P1')} phút −${kNum(it, 'P2', .5)} / lần · hơn −${kNum(it, 'P3', .5)} / lần
+                                    <br><span class="er-note">Bỏ qua ngày có ra cổng, nghỉ phép, công tác.</span>` },
         ATTENDANCE:  { name: 'Tỷ lệ chuyên cần',
-                       line: it => `${win(it)} điểm = 100 − số ngày nghỉ mã ${kText(it, 'CODES', 'vd CP,KP')} ÷ ${kNum(it, 'P1')} ngày công chuẩn / năm × 100.
-                                    <br><span class="er-note">Kỳ ngắn hơn 1 năm thì ngày công chuẩn tự quy đổi theo độ dài kỳ (6 tháng ≈ ${Math.round((it.P1 ?? 0) / 2)} ngày).</span>` },
+                       line: it => `${win(it)} điểm = 100 − ngày nghỉ mã ${kText(it, 'CODES', 'vd CP,KP')} ÷ ${kNum(it, 'P1')} ngày công / năm × 100
+                                    <br><span class="er-note">Kỳ dưới 1 năm tự quy đổi (6 tháng ≈ ${Math.round((it.P1 ?? 0) / 2)} ngày).</span>` },
         EARLY_LUNCH: { name: 'Ăn cơm sớm',
-                       line: it => `${win(it)} quẹt cơm trưa sớm từ ${kNum(it, 'P1')} phút trở lên trừ ${kNum(it, 'P2', .5)} điểm / lần.` },
+                       line: it => `${win(it)} quẹt cơm sớm từ ${kNum(it, 'P1')} phút −${kNum(it, 'P2', .5)} / lần` },
         MISS_PUNCH:  { name: 'Quên chấm công',
-                       line: it => `${win(it)} mỗi ngày thiếu quẹt vào hoặc ra trừ ${kNum(it, 'P2', .5)} điểm.` }
+                       line: it => `${win(it)} mỗi ngày thiếu quẹt vào/ra −${kNum(it, 'P2', .5)}` }
     };
 
     // Loại HĐ tiếp theo (khớp EmpEvalRuleService.TermCodes)
@@ -238,8 +236,8 @@
 
         // 1. Lịch
         document.getElementById('erSchedule').innerHTML =
-            `<div class="er-line">Tạo danh sách đánh giá trước ngày hết ${renew ? 'hợp đồng' : 'thử việc'} ${gNum('DAYS_BEFORE')} ngày.</div>
-             <div class="er-line">Mỗi cấp quản lý có ${gNum('DAYS_PER_LEVEL')} ngày làm việc để chấm <span class="er-note">(không tính Chủ nhật, ngày lễ)</span>; quá hạn thì tự chuyển lên cấp trên.</div>`;
+            `<div class="er-line">Tạo hồ sơ trước khi hết ${renew ? 'HĐ' : 'thử việc'} ${gNum('DAYS_BEFORE')} ngày.</div>
+             <div class="er-line">Mỗi cấp chấm trong ${gNum('DAYS_PER_LEVEL')} ngày làm việc, quá hạn tự chuyển cấp trên. <span class="er-note">(không tính CN, ngày lễ)</span></div>`;
 
         // 2. Điều kiện. Tái ký: điểm quản lý = tổng tỉ trọng các tiêu chí "Có" (HR 02/12, tỉ trọng HR đặt tự do,
         //    tổng tối đa 100); quản lý chỉ được Đồng ý khi điểm >= PASS_MANAGER — form chấm + API so điểm này.
@@ -250,17 +248,16 @@
         }
         document.getElementById('erPassTitle').textContent = renew ? 'Điều kiện được tái ký' : 'Điều kiện đạt thử việc';
         document.getElementById('erPass').innerHTML = renew
-            ? `<div class="er-line"><b>Điểm nhân sự</b> (mục 3) đạt khi: công nhân từ ${gNum('PASS_WORKER')} điểm, nhân viên văn phòng từ ${gNum('PASS_STAFF')} điểm trở lên.</div>
-               <div class="er-line"><b>Quản lý</b> chỉ được chọn “Đồng ý ký HĐ” khi tổng tỉ trọng các tiêu chí chấm “Có” (mục 4) đạt từ ${gNum('PASS_MANAGER')} điểm
+            ? `<div class="er-line"><b>Điểm nhân sự</b> đạt: công nhân từ ${gNum('PASS_WORKER')} · văn phòng từ ${gNum('PASS_STAFF')} điểm.</div>
+               <div class="er-line"><b>Quản lý</b> được chọn “Đồng ý” khi điểm tiêu chí (mục 4) từ ${gNum('PASS_MANAGER')}
                     <span class="er-note" id="erPassHint"></span></div>
                `
-            : `<div class="er-line"><b>Tổng điểm quản lý chấm</b> (mục 3) từ ${gNum('PASS_MANAGER')} điểm trở lên là đạt.</div>`;
+            : `<div class="er-line"><b>Đạt</b> khi điểm quản lý chấm (mục 3) từ ${gNum('PASS_MANAGER')} điểm.</div>`;
         document.getElementById('erPass').innerHTML += decisionHtml(renew);
         if (!decisionReady) document.querySelectorAll('.er-dec select, .er-dec input').forEach(el => el.disabled = true);   // chưa có cột -> chỉ xem
 
         // 3. Chỉ số nhân sự (chỉ tái ký)
         document.getElementById('erItemsCard').classList.toggle('d-none', !renew);
-        document.getElementById('erPreviewCard').classList.toggle('d-none', !renew);
         if (renew) {
             rs.ITEMS.sort((a, b) => a.SORT_ORDER - b.SORT_ORDER);
             document.getElementById('erItems').innerHTML = rs.ITEMS.map((it, i) => {
@@ -277,8 +274,8 @@
         document.getElementById('erPolStep').textContent = renew ? '5' : '4';
         document.getElementById('erCritTitle').textContent = renew ? 'Tiêu chí quản lý chấm Có / Không' : 'Tiêu chí quản lý chấm điểm';
         document.getElementById('erCritHint').innerHTML = renew
-            ? 'Mỗi tiêu chí chấm “Có” được số điểm bên phải; tổng tối đa 100.<br>Anh / Hàn để trống thì Expat thấy tiếng Việt.'
-            : 'Mỗi tiêu chí chấm từ 0 đến tỉ trọng; tổng tỉ trọng = 100.<br>Anh / Hàn để trống thì Expat thấy tiếng Việt.';
+            ? 'Chấm “Có” được số điểm bên phải · tổng tối đa 100.<br>Trống tiếng Anh / Hàn thì Expat thấy tiếng Việt.'
+            : 'Chấm từ 0 tới tỉ trọng · tổng tỉ trọng = 100.<br>Trống tiếng Anh / Hàn thì Expat thấy tiếng Việt.';
         document.getElementById('erCrit').innerHTML = rs.CRITERIA.map((c, i) => `<div class="er-crit" data-c="${i}">
                 <span class="no">${i + 1}</span>
                 <div class="bd">
@@ -299,12 +296,12 @@
 
         // 5. HĐ tiếp theo & khác
         document.getElementById('erPolicy').innerHTML = (renew
-            ? `<div class="er-line">Hết HĐ có thời hạn <b>lần 1</b> → ký tiếp ${gTerm('NEXT_TERM_1')}; <b>từ lần 2</b> trở đi → ký tiếp ${gTerm('NEXT_TERM_2')}.</div>
-               <div class="er-line">Phòng tính là <b>nhân viên văn phòng</b> (dùng ngưỡng văn phòng + có cấp Expat chấm): ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>`
+            ? `<div class="er-line">Hết HĐ <b>lần 1</b> → ký ${gTerm('NEXT_TERM_1')} · <b>từ lần 2</b> → ký ${gTerm('NEXT_TERM_2')}</div>
+               <div class="er-line">Phòng <b>văn phòng</b> (ngưỡng văn phòng + có Expat chấm): ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>`
             : `<div class="er-line">Thử việc đạt → ký ${gTerm('NEXT_TERM_1')}.</div>
                <div class="er-line">Phòng có đánh giá thử việc: ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>
-               <div class="er-line">ERP chưa có ngày hết thử việc thì lấy ngày vào làm + ${gNum('PROB_DEFAULT_DAYS', 1)} ngày.</div>`)
-            + `<div class="er-line">Gắn cờ <b>nghỉ dài / thai sản</b> khi nhân viên nghỉ từ ${gNum('LONG_LEAVE_DAYS', 1)} ngày trong ${gNum('LONG_LEAVE_WINDOW', 1)} ngày gần nhất.</div>`;
+               <div class="er-line">ERP chưa có ngày hết thử việc → ngày vào làm + ${gNum('PROB_DEFAULT_DAYS', 1)} ngày.</div>`)
+            + `<div class="er-line">Gắn cờ <b>nghỉ dài / thai sản</b> khi nghỉ từ ${gNum('LONG_LEAVE_DAYS', 1)} ngày trong ${gNum('LONG_LEAVE_WINDOW', 1)} ngày gần nhất.</div>`;
 
         document.getElementById('erAddCrit').disabled = viewingOld;
         markDirty();
@@ -313,23 +310,23 @@
     // ── Hệ thống quyết định kết quả (02/12/2026, khớp HR_api EmpEvalDecision) ──
     const CELL = [['RENEW', 'Tái ký'], ['NOT_RENEW', 'Không tái ký'], ['HR', 'HR xem từng hồ sơ']];
     function decisionHtml(renew) {
-        const scope = '<div class="er-note mb-1">Phần này áp dụng <b>ngay khi lưu cho mọi hồ sơ đang chờ chốt</b>, kể cả hồ sơ tạo trước; ngưỡng điểm và tỉ trọng của hồ sơ cũ vẫn giữ theo lúc tạo.</div>';
+        const scope = '<div class="er-note mb-1">Áp dụng ngay cho mọi hồ sơ đang chờ chốt.</div>';
         const warn = decisionReady ? scope : '<div class="er-banner mt-2 mb-1">Chưa thêm cột cài đặt trên DB (Scripts/alter_emp_eval_decision.sql) — phần dưới đang chạy theo mặc định, chưa lưu thay đổi được.</div>';
-        const agg = `<div class="er-line">Kết luận của quản lý lấy theo ${gSel('MGR_AGG', [['LAST', 'cấp cuối cùng đã chấm'], ['ANY_NO', 'chỉ cần 1 cấp không đồng ý là không'], ['MAJORITY', 'đa số các cấp (hoà thì HR xem)']])}.</div>
-            <div class="er-line">Nếu <b>không cấp nào chấm</b> (đều quá hạn) thì ${gSel('NO_RESPONSE', [['HR', 'HR xem từng hồ sơ'], ['AGREE', 'coi như đồng ý'], ['DISAGREE', 'coi như không đồng ý']])}.</div>`;
+        const agg = `<div class="er-line">Kết luận quản lý theo ${gSel('MGR_AGG', [['LAST', 'cấp cuối cùng đã chấm'], ['ANY_NO', '1 cấp không đồng ý là không'], ['MAJORITY', 'đa số các cấp (hoà thì HR xem)']])}</div>
+            <div class="er-line"><b>Không cấp nào chấm</b> (quá hạn): ${gSel('NO_RESPONSE', [['HR', 'HR xem từng hồ sơ'], ['AGREE', 'coi như đồng ý'], ['DISAGREE', 'coi như không đồng ý']])}</div>`;
         const auto = `<div class="er-line"><label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer">
                 <input type="checkbox" class="form-check-input mt-0" data-auto="1" ${rs.AUTO_FINAL === 'Y' ? 'checked' : ''} ${ro()}>
-                <b>Hệ thống tự chốt</b> khi các cấp chấm xong hoặc quá hạn</label>
-                <span class="er-note">— hồ sơ rơi vào “HR xem” vẫn chờ HR. Tắt: hệ thống chỉ đề xuất, HR bấm chốt. HR luôn sửa lại được kết quả (ghi lý do).</span></div>`;
+                <b>Tự chốt</b> khi các cấp chấm xong / quá hạn</label>
+                <span class="er-note">— “HR xem” vẫn chờ HR. Tắt: chỉ đề xuất, HR bấm chốt.</span></div>`;
         if (!renew) return `<div class="er-dec"><div class="er-dec-h">Hệ thống quyết định kết quả</div>${warn}${agg}
-            <div class="er-line">Kết quả: quản lý <b>đồng ý</b> (điểm từ ngưỡng trên) → <b>Đạt</b>; <b>không đồng ý</b> → <b>Không đạt</b>.</div>${auto}</div>`;
+            <div class="er-line">Quản lý <b>đồng ý</b> → <b>Đạt</b> · <b>không đồng ý</b> → <b>Không đạt</b></div>${auto}</div>`;
         const mix = rs.DEC_MODE === 'MIX';
         return `<div class="er-dec"><div class="er-dec-h">Hệ thống quyết định kết quả</div>${warn}
             <div class="er-line">Cách quyết định: ${gSel('DEC_MODE', [['GATE', 'Xét riêng điểm nhân sự và kết luận quản lý'], ['MIX', 'Gộp điểm nhân sự + điểm quản lý']])}</div>
             ${mix
-                ? `<div class="er-line">Điểm gộp = điểm nhân sự × ${gNum('MIX_HR_PCT')} % + điểm quản lý (quy về thang 100) × phần còn lại.
-                       Điểm gộp dưới ngưỡng điểm nhân sự ở trên (công nhân <b id="erMixW">${rs.PASS_WORKER ?? '?'}</b>, văn phòng <b id="erMixS">${rs.PASS_STAFF ?? '?'}</b>) → <b>Không tái ký</b>.</div>
-                   <div class="er-line">Đủ điểm gộp và quản lý <b>đồng ý</b> → <b>Tái ký</b>; đủ điểm gộp nhưng quản lý <b>không đồng ý</b> → ${gSel('DEC_PASS_NO', CELL)}.</div>`
+                ? `<div class="er-line">Điểm gộp = điểm nhân sự × ${gNum('MIX_HR_PCT')} % + điểm quản lý (thang 100) × phần còn lại.
+                       Dưới ngưỡng (công nhân <b id="erMixW">${rs.PASS_WORKER ?? '?'}</b>, văn phòng <b id="erMixS">${rs.PASS_STAFF ?? '?'}</b>) → <b>Không tái ký</b>.</div>
+                   <div class="er-line">Đủ điểm + quản lý <b>đồng ý</b> → <b>Tái ký</b> · đủ điểm + <b>không đồng ý</b> → ${gSel('DEC_PASS_NO', CELL)}</div>`
                 : `<table class="er-dt"><thead><tr><th>Điểm nhân sự</th><th>Quản lý</th><th>Kết quả</th></tr></thead><tbody>
                        <tr><td class="ok">Đạt</td><td class="ok">Đồng ý</td><td><b class="ok">Tái ký</b></td></tr>
                        <tr><td class="bad">Rớt</td><td class="bad">Không đồng ý</td><td><b class="bad">Không tái ký</b></td></tr>
@@ -348,7 +345,7 @@
             + (sum > 100 ? ' <span class="er-sum bad">— vượt quá 100</span>' : '')
             + (unreachable ? ` <span class="er-sum bad">— thấp hơn ngưỡng Đồng ý (${line}), không ai đạt được</span>` : '');
         const h = document.getElementById('erPassHint');
-        if (h) h.textContent = `(tổng điểm tối đa hiện là ${sum})`;
+        if (h) h.textContent = `/ ${sum} điểm`;
     }
 
     // Có thay đổi chưa lưu? (so với lúc tải, không tính ô lý do)
@@ -432,36 +429,7 @@
     window.addEventListener('beforeunload', e => { if (rs && !viewingOld && orig && snapshot() !== orig) { e.preventDefault(); e.returnValue = ''; } });
 
     // ── Tính thử ────────────────────────────────────────────────────────
-    document.getElementById('erPvBtn').addEventListener('click', async () => {
-        const emps = document.getElementById('erPvEmps').value.split(/[\s,;]+/).filter(Boolean);
-        const out = document.getElementById('erPvResult');
-        if (!emps.length) { window.showToast?.('Nhập ít nhất 1 mã NV', 'warning'); return; }
-        out.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>';
-        let d; try { d = await postJson(URL.preview, { Ruleset: payload(), Empcds: emps, Window: document.getElementById('erPvWindow').value }); }
-        catch { d = { success: false, message: 'Lỗi kết nối' }; }
-        if (!d.success) { out.innerHTML = `<div class="alert alert-danger py-2 mt-2 text-sm">${esc(d.message || 'Lỗi')}</div>`; return; }
-        out.innerHTML = (d.data || []).map(x => {
-            if (x.error) return `<div class="pv-emp"><b>${esc(x.EMPCD)}</b> — <span class="text-danger">${esc(x.error)}</span></div>`;
-            const s = x.data;
-            return `<div class="pv-emp">
-                <div class="hd">
-                    <div><b>${esc(s.EMPCD)}</b> · ${s.IS_STAFF ? 'Nhân viên văn phòng' : 'Công nhân'} · HĐ ${esc(x.contract.start)} → <b>${esc(x.contract.end)}</b></div>
-                    <div>Điểm nhân sự <span class="pv-score ${s.HR_PASS ? 'pv-pass' : 'pv-fail'}">${s.HR_SCORE}</span>
-                        <span class="text-secondary">/ ngưỡng ${s.PASS_LINE ?? '-'}</span>
-                        <b class="${s.HR_PASS ? 'pv-pass' : 'pv-fail'}">${s.HR_PASS ? 'ĐẠT' : 'KHÔNG ĐỦ ĐK'}</b></div>
-                </div>
-                <table class="pv-items"><thead><tr class="text-secondary"><th>Chỉ số</th><th>Kỳ</th><th>Số lần</th><th>Điểm</th><th>Chi tiết</th></tr></thead><tbody>
-                ${s.ITEMS.map(it => `<tr>
-                    <td><b>${esc(it.ITEM_NAME)}</b><div class="pv-det">${esc(it.RULE_TEXT)}</div></td>
-                    <td class="text-nowrap">${esc(it.PERIOD_FROM)} → ${esc(it.PERIOD_TO)}</td>
-                    <td>${it.COUNT}</td><td><b>${it.SCORE}</b></td>
-                    <td class="pv-det">${it.DETAILS.length ? it.DETAILS.map(dt =>
-                        `${esc(dt.DATE)}${dt.KIND ? ' · ' + esc(dt.KIND) : ''}${dt.VALUE != null ? ' · ' + dt.VALUE + (it.ITEM_CD === 'DISCIPLINE' ? ' tháng' : ' phút') : ''}${dt.MINUS ? ' (-' + dt.MINUS + ')' : ''}`).join('<br>') : '—'}</td>
-                </tr>`).join('')}
-                </tbody></table>
-            </div>`;
-        }).join('');
-    });
+    // Đã bỏ khối "Tính thử điểm nhân sự" (05/12/2026: HR không cần) — API EmpEval/Preview vẫn còn
 
     // ── Tải ─────────────────────────────────────────────────────────────
     async function loadVersions() {
@@ -499,7 +467,6 @@
         if (rs && !viewingOld && orig && snapshot() !== orig && !confirm('Có thay đổi chưa lưu — chuyển tab sẽ bỏ các thay đổi này?')) return;
         document.querySelectorAll('.er-tab').forEach(x => x.classList.toggle('active', x === b));
         form = b.dataset.form;
-        document.getElementById('erPvResult').innerHTML = '';
         load();
     }));
 

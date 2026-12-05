@@ -648,6 +648,10 @@ public class AttendanceConfirmService
         if (string.IsNullOrEmpty(req.TIME_IN) && string.IsNullOrEmpty(req.TIME_OUT))
             return Fail(req.EMPCD, req.WORK_DATE, "Vui lòng nhập ít nhất 1 giờ vào/ra");
 
+        // HR yêu cầu 05/12/2026: BẮT BUỘC ghi chú (lý do thiếu chấm công) — tối thiểu 3 ký tự để khỏi gõ "." cho qua
+        if ((req.NOTE ?? "").Trim().Length < 3)
+            return Fail(req.EMPCD, req.WORK_DATE, "Vui lòng nhập ghi chú (lý do thiếu chấm công)");
+
         // HR yêu cầu 2026-09-22: dữ liệu ADD_TIME của HÔM NAY chưa chốt — buổi sáng bên chấm công tự
         // thêm vân tay tạm cho người xin vào trễ + người quên thật để kịp báo cáo 10h, qua sáng hôm
         // sau mới gỡ cờ và đồng bộ lại vân tay thật. Nên chỉ cho khai/duyệt từ hôm qua trở về trước,

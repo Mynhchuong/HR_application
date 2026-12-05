@@ -815,6 +815,12 @@ END;";
             new OracleParameter("R_MIN", offset),
             new OracleParameter("R_MAX", maxRn));
 
+            // Hạn duyệt = ngày nghỉ + số ngày khai lùi (cùng luật approval-list) — trang NV dùng để biết đơn chờ duyệt đã quá hạn chưa
+            var myRules = await _timeRules.GetAllAsync();
+            foreach (var it in list.Where(x => x.FROM_DATE != null))
+                it.APPROVE_UNTIL = it.FROM_DATE!.Value.Date
+                    .AddDays(myRules.TryGetValue(it.LEAVE_TYPE ?? "", out var mr) ? mr.BackDays : 0).ToString("yyyy-MM-dd");
+
             return Ok(new
             {
                 success     = true,

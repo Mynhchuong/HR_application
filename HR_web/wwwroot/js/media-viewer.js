@@ -47,7 +47,7 @@
         el.className = 'mv-overlay';
         el.innerHTML =
             '<button class="mv-close" aria-label="Close">&times;</button>' +
-            '<button class="mv-save" aria-label="Save" title="Lưu"><span class="material-symbols-rounded">download</span></button>' +
+            '<button class="mv-save" aria-label="Save" title="' + (window.UI_LANG && window.UI_LANG !== 'vi' ? 'Save' : 'Lưu') + '"><span class="material-symbols-rounded">download</span></button>' +
             '<button class="mv-prev" aria-label="Previous">&lsaquo;</button>' +
             '<button class="mv-next" aria-label="Next">&rsaquo;</button>' +
             '<div class="mv-counter"></div>' +

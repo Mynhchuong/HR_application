@@ -89,6 +89,8 @@
         },
         CHAT_RATING: function (item) {
             if (isSnoozed('CHAT_RATING')) return;
+            // Đang ở trang Chat hội thoại thì thôi — trang đó có bảng đánh giá riêng; 2 lớp đè lên che mất tin trả lời
+            if (/\/EmployeeInquiry\/Chat/i.test(window.location.pathname)) return;
             var d = item.DATA || {};
             show({
                 icon: 'star', color: '#f59e0b', bg: '#fef3c7',

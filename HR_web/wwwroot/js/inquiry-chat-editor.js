@@ -26,9 +26,14 @@ if (target) {
             // Điện thoại: ô gõ hẹp, câu dài bị cắt cụt trông như lỗi (phản ánh 2026-11-13) -> rút gọn.
             // Mẹo Enter/Shift+Enter chỉ có ý nghĩa với bàn phím rời, trên điện thoại không cần.
             Placeholder.configure({
-                placeholder: window.matchMedia('(max-width: 991.98px)').matches
-                    ? 'Nhập tin nhắn...'
-                    : 'Nhập tin nhắn... (Enter để gửi, Shift+Enter để xuống dòng)'
+                // Expat (window.UI_LANG en/ko): tiếng Anh, tiếng Hàn qua window.trExpat
+                placeholder: (function () {
+                    const fx = window.UI_LANG && window.UI_LANG !== 'vi'
+                        ? (en => (window.trExpat ? window.trExpat(en) : en)) : null;
+                    return window.matchMedia('(max-width: 991.98px)').matches
+                        ? (fx ? fx('Type a message...') : 'Nhập tin nhắn...')
+                        : (fx ? fx('Type a message... (Enter to send, Shift+Enter for a new line)') : 'Nhập tin nhắn... (Enter để gửi, Shift+Enter để xuống dòng)');
+                })()
             }),
             // Không có node "image" trong schema thì insertContent() sẽ âm thầm loại bỏ thẻ <img>
             // ngay lúc chèn — đúng bug thật: chèn Câu trả lời mẫu có ảnh vào ô chat, ảnh biến mất
@@ -68,7 +73,7 @@ if (target) {
 
     document.getElementById('ed-link')?.addEventListener('click', () => {
         const prev = editor.getAttributes('link').href || '';
-        const url  = prompt('Nhập URL:', prev || 'https://');
+        const url  = prompt(window.UI_LANG && window.UI_LANG !== 'vi' ? 'URL:' : 'Nhập URL:', prev || 'https://');
         if (url === null) return;
         if (url === '') { editor.chain().focus().unsetLink().run(); return; }
         editor.chain().focus().extendMarkRange('link').setLink({ href: url, target: '_blank' }).run();

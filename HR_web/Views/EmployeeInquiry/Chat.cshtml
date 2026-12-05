@@ -344,7 +344,20 @@ InquiryChat.init({
     }
 });
 
-if (IS_CLOSED && !HAS_RATING) setTimeout(openRatingModal, 800);
+// Bảng đánh giá KHÔNG bật ngay (05/12/2026): trước đây 0,8 giây sau khi mở đã che nửa dưới màn hình — đúng chỗ tin
+// trả lời mới nhất, công nhân tưởng không có ai trả lời. Nay chờ tin cuối cùng hiện trên màn hình đủ 4 giây mới mở.
+if (IS_CLOSED && !HAS_RATING) {
+    const lastRow = [...document.querySelectorAll('#chatMsgs .msg-row')].pop();
+    if (!lastRow || !('IntersectionObserver' in window)) setTimeout(openRatingModal, 6000);
+    else {
+        let t = null;
+        const io = new IntersectionObserver(es => {
+            if (es[0].isIntersecting) { if (!t) t = setTimeout(() => { io.disconnect(); openRatingModal(); }, 4000); }
+            else if (t) { clearTimeout(t); t = null; }
+        }, { threshold: 0.6 });
+        io.observe(lastRow);
+    }
+}
 
 let selectedRating = 0;
 function openRatingModal() {

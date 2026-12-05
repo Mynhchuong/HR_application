@@ -1,0 +1,422 @@
+@using HR_web.Models.Inquiry
+@using HR_web.Helpers
+@model InquiryMessagesResponse
+@{
+    // BẢN SAO của Views/EmployeeInquiry/Chat.cshtml cho Expat — chỉ đổi ngôn ngữ (Anh/Hàn), logic giữ y hệt (05/12/2026).
+    // Nội dung tin nhắn HR/CSR gõ (tiếng Việt) giữ nguyên — Expat tự dịch (user chốt).
+    var vLang = AuthHelper.GetCurrentUser(User)?.UiLang ?? "en";
+    Func<string, string> T = en => ExpatText.T(vLang, en);
+    Func<string, Microsoft.AspNetCore.Html.IHtmlContent> TJ = en =>
+        new Microsoft.AspNetCore.Html.HtmlString(System.Text.Json.JsonSerializer.Serialize(ExpatText.T(vLang, en)));
+    ViewData["Title"] = T("Conversation");
+    string topicTitle = ViewBag.TopicNameEn as string ?? Model.inquiry?.TopicName ?? T("Conversation");
+    // Tin hệ thống duy nhất NV thấy (HR_INQUIRY_MSG SENDER_TYPE='SYS')
+    string SysText(string? c) => c == "Cuộc hội thoại đã kết thúc" ? T("The conversation has ended") : (c ?? "");
+    bool isAnon   = (bool)(ViewBag.IsAnon ?? false);
+    string? anonTok = ViewBag.AnonToken as string;
+    string empCd    = ViewBag.EmpCd as string ?? "";
+    var inq         = Model.inquiry!;
+    bool isClosed   = inq.Status == "CLOSED";
+
+    string Cls(string st)   => st == "SYS" ? "sys" : (st == "EMP" ? "mine" : "theirs");
+    string AvCls(string st) => st == "EMP" ? "av-mine" : "av-theirs";
+}
+
+<link href="~/css/inquiry-chat.css" rel="stylesheet" asp-append-version="true" />
+<style>
+    .chat-wrap { --chat-accent: #4f46e5; --chat-accent-2: #7c3aed; }
+
+    /* ── Khung soạn tin trên ĐIỆN THOẠI (phản ánh 2026-11-13: khó dùng, chiếm hết màn hình) ──
+       Thanh định dạng 14 nút tự xuống 2 hàng, cộng ô gõ + dòng đếm ký tự -> chiếm gần nửa màn hình,
+       đẩy tin nhắn lên khuất. Công nhân chỉ gõ chữ thường, không cần in đậm/màu/danh sách/link,
+       nên ẩn hẳn thanh này trên điện thoại. Máy tính vẫn giữ đủ.
+       CHỈ áp cho trang công nhân (file này), KHÔNG đụng chat của HR/CSR trong inquiry-chat.css. */
+    @@media (max-width: 991.98px) {
+        .chat-input-wrap .editor-toolbar { display: none; }
+        .chat-input-wrap .editor-footer  { padding: .1rem .5rem; font-size: .64rem; }
+        .chat-input-wrap .editor-content { min-height: 44px; max-height: 96px; padding: .5rem .7rem; }
+        /* Nút đính kèm / gửi to hơn cho dễ bấm, bằng chiều cao ô gõ */
+        .chat-input-wrap .btn-attach,
+        .chat-input-wrap .btn-send { width: 44px; height: 44px; }
+    }
+
+    /* Nút thoát có chữ + thanh "đã giải quyết xong" (2026-11-19) */
+    .emp-back-btn {
+        display: inline-flex; align-items: center; gap: 2px; flex-shrink: 0;
+        background: #f1f5f9; color: #334155; border-radius: 999px;
+        padding: 6px 12px 6px 8px; font-size: .85rem; font-weight: 800; text-decoration: none;
+    }
+    .emp-back-btn .material-symbols-rounded { font-size: 1.15rem; }
+    .emp-back-btn:active, .emp-back-btn:hover { background: #e2e8f0; color: #0f172a; }
+    .emp-resolve-bar {
+        display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap;
+        padding: 6px 12px; background: #f0fdf4; border-top: 1px solid #dcfce7;
+        font-size: .8rem; color: #166534; flex-shrink: 0;
+    }
+    .emp-resolve-btn {
+        background: none; border: 1.5px solid #86efac; color: #15803d; border-radius: 999px;
+        padding: 3px 12px; font-size: .78rem; font-weight: 800;
+    }
+    .emp-resolve-btn:active { background: #dcfce7; }
+
+    /* ── Dễ dùng cho công nhân lớn tuổi (2026-11-19): chữ to, nút to, nút nào cũng có chữ ── */
+    .chat-header-subj { font-size: 1.02rem; }
+    .emp-send { width: auto !important; min-width: 64px; padding: 0 12px; gap: 4px; display: inline-flex; align-items: center; justify-content: center; }
+    .emp-send-lbl { font-weight: 800; font-size: .95rem; }
+    @@media (max-width: 991.98px) {
+        .emp-back-btn { padding: 9px 14px 9px 10px; font-size: 1rem; }
+        .emp-back-btn .material-symbols-rounded { font-size: 1.3rem; }
+        .chat-header-no { display: none; }               /* mã INQ-... công nhân không cần, chừa chỗ cho tiêu đề */
+        .chat-header-subj { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+        .msg-bubble { font-size: 1.05rem; line-height: 1.5; }
+        .msg-time { font-size: .78rem; }
+        .emp-resolve-bar { font-size: .92rem; padding: 8px 12px; }
+        .emp-resolve-btn { font-size: .92rem; padding: 7px 16px; }
+        .chat-input-wrap .editor-content { font-size: 17px !important; }
+        .chat-input-wrap .btn-attach { width: 48px; height: 48px; }
+        .chat-input-wrap .btn-send   { height: 48px; }
+    }
+
+    /* Rating modal (employee-only) */
+    .stars { display: flex; gap: .25rem; justify-content: center; margin: .5rem 0; }
+    .star  { font-size: 1.8rem; cursor: pointer; color: #e2e8f0; transition: color .15s; }
+    .star.active { color: #f59e0b; }
+    .star-hint { text-align: center; font-size: .8rem; font-weight: 800; min-height: 1.2rem; }
+    .rate-modal-overlay { position: fixed; inset: 0; z-index: 1050; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
+    .rate-modal-sheet   { background: white; border-radius: 24px 24px 0 0; padding: 1.5rem 1.25rem; width: 100%; max-width: 480px; animation: slideUp .25s ease; }
+    @@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+</style>
+
+<div class="chat-wrap">
+    <!-- Header -->
+    <div class="chat-header">
+        @* Nút thoát có CHỮ rõ ràng — công nhân hay nhầm mũi tên quay lại với "Kết thúc hội thoại" (2026-11-19) *@
+        <a class="emp-back-btn" href="@Url.Action("Index","EmployeeInquiry")">
+            <span class="material-symbols-rounded">arrow_back</span>@T("Exit")
+        </a>
+        <div class="chat-header-info">
+            <div class="chat-header-no">@inq.InquiryNo</div>
+            <div class="chat-header-subj">@(inq.Subject ?? topicTitle)</div>
+            <div class="chat-header-meta">
+                <span class="status-pill @(isClosed ? "closed" : "open")">@(isClosed ? T("Closed") : T("Open"))</span>
+                @if (isAnon) { <span class="anon-pill"><span class="material-symbols-rounded" style="font-size:.7rem;vertical-align:middle">visibility_off</span> @T("Anonymous")</span> }
+            </div>
+        </div>
+    </div>
+
+    <!-- Messages -->
+    <div class="chat-msgs" id="chatMsgs">
+        @foreach (var msg in Model.messages)
+        {
+            string cls = Cls(msg.SenderType);
+            bool canRecall = msg.SenderType == "EMP" && !msg.IsDeleted && !msg.IsReadHr;
+            string displayName = msg.SenderName == "Căn tin" ? T("Canteen") : msg.SenderName == "Công đoàn" ? T("Trade Union") : msg.SenderName ?? (msg.SenderType == "EMP" ? T("You") : "HR");
+            <div class="msg-row @cls" data-msg-id="@msg.Id" data-sender-type="@msg.SenderType"
+                 data-is-mine="@(msg.SenderType == "EMP" ? "1" : "0")"
+                 data-is-read-hr="@(msg.IsReadHr ? "1" : "0")"
+                 data-is-read-emp="@(msg.IsReadEmp ? "1" : "0")">
+                @if (msg.SenderType != "SYS") { <div class="msg-avatar @AvCls(msg.SenderType)">@(!string.IsNullOrEmpty(msg.SenderName) ? msg.SenderName[0].ToString().ToUpper() : (msg.SenderType == "EMP" ? "E" : "H"))</div> }
+                <div>
+                    @if (msg.SenderType != "SYS" && msg.SenderType != "EMP" && !string.IsNullOrEmpty(msg.SenderName))
+                    {
+                        @* Nhãn phòng có màu (HR / Căn tin / GA / CSR…) — nhiều phòng cùng trả lời thì công nhân phân biệt được *@
+                        <div class="msg-sender-name"><span class="msg-dept" style="--dc:@HR_web.Helpers.InquiryDeptLabel.Color(msg.SenderColor)">@displayName</span></div>
+                    }
+                    @if (msg.SenderType == "SYS")
+                    {
+                        <div class="msg-bubble @(msg.IsDeleted ? "deleted" : "")">
+                            @if (msg.IsDeleted) { <span>@T("Message recalled")</span> }
+                            else if (!string.IsNullOrEmpty(msg.Content)) { <div class="msg-content">@Html.Raw(ChatHtmlHelper.Sanitize(SysText(msg.Content)))</div> }
+                            <div class="msg-time">@msg.SentDt.ToString("HH:mm")</div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="msg-bubble-row">
+                            <div class="msg-bubble @(msg.IsDeleted ? "deleted" : "")">
+                                @if (msg.IsDeleted)
+                                {
+                                    <span>@T("Message recalled")</span>
+                                }
+                                else
+                                {
+                                    @if (!string.IsNullOrEmpty(msg.Content)) { <div class="msg-content">@Html.Raw(ChatHtmlHelper.Sanitize(msg.Content))</div> }
+                                    @if (msg.Attachments.Count > 0)
+                                    {
+                                        <div class="msg-attachments">
+                                            @foreach (var a in msg.Attachments)
+                                            {
+                                                if (a.FileType == "IMAGE")
+                                                {
+                                                    <a class="no-loading" href="@Url.Action("GetFile","EmployeeInquiry")?path=@Uri.EscapeDataString(a.FilePath)">
+                                                        <img class="attach-img" src="@Url.Action("GetFile","EmployeeInquiry")?path=@Uri.EscapeDataString(a.ThumbPath ?? a.FilePath)" alt="@a.FileName">
+                                                    </a>
+                                                }
+                                                else if (a.FileType == "VIDEO")
+                                                {
+                                                    <div class="attach-video-thumb" data-video-url="@Url.Action("GetFile","EmployeeInquiry")?path=@Uri.EscapeDataString(a.FilePath)" role="button" aria-label="Play video">
+                                                        <span class="material-symbols-rounded">play_arrow</span>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <a class="attach-file" href="@Url.Action("GetFile","EmployeeInquiry")?path=@Uri.EscapeDataString(a.FilePath)" download="@a.FileName">
+                                                        <span class="material-symbols-rounded" style="font-size:1.1rem">description</span>@a.FileName
+                                                    </a>
+                                                }
+                                            }
+                                        </div>
+                                    }
+                                    @if (msg.Refs.Count > 0)
+                                    {
+                                        <div class="msg-refs">
+                                            @foreach (var r in msg.Refs)
+                                            {
+                                                var refUrl = ChatHtmlHelper.RefTypeUrl(Url, r.RefType, r.RefId);
+                                                var (refIcon, refLabel) = ChatHtmlHelper.RefTypeMeta(r.RefType);
+                                                <a class="msg-ref-card" href="@refUrl">
+                                                    <div class="mrc-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">@refIcon</span></div>
+                                                    <div class="mrc-info">
+                                                        <div class="mrc-label">@refLabel</div>
+                                                        <div class="mrc-title">@(r.RefTitle ?? $"#{r.RefId}")</div>
+                                                    </div>
+                                                    <span class="material-symbols-rounded mrc-arrow">chevron_right</span>
+                                                </a>
+                                            }
+                                        </div>
+                                    }
+                                }
+                                <div class="msg-time">@msg.SentDt.ToString("HH:mm")</div>
+                            </div>
+                            @if (canRecall)
+                            {
+                                <button class="msg-recall-btn" onclick="InquiryChat.recallMsg(@msg.Id)" title="@T("Recall")"><span class="material-symbols-rounded">undo</span></button>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- Input area or Closed bar -->
+    @if (isClosed)
+    {
+        <div class="chat-closed-bar">
+            <div class="text-muted small mb-2">
+                <span class="material-symbols-rounded" style="font-size:.9rem;vertical-align:middle">lock</span>
+                @T("Conversation closed") · @(inq.ClosedDt?.ToString("dd/MM/yyyy HH:mm") ?? "")
+                @if (!string.IsNullOrEmpty(inq.CloseNote)) { <span>— @inq.CloseNote</span> }
+            </div>
+            <div class="d-flex justify-content-center align-items-center gap-2 flex-wrap">
+                @if (inq.Rating == null)
+                {
+                    <button class="btn btn-sm btn-warning fw-bold" id="btnOpenRate" onclick="openRatingModal()"
+                            style="border-radius:10px;font-size:.8rem">
+                        <span class="material-symbols-rounded me-1" style="font-size:.85rem;vertical-align:middle">star</span>@T("Rate")
+                    </button>
+                }
+                else
+                {
+                    <span class="small fw-bold" style="color:#f59e0b">
+                        @string.Concat(Enumerable.Repeat("★", (int)inq.Rating)) @inq.Rating/5
+                    </span>
+                    @if (!string.IsNullOrWhiteSpace(inq.RatingNote))
+                    {
+                        <span class="small text-secondary">“@inq.RatingNote”</span>
+                    }
+                }
+                <a href="@Url.Action("Create","EmployeeInquiry")?topicCd=@inq.TopicCd"
+                   class="btn btn-sm btn-outline-primary fw-bold" style="border-radius:10px;font-size:.8rem">
+                    <span class="material-symbols-rounded me-1" style="font-size:.85rem;vertical-align:middle">add_comment</span>@T("New conversation")
+                </a>
+            </div>
+        </div>
+    }
+    else
+    {
+        @* "Kết thúc hội thoại" dời khỏi header (nằm cạnh nút thoát nên công nhân bấm nhầm) xuống ngay
+           trên ô nhập, ghi rõ ý nghĩa "vấn đề đã giải quyết xong" — không còn trông giống nút đóng/thoát. *@
+        <div class="emp-resolve-bar">
+            <span class="material-symbols-rounded" style="font-size:1rem;color:#16a34a">task_alt</span>
+            <span>@T("Resolved?")</span>
+            <button type="button" class="emp-resolve-btn" onclick="InquiryChat.confirmClose()">@T("End conversation")</button>
+        </div>
+        <div class="chat-input-wrap">
+            @* Hội thoại chưa có tin nào = công nhân vừa tạo xong, đang gõ tin ĐẦU TIÊN.
+               Nhắc trước để khỏi bị FirstMessageGuard chặn rồi mới biết (yêu cầu CSR 2026-11-12). *@
+            @if ((Model.messages?.Count(m => m.SenderType != "SYS") ?? 0) == 0)
+            {
+                <div style="background:#eff6ff;border:1.5px solid #bfdbfe;border-radius:10px;padding:.5rem .7rem;margin-bottom:.5rem;font-size:.8rem;color:#1e40af;">
+                    <span class="material-symbols-rounded" style="font-size:1rem;vertical-align:middle;">lightbulb</span>
+                    @T("Go straight to the point, no greeting needed — you will get a faster reply.")
+                </div>
+            }
+            <div class="file-preview-strip" id="filePreviewStrip"></div>
+            <div class="chat-input-row">
+                <button class="btn-attach" onclick="document.getElementById('fileInput').click()" title="@T("Attach file")">
+                    <span class="material-symbols-rounded" style="font-size:1.2rem">attach_file</span>
+                </button>
+                <div class="editor-wrap">
+                    <div class="editor-toolbar">
+                        <button type="button" id="ed-bold"      class="ed-btn" title="Bold (Ctrl+B)"><strong>B</strong></button>
+                        <button type="button" id="ed-italic"    class="ed-btn" title="Italic (Ctrl+I)"><em>I</em></button>
+                        <button type="button" id="ed-underline" class="ed-btn" title="Underline (Ctrl+U)"><u>U</u></button>
+                        <button type="button" id="ed-strike"    class="ed-btn" title="Strikethrough"><s>S</s></button>
+                        <div class="ed-sep"></div>
+                        <input type="color" id="ed-color" class="ed-color-pick" value="#1e293b" title="Text color">
+                        <button type="button" id="ed-highlight" class="ed-btn" title="Highlight"><span class="material-symbols-rounded">format_ink_highlighter</span></button>
+                        <div class="ed-sep"></div>
+                        <button type="button" id="ed-ul" class="ed-btn" title="Bullet list"><span class="material-symbols-rounded">format_list_bulleted</span></button>
+                        <button type="button" id="ed-ol" class="ed-btn" title="Numbered list"><span class="material-symbols-rounded">format_list_numbered</span></button>
+                        <div class="ed-sep"></div>
+                        <button type="button" id="ed-link"   class="ed-btn" title="Insert link"><span class="material-symbols-rounded">link</span></button>
+                        <button type="button" id="ed-unlink" class="ed-btn" title="Remove link"><span class="material-symbols-rounded">link_off</span></button>
+                        <button type="button" id="ed-clear-fmt" class="ed-btn" title="Clear formatting"><span class="material-symbols-rounded">format_clear</span></button>
+                    </div>
+                    <div id="msgEditor"></div>
+                    <div class="editor-footer">
+                        <span id="charCounter" class="char-counter">0/2000</span>
+                    </div>
+                </div>
+                @* Nút gửi có chữ "Gửi" — chỉ có icon thì công nhân lớn tuổi không nhận ra (2026-11-19) *@
+                <button class="btn-send emp-send" id="btnSend" onclick="InquiryChat.sendMessage()">
+                    <span class="material-symbols-rounded no-ic3d" style="font-size:1.2rem">send</span><span class="emp-send-lbl">@T("Send")</span>
+                </button>
+            </div>
+        </div>
+        <input type="file" id="fileInput" style="display:none" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" onchange="InquiryChat.handleFiles(this.files)">
+    }
+</div>
+
+@if (isClosed && inq.Rating == null)
+{
+    <div id="ratingModal" class="rate-modal-overlay" style="display:none">
+        <div class="rate-modal-sheet">
+            <div style="text-align:center;margin-bottom:1rem">
+                <span class="material-symbols-rounded" style="font-size:2.5rem;color:#f59e0b">star</span>
+                <div style="font-size:1rem;font-weight:800;color:#1e293b;margin-top:.4rem">@T("Are you satisfied with the response?")</div>
+                <div style="font-size:.8rem;color:#64748b;margin-top:.25rem">@T("Your rating helps us improve")</div>
+            </div>
+            <div class="stars" id="modalStarRow">
+                @for (int s = 1; s <= 5; s++) { <span class="star" data-val="@s" onclick="setRating(@s)">★</span> }
+            </div>
+            <div class="star-hint" id="starHint"></div>
+            <textarea id="ratingNote" class="form-control mt-3" rows="3" maxlength="300"
+                      style="border:1.5px solid #fbbf24;border-radius:10px;font-size:.9rem;resize:none"
+                      placeholder="@T("Your comment (optional)")"></textarea>
+            <div class="d-flex gap-2 mt-3">
+                <button onclick="closeRatingModal()" class="btn btn-sm btn-light fw-bold" style="flex:1;border-radius:10px">@T("Later")</button>
+                <button onclick="submitRate()"        class="btn btn-sm btn-warning fw-bold" style="flex:2;border-radius:10px">@T("Send rating") ★</button>
+            </div>
+        </div>
+    </div>
+}
+
+@Html.AntiForgeryToken()
+
+@section Scripts {
+<script src="~/js/media-viewer.js" asp-append-version="true"></script>
+<script src="~/js/inquiry-chat.js" asp-append-version="true"></script>
+@if (!isClosed)
+{
+    <script type="module" src="~/js/inquiry-chat-editor.js" asp-append-version="true"></script>
+}
+<script>
+const IS_ANON    = @(isAnon ? "true" : "false");
+const ANON_TOKEN = @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(anonTok ?? ""));
+const INQUIRY_ID = @inq.Id;
+const IS_CLOSED  = @(isClosed ? "true" : "false");
+const HAS_RATING = @(inq.Rating.HasValue ? "true" : "false");
+const TOKEN      = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+
+InquiryChat.init({
+    inquiryId: INQUIRY_ID,
+    inquiryNo: '@inq.InquiryNo',
+    mySide: 'EMP',
+    isAnon: IS_ANON,
+    anonToken: ANON_TOKEN,
+    isClosed: IS_CLOSED,
+    pollIntervalMs: 5000,
+    recallableIfUnreadBy: 'HR',
+    defaultTheirsName: 'HR',
+    urls: {
+        getMessages: '@Url.Action("GetMessages","EmployeeInquiry")',
+        send:        '@Url.Action("Send","EmployeeInquiry")',
+        recall:      '@Url.Action("Recall","EmployeeInquiry")',
+        close:       '@Url.Action("Close","EmployeeInquiry")',
+        getFile:     '@Url.Action("GetFile","EmployeeInquiry")',
+        uploadFile:  '@Url.Action("UploadFile","EmployeeInquiry")',
+        rate:        '@Url.Action("Rate","EmployeeInquiry")',
+        policyDetail:'@Url.Action("Detail","Policy")',
+        guideDetail: '@Url.Action("Detail","Guide")'
+    }
+});
+
+// Bảng đánh giá KHÔNG bật ngay (05/12/2026): trước đây 0,8 giây sau khi mở đã che nửa dưới màn hình — đúng chỗ tin
+// trả lời mới nhất, công nhân tưởng không có ai trả lời. Nay chờ tin cuối cùng hiện trên màn hình đủ 4 giây mới mở.
+if (IS_CLOSED && !HAS_RATING) {
+    const lastRow = [...document.querySelectorAll('#chatMsgs .msg-row')].pop();
+    if (!lastRow || !('IntersectionObserver' in window)) setTimeout(openRatingModal, 6000);
+    else {
+        let t = null;
+        const io = new IntersectionObserver(es => {
+            if (es[0].isIntersecting) { if (!t) t = setTimeout(() => { io.disconnect(); openRatingModal(); }, 4000); }
+            else if (t) { clearTimeout(t); t = null; }
+        }, { threshold: 0.6 });
+        io.observe(lastRow);
+    }
+}
+
+let selectedRating = 0;
+function openRatingModal() {
+    const m = document.getElementById('ratingModal');
+    if (m) { m.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
+}
+function closeRatingModal() {
+    const m = document.getElementById('ratingModal');
+    if (m) { m.style.display = 'none'; document.body.style.overflow = ''; }
+}
+function setRating(val) {
+    selectedRating = val;
+    document.querySelectorAll('#modalStarRow .star').forEach(s => {
+        s.classList.toggle('active', parseInt(s.dataset.val) <= val);
+    });
+    // 4–5 sao = Hài lòng · 3 = Bình thường · 1–2 = Không hài lòng (phải nêu lý do)
+    const lv = val >= 4 ? [@TJ("Satisfied"), '#16a34a'] : val === 3 ? [@TJ("Neutral"), '#d97706'] : [@TJ("Not satisfied"), '#dc2626'];
+    const h = document.getElementById('starHint'); if (h) { h.textContent = lv[0]; h.style.color = lv[1]; }
+    const n = document.getElementById('ratingNote');
+    if (n) { n.placeholder = val <= 2 ? @TJ("Reason you are not satisfied (required)") : @TJ("Your comment (optional)"); n.focus(); }
+}
+async function submitRate() {
+    if (selectedRating === 0) { showToast(@TJ("Please choose a star rating"), 'warning'); return; }
+    const noteVal = document.getElementById('ratingNote')?.value.trim() || '';
+    if (selectedRating <= 2 && noteVal.length < 3) { showToast(@TJ("Please tell us why you are not satisfied"), 'warning'); document.getElementById('ratingNote')?.focus(); return; }
+    const body = {
+        inquiryId:  INQUIRY_ID,
+        anonToken:  IS_ANON ? ANON_TOKEN : null,
+        rating:     selectedRating,
+        ratingNote: noteVal || null
+    };
+    const res  = await fetch('@Url.Action("Rate","EmployeeInquiry")', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN },
+        body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!data.success) { showToast(data.message || @TJ("Could not send"), 'error'); return; }
+    showToast(@TJ("Thank you for your rating!"), 'success');
+    closeRatingModal();
+    const btn = document.getElementById('btnOpenRate');
+    if (btn) {
+        if (noteVal) {
+            const noteEl = document.createElement('span');
+            noteEl.className = 'small text-secondary';
+            noteEl.textContent = `“${noteVal}”`;
+            btn.insertAdjacentElement('afterend', noteEl);
+        }
+        btn.outerHTML = `<span class="small fw-bold" style="color:#f59e0b">${'★'.repeat(selectedRating)} ${selectedRating}/5</span>`;
+    }
+}
+</script>
+}

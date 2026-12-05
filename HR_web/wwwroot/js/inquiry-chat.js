@@ -8,6 +8,13 @@ window.InquiryChat = (function () {
 
     const MAX_CHARS = 2000;
 
+    // Giao diện Expat (_LayoutExpat đặt window.UI_LANG = 'en' | 'ko'): chữ tiếng Anh, tiếng Hàn tra window.trExpat.
+    // Công nhân / HR (_Layout, không có UI_LANG) giữ nguyên tiếng Việt. (Hộp thư Expat 05/12/2026)
+    function L(vi, en) {
+        const lg = window.UI_LANG;
+        return lg && lg !== 'vi' ? (window.trExpat ? window.trExpat(en) : en) : vi;
+    }
+
     let cfg = null;
     let lastMsgId = 0;
     let uploadedFiles = [];
@@ -22,9 +29,9 @@ window.InquiryChat = (function () {
     // Nguồn dữ liệu duy nhất cho các loại trích dẫn — thêm loại mới chỉ cần thêm 1 phần tử ở đây
     // (tab picker, icon, nhãn, urlKey/urlParam đều tự suy ra), không phải sửa nhiều chỗ rải rác.
     const REF_TYPES = [
-        { type: 'POLICY',   label: 'Quy định',  icon: 'gavel',       urlKey: 'policyDetail',   urlParam: 'ids' },
-        { type: 'GUIDE',    label: 'Hướng dẫn', icon: 'play_circle', urlKey: 'guideDetail',    urlParam: 'id'  },
-        { type: 'BULLETIN', label: 'Bản tin',   icon: 'campaign',    urlKey: 'bulletinDetail', urlParam: 'id'  },
+        { type: 'POLICY',   label: L('Quy định', 'Policy'),  icon: 'gavel',       urlKey: 'policyDetail',   urlParam: 'ids' },
+        { type: 'GUIDE',    label: L('Hướng dẫn', 'Guide'), icon: 'play_circle', urlKey: 'guideDetail',    urlParam: 'id'  },
+        { type: 'BULLETIN', label: L('Bản tin', 'Bulletin'),   icon: 'campaign',    urlKey: 'bulletinDetail', urlParam: 'id'  },
     ];
     const REF_ICONS  = Object.fromEntries(REF_TYPES.map(t => [t.type, t.icon]));
     const REF_LABELS = Object.fromEntries(REF_TYPES.map(t => [t.type, t.label]));
@@ -165,6 +172,19 @@ window.InquiryChat = (function () {
         updateReadStatusOnLastMine();
         scrollBottom(true);
 
+        // Ảnh trong tin tải xong SAU lần cuộn đầu làm khung dài thêm -> tin mới nhất bị đẩy khuất xuống dưới
+        // (mạng yếu gần như luôn bị; công nhân báo "bấm vô không thấy tin nhắn mới", 05/12/2026).
+        // Đang ở cuối (chưa tự cuộn lên đọc tin cũ) thì ảnh nào tải xong cũng kéo lại xuống cuối.
+        if (chatMsgs) {
+            let stick = true;
+            chatMsgs.addEventListener('scroll', () => {
+                stick = chatMsgs.scrollHeight - chatMsgs.scrollTop - chatMsgs.clientHeight < 150;
+            }, { passive: true });
+            chatMsgs.addEventListener('load', e => {
+                if (stick && e.target && e.target.tagName === 'IMG') chatMsgs.scrollTop = chatMsgs.scrollHeight;
+            }, true);
+        }
+
         if (!cfg.isClosed && cfg.pollIntervalMs > 0) {
             origTitle = document.title;
             pollTimer = setInterval(() => {
@@ -281,7 +301,7 @@ window.InquiryChat = (function () {
         }
 
         const contentHtml = m.isDeleted
-            ? '<span>Tin nhắn đã thu hồi</span>'
+            ? '<span>' + L('Tin nhắn đã thu hồi', 'Message recalled') + '</span>'
             : (m.content ? `<div class="msg-content">${safeHtml(m.content)}</div>` : '') + attachHtml + refsHtml;
 
         const showName = cls !== 'sys';
@@ -290,7 +310,7 @@ window.InquiryChat = (function () {
         // Nhãn phòng có màu (nhiều phòng cùng trả lời 1 hội thoại, 2026-11-25). Công nhân chỉ thấy nhãn phòng;
         // HR thấy tên người + nhãn phòng. Nhãn để ngoài vùng font VNI.
         const deptColor = /^#[0-9a-f]{6}$/i.test(m.senderColor || '') ? m.senderColor : '#64748b';
-        const deptName  = m.senderRole === 'Canteen' ? 'Căn tin' : m.senderRole;
+        const deptName  = m.senderRole === 'Canteen' ? L('Căn tin', 'Canteen') : m.senderRole === 'Công đoàn' ? L('Công đoàn', 'Trade Union') : m.senderRole;
         const deptTag   = (m.senderType === 'HR' && m.senderRole)
             ? `<span class="msg-dept" style="--dc:${deptColor}">${esc(deptName)}</span>` : '';
         const nameRow = (cfg.mySide === 'EMP' && deptTag)
@@ -303,7 +323,7 @@ window.InquiryChat = (function () {
         const unreadFlag = cfg.recallableIfUnreadBy === 'EMP' ? !m.isReadEmp : !m.isReadHr;
         const canRecall = isMine && !m.isDeleted && unreadFlag;
         const recallBtn = canRecall
-            ? `<button class="msg-recall-btn" onclick="InquiryChat.recallMsg(${m.id})" title="Thu hồi"><span class="material-symbols-rounded">undo</span></button>`
+            ? `<button class="msg-recall-btn" onclick="InquiryChat.recallMsg(${m.id})" title="${L('Thu hồi', 'Recall')}"><span class="material-symbols-rounded">undo</span></button>`
             : '';
 
         const avatar = cls !== 'sys' ? `<div class="msg-avatar ${avCls}">${initial}</div>` : '';
@@ -340,8 +360,8 @@ window.InquiryChat = (function () {
         const status = document.createElement('div');
         status.className = 'msg-read-status' + (isReadByOther ? ' is-read' : '');
         status.innerHTML = isReadByOther
-            ? '<span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">done_all</span> Đã đọc'
-            : '<span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">done</span> Đã gửi';
+            ? '<span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">done_all</span> ' + L('Đã đọc', 'Seen')
+            : '<span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">done</span> ' + L('Đã gửi', 'Sent');
         innerCol.appendChild(status);
     }
 
@@ -394,7 +414,7 @@ window.InquiryChat = (function () {
             o.frequency.value = 880; g.gain.value = 0.05;
             o.start(); setTimeout(() => { o.stop(); ctx.close(); }, 180);
         } catch {}
-        if (document.hidden) flashTitle(`(${count}) Tin mới — ${origTitle}`);
+        if (document.hidden) flashTitle(`(${count}) ${L('Tin mới', 'New message')} — ${origTitle}`);
     }
 
     function flashTitle(msg) {
@@ -462,11 +482,11 @@ window.InquiryChat = (function () {
 
     // ─── File upload ─────────────────────────────────────────
     async function handleFiles(fileList) {
-        if (uploadedFiles.length + fileList.length > 5) { showToast('Tối đa 5 file', 'error'); return; }
+        if (uploadedFiles.length + fileList.length > 5) { showToast(L('Tối đa 5 file', 'Maximum 5 files'), 'error'); return; }
         for (const file of fileList) {
             const isVid    = /\.(mp4|webm|mov|m4v)$/i.test(file.name);
             const maxBytes = isVid ? 50 * 1024 * 1024 : 10 * 1024 * 1024;
-            if (file.size > maxBytes) { showToast(`"${file.name}" vượt ${isVid ? '50MB' : '10MB'}`, 'error'); continue; }
+            if (file.size > maxBytes) { showToast(`"${file.name}" ${L('vượt', 'exceeds')} ${isVid ? '50MB' : '10MB'}`, 'error'); continue; }
             const fd = new FormData(); fd.append('file', file);
             try {
                 const res = await fetch(cfg.urls.uploadFile, {
@@ -475,10 +495,10 @@ window.InquiryChat = (function () {
                     body: fd
                 });
                 const d = await res.json();
-                if (!d.success) { showToast(d.message || 'Upload thất bại', 'error'); continue; }
+                if (!d.success) { showToast(d.message || L('Upload thất bại', 'Upload failed'), 'error'); continue; }
                 uploadedFiles.push(d);
                 renderFilePreviews();
-            } catch { showToast('Lỗi upload', 'error'); }
+            } catch { showToast(L('Lỗi upload', 'Upload error'), 'error'); }
         }
         const input = document.getElementById('fileInput');
         if (input) input.value = '';
@@ -514,7 +534,7 @@ window.InquiryChat = (function () {
             const content = getInputHTML();
             const textLen = getInputLength();
             if (!content && uploadedFiles.length === 0 && selectedRefs.length === 0) return;
-            if (textLen > MAX_CHARS) { showToast(`Tin nhắn vượt quá ${MAX_CHARS} ký tự`, 'error'); return; }
+            if (textLen > MAX_CHARS) { showToast(L(`Tin nhắn vượt quá ${MAX_CHARS} ký tự`, `Message exceeds ${MAX_CHARS} characters`), 'error'); return; }
 
             const btn = document.getElementById('btnSend');
             if (btn) btn.disabled = true;
@@ -541,7 +561,7 @@ window.InquiryChat = (function () {
                 });
                 const data = await res.json();
                 if (!data.success) {
-                    showToast(data.message || 'Gửi thất bại', 'error');
+                    showToast(data.message || L('Gửi thất bại', 'Could not send'), 'error');
                     if (editingDraft && window.InquiryDrafts) window.InquiryDrafts.refresh();
                 } else {
                     clearInput();
@@ -559,7 +579,7 @@ window.InquiryChat = (function () {
                         if (cfg.reloadOnLock && data.justLocked) location.reload();
                     }
                 }
-            } catch { showToast('Lỗi kết nối', 'error'); }
+            } catch { showToast(L('Lỗi kết nối', 'Connection error'), 'error'); }
             finally {
                 if (btn) btn.disabled = false;
             }
@@ -569,7 +589,7 @@ window.InquiryChat = (function () {
     }
 
     function recallMsg(msgId) {
-        showConfirm('Thu hồi tin nhắn này?', async () => {
+        showConfirm(L('Thu hồi tin nhắn này?', 'Recall this message?'), async () => {
             const body = cfg.mySide === 'EMP'
                 ? { msgId, anonToken: cfg.isAnon ? cfg.anonToken : null }
                 : { id: msgId };
@@ -579,25 +599,25 @@ window.InquiryChat = (function () {
                 body: JSON.stringify(body)
             });
             const data = await res.json();
-            if (!data.success) { showToast(data.message || 'Không thể thu hồi', 'error'); return; }
+            if (!data.success) { showToast(data.message || L('Không thể thu hồi', 'Could not recall'), 'error'); return; }
             const row = document.querySelector(`[data-msg-id="${msgId}"]`);
             if (row) {
                 const bubble = row.querySelector('.msg-bubble');
                 if (bubble) {
                     const timeHtml = bubble.querySelector('.msg-time')?.innerHTML ?? '';
-                    bubble.innerHTML = '<span>Tin nhắn đã thu hồi</span><div class="msg-time">' + timeHtml + '</div>';
+                    bubble.innerHTML = '<span>' + L('Tin nhắn đã thu hồi', 'Message recalled') + '</span><div class="msg-time">' + timeHtml + '</div>';
                     bubble.classList.add('deleted');
                 }
                 const btn = row.querySelector('.msg-recall-btn');
                 if (btn) btn.remove();
             }
-        }, { title: 'Thu hồi tin nhắn', okText: 'Thu hồi', okClass: 'btn-danger', icon: 'undo', iconColor: '#ef4444', iconBg: '#fef2f2' });
+        }, { title: L('Thu hồi tin nhắn', 'Recall message'), okText: L('Thu hồi', 'Recall'), okClass: 'btn-danger', icon: 'undo', iconColor: '#ef4444', iconBg: '#fef2f2' });
     }
 
     function confirmClose() {
         // Công nhân hay nhầm "Kết thúc" với "Thoát" → nói rõ hậu quả + chỉ cách thoát (2026-11-19)
         const msg = cfg.mySide === 'EMP'
-            ? '<span style="display:block;background:#fef2f2;color:#b91c1c;font-weight:800;font-size:1rem;border-radius:10px;padding:10px 12px">Kết thúc rồi sẽ KHÔNG nhắn tiếp được nữa.</span>'
+            ? '<span style="display:block;background:#fef2f2;color:#b91c1c;font-weight:800;font-size:1rem;border-radius:10px;padding:10px 12px">' + L('Kết thúc rồi sẽ KHÔNG nhắn tiếp được nữa.', 'After ending you can NOT send more messages.') + '</span>'
             : 'Đóng hội thoại này?';
         showConfirm(msg, async () => {
             const body = { inquiryId: cfg.inquiryId, closeNote: null };
@@ -608,11 +628,11 @@ window.InquiryChat = (function () {
                 body: JSON.stringify(body)
             });
             const data = await res.json();
-            if (!data.success) { showToast(data.message || 'Không thể đóng', 'error'); return; }
-            showToast(cfg.mySide === 'EMP' ? 'Hội thoại đã kết thúc' : 'Đã đóng hội thoại', 'success');
+            if (!data.success) { showToast(data.message || L('Không thể đóng', 'Could not close'), 'error'); return; }
+            showToast(cfg.mySide === 'EMP' ? L('Hội thoại đã kết thúc', 'Conversation ended') : 'Đã đóng hội thoại', 'success');
             setTimeout(() => location.reload(), 800);
         }, cfg.mySide === 'EMP'
-            ? { title: 'Kết thúc hội thoại?', html: true, okText: 'Kết thúc', cancelText: 'Ở lại', okClass: 'btn-success', icon: 'task_alt', iconColor: '#16a34a', iconBg: '#dcfce7' }
+            ? { title: L('Kết thúc hội thoại?', 'End conversation?'), html: true, okText: L('Kết thúc', 'End'), cancelText: L('Ở lại', 'Stay'), okClass: 'btn-success', icon: 'task_alt', iconColor: '#16a34a', iconBg: '#dcfce7' }
             : { title: 'Đóng hội thoại', okText: 'Đóng', okClass: 'btn-warning', icon: 'close', iconColor: '#d97706', iconBg: '#fef3c7' });
     }
 
@@ -915,17 +935,17 @@ window.InquiryChat = (function () {
             <div class="rv-modal-box">
                 <div class="rv-head">
                     <span class="material-symbols-rounded rv-icon" id="rvHeadIcon">link</span>
-                    <span class="rv-title" id="rvHeadTitle">Trích dẫn</span>
-                    <button class="rv-btn rv-open-new" id="rvOpenNew" title="Mở trong tab mới">
+                    <span class="rv-title" id="rvHeadTitle">${L('Trích dẫn', 'Reference')}</span>
+                    <button class="rv-btn rv-open-new" id="rvOpenNew" title="${L('Mở trong tab mới', 'Open in new tab')}">
                         <span class="material-symbols-rounded" style="font-size:1rem">open_in_new</span>
                     </button>
-                    <button class="rv-btn rv-close" id="rvClose" title="Đóng">
+                    <button class="rv-btn rv-close" id="rvClose" title="${L('Đóng', 'Close')}">
                         <span class="material-symbols-rounded" style="font-size:1.1rem">close</span>
                     </button>
                 </div>
                 <div class="rv-body">
                     <div class="rv-loading" id="rvLoading">
-                        <span class="material-symbols-rounded">hourglass_top</span> Đang tải...
+                        <span class="material-symbols-rounded">hourglass_top</span> ${L('Đang tải...', 'Loading...')}
                     </div>
                     <iframe id="rvFrame" src="about:blank"></iframe>
                 </div>
@@ -958,7 +978,7 @@ window.InquiryChat = (function () {
             const iconEl  = a.querySelector('.mrc-icon .material-symbols-rounded');
             openRefViewer(
                 href,
-                titleEl ? titleEl.textContent.trim() : 'Trích dẫn',
+                titleEl ? titleEl.textContent.trim() : L('Trích dẫn', 'Reference'),
                 iconEl  ? iconEl.textContent.trim()  : 'link'
             );
         });
@@ -968,7 +988,7 @@ window.InquiryChat = (function () {
         const modal   = document.getElementById('rvModal');
         const frame   = document.getElementById('rvFrame');
         const loading = document.getElementById('rvLoading');
-        document.getElementById('rvHeadTitle').textContent = title || 'Trích dẫn';
+        document.getElementById('rvHeadTitle').textContent = title || L('Trích dẫn', 'Reference');
         document.getElementById('rvHeadIcon').textContent  = icon  || 'link';
         loading.classList.remove('hidden');
         frame.onload = () => loading.classList.add('hidden');

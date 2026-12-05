@@ -52,10 +52,11 @@
             <div class="bg-gradient-dark shadow-dark border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
                 <h6 class="text-white text-capitalize mb-0"><i class="fas fa-user-shield me-1"></i> Quản Lý OT (Admin)</h6>
                 <div class="d-flex align-items-center gap-2 flex-wrap">
-                    <a href="@Url.Action("DownloadSignForTemplate", "OT")" class="btn btn-sm btn-outline-light mb-0" title="Tải mẫu Excel (dùng chung cho Import ký giùm và Import xác nhận bổ sung)">
+                    <a href="@Url.Action("DownloadSignForTemplate", "OT")" class="btn btn-sm btn-outline-light mb-0" title="Tải mẫu Excel cho Import xác nhận bổ sung">
                         <i class="bi bi-file-earmark-arrow-down"></i> Mẫu Excel
                     </a>
-                    <label class="btn btn-sm btn-light mb-0" style="cursor:pointer;" title="Import Excel ký giùm nhiều NV, nhiều ngày">
+                    @* Ẩn "Import ký giùm" + nút "Ký giùm" (05/12/2026: "ẩn nút kí dùm") — chỉ ẩn nút, code / API giữ nguyên để mở lại khi cần *@
+                    <label class="btn btn-sm btn-light mb-0 d-none" style="cursor:pointer;" title="Import Excel ký giùm nhiều NV, nhiều ngày">
                         <i class="bi bi-file-earmark-excel"></i> Import ký giùm
                         <input type="file" id="importSignForFile" accept=".xlsx" hidden>
                     </label>
@@ -84,7 +85,7 @@
                 <i class="bi bi-check2-square text-warning fs-5"></i>
                 <span>Đã chọn <strong id="selCount">0</strong> nhân viên</span>
                 <div class="ms-auto d-flex gap-2 flex-wrap">
-                    <button id="btnBulkSign"   class="btn btn-sm btn-success mb-0"><i class="bi bi-pen"></i> Ký giùm</button>
+                    <button id="btnBulkSign"   class="btn btn-sm btn-success mb-0 d-none"><i class="bi bi-pen"></i> Ký giùm</button>
                     <button id="btnBulkRequestSupp" class="btn btn-sm btn-info text-white mb-0"><i class="bi bi-bell"></i> Gửi xác nhận bổ sung</button>
                     <button id="btnBulkDelete" class="btn btn-sm btn-danger mb-0"><i class="bi bi-trash"></i> Xoá</button>
                     <button id="btnClearSel"   class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-x"></i> Bỏ chọn</button>

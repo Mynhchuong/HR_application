@@ -649,9 +649,12 @@ function isPastDate(dateStr) {
     return dateStr.slice(0, 10) <= localDateStr();
 }
 
+// Chờ duyệt mà đã quá hạn duyệt. Hạn = ngày nghỉ + số ngày khai lùi HR cài (APPROVE_UNTIL, 05/12/2026) — trước đây
+// so thẳng với ngày nghỉ nên đơn khai lùi vừa gửi đã bị làm mờ + mất nút Sửa / Xoá.
 function isExpiredPending(item) {
-    if (!item.FROM_DATE) return false;
-    return item.FROM_DATE.slice(0, 10) < localDateStr() && item.STATUS === 'PENDING';
+    if (!item.FROM_DATE || item.STATUS !== 'PENDING') return false;
+    const until = item.APPROVE_UNTIL || item.FROM_DATE.slice(0, 10);
+    return until < localDateStr();
 }
 
 function actionBtns(item) {

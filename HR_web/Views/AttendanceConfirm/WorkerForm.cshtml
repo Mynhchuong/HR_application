@@ -150,8 +150,9 @@
                         <i class="bi bi-moon-stars"></i> Ca đêm — nếu giờ ra qua nửa đêm (nhỏ hơn giờ vào), hệ thống tự hiểu là ngày hôm sau.
                     </div>
                     <div class="mb-2">
-                        <label class="form-label small fw-bold">Ghi chú (không bắt buộc)</label>
-                        <textarea id="wfNote" class="form-control form-control-sm" rows="2" maxlength="500" placeholder="Vd: lý do quên bấm giờ..."></textarea>
+                        <label class="form-label small fw-bold" for="wfNote">Ghi chú <span class="text-danger">*</span></label>
+                        @* Bắt buộc theo yêu cầu HR 05/12/2026 — server cũng chặn (AttendanceConfirmService.SubmitWorkerConfirmAsync) *@
+                        <textarea id="wfNote" class="form-control form-control-sm" rows="2" maxlength="500" placeholder="Lý do thiếu chấm công (vd: quên bấm giờ, máy chấm công hỏng...)"></textarea>
                     </div>
                     <button type="button" id="wfSubmitBtn" class="btn btn-success w-100 mt-2" onclick="submitDay()">
                         <i class="bi bi-send-check me-1"></i> Gửi khai báo
@@ -323,9 +324,16 @@ function enableEditMode() {
     $('#wfFormArea').show();
 }
 
+$(document).on('input', '#wfNote', function () { $(this).removeClass('is-invalid'); });
+
 async function submitDay() {
     const timeIn = $('#wfTimeIn').val(), timeOut = $('#wfTimeOut').val();
     if (!timeIn && !timeOut) { showToast('Vui lòng nhập ít nhất 1 giờ vào/ra', 'warning'); return; }
+    if (($('#wfNote').val() || '').trim().length < 3) {
+        showToast('Vui lòng nhập ghi chú (lý do thiếu chấm công)', 'warning');
+        $('#wfNote').addClass('is-invalid').focus();
+        return;
+    }
     // Báo lỗi sớm ở client trước khi gọi server — server vẫn chặn lại lần nữa cho chắc (phòng sửa
     // trực tiếp qua devtools). Bỏ qua check giờ ra khi ca đêm vì so sánh chuỗi HH:mm không đúng lúc
     // qua nửa đêm (server tự xử lý đúng bằng DateTime thật).
@@ -342,7 +350,7 @@ async function submitDay() {
         const res = await $.ajax({
             url: SUBMIT_URL, type: 'POST', contentType: 'application/json',
             headers: { 'RequestVerificationToken': CSRF_TOKEN },
-            data: JSON.stringify({ WORK_DATE: $('#wfDate').val(), TIME_IN: timeIn, TIME_OUT: timeOut, NOTE: $('#wfNote').val() })
+            data: JSON.stringify({ WORK_DATE: $('#wfDate').val(), TIME_IN: timeIn, TIME_OUT: timeOut, NOTE: ($('#wfNote').val() || '').trim() })
         });
         if (res.success) { showToast(res.message || 'Đã gửi khai báo', 'success'); loadDay(); loadPendingChips(); }
         else showToast(res.message || 'Lỗi', 'error');

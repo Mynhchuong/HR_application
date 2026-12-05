@@ -202,6 +202,7 @@
 }
 .inq-tab.active { background: #fff; color: #4338ca; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
 .inq-tab .n { font-size: .8rem; font-weight: 700; opacity: .8; }
+.inq-tab .nu { display: inline-block; background: #ef4444; color: #fff; font-size: .7rem; font-weight: 800; border-radius: 20px; padding: 1px 7px; margin-left: 4px; }
 .inq-card-chev { color: #cbd5e1; font-size: 1.6rem !important; flex-shrink: 0; }
 .inq-unread-txt { background: #ef4444; color: #fff; font-size: .72rem; font-weight: 800; border-radius: 20px; padding: 2px 8px; white-space: nowrap; }
 @@media (max-width: 991.98px) {
@@ -376,7 +377,7 @@ function buildCardHtml(i) {
     // Bỏ nút "Kết thúc" trên thẻ (2026-11-19): công nhân bấm nhầm khi định mở hội thoại — muốn kết thúc thì vào chat.
     const sortDt = i.lastMsgDt || i.instDt || '';
     return `
-    <a class="inq-card" href="${esc(href)}" data-status="${i.status}" data-topic="${esc(i.topicCd || '')}" data-search="${esc((i.inquiryNo||'') + ' ' + (i.subject||'') + ' ' + (i.topicName||'')).toLowerCase()}" data-sort="${esc(sortDt)}">
+    <a class="inq-card" href="${esc(href)}" data-status="${i.status}" data-unread="${+(i.unreadEmp || 0)}" data-topic="${esc(i.topicCd || '')}" data-search="${esc((i.inquiryNo||'') + ' ' + (i.subject||'') + ' ' + (i.topicName||'')).toLowerCase()}" data-sort="${esc(sortDt)}">
         <div class="inq-card-icon" style="${bg}">
             <span class="material-symbols-rounded" style="color:#4f46e5">${esc(ico)}</span>
         </div>
@@ -485,7 +486,16 @@ function applyFilter() {
     const nClosed = cards.length - nOpen;
     document.getElementById('cntOpen').textContent = '(' + nOpen + ')';
     document.getElementById('cntClosed').textContent = '(' + nClosed + ')';
-    if (!_tab) _tab = nOpen === 0 && nClosed > 0 ? 'CLOSED' : 'OPEN';
+    // Tin trả lời CHƯA ĐỌC theo từng tab (05/12/2026): HR/CSR hay trả lời xong đóng luôn -> hội thoại sang tab
+    // "Đã đóng", công nhân đứng ở tab "Đang mở" tưởng chưa ai trả lời. Hiện số đỏ trên tab + mở sẵn tab có tin mới.
+    const unreadOf = st => [...cards].filter(c => c.dataset.status === st && +(c.dataset.unread || 0) > 0).length;
+    const uOpen = unreadOf('OPEN'), uClosed = unreadOf('CLOSED');
+    ['Open', 'Closed'].forEach(k => {
+        const u = k === 'Open' ? uOpen : uClosed, el = document.getElementById('cnt' + k);
+        el.querySelector('.nu')?.remove();
+        if (u > 0) el.insertAdjacentHTML('beforeend', '<span class="nu">' + u + ' tin mới' + '</span>');
+    });
+    if (!_tab) _tab = uClosed > 0 && uOpen === 0 ? 'CLOSED' : (nOpen === 0 && nClosed > 0 ? 'CLOSED' : 'OPEN');
     document.querySelectorAll('#inqTabs .inq-tab').forEach(b => b.classList.toggle('active', b.dataset.s === _tab));
     let visible = 0;
     cards.forEach(c => {

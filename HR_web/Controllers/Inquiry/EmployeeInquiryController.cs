@@ -19,7 +19,24 @@ public class EmployeeInquiryController : InquiryBaseController
     // PAGE: Danh sách conversation DIRECT của nhân viên đang đăng nhập
     // GET /EmployeeInquiry/Index
     // ─────────────────────────────────────────────────────────────────────────
-    public IActionResult Index() => View();
+    // Expat (giao diện Anh/Hàn) dùng BẢN SAO view ở Views/Expat/Inquiry*.cshtml — chỉ khác ngôn ngữ, logic/API
+    // y hệt công nhân (GM yêu cầu 05/12/2026: Expat cũng gửi Hộp thư, CSR / phòng được chỉ định xử lý như thường).
+    private bool ExpatUi => CurrentUser?.IsExpatUi == true;
+
+    // Mã chủ đề -> tên tiếng Anh (TOPIC_NAME_EN): API danh sách / chat chỉ trả tên tiếng Việt
+    private async Task<Dictionary<string, string>> TopicEnMapAsync()
+    {
+        var t = await _inquiry.GetTopicsAsync();
+        return (t?.data ?? new()).Where(x => !string.IsNullOrEmpty(x.TopicCd) && !string.IsNullOrEmpty(x.TopicNameEn))
+                                  .GroupBy(x => x.TopicCd!).ToDictionary(g => g.Key, g => g.First().TopicNameEn!);
+    }
+
+    public async Task<IActionResult> Index()
+    {
+        if (!ExpatUi) return View();
+        ViewBag.TopicEn = await TopicEnMapAsync();
+        return View("~/Views/Expat/Inquiry.cshtml");
+    }
 
     // ─────────────────────────────────────────────────────────────────────────
     // AJAX: Lấy danh sách conversation DIRECT
@@ -70,7 +87,7 @@ public class EmployeeInquiryController : InquiryBaseController
     public async Task<IActionResult> Create()
     {
         var topics = await _inquiry.GetTopicsAsync();
-        return View(topics);
+        return ExpatUi ? View("~/Views/Expat/InquiryCreate.cshtml", topics) : View(topics);
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -164,6 +181,12 @@ public class EmployeeInquiryController : InquiryBaseController
         ViewBag.EmpCd      = CurrentUser!.EmpCd;
         ViewBag.EmpName    = CurrentUser.FullName;
 
+        if (ExpatUi)
+        {
+            var en = await TopicEnMapAsync();
+            ViewBag.TopicNameEn = result.inquiry.TopicCd != null && en.TryGetValue(result.inquiry.TopicCd, out var tn) ? tn : null;
+            return View("~/Views/Expat/InquiryChat.cshtml", result);
+        }
         return View(result);
     }
 

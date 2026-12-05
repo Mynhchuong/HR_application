@@ -113,6 +113,9 @@ public class ErpMissingInsertRequest
 
 public class LeaveMyRequestModel
 {
+    // Ngày cuối còn được duyệt (yyyy-MM-dd) = ngày nghỉ + số ngày khai lùi của loại (05/12/2026) — đơn chờ duyệt
+    // có ngày nghỉ đã qua nhưng còn trong hạn này KHÔNG coi là quá hạn (vẫn sửa / xoá được).
+    public string?   APPROVE_UNTIL  { get; set; }
     public string    REQUEST_ID     { get; set; } = string.Empty;
     public string?   LEAVE_TYPE     { get; set; }
     public DateTime? FROM_DATE      { get; set; }

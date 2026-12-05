@@ -119,6 +119,8 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Employee Evaluation",       TitleKo = "직원 평가",  Url = "~/EvalReview/Index",        Icon = "fact_check",       Group = "leave", BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
                     new SideMenuItem { Title = "My Team",                   TitleKo = "우리 팀",    Url = "~/Employee/MyTeamForExpat", Icon = "groups",           Group = "system" },
                     new SideMenuItem { Title = "Scan / Check Employee Info", TitleKo = "직원 정보 조회", Url = "~/Directory/Index",        Icon = "qr_code_scanner",  Group = "system" },
+                    // Hộp thư cho Expat (GM yêu cầu 05/12/2026) — cùng luồng công nhân, trang Anh/Hàn ở Views/Expat/Inquiry*
+                    new SideMenuItem { Title = "Inbox",                     TitleKo = "문의함",     Url = "~/EmployeeInquiry/Index",   Icon = "forum",             Group = "system" },
                     new SideMenuItem { Title = "Bulletin",                  TitleKo = "공지사항",   Url = "~/Bulletin/Index",          Icon = "campaign",          Group = "system" },
                     new SideMenuItem { Title = "User Guide",                TitleKo = "사용 안내",  Url = "~/Guide/Index",             Icon = "menu_book",         Group = "system" },
 

@@ -1,0 +1,684 @@
+@using HR_web.Helpers
+@{
+    // Hộp thư cho NV nước ngoài (Expat) — BẢN SAO của Views/EmployeeInquiry/Index.cshtml, chỉ đổi ngôn ngữ (Anh/Hàn),
+    // logic + API giữ y hệt công nhân (yêu cầu GM 05/12/2026). Sửa logic bên kia thì sửa cả bản này.
+    var vLang = AuthHelper.GetCurrentUser(User)?.UiLang ?? "en";
+    Func<string, string> T = en => ExpatText.T(vLang, en);
+    Func<string, Microsoft.AspNetCore.Html.IHtmlContent> TJ = en =>
+        new Microsoft.AspNetCore.Html.HtmlString(System.Text.Json.JsonSerializer.Serialize(ExpatText.T(vLang, en)));
+    ViewData["Title"] = T("Inbox");
+    var topicEn = ViewBag.TopicEn as Dictionary<string, string> ?? new();
+}
+
+<style>
+.inq-page { max-width: 680px; margin: 0 auto; padding-bottom: 5rem; }
+
+/* Tên class còn giữ từ nút "Đăng ký Kaizen" (đã bỏ 2026-11-12); nay dùng cho nút
+   "Xem phản ánh ẩn danh" — đổi tên thì phải sửa cả 3 chỗ, chưa cần thiết. */
+.kaizen-btn {
+    display: flex; align-items: center; gap: .5rem; margin-bottom: .6rem; padding: .7rem 1rem;
+    background: #ecfdf5; border: 1.5px solid #6ee7b7; border-radius: 14px;
+    color: #047857 !important; font-weight: 800; font-size: .9rem; text-decoration: none !important;
+}
+.kaizen-btn:active { transform: scale(.98); }
+.inq-hero {
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    border-radius: 18px; padding: 1rem 1.25rem; margin-bottom: .75rem;
+    color: #fff; display: flex; align-items: center; justify-content: space-between;
+}
+.inq-hero h5    { font-size: 1.05rem; font-weight: 800; margin: 0 0 .15rem; color: #fff !important; }
+.inq-hero small { font-size: .75rem; opacity: .8; color: #fff !important; }
+.inq-hero-icon  { font-size: 2.2rem; line-height: 1; }
+
+.inq-list { display: flex; flex-direction: column; gap: .5rem; }
+
+.inq-card-kind {
+    font-size: .62rem; font-weight: 800; padding: 1px 7px; border-radius: 20px; text-transform: uppercase;
+}
+.kind-direct { background: #dbeafe; color: #1d4ed8; }
+.kind-anon   { background: #ede9fe; color: #6d28d9; }
+
+.inq-card.inq-card-ai {
+    /* Ghép 2 class (.inq-card.inq-card-ai) để thắng độ ưu tiên CSS so với .inq-card (background:
+       white) khai báo SAU trong file này — trước đây cùng 1-class nên thua theo thứ tự khai báo,
+       khiến nền gradient tím bị đè trắng còn chữ vẫn trắng (set riêng ở dưới) => chữ trắng trên nền
+       trắng, nhìn như trống (bug báo 2026-10-01). */
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #fff;
+}
+.inq-card-ai .inq-card-icon { background: rgba(255,255,255,.18); }
+.inq-card-ai .inq-card-icon span { color: #fff !important; }
+.inq-card-ai .inq-card-subject, .inq-card-ai .inq-card-topic { color: #fff; }
+.inq-card-ai .inq-card-no { color: rgba(255,255,255,.75); }
+
+.inq-card {
+    background: white; border-radius: 14px; padding: .85rem 1rem;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06); cursor: pointer;
+    display: flex; align-items: center; gap: .85rem;
+    transition: all .15s; text-decoration: none; color: inherit;
+    border: 1.5px solid transparent;
+}
+.inq-card:hover  { box-shadow: 0 4px 12px rgba(0,0,0,.1); transform: translateY(-1px); border-color: #e0e7ff; }
+.inq-card:active { transform: none; opacity: .85; }
+
+.inq-card-icon {
+    width: 46px; height: 46px; border-radius: 14px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.4rem; flex-shrink: 0;
+}
+.inq-card-body { flex: 1; min-width: 0; }
+.inq-card-row1 { display: flex; align-items: center; gap: .4rem; margin-bottom: .15rem; }
+.inq-card-no   { font-size: .72rem; font-weight: 700; color: #94a3b8; font-family: monospace; }
+.inq-card-status {
+    font-size: .65rem; font-weight: 800; padding: 1px 7px; border-radius: 20px; text-transform: uppercase;
+}
+.status-open   { background: #dcfce7; color: #166534; }
+.status-closed { background: #f1f5f9; color: #64748b; }
+
+.inq-card-subject { font-size: .88rem; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inq-card-meta    { display: flex; align-items: center; gap: .5rem; margin-top: .2rem; }
+.inq-card-time    { font-size: .72rem; color: #94a3b8; }
+.inq-card-topic   { font-size: .72rem; color: #64748b; }
+.inq-unread {
+    background: #ef4444; color: white; font-size: .65rem; font-weight: 800;
+    border-radius: 20px; padding: 1px 6px; min-width: 18px; text-align: center;
+}
+
+.inq-fab {
+    position: fixed; bottom: 90px; right: 20px; z-index: 200;
+    width: 56px; height: 56px; border-radius: 18px;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: white; display: flex; align-items: center; justify-content: center;
+    text-decoration: none; box-shadow: 0 4px 16px rgba(79,70,229,.45);
+    transition: all .2s;
+}
+.inq-fab:hover  { transform: scale(1.08); color: white; }
+.inq-fab:active { transform: scale(.95); }
+
+.inq-empty { text-align: center; padding: 2.5rem 1rem; color: #94a3b8; }
+.inq-empty .ei { font-size: 3rem; display: block; margin-bottom: .5rem; }
+
+.inq-loading { text-align: center; padding: 1.5rem; color: #94a3b8; font-size: .9rem; }
+
+.rate-banner-wrap { display: flex; flex-direction: column; gap: .5rem; margin-bottom: .75rem; }
+.rate-banner {
+    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    border: 1.5px solid #fbbf24; border-radius: 14px;
+    padding: .85rem 1rem;
+    display: flex; flex-direction: column; gap: .5rem;
+    box-shadow: 0 2px 8px rgba(251,191,36,.25);
+}
+.rate-banner-msg  { font-size: .82rem; color: #78350f; line-height: 1.35; }
+.rate-banner-msg b { color: #92400e; font-weight: 800; }
+.rate-banner-row  { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.rate-banner-stars { display: flex; gap: 4px; }
+.rate-star {
+    font-size: 1.6rem; line-height: 1; cursor: pointer; color: #d1d5db;
+    transition: transform .12s, color .12s; user-select: none;
+}
+.rate-star:hover { transform: scale(1.15); color: #fbbf24; }
+.rate-star.on    { color: #f59e0b; }
+.rate-reason { display: none; gap: .4rem; align-items: flex-end; }
+.rate-reason textarea { flex: 1; border: 1.5px solid #fbbf24; border-radius: 10px; padding: .45rem .6rem; font-size: .85rem; resize: none; min-height: 64px; }
+.rate-reason button { border: 0; background: #dc2626; color: #fff; border-radius: 10px; padding: .38rem .8rem; font-size: .8rem; font-weight: 800; }
+.rate-banner-skip {
+    background: transparent; border: none; color: #92400e; font-size: .78rem;
+    font-weight: 700; padding: 4px 8px; cursor: pointer; border-radius: 8px;
+}
+.rate-banner-skip:hover { background: #fef3c7; }
+.rate-banner-done {
+    background: #dcfce7; color: #166534; border-radius: 10px;
+    padding: .5rem .75rem; font-size: .82rem; font-weight: 700;
+    text-align: center;
+}
+
+/* Filter bar */
+.inq-filter {
+    display: flex; flex-wrap: wrap; gap: .4rem;
+    background: white; border-radius: 12px; padding: .5rem;
+    margin-bottom: .6rem; box-shadow: 0 1px 3px rgba(0,0,0,.05);
+}
+.inq-filter select, .inq-filter input {
+    flex: 1; min-width: 100px; font-size: .8rem;
+    border: 1px solid #e2e8f0; border-radius: 8px;
+    padding: .35rem .5rem; background: #f8fafc;
+}
+.inq-filter input { min-width: 140px; flex: 2; }
+.inq-filter select:focus, .inq-filter input:focus {
+    outline: none; border-color: #4f46e5; background: white;
+}
+
+/* Close button on card */
+.inq-card-close {
+    background: #fef2f2; border: 1px solid #fecaca; color: #dc2626;
+    border-radius: 8px; padding: 4px 8px; font-size: .68rem; font-weight: 700;
+    cursor: pointer; transition: all .12s; line-height: 1.2;
+    display: inline-flex; align-items: center; gap: 3px;
+}
+.inq-card-close:hover { background: #dc2626; color: white; border-color: #dc2626; }
+.inq-card-actions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* Mobile: filter bị tràn chữ (select hẹp cắt chữ "Tất cả trạng..."), thẻ hội thoại thì badge +
+   số hội thoại + nút "Kết thúc" chen nhau trên 1 hàng gây vỡ dòng xấu (phản hồi thực tế) — gọn
+   lại: filter xuống 2 dòng rõ ràng, thẻ bỏ bớt badge "Trực tiếp/Ẩn danh" rườm rà (đã có icon +
+   màu phân biệt), nút "Kết thúc" đưa xuống dòng riêng canh phải thay vì chen cột ngang. */
+@@media (max-width: 480px) {
+    .inq-filter { gap: .5rem; padding: .6rem; }
+    .inq-filter select { flex: 1 1 47%; min-width: 0; font-size: .76rem; padding: .4rem .45rem; }
+    .inq-filter input   { flex: 1 1 100%; min-width: 0; font-size: .8rem; }
+
+    .inq-card { flex-wrap: wrap; padding: .75rem .85rem; gap: .65rem; }
+    .inq-card-icon { width: 40px; height: 40px; font-size: 1.2rem; }
+    .inq-card-body { flex-basis: calc(100% - 52px); }
+    .inq-card-no   { font-size: .68rem; }
+    .inq-card-kind { display: none; }
+    .inq-card-subject { font-size: .85rem; }
+    .inq-card-actions {
+        flex-basis: 100%; justify-content: flex-end;
+        margin-top: -.2rem; padding-left: calc(40px + .65rem);
+    }
+}
+
+/* ── Thiết kế lại cho công nhân (2026-11-19): 1 nút to "Gửi phản ánh mới", 2 tab Đang mở/Đã đóng
+   thay cho 2 ô chọn + ô tìm, thẻ gọn có mũi tên ›, bỏ nút "Kết thúc" khỏi danh sách (vào chat mới kết thúc). ── */
+.inq-new-btn {
+    display: flex; align-items: center; justify-content: center; gap: .5rem;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%); color: #fff !important;
+    border-radius: 16px; padding: .95rem 1rem; font-size: 1.05rem; font-weight: 800;
+    text-decoration: none !important; box-shadow: 0 4px 14px rgba(79,70,229,.35); margin-bottom: .6rem;
+}
+.inq-new-btn:active { transform: scale(.98); }
+.inq-top-row { display: flex; gap: .5rem; margin-bottom: .6rem; }
+.inq-top-row .inq-new-btn { flex: 1; margin-bottom: 0; }
+.inq-code-btn {
+    flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+    background: #fff; border: 1.5px solid #c4b5fd; color: #6d28d9; border-radius: 16px;
+    padding: .4rem .8rem; font-size: .8rem; font-weight: 800; min-width: 76px;
+}
+.inq-code-btn .material-symbols-rounded { font-size: 1.4rem; }
+.inq-code-btn:active { background: #f5f3ff; }
+.inq-new-btn .material-symbols-rounded { font-size: 1.5rem; }
+.inq-anon-link {
+    display: flex; align-items: center; gap: .45rem; width: 100%;
+    background: #fff; border: 1.5px solid #e2e8f0; border-radius: 14px;
+    padding: .7rem 1rem; margin-bottom: .6rem; color: #475569; font-weight: 700; font-size: .92rem;
+}
+.inq-tabs { display: flex; gap: .4rem; background: #eef2ff; border-radius: 14px; padding: 4px; margin-bottom: .6rem; }
+.inq-tab {
+    flex: 1; border: none; background: transparent; border-radius: 11px; padding: .6rem .4rem;
+    font-size: .95rem; font-weight: 800; color: #64748b;
+}
+.inq-tab.active { background: #fff; color: #4338ca; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+.inq-tab .n { font-size: .8rem; font-weight: 700; opacity: .8; }
+.inq-tab .nu { display: inline-block; background: #ef4444; color: #fff; font-size: .7rem; font-weight: 800; border-radius: 20px; padding: 1px 7px; margin-left: 4px; }
+.inq-card-chev { color: #cbd5e1; font-size: 1.6rem !important; flex-shrink: 0; }
+.inq-unread-txt { background: #ef4444; color: #fff; font-size: .72rem; font-weight: 800; border-radius: 20px; padding: 2px 8px; white-space: nowrap; }
+@@media (max-width: 991.98px) {
+    .inq-card-no { display: none; }
+    .inq-card { flex-wrap: nowrap !important; padding: .85rem .9rem; }
+    .inq-card-body { flex-basis: auto !important; }
+    .inq-card-subject { font-size: .98rem !important; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+    .inq-card-topic, .inq-card-time { font-size: .8rem; }
+    .inq-card-status { font-size: .7rem; }
+}
+</style>
+
+<div class="inq-page px-2 py-2">
+    <div class="inq-top-row">
+        <a href="@Url.Action("Create", "EmployeeInquiry")" class="inq-new-btn">
+            <span class="material-symbols-rounded">add_circle</span>@T("Send new feedback")
+        </a>
+        <button type="button" class="inq-code-btn" onclick="openAnonPopup(false)">
+            <span class="material-symbols-rounded">key</span><span>@T("Code")</span>
+        </button>
+    </div>
+
+    @* Đã bỏ nút "Đăng ký Kaizen" khỏi Hộp thư (yêu cầu 2026-11-12). Vẫn vào được Kaizen từ
+       menu bên trái (mục Kaizen, nhóm Đào tạo); NV nước ngoài có thêm ô Kaizen ở Trang chủ. *@
+
+    <!-- Popup nhắc tra cứu hội thoại ẩn danh (yêu cầu 2026-11-12).
+         KHÔNG thể viết "bạn có N hội thoại ẩn danh": chat ẩn danh cố ý KHÔNG lưu EMPCD
+         (289/289 bản ghi có EMPCD = NULL) nên hệ thống không biết hội thoại nào của ai —
+         đó chính là điều làm nó ẩn danh. Vì vậy chỉ nhắc chung + mở sẵn ô nhập mã. -->
+    <!-- Popup xem phản ánh ẩn danh bằng mã — hiện mỗi lần vào Hộp thư (yêu cầu khách hàng) + bấm nút "Nhập mã".
+         Ô nhập mã nằm NGAY trong popup (2026-11-19) — trước đây phải bấm "Nhập mã" rồi mới mở ô nhập bên dưới.
+         KHÔNG thể viết "bạn có N hội thoại ẩn danh": chat ẩn danh cố ý KHÔNG lưu EMPCD nên hệ thống không biết
+         hội thoại nào của ai — vì vậy chỉ mời nhập mã. -->
+    <div id="anonHintOverlay" style="display:none;position:fixed;inset:0;background:rgba(15,23,42,.5);z-index:1100;align-items:center;justify-content:center;padding:1rem;">
+        <div style="background:#fff;border-radius:20px;max-width:420px;width:100%;padding:1.25rem;box-shadow:0 20px 50px rgba(0,0,0,.25);">
+            <div style="text-align:center;margin-bottom:.8rem;">
+                <span class="material-symbols-rounded" style="font-size:2.4rem;color:#6d28d9;background:#ede9fe;border-radius:50%;padding:.5rem;">key</span>
+                <div style="font-size:1.1rem;font-weight:800;color:#1e293b;margin-top:.5rem;">@T("View anonymous report")</div>
+                <div style="font-size:.9rem;color:#475569;margin-top:.2rem;">@T("Enter the code you got when sending")</div>
+            </div>
+            <input type="text" id="lookupCodeInput" maxlength="10" placeholder="@T("Code (e.g. 9AZ577)")"
+                   autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"
+                   style="width:100%;border:2px solid #c4b5fd;border-radius:14px;padding:.8rem 1rem;font-size:1.25rem;font-weight:800;letter-spacing:3px;text-align:center;text-transform:uppercase;outline:none;"
+                   onkeydown="if(event.key==='Enter')doLookupByCode()">
+            <div id="lookupError" style="display:none;color:#dc2626;font-size:.85rem;font-weight:700;margin-top:.4rem;text-align:center;"></div>
+            <div style="display:flex;gap:.5rem;margin-top:.9rem;">
+                <button type="button" onclick="closeAnonHint(true)" style="flex:1;border:1.5px solid #e2e8f0;background:#fff;color:#475569;border-radius:12px;padding:.75rem;font-weight:800;font-size:.95rem;">
+                    @T("Skip")
+                </button>
+                <button type="button" onclick="doLookupByCode()" style="flex:1.4;border:none;background:#6d28d9;color:#fff;border-radius:12px;padding:.75rem;font-weight:800;font-size:.95rem;">
+                    @T("View")
+                </button>
+            </div>
+            <label id="anonHintNeverRow" style="display:flex;align-items:center;justify-content:center;gap:.4rem;margin-top:.8rem;font-size:.8rem;color:#94a3b8;cursor:pointer;">
+                <input type="checkbox" id="anonHintNever"> @T("Do not show again")
+            </label>
+        </div>
+    </div>
+
+    <div id="rateBannerWrap" class="rate-banner-wrap" style="display:none"></div>
+
+    <div id="aiCardWrap" class="mb-2"></div>
+
+    <div class="inq-tabs" id="inqTabs">
+        <button type="button" class="inq-tab active" data-s="OPEN" onclick="setTab('OPEN')">@T("Open") <span class="n" id="cntOpen"></span></button>
+        <button type="button" class="inq-tab" data-s="CLOSED" onclick="setTab('CLOSED')">@T("Closed") <span class="n" id="cntClosed"></span></button>
+    </div>
+
+    <div id="inqListWrap">
+        <div class="inq-loading">@T("Loading...")</div>
+    </div>
+</div>
+
+@Html.AntiForgeryToken()
+
+
+@section Scripts {
+<script>
+
+// Không còn dấu nhận diện lưu theo thiết bị. (Chỉ còn các nhánh ẩn danh cũ trong danh sách, hiện không bao giờ chạy vì
+// danh sách không liệt kê hội thoại ẩn danh.)
+function getAnonToken() { return ''; }
+
+function esc(s) {
+    return (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// Tên chủ đề tiếng Anh (TOPIC_NAME_EN) theo mã — API danh sách chỉ trả tên tiếng Việt
+const TOPIC_EN = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(topicEn));
+function tn(i) { return TOPIC_EN[i.topicCd] || i.topicName || ''; }
+
+// ── Popup nhắc tra cứu ẩn danh ─────────────────────────────────────────────────
+// Hiện MỖI LẦN vào trang (yêu cầu 2026-11-12) — công nhân ít vào Hộp thư, nhắc thưa quá
+// thì không ai biết là có chức năng tra mã. Lối thoát duy nhất: tick "Không hiện lại".
+// Trước đây nhớ theo ngày, bỏ rồi.
+// Đổi key (v2, 2026-11-19): popup mới có ô nhập mã — ai từng tick "Không hiện lại" ở popup cũ cũng thấy lại 1 lần.
+const ANON_HINT_KEY = 'inq_anon_hint_v2';
+function shouldShowAnonHint() {
+    try { return localStorage.getItem(ANON_HINT_KEY) !== 'never'; }
+    catch { return true; }   // chặn localStorage thì cứ hiện, thà phiền còn hơn giấu mất chức năng
+}
+function closeAnonHint(remember) {
+    const ov = document.getElementById('anonHintOverlay');
+    if (ov) ov.style.display = 'none';
+    if (!remember) return;
+    // Chỉ ghi nhớ khi NV chủ động tick "Không hiện lại"; bấm Đóng thường thì lần sau vẫn hiện.
+    try {
+        if (document.getElementById('anonHintNever')?.checked) localStorage.setItem(ANON_HINT_KEY, 'never');
+    } catch { }
+}
+// auto = tự hiện lúc vào trang (có ô "Không tự hiện lại"); bấm nút "Nhập mã" thì ẩn ô đó + focus ô nhập.
+function openAnonPopup(auto) {
+    const ov = document.getElementById('anonHintOverlay');
+    if (!ov) return;
+    document.getElementById('anonHintNeverRow').style.display = auto ? 'flex' : 'none';
+    document.getElementById('lookupError').style.display = 'none';
+    ov.style.display = 'flex';
+    if (!auto) setTimeout(() => document.getElementById('lookupCodeInput').focus(), 50);
+}
+function maybeShowAnonHint() {
+    const ov = document.getElementById('anonHintOverlay');
+    if (ov) ov.addEventListener('click', e => { if (e.target === ov) closeAnonHint(true); });
+    if (shouldShowAnonHint()) openAnonPopup(true);
+}
+
+async function doLookupByCode() {
+    const code = (document.getElementById('lookupCodeInput').value || '').trim();
+    const errEl = document.getElementById('lookupError');
+    errEl.style.display = 'none';
+    if (!code) { errEl.textContent = @TJ("Please enter the code"); errEl.style.display = 'block'; return; }
+
+    const antiToken = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+    try {
+        const res = await fetch('@Url.Action("LookupByCode", "EmployeeInquiry")', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': antiToken },
+            body: JSON.stringify({ code })
+        });
+        const data = await res.json();
+        if (!data.success) { errEl.textContent = data.message || @TJ("Not found"); errEl.style.display = 'block'; return; }
+
+        // KHÔNG lưu AnonToken vào trình duyệt/thiết bị (ẩn danh không gắn với máy nào): ai có mã thì mở được, mở xong là hết —
+        // trang chat nhận dấu nhận diện qua địa chỉ trang, lần sau muốn xem lại phải nhập mã lại.
+        window.location.href = '@Url.Action("Chat", "EmployeeInquiry")?id=' + data.inquiryId + '&anonToken=' + encodeURIComponent(data.anonToken);
+    } catch {
+        errEl.textContent = @TJ("Connection error, please try again");
+        errEl.style.display = 'block';
+    }
+}
+
+function fmtTime(ds) {
+    if (!ds) return '';
+    const d = new Date(ds), diff = Math.floor((Date.now() - d) / 1000);
+    if (diff < 60)    return @TJ("Just now");
+    if (diff < 3600)  return Math.floor(diff/60) + ' ' + @TJ("min ago");
+    if (diff < 86400) return Math.floor(diff/3600) + ' ' + @TJ("h ago");
+    return d.toLocaleDateString('en-GB');
+}
+
+// Gộp Trực tiếp + Ẩn danh thành 1 danh sách duy nhất, sắp theo tin nhắn cuối (yêu cầu 2026-09-16,
+// bỏ 2 tab riêng) — mỗi dòng tự phân biệt bằng badge nhỏ đọc từ item.chatType (API đã trả sẵn).
+function buildCardHtml(i) {
+    const isAnon = i.chatType === 'ANON';
+    const unread = i.unreadEmp;
+    const statusClass = i.status === 'OPEN' ? 'status-open' : 'status-closed';
+    const statusText  = i.status === 'OPEN' ? @TJ("Open") : @TJ("Closed");
+    const href = isAnon
+        ? `@Url.Action("Chat","EmployeeInquiry")?id=${i.id}&anonToken=${encodeURIComponent(getAnonToken())}`
+        : `@Url.Action("Chat","EmployeeInquiry")?id=${i.id}`;
+    const bg  = i.topicColor  ? `background:${i.topicColor}22;` : 'background:#e0e7ff;';
+    const ico = i.topicIcon   ? i.topicIcon : 'chat';
+    const kindBadge = isAnon
+        ? `<span class="inq-card-kind kind-anon">${@TJ("Anonymous")}</span>`
+        : `<span class="inq-card-kind kind-direct">${@TJ("Direct")}</span>`;
+    // Bỏ nút "Kết thúc" trên thẻ (2026-11-19): công nhân bấm nhầm khi định mở hội thoại — muốn kết thúc thì vào chat.
+    const sortDt = i.lastMsgDt || i.instDt || '';
+    return `
+    <a class="inq-card" href="${esc(href)}" data-status="${i.status}" data-unread="${+(i.unreadEmp || 0)}" data-topic="${esc(i.topicCd || '')}" data-search="${esc((i.inquiryNo||'') + ' ' + (i.subject||'') + ' ' + tn(i)).toLowerCase()}" data-sort="${esc(sortDt)}">
+        <div class="inq-card-icon" style="${bg}">
+            <span class="material-symbols-rounded" style="color:#4f46e5">${esc(ico)}</span>
+        </div>
+        <div class="inq-card-body">
+            <div class="inq-card-row1">
+                <span class="inq-card-no">${esc(i.inquiryNo)}</span>
+                <span class="inq-card-status ${statusClass}">${statusText}</span>
+                ${unread > 0 ? `<span class="inq-unread-txt ms-auto">${unread} ${@TJ("new")}</span>` : ''}
+            </div>
+            <div class="inq-card-subject">${esc(i.subject || tn(i) || @TJ("New conversation"))}</div>
+            <div class="inq-card-meta">
+                <span class="inq-card-topic">${esc(tn(i))}</span>
+                ${i.lastMsgDt ? `<span class="inq-card-time">· ${fmtTime(i.lastMsgDt)}</span>` : ''}
+            </div>
+        </div>
+        <span class="material-symbols-rounded inq-card-chev no-ic3d">chevron_right</span>
+    </a>`;
+}
+
+function renderMergedList() {
+    const el = document.getElementById('inqListWrap');
+    const all = [...directItemsCache, ...anonItemsCache]
+        .sort((a, b) => new Date(b.lastMsgDt || b.instDt || 0) - new Date(a.lastMsgDt || a.instDt || 0));
+
+    if (all.length === 0) {
+        el.innerHTML = `<div class="inq-empty"><span class="material-symbols-rounded ei" style="font-size:3rem;color:#c7d2fe;">forum</span><p>${@TJ("No conversations yet")}</p></div>`;
+        return;
+    }
+    el.innerHTML = '<div class="inq-list">' + all.map(buildCardHtml).join('') + '</div>'
+        + '<div class="inq-empty" id="tabEmpty" style="display:none"><p>' + @TJ("No conversations here") + '</p></div>';
+}
+
+// Thẻ "Chat với AI" cố định đầu danh sách (yêu cầu 2026-09-16, gộp AI SAMHO-CSR vào chung trang
+// này cho gọn menu — trước đây chỉ vào được qua banner ẩn trong Create). AI chỉ có khái niệm
+// "1 đoạn đang mở", không có API liệt kê lịch sử nhiều đoạn như Trực tiếp/Ẩn danh nên hiện cố định
+// 1 thẻ duy nhất (không nằm trong danh sách sort theo thời gian), có badge chưa đọc nếu có.
+async function renderAiCard() {
+    const el = document.getElementById('aiCardWrap');
+    // HR/CSR có thể tắt tính năng Hỏi AI (yêu cầu 2026-10-19) — kiểm tra trước, tắt thì ẩn hẳn thẻ.
+    try {
+        const cfgRes = await fetch('@Url.Action("IsEnabled","AiCsr")');
+        const cfg = await cfgRes.json();
+        // Chỉ ẩn khi API trả về THẬT SỰ tắt (success=true, enabled=false) — lỗi kết nối/API down
+        // (success=false) vẫn hiện bình thường, tránh mất kết nối tạm thời làm biến mất tính năng
+        // (bug thật phát hiện lúc review: trước đây `!cfg.success` cũng bị coi là "tắt").
+        if (cfg.success === true && cfg.enabled === false) { el.innerHTML = ''; return; }
+    } catch { /* lỗi check config -> vẫn hiện bình thường, không khoá nhầm */ }
+
+    let unread = 0;
+    try {
+        const res  = await fetch('@Url.Action("MyThread","AiCsr")');
+        const data = await res.json();
+        if (data.success && data.thread) unread = data.thread.unreadEmp || 0;
+    } catch {}
+    el.innerHTML = `
+    <a class="inq-card inq-card-ai" href="@Url.Action("Chat","AiCsr")">
+        <div class="inq-card-icon"><span class="material-symbols-rounded">smart_toy</span></div>
+        <div class="inq-card-body">
+            <div class="inq-card-row1">
+                <span class="inq-card-no">AI SAMHO</span>
+                ${unread > 0 ? `<span class="inq-unread ms-auto">${unread}</span>` : ''}
+            </div>
+            <div class="inq-card-subject">Chat với AI</div>
+            <div class="inq-card-meta"><span class="inq-card-topic">Trả lời ngay, cần thì CSR hỗ trợ</span></div>
+        </div>
+    </a>`;
+}
+
+// ─── Close conversation (Employee) ───────────────────────────────
+async function closeConv(inqId, isAnon) {
+    const confirmed = window.showConfirm
+        ? await new Promise(r => showConfirm(@TJ("End the conversation? You will not be able to send messages anymore."),
+            () => r(true), { title: @TJ("End conversation"), okText: @TJ("End"), okClass: 'btn-warning', icon: 'close', iconColor: '#d97706', iconBg: '#fef3c7' }))
+        : confirm(@TJ("End this conversation?"));
+    if (!confirmed) return;
+    try {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+        const body  = { inquiryId: inqId, closeNote: null };
+        if (isAnon) body.anonToken = getAnonToken();
+        const res = await fetch('@Url.Action("Close","EmployeeInquiry")', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!data.success) {
+            if (window.showToast) showToast(data.message || @TJ("Could not close"), 'error');
+            return;
+        }
+        if (window.showToast) showToast(@TJ("Conversation ended"), 'success');
+        // Reload list gộp
+        if (isAnon) await loadAnon(); else await loadDirect();
+    } catch {
+        if (window.showToast) showToast(@TJ("Connection error"), 'error');
+    }
+}
+
+// ─── Tab Đang mở / Đã đóng (thay 2 ô chọn + ô tìm, 2026-11-19) ─────────────
+// Thẻ AI (#aiCardWrap) nằm ngoài danh sách nên không bị lọc.
+// Mặc định tab "Đang mở"; chưa có hội thoại đang mở nào thì tự sang "Đã đóng".
+let _tab = null;
+function setTab(st) { _tab = st; applyFilter(); }
+function applyFilter() {
+    const cards = document.querySelectorAll('#inqListWrap .inq-card');
+    const nOpen = [...cards].filter(c => c.dataset.status === 'OPEN').length;
+    const nClosed = cards.length - nOpen;
+    document.getElementById('cntOpen').textContent = '(' + nOpen + ')';
+    document.getElementById('cntClosed').textContent = '(' + nClosed + ')';
+    // Tin trả lời CHƯA ĐỌC theo từng tab (05/12/2026): HR/CSR hay trả lời xong đóng luôn -> hội thoại sang tab
+    // "Đã đóng", công nhân đứng ở tab "Đang mở" tưởng chưa ai trả lời. Hiện số đỏ trên tab + mở sẵn tab có tin mới.
+    const unreadOf = st => [...cards].filter(c => c.dataset.status === st && +(c.dataset.unread || 0) > 0).length;
+    const uOpen = unreadOf('OPEN'), uClosed = unreadOf('CLOSED');
+    ['Open', 'Closed'].forEach(k => {
+        const u = k === 'Open' ? uOpen : uClosed, el = document.getElementById('cnt' + k);
+        el.querySelector('.nu')?.remove();
+        if (u > 0) el.insertAdjacentHTML('beforeend', '<span class="nu">' + u + ' ' + @TJ("new") + '</span>');
+    });
+    if (!_tab) _tab = uClosed > 0 && uOpen === 0 ? 'CLOSED' : (nOpen === 0 && nClosed > 0 ? 'CLOSED' : 'OPEN');
+    document.querySelectorAll('#inqTabs .inq-tab').forEach(b => b.classList.toggle('active', b.dataset.s === _tab));
+    let visible = 0;
+    cards.forEach(c => {
+        const show = c.dataset.status === _tab;
+        c.style.display = show ? '' : 'none';
+        if (show) visible++;
+    });
+    const empty = document.getElementById('tabEmpty');
+    if (empty) empty.style.display = visible === 0 ? '' : 'none';
+}
+
+function rebuildTopicFilter() { /* bỏ lọc theo chủ đề (2026-11-19) */ }
+
+let countDirect = 0, countAnon = 0;
+function updateHeroSub() {
+    const total = countDirect + countAnon;
+    /* bỏ khung tím đầu trang (2026-11-19) — số lượng giờ hiện trên 2 tab */
+}
+
+async function loadDirect() {
+    try {
+        const res  = await fetch('@Url.Action("GetMyList","EmployeeInquiry")');
+        const data = await res.json();
+        const items = data.data || [];
+        directItemsCache = items;
+        countDirect = items.length;
+        updateHeroSub();
+        renderMergedList();
+        renderRateBanners([...items, ...anonItemsCache]);
+        rebuildTopicFilter();
+        applyFilter();
+    } catch {
+        document.getElementById('inqListWrap').innerHTML = '<div class="inq-empty"><p>' + @TJ("Could not load data") + '</p></div>';
+    }
+}
+
+// ─── Rating banner for closed conversations not yet rated ─────────
+const RATE_SKIP_KEY = 'inq_rate_skipped';
+function getSkippedIds() {
+    try { return new Set(JSON.parse(localStorage.getItem(RATE_SKIP_KEY) || '[]')); }
+    catch { return new Set(); }
+}
+function addSkippedId(id) {
+    const s = getSkippedIds(); s.add(id);
+    localStorage.setItem(RATE_SKIP_KEY, JSON.stringify([...s]));
+}
+
+function renderRateBanners(items) {
+    const wrap = document.getElementById('rateBannerWrap');
+    const skipped = getSkippedIds();
+    const todo = items.filter(i =>
+        i.status === 'CLOSED' &&
+        (i.rating == null || i.rating === 0) &&
+        !skipped.has(i.id)
+    ).sort((a, b) => new Date(b.closedDt || b.lastMsgDt || 0) - new Date(a.closedDt || a.lastMsgDt || 0));
+    if (todo.length === 0) { wrap.style.display = 'none'; wrap.innerHTML = ''; return; }
+    wrap.style.display = '';
+    wrap.innerHTML = todo.map(i => {
+        const who    = 'HR';
+        const topic  = tn(i) || i.subject || @TJ("conversation");
+        const inqNo  = i.inquiryNo || '';
+        const isAnon = i.chatType === 'ANON';
+        const anonChip = isAnon
+            ? `<span style="background:#e0e7ff;color:#4f46e5;font-size:.65rem;padding:1px 6px;border-radius:8px;font-weight:700;margin-left:4px">${@TJ("ANONYMOUS")}</span>`
+            : '';
+        return `
+        <div class="rate-banner" data-inq-id="${i.id}" data-anon="${isAnon ? 1 : 0}">
+            <div class="rate-banner-msg">
+                <span class="material-symbols-rounded" style="font-size:1.1rem;vertical-align:middle;color:#d97706">stars</span>
+                <b>${esc(topic)}</b>${anonChip}
+                ${inqNo ? `<span style="color:#a16207;font-family:monospace;font-size:.72rem">(${esc(inqNo)})</span>` : ''}
+                — ${@TJ("handled by")} <b class="vni-font">${esc(who)}</b>. ${@TJ("How was it?")}
+            </div>
+            <div class="rate-banner-row">
+                <div class="rate-banner-stars" data-inq-id="${i.id}">
+                    ${[1,2,3,4,5].map(n => `<span class="rate-star" data-val="${n}" onclick="pickStar(${i.id}, ${n}, this, ${isAnon ? 1 : 0})">★</span>`).join('')}
+                </div>
+                <button class="rate-banner-skip" onclick="skipRating(${i.id})">${@TJ("Later")}</button>
+            </div>
+            <div class="rate-reason" id="reason_${i.id}">
+                <textarea id="reasonTx_${i.id}" maxlength="300" rows="3" placeholder="${@TJ("Your comment (optional)")}"></textarea>
+                <button onclick="sendRating(${i.id}, parseInt(this.closest('.rate-banner').dataset.stars || '1', 10), ${isAnon ? 1 : 0}, document.getElementById('reasonTx_${i.id}').value)">${@TJ("Send")}</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+// Chọn sao xong luôn hiện ô nhận xét (tự nguyện, 1–2 sao mới bắt buộc nêu lý do), bấm "Gửi" mới gửi
+function pickStar(inqId, val, el, isAnon) {
+    el.parentElement.querySelectorAll('.rate-star').forEach((st, idx) => st.classList.toggle('on', idx < val));
+    const banner = document.querySelector(`.rate-banner[data-inq-id="${inqId}"]`);
+    if (banner) banner.dataset.stars = val;
+    const box = document.getElementById('reason_' + inqId);
+    const tx  = document.getElementById('reasonTx_' + inqId);
+    if (tx) tx.placeholder = val <= 2 ? @TJ("Reason you are not satisfied (required)") : @TJ("Your comment (optional)");
+    if (box) { box.style.display = 'flex'; tx?.focus(); }
+}
+
+async function sendRating(inqId, stars, isAnon, note) {
+    note = (note || '').trim() || null;
+    if (stars <= 2 && (!note || note.length < 3)) { if (window.showToast) showToast(@TJ("Please tell us why you are not satisfied"), 'warning'); document.getElementById('reasonTx_' + inqId)?.focus(); return; }
+    const banner = document.querySelector(`.rate-banner[data-inq-id="${inqId}"]`);
+    try {
+        const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+        const body  = { inquiryId: inqId, rating: stars, ratingNote: note };
+        if (isAnon) body.anonToken = getAnonToken();
+        const res = await fetch('@Url.Action("Rate","EmployeeInquiry")', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+            body: JSON.stringify(body)
+        });
+        const data = await res.json();
+        if (!data.success) {
+            if (window.showToast) showToast(data.message || @TJ("Could not submit rating"), 'error');
+            return;
+        }
+        // Replace banner with "thank you" then fade out
+        if (banner) {
+            banner.innerHTML = `<div class="rate-banner-done">
+                <span class="material-symbols-rounded" style="font-size:1rem;vertical-align:middle">check_circle</span>
+                ${@TJ("Thank you for rating")} ${stars} ★
+                ${note ? `<div style="font-weight:500;margin-top:.2rem">“${esc(note)}”</div>` : ''}
+            </div>`;
+            setTimeout(() => {
+                banner.style.transition = 'opacity .4s, max-height .4s';
+                banner.style.opacity = '0';
+                banner.style.maxHeight = '0';
+                banner.style.overflow = 'hidden';
+                setTimeout(() => {
+                    banner.remove();
+                    const wrap = document.getElementById('rateBannerWrap');
+                    if (!wrap.querySelector('.rate-banner')) wrap.style.display = 'none';
+                }, 450);
+            }, 1500);
+        }
+    } catch {
+        if (window.showToast) showToast(@TJ("Connection error"), 'error');
+    }
+}
+
+function skipRating(inqId) {
+    addSkippedId(inqId);
+    const banner = document.querySelector(`.rate-banner[data-inq-id="${inqId}"]`);
+    if (banner) banner.remove();
+    const wrap = document.getElementById('rateBannerWrap');
+    if (!wrap.querySelector('.rate-banner')) wrap.style.display = 'none';
+}
+
+let anonItemsCache = [];
+let directItemsCache = [];
+async function loadAnon() {
+    try {
+        const tok = getAnonToken();
+        const res  = await fetch(`@Url.Action("GetAnonList","EmployeeInquiry")?token=${encodeURIComponent(tok)}`);
+        const data = await res.json();
+        const items = data.data || [];
+        anonItemsCache = items;
+        countAnon = items.length;
+        updateHeroSub();
+        renderMergedList();
+        renderRateBanners([...directItemsCache, ...items]);
+        rebuildTopicFilter();
+        applyFilter();
+    } catch {
+        document.getElementById('inqListWrap').innerHTML = '<div class="inq-empty"><p>' + @TJ("Could not load data") + '</p></div>';
+    }
+}
+
+// Thẻ AI SAMHO không hiện cho Expat: AI trả lời bằng tiếng Việt.
+loadDirect();
+maybeShowAnonHint();
+// KHÔNG gọi loadAnon(): hội thoại ẩn danh không hiện trong danh sách (kể cả trên máy đã gửi) — chỉ xem lại bằng "Tra cứu hội thoại
+// ẩn danh bằng mã" (yêu cầu 2026-11-06; máy dùng chung thì người khác sẽ thấy hội thoại ẩn danh của người trước).
+</script>
+}

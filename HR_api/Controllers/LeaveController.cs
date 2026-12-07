@@ -817,9 +817,9 @@ END;";
 
             // Hạn duyệt = ngày nghỉ + số ngày khai lùi (cùng luật approval-list) — trang NV dùng để biết đơn chờ duyệt đã quá hạn chưa
             var myRules = await _timeRules.GetAllAsync();
+            var myReopen = await ActiveReapproveAsync();   // HR mở ký lại -> hạn duyệt kéo dài
             foreach (var it in list.Where(x => x.FROM_DATE != null))
-                it.APPROVE_UNTIL = it.FROM_DATE!.Value.Date
-                    .AddDays(myRules.TryGetValue(it.LEAVE_TYPE ?? "", out var mr) ? mr.BackDays : 0).ToString("yyyy-MM-dd");
+                it.APPROVE_UNTIL = ApproveUntil(it.FROM_DATE!.Value, myRules.TryGetValue(it.LEAVE_TYPE ?? "", out var mr) ? mr.BackDays : 0, it.REQUEST_ID ?? "", myReopen);
 
             return Ok(new
             {
@@ -1304,9 +1304,9 @@ END;";
 
             // Hạn duyệt từng đơn = ngày nghỉ + số ngày khai lùi của loại (cùng luật với Approve bên dưới)
             var approveRules = await _timeRules.GetAllAsync();
+            var reopen = await ActiveReapproveAsync();   // HR mở ký lại -> quản lý duyệt được tới hạn mới
             foreach (var it in list.Where(x => x.FROM_DATE != null))
-                it.APPROVE_UNTIL = it.FROM_DATE!.Value.Date
-                    .AddDays(approveRules.TryGetValue(it.LEAVE_TYPE ?? "", out var ar) ? ar.BackDays : 0).ToString("yyyy-MM-dd");
+                it.APPROVE_UNTIL = ApproveUntil(it.FROM_DATE!.Value, approveRules.TryGetValue(it.LEAVE_TYPE ?? "", out var ar) ? ar.BackDays : 0, it.REQUEST_ID ?? "", reopen);
 
             return Ok(new
             {
@@ -1349,7 +1349,7 @@ END;";
                 return Ok(new { success = false, message = "Bạn không có quyền phê duyệt nghỉ phép" });
 
             var requestInfoRows = await _oracleService.ExecuteQueryAsync(@"
-                SELECT L.EMPCD, RR.ROLE_NAME REQ_ROLE, L.LEAVE_TYPE, L.TOTAL_DAYS, L.FROM_DATE, L.TO_DATE
+                SELECT L.EMPCD, RR.ROLE_NAME REQ_ROLE, L.LEAVE_TYPE, L.TOTAL_DAYS, L.FROM_DATE, L.TO_DATE, L.REAPPROVE_UNTIL
                 FROM HRMS.HR_LEAVE_REQUEST L
                 LEFT JOIN HRMS.HR_USERS UR ON UR.EMPCD = L.EMPCD
                 LEFT JOIN HRMS.HR_ROLES RR ON RR.ID    = UR.ROLE_ID
@@ -1358,7 +1358,8 @@ END;";
                     Empcd = r["EMPCD"]?.ToString(), Role = r["REQ_ROLE"]?.ToString(), LeaveType = r["LEAVE_TYPE"]?.ToString(),
                     TotalDays = r["TOTAL_DAYS"] == DBNull.Value ? 0m : Convert.ToDecimal(r["TOTAL_DAYS"]),
                     FromDate  = Convert.ToDateTime(r["FROM_DATE"]),
-                    ToDate    = Convert.ToDateTime(r["TO_DATE"])
+                    ToDate    = Convert.ToDateTime(r["TO_DATE"]),
+                    Reapprove = r["REAPPROVE_UNTIL"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["REAPPROVE_UNTIL"])
                 },
                 new OracleParameter("REQUEST_ID", model.REQUEST_ID));
 
@@ -1380,10 +1381,11 @@ END;";
             if (requestInfo.FromDate.Date < DateTime.Today)
             {
                 int backDays = (await _timeRules.GetAsync(requestInfo.LeaveType ?? "")).BackDays;
-                if ((DateTime.Today - requestInfo.FromDate.Date).Days > backDays)
+                // HR "Yêu cầu ký lại" còn hạn -> cho duyệt dù đã quá hạn khai lùi
+                if ((DateTime.Today - requestInfo.FromDate.Date).Days > backDays && !(requestInfo.Reapprove?.Date >= DateTime.Today))
                     return Ok(new { success = false, message = backDays > 0
-                        ? $"Đơn nghỉ từ ngày {requestInfo.FromDate:dd/MM/yyyy} đã quá {backDays} ngày cho phép khai lùi, không thể duyệt. Vui lòng từ chối đơn này."
-                        : $"Đơn nghỉ từ ngày {requestInfo.FromDate:dd/MM/yyyy} đã qua, không thể duyệt. Vui lòng từ chối đơn này." });
+                        ? $"Đơn nghỉ từ ngày {requestInfo.FromDate:dd/MM/yyyy} đã quá {backDays} ngày cho phép khai lùi, không thể duyệt. Nhờ HR \"Yêu cầu ký lại\" hoặc từ chối đơn này."
+                        : $"Đơn nghỉ từ ngày {requestInfo.FromDate:dd/MM/yyyy} đã qua, không thể duyệt. Nhờ HR \"Yêu cầu ký lại\" hoặc từ chối đơn này." });
             }
 
             // Công tác (CT) chỉ Manager/Expat/Admin được duyệt — chặn hành động thật, không chỉ ẩn ở UI/list.
@@ -4280,6 +4282,59 @@ END;";
         }
     }
 
+    // ── HR "Yêu cầu ký lại" (07/12/2026) ─────────────────────────────────────
+    // Đơn chờ duyệt đã quá hạn ký (ngày nghỉ + khai lùi) mà quản lý quên ký -> HR mở lại REAPPROVE_DAYS ngày,
+    // trong hạn đó quản lý duyệt như thường (đẩy ERP như mọi đơn). Không gửi thông báo (HR tự nhắn quản lý).
+    public const int ReapproveDays = 3;
+
+    // Đơn đang được mở ký lại (hạn >= hôm nay) — ít dòng, đọc 1 lần cho cả danh sách
+    private async Task<Dictionary<string, DateTime>> ActiveReapproveAsync()
+    {
+        var rows = await _oracleService.ExecuteQueryAsync(
+            "SELECT REQUEST_ID, REAPPROVE_UNTIL FROM HRMS.HR_LEAVE_REQUEST WHERE REAPPROVE_UNTIL >= TRUNC(SYSDATE)",
+            r => (Id: r["REQUEST_ID"].ToString()!, Until: Convert.ToDateTime(r["REAPPROVE_UNTIL"])));
+        return rows.GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.Max(x => x.Until));
+    }
+
+    // Hạn ký = max(ngày nghỉ + khai lùi, hạn HR mở ký lại)
+    private static string ApproveUntil(DateTime from, int backDays, string requestId, Dictionary<string, DateTime> reopen)
+    {
+        var d = from.Date.AddDays(backDays);
+        if (reopen.TryGetValue(requestId, out var re) && re.Date > d) d = re.Date;
+        return d.ToString("yyyy-MM-dd");
+    }
+
+    // POST /apiHR/Leave/admin-reapprove — HR mở ký lại cho các đơn CHỜ DUYỆT đã quá hạn
+    [HttpPost("admin-reapprove")]
+    public async Task<IActionResult> AdminReapprove([FromBody] AdminBulkDeleteRequest model)
+    {
+        try
+        {
+            var ids = (model?.REQUEST_IDS ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().Take(500).ToList();
+            if (ids.Count == 0) return Ok(new { success = false, message = "Chưa chọn đơn" });
+            var rules = await _timeRules.GetAllAsync();
+            var rows = await _oracleService.ExecuteQueryAsync($@"
+                SELECT L.REQUEST_ID, L.LEAVE_TYPE, L.FROM_DATE, R.STATUS
+                  FROM HRMS.HR_LEAVE_REQUEST L JOIN HRMS.HR_REQUEST R ON R.REQUEST_ID = L.REQUEST_ID
+                 WHERE L.REQUEST_ID IN ({string.Join(",", ids.Select((_, i) => ":ID" + i))})",
+                r => (Id: r["REQUEST_ID"].ToString()!, Type: r["LEAVE_TYPE"]?.ToString() ?? "", From: Convert.ToDateTime(r["FROM_DATE"]), Status: r["STATUS"]?.ToString()),
+                ids.Select((id, i) => new OracleParameter("ID" + i, id)).ToArray());
+            // Chỉ đơn CHỜ DUYỆT đã quá hạn ký (đơn còn trong hạn / đã duyệt / đã từ chối thì bỏ qua)
+            var ok = rows.Where(x => x.Status == "PENDING"
+                                  && (DateTime.Today - x.From.Date).Days > (rules.TryGetValue(x.Type, out var rr) ? rr.BackDays : 0))
+                         .Select(x => x.Id).ToList();
+            if (ok.Count == 0) return Ok(new { success = false, message = "Không có đơn nào chờ duyệt đã quá hạn ký trong các đơn đã chọn" });
+            int n = await _oracleService.ExecuteNonQueryAsync($@"
+                UPDATE HRMS.HR_LEAVE_REQUEST SET REAPPROVE_UNTIL = TRUNC(SYSDATE) + {ReapproveDays}, REAPPROVE_BY = :A, REAPPROVE_DT = SYSDATE
+                 WHERE REQUEST_ID IN ({string.Join(",", ok.Select((_, i) => ":ID" + i))})",
+                new[] { new OracleParameter("A", model!.ACTOR_EMPCD ?? "") }.Concat(ok.Select((id, i) => new OracleParameter("ID" + i, id))).ToArray());
+            int skip = ids.Count - n;
+            return Ok(new { success = true, total = n,
+                message = $"Đã mở ký lại {n} đơn tới hết ngày {DateTime.Today.AddDays(ReapproveDays):dd/MM/yyyy}" + (skip > 0 ? $" — bỏ qua {skip} đơn không phải chờ duyệt quá hạn" : "") });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
     // GET /apiHR/Leave/admin-confirmed-leaves
     [HttpGet("admin-confirmed-leaves")]
     public async Task<IActionResult> GetAdminConfirmedLeaves(
@@ -4304,7 +4359,7 @@ END;";
                        EC.LINECD LINE_ID, B.TEAMNM LINE_NAME,
                        EC.WORKCD WORK_ID, B.WORKNM WORK_NAME,
                        L.LEAVE_TYPE, L.SOURCE, L.FROM_DATE, L.TO_DATE, L.TOTAL_DAYS, L.REASON,
-                       R.STATUS, L.CONFIRM_STATUS, R.FINAL_DATE, R.FINAL_APPROVER, R.CREATED_DATE
+                       R.STATUS, L.CONFIRM_STATUS, R.FINAL_DATE, R.FINAL_APPROVER, R.CREATED_DATE, L.REAPPROVE_UNTIL
                 FROM HRMS.HR_REQUEST R
                 JOIN HRMS.HR_LEAVE_REQUEST L ON L.REQUEST_ID = R.REQUEST_ID
                 JOIN HRMS.ECM100 EC           ON EC.EMPCD    = L.EMPCD
@@ -4377,9 +4432,23 @@ END;";
                     FINAL_DATE     = r["FINAL_DATE"]   == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["FINAL_DATE"]),
                     FINAL_APPROVER = r["FINAL_APPROVER"]?.ToString(),
                     CREATED_DATE   = r["CREATED_DATE"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["CREATED_DATE"]),
+                    REAPPROVE_UNTIL = r["REAPPROVE_UNTIL"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["REAPPROVE_UNTIL"]),
                 }, dataPs.ToArray());
 
-            return Ok(new { success = true, total, page, page_size, total_pages = (int)Math.Ceiling((double)total / page_size), data = rows });
+            // Chờ duyệt mà quá hạn ký (ngày nghỉ + khai lùi, hoặc hạn HR mở ký lại đã hết) -> HR bấm "Yêu cầu ký lại"
+            var lvRules = await _timeRules.GetAllAsync();
+            var data = rows.Select(x =>
+            {
+                bool late = x.STATUS == "PENDING" && x.FROM_DATE != null
+                    && (DateTime.Today - x.FROM_DATE.Value.Date).Days > (lvRules.TryGetValue(x.LEAVE_TYPE ?? "", out var lr) ? lr.BackDays : 0);
+                bool reopened = x.REAPPROVE_UNTIL?.Date >= DateTime.Today;
+                return new { x.REQUEST_ID, x.EMPCD, x.EMP_NAME, x.DEPT_ID, x.DEPT_NAME, x.LINE_ID, x.LINE_NAME, x.WORK_ID, x.WORK_NAME,
+                             x.LEAVE_TYPE, x.SOURCE, x.FROM_DATE, x.TO_DATE, x.TOTAL_DAYS, x.REASON, x.STATUS, x.CONFIRM_STATUS,
+                             x.FINAL_DATE, x.FINAL_APPROVER, x.CREATED_DATE, x.REAPPROVE_UNTIL,
+                             APPROVE_EXPIRED = late && !reopened, REAPPROVE_OPEN = late && reopened };
+            }).ToList();
+
+            return Ok(new { success = true, total, page, page_size, total_pages = (int)Math.Ceiling((double)total / page_size), data });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }

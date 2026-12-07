@@ -312,6 +312,10 @@ public class AdminConfirmedLeaveModel
     public DateTime? FINAL_DATE     { get; set; }
     public string?   FINAL_APPROVER { get; set; }
     public DateTime? CREATED_DATE   { get; set; }
+    // HR "Yêu cầu ký lại" (07/12/2026): chờ duyệt đã quá hạn ký / đang được mở ký lại tới REAPPROVE_UNTIL
+    public DateTime? REAPPROVE_UNTIL { get; set; }
+    public bool      APPROVE_EXPIRED { get; set; }
+    public bool      REAPPROVE_OPEN  { get; set; }
 }
 
 public class AdminConfirmedLeavePagedResponse

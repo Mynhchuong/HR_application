@@ -466,6 +466,16 @@ public static class ExpatText
         (new(@"^Tiêu chí (\d+): điểm từ 0 đến (.+)$"), "Criterion {1}: score must be from 0 to {2}", "기준 {1}: 점수는 0 ~ {2}"),
         (new(@"^Chỉ đạt (.+) điểm — cần ít nhất (.+) điểm mới được đồng ý tái ký$"),
             "Only {1} points — at least {2} points are needed to agree to renew", "{1}점입니다 — 재계약 동의에는 최소 {2}점이 필요합니다"),
+        // Duyệt đơn / phiếu quá hạn (07/12/2026)
+        (new(@"^Đơn nghỉ từ ngày (.+) đã quá (\d+) ngày cho phép khai lùi, không thể duyệt\. Nhờ HR ""Yêu cầu ký lại"" hoặc từ chối đơn này\.$"),
+            "The leave from {1} is more than {2} days in the past and can no longer be approved. Ask HR to \"Request re-approval\" or reject it.",
+            "{1}부터의 휴가는 소급 허용 {2}일을 지나 승인할 수 없습니다. HR에 \"재승인 요청\"을 요청하거나 반려하세요."),
+        (new(@"^Đơn nghỉ từ ngày (.+) đã qua, không thể duyệt\. Nhờ HR ""Yêu cầu ký lại"" hoặc từ chối đơn này\.$"),
+            "The leave from {1} is in the past and can no longer be approved. Ask HR to \"Request re-approval\" or reject it.",
+            "{1}부터의 휴가는 이미 지나 승인할 수 없습니다. HR에 \"재승인 요청\"을 요청하거나 반려하세요."),
+        (new(@"^Phiếu ra cổng ngày (.+) đã qua, không thể duyệt\. Nhờ HR ""Yêu cầu ký lại"" hoặc từ chối phiếu này\.$"),
+            "The gate pass of {1} is in the past and can no longer be approved. Ask HR to \"Request re-approval\" or reject it.",
+            "{1} 출입증은 이미 지나 승인할 수 없습니다. HR에 \"재승인 요청\"을 요청하거나 반려하세요."),
         (new(@"^Cấp trước đồng ý nhưng chỉ đạt (.+) điểm \(cần (.+)\) — bạn cần chấm chi tiết$"),
             "The previous level agreed but scored only {1} points (needs {2}) — please review in detail", "이전 단계가 동의했지만 {1}점입니다 (필요 {2}점) — 상세 평가를 해 주세요"),
     };

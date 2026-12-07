@@ -760,6 +760,16 @@ public class LeaveController : BaseController
         return Json(result);
     }
 
+    // HR "Yêu cầu ký lại" — mở 3 ngày cho quản lý ký đơn nghỉ / phiếu ra cổng chờ duyệt đã quá hạn (07/12/2026)
+    [HttpPost]
+    public async Task<IActionResult> AdminReapprove([FromBody] AdminBulkDeleteRequest model, string kind = "leave")
+    {
+        if (!CurrentUser.HasAnyRole("Admin", "HR")) return Forbid();
+        model.ACTOR_EMPCD = CurrentUser.EmpCd ?? "";
+        var path = kind == "gp" ? "gatepass/admin-reapprove" : "leave/admin-reapprove";
+        return Content(await _leaveService.AdminReapproveRawAsync(path, model), "application/json");
+    }
+
     [HttpPost]
     public async Task<IActionResult> AdminDeleteGp([FromBody] AdminBulkDeleteRequest model)
     {

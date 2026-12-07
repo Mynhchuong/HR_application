@@ -557,17 +557,23 @@ public class GatePassController : ControllerBase
 
             // Lấy EMPCD + role của người gửi phiếu
             var requestInfoRows = await _oracleService.ExecuteQueryAsync(@"
-                SELECT GP.EMPCD, RR.ROLE_NAME REQ_ROLE
+                SELECT GP.EMPCD, RR.ROLE_NAME REQ_ROLE, TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) GP_DATE, GP.REAPPROVE_UNTIL
                 FROM HRMS.HR_GATEPASS_REQUEST GP
                 LEFT JOIN HRMS.HR_USERS UR ON UR.EMPCD = GP.EMPCD
                 LEFT JOIN HRMS.HR_ROLES RR ON RR.ID = UR.ROLE_ID
                 WHERE GP.REQUEST_ID = :REQUEST_ID AND ROWNUM = 1",
-                r => new { Empcd = r["EMPCD"]?.ToString(), Role = r["REQ_ROLE"]?.ToString() },
+                r => new { Empcd = r["EMPCD"]?.ToString(), Role = r["REQ_ROLE"]?.ToString(),
+                           GpDate = r["GP_DATE"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["GP_DATE"]),
+                           Reapprove = r["REAPPROVE_UNTIL"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["REAPPROVE_UNTIL"]) },
                 new OracleParameter("REQUEST_ID", model.REQUEST_ID));
 
             var requestInfo = requestInfoRows.FirstOrDefault();
             if (requestInfo == null)
                 return Ok(new { success = false, message = "Không tìm thấy yêu cầu" });
+
+            // Qua ngày ra cổng thì không duyệt được nữa — giống đơn nghỉ (user 07/12/2026); HR "Yêu cầu ký lại" còn hạn thì cho duyệt
+            if (requestInfo.GpDate != null && requestInfo.GpDate.Value.Date < DateTime.Today && !(requestInfo.Reapprove?.Date >= DateTime.Today))
+                return Ok(new { success = false, message = $"Phiếu ra cổng ngày {requestInfo.GpDate:dd/MM/yyyy} đã qua, không thể duyệt. Nhờ HR \"Yêu cầu ký lại\" hoặc từ chối phiếu này." });
 
             // Không được tự duyệt phiếu của mình
             if (requestInfo.Empcd == model.APPROVER_EMPCD)
@@ -1063,7 +1069,7 @@ END;";
                        EC.LINECD LINE_ID, B.TEAMNM LINE_NAME,
                        EC.WORKCD WORK_ID, B.WORKNM WORK_NAME,
                        GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
-                       R.STATUS, R.FINAL_DATE, R.FINAL_APPROVER, R.CREATED_DATE
+                       R.STATUS, R.FINAL_DATE, R.FINAL_APPROVER, R.CREATED_DATE, GP.REAPPROVE_UNTIL
                 FROM HRMS.HR_REQUEST R
                 JOIN HRMS.HR_GATEPASS_REQUEST GP ON GP.REQUEST_ID = R.REQUEST_ID
                 JOIN HRMS.ECM100 EC               ON EC.EMPCD     = GP.EMPCD
@@ -1126,9 +1132,44 @@ END;";
                     FINAL_DATE     = r["FINAL_DATE"]   == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["FINAL_DATE"]),
                     FINAL_APPROVER = r["FINAL_APPROVER"]?.ToString(),
                     CREATED_DATE   = r["CREATED_DATE"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["CREATED_DATE"]),
+                    REAPPROVE_UNTIL = r["REAPPROVE_UNTIL"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["REAPPROVE_UNTIL"]),
                 }, dataPs.ToArray());
 
-            return Ok(new { success = true, total, page, page_size, total_pages = (int)Math.Ceiling((double)total / page_size), data = rows });
+            // Chờ duyệt mà đã qua ngày ra cổng (hạn HR mở ký lại cũng hết) -> HR bấm "Yêu cầu ký lại"
+            var data = rows.Select(x =>
+            {
+                var d = (x.OUT_TIME ?? x.IN_TIME)?.Date;
+                bool late = x.STATUS == "PENDING" && d != null && d < DateTime.Today;
+                bool reopened = x.REAPPROVE_UNTIL?.Date >= DateTime.Today;
+                return new { x.REQUEST_ID, x.EMPCD, x.EMP_NAME, x.DEPT_ID, x.DEPT_NAME, x.LINE_ID, x.LINE_NAME, x.WORK_ID, x.WORK_NAME,
+                             x.GP_TYPE, x.OUT_TIME, x.IN_TIME, x.REASON, x.STATUS, x.FINAL_DATE, x.FINAL_APPROVER, x.CREATED_DATE, x.REAPPROVE_UNTIL,
+                             APPROVE_EXPIRED = late && !reopened, REAPPROVE_OPEN = late && reopened };
+            }).ToList();
+
+            return Ok(new { success = true, total, page, page_size, total_pages = (int)Math.Ceiling((double)total / page_size), data });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    // POST /apiHR/GatePass/admin-reapprove — HR mở ký lại 3 ngày cho phiếu CHỜ DUYỆT đã qua ngày (giống Leave/admin-reapprove)
+    [HttpPost("admin-reapprove")]
+    public async Task<IActionResult> AdminReapprove([FromBody] AdminBulkDeleteRequest model)
+    {
+        try
+        {
+            var ids = (model?.REQUEST_IDS ?? new()).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct().Take(500).ToList();
+            if (ids.Count == 0) return Ok(new { success = false, message = "Chưa chọn phiếu" });
+            int days = LeaveController.ReapproveDays;
+            int n = await _oracleService.ExecuteNonQueryAsync($@"
+                UPDATE HRMS.HR_GATEPASS_REQUEST GP SET REAPPROVE_UNTIL = TRUNC(SYSDATE) + {days}, REAPPROVE_BY = :A, REAPPROVE_DT = SYSDATE
+                 WHERE GP.REQUEST_ID IN ({string.Join(",", ids.Select((_, i) => ":ID" + i))})
+                   AND TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) < TRUNC(SYSDATE)
+                   AND EXISTS (SELECT 1 FROM HRMS.HR_REQUEST R WHERE R.REQUEST_ID = GP.REQUEST_ID AND R.STATUS = 'PENDING')",
+                new[] { new OracleParameter("A", model!.ACTOR_EMPCD ?? "") }.Concat(ids.Select((id, i) => new OracleParameter("ID" + i, id))).ToArray());
+            if (n == 0) return Ok(new { success = false, message = "Không có phiếu nào chờ duyệt đã qua ngày trong các phiếu đã chọn" });
+            int skip = ids.Count - n;
+            return Ok(new { success = true, total = n,
+                message = $"Đã mở ký lại {n} phiếu tới hết ngày {DateTime.Today.AddDays(days):dd/MM/yyyy}" + (skip > 0 ? $" — bỏ qua {skip} phiếu không phải chờ duyệt quá ngày" : "") });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }

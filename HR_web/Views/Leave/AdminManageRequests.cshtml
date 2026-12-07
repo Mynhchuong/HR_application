@@ -75,6 +75,7 @@
                             <option value="PENDING">Chờ duyệt</option>
                             <option value="APPROVED">Đã duyệt</option>
                             <option value="ASSIGNED">Đã sắp lịch</option>
+                            <option value="EXPIRED">Quá hạn chưa ký</option>
                         </select>
                     </div>
                     <div class="col-sm-2">
@@ -129,6 +130,10 @@
                     <button class="btn btn-success btn-sm py-0 px-3" onclick="exportLeaves()">
                         <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">download</span>
                         Xuất Excel
+                    </button>
+                    <button class="btn btn-warning btn-sm py-0 px-3" id="lv_btnReapprove" disabled onclick="lvReapprove()" title="Mở 3 ngày cho quản lý ký các đơn chờ duyệt đã quá hạn">
+                        <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">history</span>
+                        Yêu cầu ký lại
                     </button>
                     <button class="btn btn-danger btn-sm py-0 px-3" id="lv_btnDelete" disabled onclick="lvDelete()">
                         <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">delete</span>
@@ -195,6 +200,7 @@
                             <option value="">-- Tất cả --</option>
                             <option value="confirmed">Đã XN (đã insert ERP)</option>
                             <option value="pending">Chưa XN (chưa insert ERP)</option>
+                            <option value="expired">Quá ngày chưa ký</option>
                         </select>
                     </div>
                     <div class="col-sm-2">
@@ -234,6 +240,10 @@
                     <button class="btn btn-success btn-sm py-0 px-3" onclick="exportGp()">
                         <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">download</span>
                         Xuất Excel
+                    </button>
+                    <button class="btn btn-warning btn-sm py-0 px-3" id="gp_btnReapprove" disabled onclick="gpReapprove()" title="Mở 3 ngày cho quản lý ký các đơn chờ duyệt đã quá hạn">
+                        <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">history</span>
+                        Yêu cầu ký lại
                     </button>
                     <button class="btn btn-danger btn-sm py-0 px-3" id="gp_btnDelete" disabled onclick="gpDelete()">
                         <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">delete</span>
@@ -340,6 +350,15 @@ const URL_GET_CONFIRMED_LEAVES  = '@Url.Action("GetAdminConfirmedLeaves", "Leave
 const URL_DELETE_LEAVES         = '@Url.Action("AdminDeleteLeaves",       "Leave")';
 const URL_GET_CONFIRMED_GP      = '@Url.Action("GetAdminConfirmedGp",     "Leave")';
 const URL_DELETE_GP             = '@Url.Action("AdminDeleteGp",           "Leave")';
+const URL_REAPPROVE             = '@Url.Action("AdminReapprove",          "Leave")';
+
+// Chờ duyệt quá hạn ký / HR đã mở ký lại (07/12/2026) — API trả APPROVE_EXPIRED, REAPPROVE_OPEN, REAPPROVE_UNTIL
+function lateBadge(r) {
+    if (r.REAPPROVE_OPEN) return ` <span class="badge" style="background:#dbeafe;color:#1e40af;">Mở ký lại đến ${new Date(r.REAPPROVE_UNTIL).toLocaleDateString('vi-VN')}</span>`;
+    if (r.APPROVE_EXPIRED) return ' <span class="badge" style="background:#fee2e2;color:#b91c1c;">Quá hạn ký</span>';
+    return '';
+}
+const isLate = r => r.APPROVE_EXPIRED || r.REAPPROVE_OPEN;
 
 function statusBadge(s) {
     if (s === 'APPROVED')  return '<span class="badge" style="background:#dcfce7;color:#166534;">Đã XN</span>';
@@ -482,7 +501,9 @@ function renderLeaves() {
     const work     = document.getElementById('lv_work').value;
     const kw       = document.getElementById('lv_search').value.trim().toUpperCase();
 
+    const onlyLate = document.getElementById('lv_status').value === 'EXPIRED';
     const filtered = lvData.filter(r => {
+        if (onlyLate && !isLate(r)) return false;
         if (leaveType && r.LEAVE_TYPE !== leaveType) return false;
         if (dept && r.DEPT_ID !== dept) return false;
         if (line && r.LINE_ID !== line) return false;
@@ -523,7 +544,7 @@ function renderLeaves() {
             <td>${fmtDate(r.TO_DATE)}</td>
             <td style="text-align:center;">${r.TOTAL_DAYS ?? ''}</td>
             <td>${srcBadge}</td>
-            <td>${statusBadge(r.STATUS)}</td>
+            <td>${statusBadge(r.STATUS)}${lateBadge(r)}</td>
             <td style="font-size:.75rem;">${fmtDate(r.FINAL_DATE)}</td>
         </tr>`;
     });
@@ -572,6 +593,7 @@ function lvUpdateCounts(filteredTotal) {
     document.getElementById('lv_totalCount').textContent = filteredTotal !== undefined
         ? `(hiển thị ${filteredTotal} / tổng ${lvData.length})` : '';
     document.getElementById('lv_btnDelete').disabled = lvSelected.size === 0;
+    document.getElementById('lv_btnReapprove').disabled = !lvData.some(r => lvSelected.has(r.REQUEST_ID) && r.APPROVE_EXPIRED);
 }
 
 async function lvDelete() {
@@ -604,6 +626,30 @@ async function lvDelete() {
         } catch(e) { showToast('Lỗi kết nối: ' + e.message, 'error'); }
     });
 }
+
+// HR "Yêu cầu ký lại": mở 3 ngày cho quản lý ký đơn / phiếu chờ duyệt đã quá hạn (không gửi thông báo — HR tự nhắn quản lý)
+async function reapprove(kind, data, selected, reload) {
+    const late = data.filter(r => selected.has(r.REQUEST_ID) && r.APPROVE_EXPIRED);
+    if (late.length === 0) return;
+    const what = kind === 'gp' ? 'phiếu ra cổng' : 'đơn nghỉ';
+    const skip = selected.size - late.length;
+    const until = new Date(Date.now() + 3 * 864e5).toLocaleDateString('vi-VN');
+    const ok = confirm(`Mở ký lại ${late.length} ${what} quá hạn trong 3 ngày (tới hết ${until})?`
+        + (skip > 0 ? `\nBỏ qua ${skip} ${what} không phải chờ duyệt quá hạn.` : '')
+        + '\nHệ thống không gửi thông báo — nhớ nhắn quản lý ký.');
+    if (!ok) return;
+    try {
+        const res = await fetch(URL_REAPPROVE + '?kind=' + kind, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ REQUEST_IDS: late.map(r => r.REQUEST_ID) })
+        });
+        const d = await res.json();
+        showToast(d.message || (d.success ? 'Đã mở ký lại' : 'Lỗi'), d.success ? 'success' : 'error');
+        if (d.success) { selected.clear(); await reload(); }
+    } catch (e) { showToast('Lỗi kết nối: ' + e.message, 'error'); }
+}
+function lvReapprove() { return reapprove('leave', lvData, lvSelected, loadLeaves); }
+function gpReapprove() { return reapprove('gp', gpData, gpSelected, loadGp); }
 
 // ════════════════════════════════════════════════════════════════════════════
 // GATE PASS
@@ -639,6 +685,7 @@ function renderGp() {
     const filtered = gpData.filter(r => {
         if (stFilter === 'confirmed' && r.STATUS === 'PENDING')  return false;
         if (stFilter === 'pending'   && r.STATUS !== 'PENDING')  return false;
+        if (stFilter === 'expired'   && !isLate(r))              return false;
         if (dept && r.DEPT_ID !== dept) return false;
         if (line && r.LINE_ID !== line) return false;
         if (work && r.WORK_ID !== work) return false;
@@ -675,7 +722,7 @@ function renderGp() {
             <td><span class="badge ${gpBadge[r.GP_TYPE] || 'bg-secondary'}">${gpLabel[r.GP_TYPE] || r.GP_TYPE || ''}</span></td>
             <td style="font-size:.75rem;">${fmtDt(r.OUT_TIME)}</td>
             <td style="font-size:.75rem;">${fmtDt(r.IN_TIME)}</td>
-            <td>${statusBadge(r.STATUS)}</td>
+            <td>${statusBadge(r.STATUS)}${lateBadge(r)}</td>
             <td style="font-size:.75rem;">${fmtDate(r.FINAL_DATE)}</td>
         </tr>`;
     });
@@ -725,6 +772,7 @@ function gpUpdateCounts(filteredTotal) {
     document.getElementById('gp_totalCount').textContent = filteredTotal !== undefined
         ? `(hiển thị ${filteredTotal} / tổng ${gpData.length})` : '';
     document.getElementById('gp_btnDelete').disabled = gpSelected.size === 0;
+    document.getElementById('gp_btnReapprove').disabled = !gpData.some(r => gpSelected.has(r.REQUEST_ID) && r.APPROVE_EXPIRED);
 }
 
 async function gpDelete() {
@@ -855,7 +903,7 @@ function buildParams(prefix) {
     if (work)   q.push(`work_id=${encodeURIComponent(work)}`);
     if (from)   q.push(`date_from=${encodeURIComponent(from)}`);
     if (to)     q.push(`date_to=${encodeURIComponent(to)}`);
-    if (status) q.push(`status=${encodeURIComponent(status)}`);
+    if (status) q.push(`status=${encodeURIComponent(status === 'EXPIRED' ? 'PENDING' : status)}`);   // "Quá hạn chưa ký" lọc thêm ở trình duyệt
     if (search) q.push(`search=${encodeURIComponent(search)}`);
     // page_size lớn để hầu hết trường hợp chỉ cần 1 lượt gọi API — tránh fetchAllPages() phải
     // lặp nhiều trang, vì mỗi trang sau đều phải quét lại từ đầu (ROWNUM offset), càng nhiều trang

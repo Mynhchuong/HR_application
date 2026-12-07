@@ -508,6 +508,18 @@ public class LeaveService
         catch (Exception ex) { return new AdminBulkDeleteResponse { success = false, message = ex.Message }; }
     }
 
+    // HR mở ký lại đơn chờ duyệt đã quá hạn (dùng chung model bulk; total_deleted = số đơn đã mở)
+    public async Task<string> AdminReapproveRawAsync(string path, AdminBulkDeleteRequest request)
+    {
+        try
+        {
+            var res = await _api.PostAsync(path, request);
+            return res?.IsSuccessStatusCode == true ? await res.Content.ReadAsStringAsync()
+                 : "{\"success\":false,\"message\":\"Lỗi kết nối server\"}";
+        }
+        catch (Exception ex) { return JsonConvert.SerializeObject(new { success = false, message = ex.Message }); }
+    }
+
     public async Task<LeaveActionResponse> MarkDocSubmittedAsync(string requestId, string actorEmpcd)
     {
         try

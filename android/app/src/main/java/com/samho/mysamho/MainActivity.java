@@ -19,6 +19,7 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
+import android.widget.TextView;
 import androidx.appcompat.app.AlertDialog;
 import android.content.DialogInterface;
 
@@ -98,6 +99,30 @@ public class MainActivity extends AppCompatActivity {
     private ConnectivityManager.NetworkCallback networkCallback;   // tự tải lại khi có mạng trở lại
     private volatile boolean autoSelecting = false;                // chặn chạy chồng nhiều lần dò mạng
     private boolean reloadOnRetry = true;                          // false sau lỗi HTTP (404/502/504): thử lại phải về trang chủ, không reload trang lỗi
+    private boolean versionChecked = false;                        // hỏi phiên bản 1 lần, SAU khi đã chọn mạng (4G phải hỏi địa chỉ ngoài)
+    private static final long SPLASH_TIMEOUT_MS = 20000;
+    // Màn chào che cả WebView lẫn thanh tiến trình -> trang treo (4G chập chờn) thì NV chỉ thấy màn chào mãi.
+    // Quá 20s mà trang chưa tải xong -> dừng, hiện màn "Thử lại" (iOS tự hết hạn 60s nên không bị).
+    private final Runnable splashWatchdog = () -> {
+        if (isFinishing() || isDestroyed() || webView == null || layoutSplash == null) return;
+        if (layoutSplash.getVisibility() == View.GONE || webView.getProgress() >= 100) return;
+        webView.stopLoading();
+        reloadOnRetry = false;
+        // Phân biệt mạng kém với WebView của máy hỏng: renderer chưa từng chạy mà server vẫn trả lời -> lỗi máy
+        final boolean noRenderer = webView.getWebViewRenderProcess() == null;
+        final String base = selectedBaseUrl;
+        new Thread(() -> {
+            boolean serverOk = noRenderer && probeServer(base);
+            runOnUiThread(() -> { if (serverOk) showWebViewBroken(); else showNoInternetLayout(); });
+        }).start();
+    };
+
+    // WebView của máy hỏng (07/12/2026, Xiaomi): máy tự cập nhật "Android System WebView" nhưng hệ thống vẫn chạy
+    // bản cũ đã bị xoá -> bộ hiển thị web crash ngay khi mở, mọi app dùng WebView đều treo. App không tự sửa được
+    // (Android cấm app khởi động lại máy) -> hiện hướng dẫn công nhân tự khởi động lại máy, khỏi lên phòng IT.
+    private boolean webViewBroken = false;
+    private static final String PREF_APP = "mysamho_app";
+    private static final long RENDER_CRASH_WINDOW_MS = 120000;
     private ValueCallback<Uri[]> mFilePathCallback;
     private WebChromeClient.FileChooserParams mPendingChooserParams;
     private Uri mCameraPhotoUri;
@@ -141,7 +166,8 @@ public class MainActivity extends AppCompatActivity {
 
         createNotificationChannel();
         requestNotificationPermission();
-        checkAppVersion();
+        // checkAppVersion() chuyển xuống autoSelectNetworkAndStart: gọi ở đây thì selectedBaseUrl vẫn là địa chỉ nội bộ,
+        // trên 4G bị 403 -> Android dùng 4G không bao giờ bị ép cập nhật (07/12/2026)
 
         webView = findViewById(R.id.webView);
         // Nền WebView = nền xám nhạt của trang (#f5f5f5): chuyển trang không còn chớp trắng (2026-11-20)
@@ -162,6 +188,8 @@ public class MainActivity extends AppCompatActivity {
         btnRetry.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
+                // WebView đã hỏng thì không dùng lại được -> mở lại màn hình từ đầu
+                if (webViewBroken) { restartActivity(); return; }
                 checkNetworkAndLoadUrl();
             }
         });
@@ -247,6 +275,20 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
                 if (view != webView) return false;
+                // Crash lại trong vòng 2 phút -> không phải crash lẻ do thiếu RAM mà WebView của máy hỏng:
+                // mở lại chỉ lặp vô hạn (trông như tải mãi) -> dừng, hướng dẫn khởi động lại máy
+                // Chỉ đếm khi app đang mở trước mặt NV: MIUI hay giết renderer lúc app chạy nền để lấy RAM -> không phải máy hỏng
+                boolean fg = getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED);
+                android.content.SharedPreferences sp = getSharedPreferences(PREF_APP, Context.MODE_PRIVATE);
+                long now = System.currentTimeMillis(), last = sp.getLong("render_gone_at", 0);
+                if (fg) sp.edit().putLong("render_gone_at", now).apply();
+                if (fg && now - last < RENDER_CRASH_WINDOW_MS) {
+                    if (view.getParent() instanceof android.view.ViewGroup) ((android.view.ViewGroup) view.getParent()).removeView(view);
+                    view.destroy();
+                    webView = null;
+                    showWebViewBroken();
+                    return true;
+                }
                 // WebView đã crash, không dùng lại được nữa (kể cả gọi recreate() vì webView.saveState
                 // sẽ không lưu được gì từ 1 WebView đã chết → dễ ra màn hình trắng). An toàn nhất là
                 // restart sạch từ đầu, không mang theo savedInstanceState cũ.
@@ -261,6 +303,8 @@ public class MainActivity extends AppCompatActivity {
                 if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
                 super.onPageFinished(view, url);
                 dismissSplash();
+                if (url != null && url.startsWith("http"))
+                    getSharedPreferences(PREF_APP, Context.MODE_PRIVATE).edit().remove("render_gone_at").apply();
                 // Nếu user tap notification khi app đang tắt → navigate tới trang thông báo sau khi load xong
                 // (Trước đây chỗ này điều hướng sang /Notification sau khi trang chủ tải xong.
                 //  Giờ thông báo đã được đổi thành pendingOpenPath ngay ở onCreate và mở THẲNG
@@ -399,7 +443,7 @@ public class MainActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (webView.canGoBack()) {
+                if (webView != null && webView.canGoBack()) {
                     webView.goBack();
                 } else {
                     setEnabled(false); 
@@ -483,8 +527,16 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     webView.loadUrl(selectedBaseUrl);
                 }
+                armSplashWatchdog();
+                if (!versionChecked) { versionChecked = true; checkAppVersion(); }
             });
         }).start();
+    }
+
+    private void armSplashWatchdog() {
+        if (webView == null) return;
+        webView.removeCallbacks(splashWatchdog);
+        webView.postDelayed(splashWatchdog, SPLASH_TIMEOUT_MS);
     }
 
     private boolean isOnMobileData() {
@@ -508,7 +560,7 @@ public class MainActivity extends AppCompatActivity {
             public void onAvailable(Network network) {
                 runOnUiThread(() -> {
                     if (isFinishing() || isDestroyed() || layoutNoInternet == null) return;
-                    if (layoutNoInternet.getVisibility() == View.VISIBLE) checkNetworkAndLoadUrl();
+                    if (layoutNoInternet.getVisibility() == View.VISIBLE && !webViewBroken) checkNetworkAndLoadUrl();
                 });
             }
         };
@@ -556,9 +608,43 @@ public class MainActivity extends AppCompatActivity {
 
     private void showNoInternetLayout() {
         if (swipeRefresh != null) swipeRefresh.setRefreshing(false);
-        webView.setVisibility(View.GONE);
+        if (webView != null) webView.setVisibility(View.GONE);
         layoutNoInternet.setVisibility(View.VISIBLE);
+        if (!webViewBroken) {
+            ((TextView) findViewById(R.id.txtNoInternet)).setText("Không kết nối được máy chủ. Vui lòng kiểm tra internet/wifi rồi thử lại.\nCannot connect. Please check your connection and try again.");
+            findViewById(R.id.txtRestartSteps).setVisibility(View.GONE);
+        }
         dismissSplash();
+    }
+
+    private void showWebViewBroken() {
+        if (isFinishing() || isDestroyed()) return;
+        webViewBroken = true;
+        ((TextView) findViewById(R.id.txtNoInternet)).setText("Điện thoại cần KHỞI ĐỘNG LẠI để mở My Samho\n(máy vừa tự cập nhật, chưa xong)\n\nPlease RESTART your phone to open My Samho");
+        findViewById(R.id.txtRestartSteps).setVisibility(View.VISIBLE);
+        btnRetry.setText("Đã khởi động lại — Mở lại");
+        showNoInternetLayout();
+    }
+
+    private void restartActivity() {
+        Intent i = new Intent(MainActivity.this, MainActivity.class);
+        finish();
+        startActivity(i);
+    }
+
+    // Server có trả lời không (bất kỳ mã HTTP nào) — dùng để biết lỗi do mạng hay do WebView của máy
+    private boolean probeServer(String base) {
+        try {
+            HttpURLConnection conn = (HttpURLConnection) new URL(base).openConnection();
+            conn.setConnectTimeout(5000);
+            conn.setReadTimeout(5000);
+            conn.setRequestMethod("GET");
+            conn.getResponseCode();
+            conn.disconnect();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     // Che khoảng trắng chớp giữa lúc WebView bắt đầu tải và trang Home vẽ xong lần đầu (yêu cầu tối
@@ -1038,7 +1124,17 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onRestoreInstanceState(@androidx.annotation.NonNull Bundle savedInstanceState) {
         super.onRestoreInstanceState(savedInstanceState);
-        if (webView != null) webView.restoreState(savedInstanceState);
+        if (webView == null) return;
+        // MIUI tắt app chạy nền lúc trang chưa tải xong -> trạng thái lưu RỖNG, restoreState không tải gì ->
+        // màn chào đứng mãi (lỗi 07/12/2026). Không có trang để khôi phục thì khởi động lại như mở app mới.
+        android.webkit.WebBackForwardList restored = webView.restoreState(savedInstanceState);
+        if (restored == null || restored.getSize() == 0 || webView.getUrl() == null) {
+            if (isNetworkAvailable()) autoSelectNetworkAndStart(false);
+            else showNoInternetLayout();
+        } else {
+            armSplashWatchdog();
+            if (!versionChecked) { versionChecked = true; checkAppVersion(); }
+        }
     }
 
     @Override

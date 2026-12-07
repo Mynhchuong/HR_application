@@ -72,6 +72,7 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/txtNoInternet"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Không kết nối được máy chủ. Vui lòng kiểm tra internet/wifi rồi thử lại.\nCannot connect. Please check your connection and try again."
@@ -80,6 +81,20 @@
             android:textAlignment="center"
             android:textColor="#333333"
             android:layout_marginBottom="24dp"/>
+
+        <!-- Hướng dẫn khởi động lại máy — chỉ hiện khi WebView của máy hỏng (showWebViewBroken) -->
+        <TextView
+            android:id="@+id/txtRestartSteps"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:visibility="gone"
+            android:background="#FFF7ED"
+            android:padding="16dp"
+            android:layout_marginBottom="24dp"
+            android:lineSpacingExtra="6dp"
+            android:textSize="17sp"
+            android:textColor="#9A3412"
+            android:text="1. Giữ nút NGUỒN bên cạnh điện thoại\n2. Chọn  ⟳  Khởi động lại\n3. Máy bật lên, mở lại My Samho\n\n1. Hold the POWER button\n2. Tap  ⟳  Restart\n3. Open My Samho again" />
 
         <Button
             android:id="@+id/btnRetry"

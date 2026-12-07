@@ -873,8 +873,13 @@ public class EmpEvalCaseService
 
         var st = head["STATUS"]?.ToString();
         var suggest = st == "WAITING_HR" ? await DecideAsync(caseId) : null;
+        // Kết luận quản lý theo cách gộp HIỆN HÀNH (MGR_AGG) — MGR_AGREE/MGR_SCORE trên hồ sơ chỉ là của cấp chấm gần nhất
+        var dec = await _rules.GetForDecisionAsync(Convert.ToInt32(head["RULESET_ID"]), head["FORM_TYPE"]!.ToString()!);
+        var concl = dec == null ? null : EmpEvalDecision.Conclude(dec, head["FORM_TYPE"]!.ToString()!,
+            levels.Select(l => new EmpEvalDecision.Level(l.SEQ, l.LEVEL_CD!, l.STATUS!, l.AGREE, l.MGR_SCORE))).C;
         return new { head, items, days, levels, answers, tasks, logs, criteria = rules?.CRITERIA, passManager = rules?.PASS_MANAGER,
                      bonusMax = rules?.BONUS_MAX,   // trần điểm cộng của phiên bản hồ sơ — hiện cạnh ô HR cộng tay
+                     concl = concl == null ? null : new { agree = concl.Agree, score = concl.Score, text = concl.Text },
                      suggest = suggest == null ? null : new { result = suggest.Result, reason = suggest.Reason } };
     }
 

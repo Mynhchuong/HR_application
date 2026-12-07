@@ -448,6 +448,8 @@
         let d; try { d = await (await fetch(URL.one + '?id=' + id)).json(); } catch { d = { success: false, message: 'Lỗi kết nối' }; }
         if (!d.success) { body.innerHTML = `<div class="text-danger">${esc(d.message || 'Lỗi')}</div>`; return; }
         const x = d.data, h = x.head, renew = h.FORM_TYPE === 'RENEW';
+        // Kết luận quản lý theo cách gộp hiện hành (API concl); chưa kết luận được thì theo cấp chấm gần nhất
+        const mAgree = x.concl ? x.concl.agree : h.MGR_AGREE, mScore = x.concl ? x.concl.score : h.MGR_SCORE;
         document.getElementById('ecDtTitle').innerHTML = `${esc(h.EMPCD)} <span class="vni-font">${esc(h.CNAME)}</span> · ${renew ? 'Tái ký' : 'Thử việc'}`;
         const crit = x.criteria || [];
         // Ảnh + bộ phận / tổ / công việc thực hiện như trang Hồ sơ (2026-12-02)
@@ -536,8 +538,8 @@
             const opts = renew ? [['RENEW', 'Tái ký'], ['NOT_RENEW', 'Không tái ký']] : [['PASS', 'Đạt'], ['FAIL', 'Không đạt']];
             const sug = x.suggest?.result || null;   // hệ thống quyết định theo cài đặt ở Quy tắc
             html += `<div class="dt-box"><b>Chốt kết quả</b>
-                ${renew ? `<div class="ec-sub">Điểm nhân sự: <b class="${h.HR_PASS === 'Y' ? 'ec-pass' : 'ec-fail'}">${h.HR_SCORE ?? '—'} ${h.HR_PASS === 'Y' ? 'đạt' : 'không đủ ĐK'}</b> · Quản lý: <b>${h.MGR_AGREE === 'Y' ? 'đồng ý ký' : h.MGR_AGREE === 'N' ? 'không đồng ý' : 'chưa có kết luận'}</b></div>`
-                        : `<div class="ec-sub">Điểm quản lý: <b>${h.MGR_SCORE ?? '—'}</b> · ${h.MGR_AGREE === 'Y' ? 'đạt' : h.MGR_AGREE === 'N' ? 'không đạt' : 'chưa chấm'}</div>`}
+                ${renew ? `<div class="ec-sub">Điểm nhân sự: <b class="${h.HR_PASS === 'Y' ? 'ec-pass' : 'ec-fail'}">${h.HR_SCORE ?? '—'} ${h.HR_PASS === 'Y' ? 'đạt' : 'không đủ ĐK'}</b> · Quản lý: <b>${mAgree === 'Y' ? 'đồng ý ký' : mAgree === 'N' ? 'không đồng ý' : 'chưa có kết luận'}</b>${x.concl ? ` <span class="text-secondary">(${esc(x.concl.text)})</span>` : ''}</div>`
+                        : `<div class="ec-sub">Điểm quản lý: <b>${mScore ?? '—'}</b> · ${mAgree === 'Y' ? 'đạt' : mAgree === 'N' ? 'không đạt' : 'chưa chấm'}${x.concl ? ` <span class="text-secondary">(${esc(x.concl.text)})</span>` : ''}</div>`}
                 ${x.suggest ? (sug ? `<div class="text-sm mt-1">Hệ thống đề xuất: <b class="${['RENEW', 'PASS'].includes(sug) ? 'ec-pass' : 'ec-fail'}">${RES[sug]}</b> <span class="ec-sub">— ${esc(x.suggest.reason)}</span></div>`
                                     : `<div class="text-danger fw-bold text-sm mt-1">⚠ HR cần xem: ${esc(x.suggest.reason)}</div>`) : ''}
                 ${h.STATUS === 'IN_PROGRESS' ? '<div class="text-warning text-sm">Các cấp chưa chấm xong — chốt bây giờ sẽ dừng các cấp còn lại.</div>' : ''}

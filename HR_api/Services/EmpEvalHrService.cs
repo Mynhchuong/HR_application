@@ -389,7 +389,7 @@ public class EmpEvalHrService
         var cases = await _db.ExecuteQueryAsync(@"
             SELECT K.ID, K.EMPCD, E.CNAME, E.IGENTDAT, K.DEPTCD, K.LINECD, K.WORKCD, B.DEPTNM, B.TEAMNM, B.WORKNM,
                    K.IS_STAFF, K.CONTRACT_ST, K.END_DATE, K.CONTRACT_SEQ, K.NEXT_TERM, K.STATUS, K.HR_SCORE, K.HR_PASS,
-                   K.LONG_LEAVE, K.MGR_AGREE, K.MGR_SCORE, K.FINAL_RESULT, K.FINAL_NOTE, K.FINAL_BY, K.FINAL_DT
+                   K.LONG_LEAVE, K.MGR_AGREE, K.MGR_SCORE, K.FINAL_RESULT, K.FINAL_NOTE, K.FINAL_BY, K.FINAL_DT, K.RULESET_ID
               FROM HRMS.HR_EVAL_CASE K
               JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD
               LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(DEPTNM) DEPTNM, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
@@ -428,6 +428,20 @@ public class EmpEvalHrService
                        REMARK = r["REMARK"] == DBNull.Value ? null : r["REMARK"].ToString() },
             new OracleParameter("M", month), new OracleParameter("F", form));
 
+        // Cột "Quản lý kết luận": gộp các cấp theo cách HIỆN HÀNH (MGR_AGG), không chỉ cấp chấm gần nhất
+        var cur = await _rules.GetCurrentAsync(form);
+        var rsCache = new Dictionary<int, EvalRuleset?>();
+        foreach (var row in cases)
+        {
+            int id = Convert.ToInt32(row["ID"]), rid = Convert.ToInt32(row["RULESET_ID"]);
+            var lv = levels.Where(l => l.CASE_ID == id).ToList();
+            if (lv.Count == 0) continue;
+            if (!rsCache.TryGetValue(rid, out var rs)) rsCache[rid] = rs = await _rules.GetForDecisionAsync(rid, form, cur);
+            if (rs == null) continue;
+            var c = EmpEvalDecision.Conclude(rs, form, lv.Select(l => new EmpEvalDecision.Level(l.SEQ, l.LEVEL_CD!, l.STATUS!, l.AGREE, l.MGR_SCORE))).C;
+            if (c == null) continue;   // chưa kết luận được (đang chấm / hoà / không ai chấm) -> giữ giá trị cấp gần nhất
+            row["MGR_AGREE"] = c.Agree; row["MGR_SCORE"] = c.Score;
+        }
         return new { success = true, cases, items, levels };
     }
 

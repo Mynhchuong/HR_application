@@ -10,12 +10,12 @@ public static class EmpEvalDecision
 {
     public const string Gate = "GATE", Mix = "MIX";
     public const string HrReview = "HR";
-    public const string AggLast = "LAST", AggAnyNo = "ANY_NO", AggMajority = "MAJORITY";
+    public const string AggLast = "LAST", AggAnyNo = "ANY_NO", AggMajority = "MAJORITY", AggAvg = "AVG";
     public const string NoRespHr = "HR", NoRespAgree = "AGREE", NoRespDisagree = "DISAGREE";
 
     public static readonly string[] Modes = { Gate, Mix };
     public static readonly string[] CellValues = { "RENEW", "NOT_RENEW", HrReview };
-    public static readonly string[] Aggs = { AggLast, AggAnyNo, AggMajority };
+    public static readonly string[] Aggs = { AggLast, AggAnyNo, AggMajority, AggAvg };
     public static readonly string[] NoResps = { NoRespHr, NoRespAgree, NoRespDisagree };
 
     // Mặc định khi DB trống — giữ đúng cách chốt cũ (2 cửa, lệch thì HR xem, theo cấp cuối, HR bấm chốt)
@@ -58,27 +58,30 @@ public static class EmpEvalDecision
     static string F(decimal? d) => d?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "";
     static string Res(string r) => r switch { "RENEW" => "Tái ký", "NOT_RENEW" => "Không tái ký", "PASS" => "Đạt", "FAIL" => "Không đạt", _ => r };
 
-    /// <summary>Kết quả hệ thống đề xuất cho 1 hồ sơ. hrPass/hrScore chỉ dùng cho tái ký.</summary>
-    public static Outcome Decide(EvalRuleset rs, string form, bool isStaff, string? hrPass, decimal? hrScore, IEnumerable<Level> levels)
+    public record Concl(string? Agree, decimal? Score, string Text);
+
+    /// <summary>Kết luận quản lý gộp các cấp theo MGR_AGG (dùng chung cho đề xuất + hiển thị hồ sơ / Excel).
+    /// Stop != null: chưa kết luận được (lý do cho HR).</summary>
+    public static (Concl? C, Outcome? Stop) Conclude(EvalRuleset rs, string form, IEnumerable<Level> levels)
     {
         bool renew = form == "RENEW";
         var all = levels.ToList();
         // Tổ chưa phân công ai (gửi xong chuyển thẳng chờ HR) -> KHÔNG áp "không ai chấm = đồng ý"; HR phải xem
-        if (all.Count == 0) return new(null, "Tổ chưa có người được phân công chấm");
+        if (all.Count == 0) return (null, new Outcome(null, "Tổ chưa có người được phân công chấm"));
         // Còn cấp đang chấm / chưa tới lượt -> chưa quyết (chỉ chốt khi các cấp đã xong hoặc quá hạn)
-        if (all.Any(l => l.Status is "ACTIVE" or "WAITING")) return new(null, "Các cấp chưa chấm xong");
+        if (all.Any(l => l.Status is "ACTIVE" or "WAITING")) return (null, new Outcome(null, "Các cấp chưa chấm xong"));
         decimal line = rs.PASS_MANAGER ?? (renew ? EmpEvalRuleService.RenewAgreeDefault : 80);
         var done = all.Where(l => l.Status == "DONE" && l.Agree is "Y" or "N").OrderBy(l => l.Seq).ToList();
 
         // Dữ liệu cũ: cấp Đồng ý tái ký dù điểm tiêu chí dưới ngưỡng (form chấm nay đã chặn) -> HR xem
         var bad = renew ? done.FirstOrDefault(l => l.Agree == "Y" && l.Score < line) : null;
-        if (bad != null) return new(null, $"{LvName.GetValueOrDefault(bad.LevelCd, bad.LevelCd)} đồng ý dù chỉ {F(bad.Score)} điểm (cần {F(line)})");
+        if (bad != null) return (null, new Outcome(null, $"{LvName.GetValueOrDefault(bad.LevelCd, bad.LevelCd)} đồng ý dù chỉ {F(bad.Score)} điểm (cần {F(line)})"));
 
         // ── Kết luận quản lý (gộp các cấp) ──
         string? mgr; decimal? mgrScore; string mgrTxt;
         if (done.Count == 0)
         {
-            return new(null, "Không cấp nào chấm (đều quá hạn) — HR xét hoặc yêu cầu chấm lại");
+            return (null, new Outcome(null, "Không cấp nào chấm (đều quá hạn) — HR xét hoặc yêu cầu chấm lại"));
         }
         else if (rs.MGR_AGG == AggAnyNo)
         {
@@ -90,11 +93,20 @@ public static class EmpEvalDecision
         else if (rs.MGR_AGG == AggMajority)
         {
             int y = done.Count(l => l.Agree == "Y"), n = done.Count - y;
-            if (y == n) return new(null, $"Các cấp hoà nhau ({y} đồng ý / {n} không)");
+            if (y == n) return (null, new Outcome(null, $"Các cấp hoà nhau ({y} đồng ý / {n} không)"));
             mgr = y > n ? "Y" : "N";
             var sc = done.Where(l => l.Score != null).Select(l => l.Score!.Value).ToList();
             mgrScore = sc.Count > 0 ? Math.Round(sc.Average(), 2) : null;
             mgrTxt = $"đa số {(mgr == "Y" ? "đồng ý" : "không đồng ý")} ({y}/{n})";
+        }
+        else if (rs.MGR_AGG == AggAvg)
+        {
+            // Trung bình điểm các cấp đã chấm (user 07/12/2026): đạt ngưỡng PASS_MANAGER = đồng ý, không nhìn nút Đồng ý từng cấp
+            var sc = done.Where(l => l.Score != null).Select(l => l.Score!.Value).ToList();
+            if (sc.Count == 0) return (null, new Outcome(null, "Các cấp đã chấm chưa có điểm để tính trung bình"));
+            mgrScore = Math.Round(sc.Average(), 2);
+            mgr = mgrScore >= line ? "Y" : "N";
+            mgrTxt = $"trung bình {sc.Count} cấp {F(mgrScore)} điểm ({(mgr == "Y" ? "≥" : "<")} {F(line)}) → {(mgr == "Y" ? "đồng ý" : "không đồng ý")}";
         }
         else
         {
@@ -102,6 +114,17 @@ public static class EmpEvalDecision
             mgr = last.Agree; mgrScore = last.Score;
             mgrTxt = $"{LvName.GetValueOrDefault(last.LevelCd, last.LevelCd)} (cấp cuối đã chấm) {(mgr == "Y" ? "đồng ý" : "không đồng ý")}";
         }
+
+        return (new Concl(mgr, mgrScore, mgrTxt), null);
+    }
+
+    /// <summary>Kết quả hệ thống đề xuất cho 1 hồ sơ. hrPass/hrScore chỉ dùng cho tái ký.</summary>
+    public static Outcome Decide(EvalRuleset rs, string form, bool isStaff, string? hrPass, decimal? hrScore, IEnumerable<Level> levels)
+    {
+        bool renew = form == "RENEW";
+        var (c, stop) = Conclude(rs, form, levels);
+        if (stop != null) return stop;
+        string? mgr = c!.Agree; decimal? mgrScore = c.Score; string mgrTxt = c.Text;
 
         // ── Thử việc: chỉ có phần quản lý ──
         if (!renew)

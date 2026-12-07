@@ -346,7 +346,7 @@
     function decisionHtml(renew) {
         const scope = '<div class="er-note mb-1">Áp dụng ngay cho mọi hồ sơ đang chờ chốt.</div>';
         const warn = decisionReady ? scope : '<div class="er-banner mt-2 mb-1">Chưa thêm cột cài đặt trên DB (Scripts/alter_emp_eval_decision.sql) — phần dưới đang chạy theo mặc định, chưa lưu thay đổi được.</div>';
-        const agg = `<div class="er-line">Kết luận quản lý theo ${gSel('MGR_AGG', [['LAST', 'cấp cuối cùng đã chấm'], ['ANY_NO', '1 cấp không đồng ý là không'], ['MAJORITY', 'đa số các cấp (hoà thì HR xem)']])}</div>
+        const agg = `<div class="er-line">Kết luận quản lý theo ${gSel('MGR_AGG', [['LAST', 'cấp cuối cùng đã chấm'], ['ANY_NO', '1 cấp không đồng ý là không'], ['MAJORITY', 'đa số các cấp (hoà thì HR xem)'], ['AVG', 'trung bình điểm các cấp đã chấm (đạt ngưỡng = đồng ý)']])}</div>
             <div class="er-line"><b>Không cấp nào chấm</b> (quá hạn): HR xét từng hồ sơ hoặc yêu cầu chấm lại.</div>`;
         const auto = `<div class="er-line"><label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer">
                 <input type="checkbox" class="form-check-input mt-0" data-auto="1" ${rs.AUTO_FINAL === 'Y' ? 'checked' : ''} ${ro()}>

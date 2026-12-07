@@ -4488,3 +4488,8 @@ DROP INDEX HRMS.UQ_INQUIRY_ANON_OPEN;
 -- Ra cổng từ nay qua ngày ra cổng là KHÔNG duyệt được (như đơn nghỉ). User chạy, đã kiểm cột:
 -- ALTER TABLE HRMS.HR_LEAVE_REQUEST    ADD (REAPPROVE_UNTIL DATE, REAPPROVE_BY VARCHAR2(20), REAPPROVE_DT DATE);
 -- ALTER TABLE HRMS.HR_GATEPASS_REQUEST ADD (REAPPROVE_UNTIL DATE, REAPPROVE_BY VARCHAR2(20), REAPPROVE_DT DATE);
+
+-- 2026-12-07 Nghỉ hưu — HR cài thẻ "Tuổi nghỉ hưu" trên Hồ sơ NV (nút "Hồ sơ NV" trên trang Theo dõi nghỉ hưu).
+-- Chưa chạy thì thẻ hiện như cũ (mọi NV, đủ dòng), bấm Lưu cài đặt báo "chưa thêm cột".
+-- ALTER TABLE HRMS.HR_RETIREMENT_CONFIG ADD (PROFILE_SHOW CHAR(1) DEFAULT 'Y' NOT NULL, PROFILE_MONTHS NUMBER(3) DEFAULT 0 NOT NULL, PROFILE_FIELDS VARCHAR2(100) DEFAULT 'AGE,REACH,RETIRE,NOTICE,STATUS' NOT NULL);
+-- PROFILE_MONTHS 0 = mọi NV thấy; N = chỉ NV còn <= N tháng tới ngày đủ tuổi (đã đủ tuổi / làm sau tuổi hưu vẫn thấy)

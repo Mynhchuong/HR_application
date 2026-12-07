@@ -14,16 +14,21 @@ public class RetirementService
     public Task<string> UpdateRawAsync(object body)     => PostRawAsync("Retirement/update", body);
     public Task<string> ImportRawAsync(object body)     => PostRawAsync("Retirement/import", body);
     public Task<string> ConfigRawAsync(object body)     => PostRawAsync("Retirement/config", body);
+    public Task<string> ProfileConfigRawAsync(object body) => PostRawAsync("Retirement/profile-config", body);
+    public Task<string> RulesRawAsync()                 => GetRawAsync("Retirement/rules", "");
+    public Task<string> SaveRulesRawAsync(object body)  => PostRawAsync("Retirement/rules", body);
 
     // Thẻ trên trang Hồ sơ — lỗi thì trả null (trang Hồ sơ vẫn hiện bình thường, chỉ thiếu thẻ)
-    public async Task<(JObject? Row, int NoticeDays)> MeAsync(string empcd)
+    // Fields = các dòng HR cho hiện (AGE,REACH,RETIRE,NOTICE,STATUS); Row null = HR tắt thẻ / NV chưa tới khoảng HR cài
+    public async Task<(JObject? Row, int NoticeDays, string Fields)> MeAsync(string empcd)
     {
         try
         {
             var o = JObject.Parse(await GetRawAsync("Retirement/me", "empcd=" + Uri.EscapeDataString(empcd)));
-            return (o["success"]?.ToObject<bool>() == true ? o["data"] as JObject : null, o["noticeDays"]?.ToObject<int>() ?? 45);
+            return (o["success"]?.ToObject<bool>() == true ? o["data"] as JObject : null, o["noticeDays"]?.ToObject<int>() ?? 45,
+                    o["fields"]?.ToString() ?? "AGE,REACH,RETIRE,NOTICE,STATUS");
         }
-        catch { return (null, 45); }
+        catch { return (null, 45, ""); }
     }
 
     private async Task<string> GetRawAsync(string path, string qs)

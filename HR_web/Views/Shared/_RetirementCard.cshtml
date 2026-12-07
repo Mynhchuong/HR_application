@@ -9,6 +9,9 @@
     if (Model == null) { return; }
     string lang = ViewData["RtLang"] as string ?? "vi";
     int noticeDays = ViewData["RtNoticeDays"] is int nd ? nd : 45;
+    // Dòng nào hiện do HR cài (trang Theo dõi nghỉ hưu -> "Hiện trên Hồ sơ NV")
+    var fields = (ViewData["RtFields"] as string ?? "AGE,REACH,RETIRE,NOTICE,STATUS").Split(',');
+    bool F(string k) => fields.Contains(k);
     string L(string vi, string en, string ko) => lang == "ko" ? ko : lang == "en" ? en : vi;
     string D(string k) => DateTime.TryParse(Model[k]?.ToString(), out var d) ? d.ToString("dd/MM/yyyy") : "—";
     string status = Model["STATUS"]?.ToString() ?? "NODATA";
@@ -29,6 +32,8 @@
 <div class="settings-group">
     @if (status != "NODATA")
     {
+        @if (F("AGE"))
+        {
         <div class="setting-item">
             <div class="item-icon"><span class="material-symbols-rounded">elderly</span></div>
             <div class="item-content">
@@ -41,13 +46,23 @@
             </div>
             <div class="item-value">@age</div>
         </div>
+        }
+        @if (F("REACH"))
+        {
         <div class="setting-item">
             <div class="item-icon"><span class="material-symbols-rounded">cake</span></div>
             <div class="item-content">
                 <div class="item-label">@L("Ngày đủ tuổi nghỉ hưu", "Date reaching retirement age", "정년 도달일")</div>
+                @if (!F("AGE") && !string.IsNullOrEmpty(Model["BIRTH_FIX"]?.ToString()))
+                {
+                    <div class="item-description">@L("Ngày sinh HR đã cập nhật:", "Birth date updated by HR:", "HR이 수정한 생년월일:") <b>@D("BIRTH_FIX")</b></div>
+                }
             </div>
             <div class="item-value">@D("REACH_DATE")</div>
         </div>
+        }
+        @if (F("RETIRE"))
+        {
         <div class="setting-item">
             <div class="item-icon"><span class="material-symbols-rounded">event_available</span></div>
             <div class="item-content">
@@ -56,6 +71,9 @@
             </div>
             <div class="item-value">@D("RETIRE_DATE")</div>
         </div>
+        }
+        @if (F("NOTICE"))
+        {
         <div class="setting-item">
             <div class="item-icon"><span class="material-symbols-rounded">forum</span></div>
             <div class="item-content">
@@ -66,7 +84,10 @@
             </div>
             <div class="item-value">@D("NOTICE_DATE")</div>
         </div>
+        }
     }
+    @if (F("STATUS") || status == "NODATA")
+    {
     <div class="setting-item">
         <div class="item-icon"><span class="material-symbols-rounded">info</span></div>
         <div class="item-content">
@@ -74,6 +95,7 @@
         </div>
         <div class="item-value"><span style="background:@stBg;color:@stFg;border-radius:8px;padding:.15rem .55rem;font-size:.78rem;font-weight:700;white-space:nowrap">@stText</span></div>
     </div>
+    }
 </div>
 @* Trang Hồ sơ tiếng Việt đã có link "Phản ánh" cuối trang -> chỉ 1 chỗ hỏi HR (RtAsk = false); Expat chưa có nên giữ *@
 @if (ViewData["RtAsk"] as bool? != false)

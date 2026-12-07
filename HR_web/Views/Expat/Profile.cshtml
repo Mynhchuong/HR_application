@@ -298,7 +298,7 @@
     <!-- Retirement age (07/12/2026) -->
     @if (ViewBag.Retire != null)
     {
-    <partial name="_RetirementCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Retire" view-data='new ViewDataDictionary(ViewData) { ["RtLang"] = vLang, ["RtNoticeDays"] = (int)(ViewBag.RetireNoticeDays ?? 45) }' />
+    <partial name="_RetirementCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Retire" view-data='new ViewDataDictionary(ViewData) { ["RtLang"] = vLang, ["RtNoticeDays"] = (int)(ViewBag.RetireNoticeDays ?? 45), ["RtFields"] = (string?)ViewBag.RetireFields }' />
     }
 
     <!-- Security & Signature -->

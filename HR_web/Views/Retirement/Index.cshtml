@@ -25,6 +25,16 @@
     .rt-sub { font-size: .72rem; color: #64748b; }
     .rt-left { font-size: .72rem; font-weight: 700; }
     .rt-left.over { color: #b91c1c; } .rt-left.soon { color: #c2410c; } .rt-left.ok { color: #64748b; }
+    /* Ô tick / ô chọn trong 2 hộp Sửa + Hồ sơ NV. Theme Material đặt border:none + nền gradient hồng không dấu tick -> ghi đè: viền xám, tick trắng nền xanh */
+    #rtEdit .form-check-input, #rtPf .form-check-input { width: 1.15rem; height: 1.15rem; margin: 0; flex-shrink: 0; cursor: pointer;
+        border: 1.5px solid #64748b !important; background: #fff !important; }
+    #rtEdit .form-check-input[type=checkbox]:checked, #rtPf .form-check-input[type=checkbox]:checked { border-color: #2e7d32 !important;
+        background: #2e7d32 url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e") center / 100% no-repeat !important; }
+    #rtPf .form-check-input[type=radio]:checked { border-color: #2e7d32 !important; background: radial-gradient(circle, #2e7d32 0 40%, #fff 45%) !important; }
+    #rtRule input[type=number] { border: 1px solid #94a3b8 !important; border-radius: 6px; padding: .15rem .35rem !important; height: 30px; }
+    #rtRule .rr-tbl td { padding: .2rem .3rem; vertical-align: middle; font-size: .82rem; }
+    #rtRule .rr-col { max-height: 50vh; overflow-y: auto; }
+    #rtPf #pfMonths { border: 1px solid #94a3b8 !important; padding: .2rem .4rem !important; }
     .rt-tag { display: inline-block; border-radius: 6px; padding: .05rem .4rem; font-size: .68rem; font-weight: 700; background: #dbeafe; color: #1e40af; }
 </style>
 }
@@ -40,8 +50,11 @@
                 <h6 class="text-white mb-0"><i class="bi bi-person-badge me-1"></i> <span id="rtTitle">Theo dõi nghỉ hưu</span></h6>
                 <div class="d-flex gap-2 flex-wrap">
                     <button type="button" class="btn btn-sm mb-0 rt-hd-btn" id="rtExport"><i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel</button>
-                    <button type="button" class="btn btn-sm mb-0 rt-hd-btn" id="rtImportBtn" title="Nhập file theo dõi nghỉ hưu của HR (sheet list detail)"><i class="bi bi-upload me-1"></i> Nhập file HR</button>
+                    @* Ẩn 07/12/2026 theo user (chưa nhập file lần đầu). Hiện lại: bỏ class d-none — code nhập file vẫn giữ *@
+                    <button type="button" class="btn btn-sm mb-0 rt-hd-btn d-none" id="rtImportBtn" title="Nhập file theo dõi nghỉ hưu của HR (sheet list detail)"><i class="bi bi-upload me-1"></i> Nhập file HR</button>
                     <button type="button" class="btn btn-sm mb-0 rt-hd-btn" id="rtCfgBtn" title="Số ngày HR mời NV trao đổi trước ngày đủ tuổi"><i class="bi bi-gear me-1"></i> <span id="rtCfgTxt">Mời trước 45 ngày</span></button>
+                    <button type="button" class="btn btn-sm mb-0 rt-hd-btn" id="rtRuleBtn" title="Tuổi nghỉ hưu theo năm — luật đổi thì sửa ở đây"><i class="bi bi-sliders me-1"></i> Lộ trình tuổi nghỉ hưu</button>
+                    <button type="button" class="btn btn-sm mb-0 rt-hd-btn" id="rtPfBtn" title="Thẻ Tuổi nghỉ hưu trên trang Hồ sơ của NV"><i class="bi bi-person-vcard me-1"></i> <span id="rtPfTxt">Hồ sơ NV: đang hiện</span></button>
                     <input type="file" id="rtFile" accept=".xlsx" class="d-none" />
                 </div>
             </div>
@@ -52,7 +65,7 @@
                 <input type="text" id="fSearch" class="form-control form-control-sm" placeholder="Mã NV hoặc tên (không dấu cũng được)" style="width:250px"></div>
             <div><label class="form-label small fw-bold mb-1 text-primary">Bộ phận</label>
                 <select id="fDept" class="form-select form-select-sm" style="max-width:240px"><option value="">Tất cả</option></select></div>
-            <div class="ms-auto"><label class="form-label small fw-bold mb-1 text-primary d-block">Đủ tuổi nghỉ hưu theo năm</label>
+            <div class="ms-auto"><label class="form-label small fw-bold mb-1 text-primary d-block">Xem danh sách</label>
                 <div class="rt-years" id="rtYears"></div></div>
         </div>
 
@@ -94,12 +107,66 @@
     </div></div>
 </div>
 
+<!-- Thẻ "Tuổi nghỉ hưu" trên Hồ sơ NV — HR cài -->
+<div class="modal fade" id="rtPf" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title">Thẻ "Tuổi nghỉ hưu" trên Hồ sơ nhân viên</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+            <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" class="form-check-input mt-0" id="pfShow"> <b>Hiện thẻ trên trang Hồ sơ của NV</b></label>
+            <div id="pfMore">
+                <label class="form-label small fw-bold mb-1">Ai thấy thẻ</label>
+                <div class="mb-3">
+                    <label class="d-flex align-items-center gap-2 mb-1"><input type="radio" name="pfWho" value="all" class="form-check-input mt-0"> Tất cả nhân viên</label>
+                    <label class="d-flex align-items-center gap-2"><input type="radio" name="pfWho" value="near" class="form-check-input mt-0"> Chỉ NV còn
+                        <input type="number" id="pfMonths" min="1" max="600" class="form-control form-control-sm d-inline-block" style="width:80px"> tháng nữa đủ tuổi nghỉ hưu</label>
+                    <div class="rt-sub ms-4">NV đã đủ tuổi / đang làm sau tuổi hưu vẫn thấy</div>
+                </div>
+                <label class="form-label small fw-bold mb-1">Thông tin hiện trên thẻ</label>
+                <div id="pfFields"></div>
+            </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-sm btn-success mb-0" id="pfSave">Lưu</button></div>
+    </div></div>
+</div>
+
+<!-- Lộ trình tuổi nghỉ hưu — HR sửa khi luật đổi -->
+<div class="modal fade" id="rtRule" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title">Lộ trình tuổi nghỉ hưu</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+            <div class="rt-sub mb-2">Mỗi dòng: năm đủ tuổi → tuổi nghỉ hưu. Năm trước dòng đầu dùng tuổi dòng đầu, năm sau dòng cuối dùng tuổi dòng cuối.
+                Lưu xong ngày nghỉ hưu của mọi NV tính lại ngay. <span id="rrSrc"></span></div>
+            <div class="p-2 mb-3" style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px">
+                <div class="small fw-bold mb-1">Tạo nhanh (luật kiểu "mỗi năm tăng X tháng")</div>
+                <div class="d-flex flex-wrap align-items-center gap-2 small">
+                    <select id="qSex" class="form-select form-select-sm" style="width:auto;border:1px solid #94a3b8"><option value="M">Nam</option><option value="F">Nữ</option></select>
+                    từ năm <input type="number" id="qYear" style="width:80px">
+                    tuổi <input type="number" id="qAgeY" style="width:60px"> t <input type="number" id="qAgeM" style="width:55px" min="0" max="11"> th,
+                    mỗi năm tăng <input type="number" id="qStep" style="width:55px" min="1"> tháng, tối đa
+                    <input type="number" id="qMaxY" style="width:60px"> t <input type="number" id="qMaxM" style="width:55px" min="0" max="11"> th
+                    <button type="button" class="btn btn-sm btn-outline-success mb-0 py-1" id="qGen">Tạo</button>
+                </div>
+                <div class="rt-sub mt-1">Thay các dòng từ năm bắt đầu trở đi của giới tính đã chọn (các năm trước giữ nguyên). Bấm Lưu mới áp dụng.</div>
+            </div>
+            <div class="row g-3">
+                <div class="col-md-6"><div class="fw-bold mb-1">Nam</div><div class="rr-col"><table class="table rr-tbl mb-1"><tbody id="rrM"></tbody></table></div>
+                    <button type="button" class="btn btn-sm btn-link mb-0 p-0" data-add="M">+ Thêm năm</button></div>
+                <div class="col-md-6"><div class="fw-bold mb-1">Nữ</div><div class="rr-col"><table class="table rr-tbl mb-1"><tbody id="rrF"></tbody></table></div>
+                    <button type="button" class="btn btn-sm btn-link mb-0 p-0" data-add="F">+ Thêm năm</button></div>
+            </div>
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-sm btn-outline-secondary mb-0 me-auto" id="rrReset" title="Nạp lại lộ trình Nghị định 135/2020">Về mặc định NĐ 135</button>
+            <button type="button" class="btn btn-sm btn-success mb-0" id="rrSave">Lưu</button></div>
+    </div></div>
+</div>
+
 @section Scripts {
 <script src="~/lib/xlsx/xlsx.full.min.js"></script>
 <script>
 (function () {
     const URL = { list: "@Url.Action("List", "Retirement")", update: "@Url.Action("Update", "Retirement")",
-                  config: "@Url.Action("Config", "Retirement")", import: "@Url.Action("Import", "Retirement")" };
+                  config: "@Url.Action("Config", "Retirement")", profileCfg: "@Url.Action("ProfileConfig", "Retirement")",
+                  rules: "@Url.Action("Rules", "Retirement")", saveRules: "@Url.Action("SaveRules", "Retirement")", import: "@Url.Action("Import", "Retirement")" };
     const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const dmy = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + '/' + s.slice(0, 4) : '';
@@ -123,6 +190,11 @@
                     test: r => r.CONTINUE }
     };
 
+    const PF_FIELDS = [['AGE', 'Tuổi nghỉ hưu theo quy định'], ['REACH', 'Ngày đủ tuổi nghỉ hưu'], ['RETIRE', 'Nghỉ hưu (hưởng lương hưu) từ'],
+                       ['NOTICE', 'Ngày HR mời trao đổi'], ['STATUS', 'Trạng thái']];
+    let pfCfg = { Show: true, Months: 0, Fields: 'AGE,REACH,RETIRE,NOTICE,STATUS' };
+    // Hộp xác nhận chung (showConfirm của layout) — nút xanh, icon theo việc
+    const ASK = (msg, ok, okText, icon) => window.showConfirm(msg, ok, { title: 'Xác nhận', okText, okClass: 'btn-success', icon, iconColor: '#2e7d32', iconBg: '#dcfce7' });
     let rows = [], noticeDays = 45, view = 'INVITE', year = null, page = 1;
     const PAGE = 100;
 
@@ -141,6 +213,7 @@
     function current() {
         const b = base();
         if (searching()) return b;                                       // đang tìm -> tìm trên toàn bộ NV
+        if (year === 'ALL') return b;                                    // toàn công ty
         if (year) return b.filter(r => !r.CONTINUE && yearOf(r) === year);
         return b.filter(CARDS[view].test);
     }
@@ -152,9 +225,9 @@
                 <div><div class="t text-${c.c}">${c.t}</div><div class="n">${b.filter(c.test).length}</div><div class="d">${c.d}</div></div>
                 <div class="bg-gradient-${c.c} shadow-${c.c} border-radius-lg d-flex align-items-center justify-content-center" style="width:46px;height:46px;flex-shrink:0"><i class="bi ${c.ic} text-white fs-5"></i></div>
             </div></div></div>`).join('');
-        document.getElementById('rtYears').innerHTML = YEARS.map(y => `<button type="button" class="${year === y && !searching() ? 'active' : ''}" data-y="${y}">${y}: <b>${b.filter(r => !r.CONTINUE && yearOf(r) === y).length}</b></button>`).join('');
+        document.getElementById('rtYears').innerHTML = `<button type="button" class="${year === 'ALL' && !searching() ? 'active' : ''}" data-y="ALL"><i class="bi bi-people me-1"></i>Toàn công ty: <b>${b.length}</b></button>` + YEARS.map(y => `<button type="button" class="${year === y && !searching() ? 'active' : ''}" data-y="${y}">${y}: <b>${b.filter(r => !r.CONTINUE && yearOf(r) === y).length}</b></button>`).join('');
 
-        document.getElementById('rtTitle').textContent = searching() ? 'Kết quả tìm kiếm' : year ? `Đủ tuổi nghỉ hưu năm ${year}` : CARDS[view].t;
+        document.getElementById('rtTitle').textContent = searching() ? 'Kết quả tìm kiếm' : year === 'ALL' ? 'Toàn công ty' : year ? `Đủ tuổi nghỉ hưu năm ${year}` : CARDS[view].t;
         const data = current().sort((a, b) => (a.REACH_DATE || '9') < (b.REACH_DATE || '9') ? -1 : 1);
         const pages = Math.max(1, Math.ceil(data.length / PAGE)); if (page > pages) page = pages;
         document.getElementById('rtBody').innerHTML = data.length ? data.slice((page - 1) * PAGE, page * PAGE).map(row).join('')
@@ -190,6 +263,8 @@
         if (!d.success) { window.showToast?.(d.message || 'Không tải được dữ liệu', 'error'); return; }
         noticeDays = d.noticeDays || 45;
         document.getElementById('rtCfgTxt').textContent = `Mời trước ${noticeDays} ngày`;
+        if (d.profileCfg) pfCfg = d.profileCfg;
+        document.getElementById('rtPfTxt').textContent = !pfCfg.Show ? 'Hồ sơ NV: đang ẩn' : pfCfg.Months > 0 ? `Hồ sơ NV: còn ≤ ${pfCfg.Months} tháng` : 'Hồ sơ NV: đang hiện';
         rows = (d.data || []).map(r => ({ ...r, _n: norm(r.CNAME) }));
         const fd = document.getElementById('fDept'), keep = fd.value;
         const depts = [...new Map(rows.filter(r => r.DEPTCD).map(r => [r.DEPTCD, r.DEPTNM || r.DEPTCD])).entries()].sort((a, b) => String(a[1]).localeCompare(String(b[1])));
@@ -201,7 +276,7 @@
     let t; document.getElementById('fSearch').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { page = 1; render(); }, 250); });
     document.getElementById('fDept').addEventListener('change', () => { page = 1; render(); });
     document.getElementById('rtCards').addEventListener('click', e => { const c = e.target.closest('.rt-card'); if (!c) return; view = c.dataset.k; year = null; page = 1; document.getElementById('fSearch').value = ''; render(); });
-    document.getElementById('rtYears').addEventListener('click', e => { const b = e.target.closest('button[data-y]'); if (!b) return; year = year === +b.dataset.y ? null : +b.dataset.y; page = 1; document.getElementById('fSearch').value = ''; render(); });
+    document.getElementById('rtYears').addEventListener('click', e => { const b = e.target.closest('button[data-y]'); if (!b) return; const y = b.dataset.y === 'ALL' ? 'ALL' : +b.dataset.y; year = year === y ? null : y; page = 1; document.getElementById('fSearch').value = ''; render(); });
     document.getElementById('rtPrev').addEventListener('click', () => { if (page > 1) { page--; render(); } });
     document.getElementById('rtNext').addEventListener('click', () => { page++; render(); });
 
@@ -217,7 +292,8 @@
         const bc = e.target.closest('[data-cont]');
         if (bc) {
             const r = rows.find(x => x.EMPCD === bc.dataset.cont); if (!r) return;
-            if (confirm(`${r.EMPCD} ${r.CNAME}: đánh dấu "làm sau tuổi hưu" (công ty cho làm tiếp)?`)) { bc.disabled = true; save(r, true, r.REMARK || null, r.BIRTH_FIX || null); }
+            ASK(`${r.EMPCD} ${r.CNAME}\nĐánh dấu "làm sau tuổi hưu" (công ty cho làm tiếp)?`,
+                () => { bc.disabled = true; save(r, true, r.REMARK || null, r.BIRTH_FIX || null); }, 'Cho làm tiếp', 'person_check');
             return;
         }
         const be = e.target.closest('[data-edit]'); if (!be) return;
@@ -239,29 +315,125 @@
         if (ok) bootstrap.Modal.getInstance(document.getElementById('rtEdit'))?.hide();
     });
 
-    document.getElementById('rtCfgBtn').addEventListener('click', async () => {
-        const v = prompt('HR mời NV trao đổi trước ngày đủ tuổi nghỉ hưu bao nhiêu ngày?', noticeDays);
-        if (v === null) return;
-        const n = parseInt(v, 10);
-        if (!(n >= 1 && n <= 365)) { window.showToast?.('Nhập số ngày từ 1 đến 365', 'warning'); return; }
-        const d = await post(URL.config, { NoticeDays: n });
+    document.getElementById('rtCfgBtn').addEventListener('click', () => {
+        window.showPrompt('HR mời NV trao đổi trước ngày đủ tuổi nghỉ hưu bao nhiêu ngày?', async n => {
+            const d = await post(URL.config, { NoticeDays: n });
+            window.showToast?.(d.message || 'Lỗi', d.success ? 'success' : 'error');
+            if (d.success) load();
+        }, { title: 'Số ngày mời trao đổi', type: 'number', integer: true, value: noticeDays, min: 1, max: 365 });
+    });
+
+    // Cài thẻ trên Hồ sơ NV
+    const pfSync = () => document.getElementById('pfMore').classList.toggle('opacity-50', !document.getElementById('pfShow').checked);
+    document.getElementById('pfShow').addEventListener('change', pfSync);
+    document.getElementById('pfMonths').addEventListener('focus', () => document.querySelector('input[name=pfWho][value=near]').checked = true);
+    document.getElementById('rtPfBtn').addEventListener('click', () => {
+        const on = String(pfCfg.Fields || '').split(',');
+        document.getElementById('pfShow').checked = !!pfCfg.Show;
+        document.querySelector(`input[name=pfWho][value=${pfCfg.Months > 0 ? 'near' : 'all'}]`).checked = true;
+        document.getElementById('pfMonths').value = pfCfg.Months > 0 ? pfCfg.Months : 12;
+        document.getElementById('pfFields').innerHTML = PF_FIELDS.map(([k, n]) =>
+            `<label class="d-flex align-items-center gap-2 mb-1"><input type="checkbox" class="form-check-input mt-0" value="${k}" ${on.includes(k) ? 'checked' : ''}> ${n}</label>`).join('');
+        pfSync();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('rtPf')).show();
+    });
+    document.getElementById('pfSave').addEventListener('click', async function () {
+        const near = document.querySelector('input[name=pfWho]:checked')?.value === 'near';
+        const months = near ? parseInt(document.getElementById('pfMonths').value, 10) : 0;
+        if (near && !(months >= 1 && months <= 600)) { window.showToast?.('Nhập số tháng từ 1 đến 600', 'warning'); return; }
+        const fields = [...document.querySelectorAll('#pfFields input:checked')].map(x => x.value).join(',');
+        this.disabled = true;
+        const d = await post(URL.profileCfg, { Show: document.getElementById('pfShow').checked, Months: months, Fields: fields });
+        this.disabled = false;
         window.showToast?.(d.message || 'Lỗi', d.success ? 'success' : 'error');
-        if (d.success) load();
+        if (d.success) { bootstrap.Modal.getInstance(document.getElementById('rtPf'))?.hide(); load(); }
+    });
+
+    // ── Lộ trình tuổi nghỉ hưu ──
+    let rr = { M: [], F: [] };                                          // [{y, a}] a = tuổi tính bằng tháng
+    const ND135 = { M: Array.from({ length: 9 }, (_, i) => ({ y: 2020 + i, a: 720 + 3 * i })),
+                    F: Array.from({ length: 16 }, (_, i) => ({ y: 2020 + i, a: 660 + 4 * i })) };
+    const ageTxt = a => Math.floor(a / 12) + ' tuổi' + (a % 12 ? ' ' + (a % 12) + ' tháng' : '');
+    function rrRead() {                                                  // đọc lại ô đang gõ vào rr
+        for (const s of ['M', 'F']) rr[s] = [...document.querySelectorAll(`#rr${s} tr`)].map(tr => {
+            const v = k => parseInt(tr.querySelector(`[data-f=${k}]`).value, 10);
+            return { y: v('y'), a: (v('ay') || 0) * 12 + (v('am') || 0) };
+        });
+    }
+    function rrDraw() {
+        for (const s of ['M', 'F']) {
+            rr[s].sort((a, b) => (a.y || 9999) - (b.y || 9999));
+            document.getElementById('rr' + s).innerHTML = rr[s].map((r, i) => `<tr>
+                <td>Năm <input type="number" data-f="y" value="${r.y || ''}" style="width:78px"></td>
+                <td><input type="number" data-f="ay" value="${r.a ? Math.floor(r.a / 12) : ''}" style="width:56px"> tuổi
+                    <input type="number" data-f="am" value="${r.a ? r.a % 12 : ''}" min="0" max="11" style="width:50px"> tháng</td>
+                <td class="text-end"><button type="button" class="btn btn-link text-danger mb-0 p-0" data-del="${s}:${i}" title="Xoá dòng"><i class="bi bi-x-lg"></i></button></td></tr>`).join('')
+                || '<tr><td class="text-secondary">Chưa có dòng nào</td></tr>';
+        }
+    }
+    document.getElementById('rtRuleBtn').addEventListener('click', async () => {
+        let d; try { d = await (await fetch(URL.rules)).json(); } catch { d = { success: false, message: 'Lỗi kết nối' }; }
+        if (!d.success) { window.showToast?.(d.message || 'Không tải được lộ trình', 'error'); return; }
+        rr = { M: (d.male || []).map(x => ({ y: x.YEAR_NO, a: x.AGE_MONTHS })), F: (d.female || []).map(x => ({ y: x.YEAR_NO, a: x.AGE_MONTHS })) };
+        document.getElementById('rrSrc').textContent = d.fromDb ? '' : '(Đang dùng mặc định Nghị định 135/2020 — chưa lưu lần nào.)';
+        rrDraw();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('rtRule')).show();
+    });
+    document.getElementById('rtRule').addEventListener('click', e => {
+        const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]');
+        if (!add && !del) return;
+        rrRead();
+        if (add) { const s = add.dataset.add, last = rr[s][rr[s].length - 1]; rr[s].push({ y: last ? last.y + 1 : Y0, a: last ? last.a : 0 }); }
+        if (del) { const [s, i] = del.dataset.del.split(':'); rr[s].splice(+i, 1); }
+        rrDraw();
+    });
+    document.getElementById('qGen').addEventListener('click', () => {
+        const n = id => parseInt(document.getElementById(id).value, 10);
+        const s = document.getElementById('qSex').value, y0 = n('qYear'), step = n('qStep');
+        const a0 = n('qAgeY') * 12 + (n('qAgeM') || 0), max = n('qMaxY') * 12 + (n('qMaxM') || 0);
+        if (!(y0 >= 1950 && y0 <= 2200) || !(a0 >= 480) || !(step >= 1) || !(max >= a0) || max > 900) {
+            window.showToast?.('Nhập đủ: năm bắt đầu, tuổi bắt đầu, số tháng tăng (≥ 1), tuổi tối đa (≥ tuổi bắt đầu, ≤ 75)', 'warning'); return;
+        }
+        rrRead();
+        rr[s] = rr[s].filter(r => r.y < y0);
+        for (let y = y0, a = a0; ; y++, a += step) { rr[s].push({ y, a: Math.min(a, max) }); if (a >= max) break; }
+        rrDraw();
+    });
+    document.getElementById('rrReset').addEventListener('click', () => {
+        ASK('Nạp lại lộ trình Nghị định 135/2020 (nam 60t3th → 62t, nữ 55t4th → 60t)?\nBấm Lưu mới áp dụng.',
+            () => { rr = { M: ND135.M.map(x => ({ ...x })), F: ND135.F.map(x => ({ ...x })) }; rrDraw(); }, 'Nạp lại', 'restart_alt');
+    });
+    document.getElementById('rrSave').addEventListener('click', async function () {
+        rrRead();
+        const bad = ['M', 'F'].flatMap(s => rr[s].filter(r => !r.y || !r.a).map(() => s));
+        if (bad.length) { window.showToast?.('Có dòng thiếu năm hoặc tuổi — điền đủ hoặc xoá dòng đó', 'warning'); return; }
+        const body = ['M', 'F'].flatMap(s => rr[s].map(r => ({ Sex: s, Year: r.y, AgeMonths: r.a })));
+        const sum = s => rr[s].length ? `${rr[s][0].y}: ${ageTxt(rr[s][0].a)} → ${rr[s][rr[s].length - 1].y}: ${ageTxt(rr[s][rr[s].length - 1].a)}` : '(trống)';
+        const btn = this;
+        ASK(`Lưu lộ trình mới?\nNam ${sum('M')}\nNữ ${sum('F')}\n\nNgày nghỉ hưu của mọi NV sẽ tính lại ngay.`, async () => {
+            btn.disabled = true;
+            const d = await post(URL.saveRules, body);
+            btn.disabled = false;
+            window.showToast?.(d.message || 'Lỗi', d.success ? 'success' : 'error');
+            if (d.success) { bootstrap.Modal.getInstance(document.getElementById('rtRule'))?.hide(); load(); }
+        }, 'Lưu', 'save');
     });
 
     document.getElementById('rtImportBtn').addEventListener('click', () => document.getElementById('rtFile').click());
     document.getElementById('rtFile').addEventListener('change', async function () {
         const f = this.files[0]; this.value = ''; if (!f) return;
-        if (!confirm('Nhập từ file theo dõi nghỉ hưu của HR (sheet "list detail"): người "làm sau tuổi hưu" và ngày sinh HR đã sửa (khác ERP)? Ghi chú đã gõ trên trang được giữ nguyên.')) return;
-        const fd = new FormData(); fd.append('file', f);
-        window.showLoading?.();
-        const d = await post(URL.import, fd, true);
-        window.hideLoading?.();
-        window.showToast?.((d.message || 'Lỗi') + (d.errors?.length ? ' — ' + d.errors.join('; ') : ''), d.success ? 'success' : 'error');
-        if (d.success) load();
+        ASK(`Nhập từ file "${f.name}" (sheet "list detail"): người "làm sau tuổi hưu" và ngày sinh HR đã sửa (khác ERP)?\nGhi chú đã gõ trên trang được giữ nguyên.`, async () => {
+            const fd = new FormData(); fd.append('file', f);
+            window.showLoading?.();
+            const d = await post(URL.import, fd, true);
+            window.hideLoading?.();
+            window.showToast?.((d.message || 'Lỗi') + (d.errors?.length ? ' — ' + d.errors.join('; ') : ''), d.success ? 'success' : 'error');
+            if (d.success) load();
+        }, 'Nhập', 'upload_file');
     });
 
-    // Xuất Excel: sheet "Tong hop" (tháng năm nay + năm sau, rồi theo năm, x nhóm chức danh — như file HR) + sheet danh sách đang xem
+    // Xuất Excel: "Tong hop" (số NV 4 thẻ + bảng tháng năm nay / năm sau, theo năm x nhóm chức danh — như file HR)
+    // + 4 sheet danh sách của 4 thẻ (luôn có đủ, không phụ thuộc đang xem gì) + sheet danh sách đang xem nếu đang xem năm / toàn công ty / tìm kiếm
     document.getElementById('rtExport').addEventListener('click', () => {
         const ymd8 = s => s ? s.slice(6, 8) + '/' + s.slice(4, 6) + '/' + s.slice(0, 4) : '';
         const bucket = r => r.CONTINUE ? 'Làm sau tuổi hưu' : r.STATUS === 'PAST' ? 'Đã đủ tuổi, chưa xử lý'
@@ -275,17 +447,29 @@
         const sum = order.filter(k => by[k]?.length).map(k => {
             const o = { 'Thời điểm đủ tuổi': k }; GROUPS.forEach(([g, n]) => o[n] = by[k].filter(r => r.POS_GROUP === g).length || ''); o['Tổng'] = by[k].length; return o;
         });
-        const list = current().sort((a, b) => (a.REACH_DATE || '9') < (b.REACH_DATE || '9') ? -1 : 1).map((r, i) => ({
+        const toRows = data => data.slice().sort((a, b) => (a.REACH_DATE || '9') < (b.REACH_DATE || '9') ? -1 : 1).map((r, i) => ({
             'STT': i + 1, 'Mã NV': r.EMPCD, 'Họ tên': r.CNAME, 'Giới tính': r.SEXGB === 'F' ? 'Nữ' : r.SEXGB === 'M' ? 'Nam' : '',
             'Ngày sinh': r.BIRTH_FIX ? dmy(r.BIRTH_FIX) : ymd8(r.BIRTHDAT), 'Ngày sinh ERP (nếu HR sửa)': r.BIRTH_FIX ? ymd8(r.BIRTHDAT) : '',
             'Ngày vào làm': ymd8(r.IGENTDAT), 'Bộ phận': r.DEPTNM || r.DEPTCD, 'Tổ': r.WORKNM || r.WORKCD, 'Chức danh': GNAME[r.POS_GROUP] || '',
             'Tuổi nghỉ hưu': r.AGE_TEXT || '', 'Ngày đủ tuổi': dmy(r.REACH_DATE), 'Nghỉ hưu từ': dmy(r.RETIRE_DATE),
             [`Mời trao đổi (trước ${noticeDays} ngày)`]: dmy(r.NOTICE_DATE), 'Làm sau tuổi hưu': r.CONTINUE ? 'Có' : '', 'Ghi chú': r.REMARK || '' }));
-        const wb = XLSX.utils.book_new(), ws1 = XLSX.utils.json_to_sheet(sum), ws2 = XLSX.utils.json_to_sheet(list);
-        ws1['!cols'] = [{ wch: 26 }, ...GROUPS.map(() => ({ wch: 14 })), { wch: 8 }];
-        ws2['!cols'] = Object.keys(list[0] || {}).map(k => ({ wch: Math.max(10, k.length + 2) }));
+        const b = base(), fd = document.getElementById('fDept');
+        const head = [['THEO DÕI NGHỈ HƯU — xuất ngày ' + today.toLocaleDateString('vi-VN') + (fd.value ? ' — bộ phận ' + fd.options[fd.selectedIndex].text : '')], [],
+                      ...Object.values(CARDS).map(c => [c.t + ' (' + c.d.toLowerCase() + ')', b.filter(c.test).length]), [], ['Theo thời điểm đủ tuổi x chức danh']];
+        const ws1 = XLSX.utils.aoa_to_sheet(head);
+        XLSX.utils.sheet_add_json(ws1, sum, { origin: -1 });
+        ws1['!cols'] = [{ wch: 52 }, ...GROUPS.map(() => ({ wch: 14 })), { wch: 8 }];
+        const wb = XLSX.utils.book_new();
         XLSX.utils.book_append_sheet(wb, ws1, 'Tong hop');
-        XLSX.utils.book_append_sheet(wb, ws2, 'Danh sach');
+        const addList = (data, name) => {
+            const list = toRows(data);
+            const ws = list.length ? XLSX.utils.json_to_sheet(list) : XLSX.utils.aoa_to_sheet([['Không có nhân viên nào']]);
+            ws['!cols'] = Object.keys(list[0] || { x: 1 }).map(k => ({ wch: Math.max(10, k.length + 2) }));
+            XLSX.utils.book_append_sheet(wb, ws, name);
+        };
+        const SHEET = { INVITE: '1 Can moi trao doi', PAST: '2 Da du tuoi chua xu ly', SOON: '3 Sap du tuoi 12 thang', CONTINUE: '4 Lam sau tuoi huu' };
+        Object.entries(CARDS).forEach(([k, c]) => addList(b.filter(c.test), SHEET[k]));
+        if (searching() || year) addList(current(), searching() ? 'Ket qua tim' : year === 'ALL' ? 'Toan cong ty' : 'Du tuoi nam ' + year);
         XLSX.writeFile(wb, `TheoDoiNghiHuu_${new Date().toISOString().slice(0, 10)}.xlsx`);
     });
 

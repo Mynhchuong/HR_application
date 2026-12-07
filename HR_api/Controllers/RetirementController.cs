@@ -27,12 +27,13 @@ public class RetirementController : ControllerBase
         public string? ACTOR_EMPCD { get; set; }
     }
     public class ConfigBody { public int NOTICE_DAYS { get; set; } public string? ACTOR_EMPCD { get; set; } }
+    public class ProfileConfigBody { public bool SHOW { get; set; } public int MONTHS { get; set; } public string? FIELDS { get; set; } public string? ACTOR_EMPCD { get; set; } }
 
     // GET /apiHR/Retirement/list — NV đang làm + ngày nghỉ hưu tính sẵn
     [HttpGet("list")]
     public async Task<IActionResult> List()
     {
-        try { return Ok(new { success = true, noticeDays = await _svc.NoticeDaysAsync(), data = await _svc.ListAsync() }); }
+        try { return Ok(new { success = true, noticeDays = await _svc.NoticeDaysAsync(), profileCfg = await _svc.ProfileCfgAsync(), data = await _svc.ListAsync() }); }
         catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
     }
 
@@ -43,7 +44,10 @@ public class RetirementController : ControllerBase
         try
         {
             var row = (await _svc.ListAsync(empcd)).FirstOrDefault();
-            return Ok(new { success = row != null, noticeDays = await _svc.NoticeDaysAsync(), data = row });
+            // HR tắt thẻ / NV chưa tới khoảng HR cài -> không trả dữ liệu (trang Hồ sơ không hiện thẻ)
+            var cfg = await _svc.ProfileCfgAsync();
+            if (row != null && !RetirementService.ProfileVisible(cfg, row)) row = null;
+            return Ok(new { success = row != null, noticeDays = await _svc.NoticeDaysAsync(), fields = cfg.Fields, data = row });
         }
         catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
     }
@@ -79,6 +83,45 @@ public class RetirementController : ControllerBase
                 if (ok) n++; else errs.Add($"{b.EMPCD}: {msg}");
             }
             return Ok(new { success = n > 0 || errs.Count == 0, message = $"Đã cập nhật {n} NV (trong đó {nFix} NV ngày sinh HR sửa khác ERP)" + (errs.Count > 0 ? $", {errs.Count} lỗi" : ""), errors = errs.Take(20) });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
+    }
+
+    // GET /apiHR/Retirement/rules — lộ trình tuổi nghỉ hưu (fromDb = false: đang dùng mặc định NĐ 135, chưa lưu lần nào)
+    [HttpGet("rules")]
+    public async Task<IActionResult> Rules()
+    {
+        try
+        {
+            var (r, fromDb) = await _svc.RulesAsync();
+            object Rows(HR_api.Helpers.RetirementCalc.Roadmap m) => m.Rows.Select(x => new { YEAR_NO = x.Key, AGE_MONTHS = x.Value });
+            return Ok(new { success = true, fromDb, male = Rows(r.Male), female = Rows(r.Female) });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
+    }
+
+    public class RulesBody { public List<RetirementService.RuleRow>? ROWS { get; set; } public string? ACTOR_EMPCD { get; set; } }
+
+    // POST /apiHR/Retirement/rules — HR lưu lộ trình (thay toàn bộ)
+    [HttpPost("rules")]
+    public async Task<IActionResult> SaveRules([FromBody] RulesBody b)
+    {
+        try
+        {
+            var (ok, msg) = await _svc.SaveRulesAsync(b.ROWS, b.ACTOR_EMPCD ?? "SYSTEM");
+            return Ok(new { success = ok, message = msg });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
+    }
+
+    // POST /apiHR/Retirement/profile-config — HR cài thẻ nghỉ hưu trên Hồ sơ NV (hiện / ẩn, ai thấy, dòng nào)
+    [HttpPost("profile-config")]
+    public async Task<IActionResult> ProfileConfig([FromBody] ProfileConfigBody b)
+    {
+        try
+        {
+            var (ok, msg) = await _svc.SetProfileCfgAsync(b.SHOW, b.MONTHS, b.FIELDS, b.ACTOR_EMPCD ?? "SYSTEM");
+            return Ok(new { success = ok, message = msg });
         }
         catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
     }

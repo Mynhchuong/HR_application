@@ -17,6 +17,13 @@ public class RetirementController : BaseController
     private string Actor => CurrentUser?.EmpCd ?? "";
     private const string NoSession = "{\"success\":false,\"message\":\"Phiên đăng nhập hết hạn\"}";
 
+    // Chưa triển khai: tắt cấu hình thì cả trang lẫn API của trang trả 404 (gõ thẳng URL cũng không vào được)
+    public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
+    {
+        if (!SideMenuBuilder.RetirementOn) { context.Result = NotFound(); return; }
+        base.OnActionExecuting(context);
+    }
+
     public IActionResult Index() => View();
 
     // Tên NV / bộ phận trong ERP là font VNI -> đổi Unicode để tìm kiếm + hiển thị
@@ -48,6 +55,25 @@ public class RetirementController : BaseController
     public async Task<IActionResult> Config([FromBody] ConfigBody b)
         => Actor == "" ? Content(NoSession, "application/json")
            : Content(await _svc.ConfigRawAsync(new { NOTICE_DAYS = b.NoticeDays, ACTOR_EMPCD = Actor }), "application/json");
+
+    public class ProfileConfigBody { public bool Show { get; set; } public int Months { get; set; } public string? Fields { get; set; } }
+
+    // HR cài thẻ "Tuổi nghỉ hưu" trên Hồ sơ NV: hiện / ẩn, ai thấy, hiện những dòng nào
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ProfileConfig([FromBody] ProfileConfigBody b)
+        => Actor == "" ? Content(NoSession, "application/json")
+           : Content(await _svc.ProfileConfigRawAsync(new { SHOW = b.Show, MONTHS = b.Months, FIELDS = b.Fields, ACTOR_EMPCD = Actor }), "application/json");
+
+    // Lộ trình tuổi nghỉ hưu (năm đủ tuổi -> tuổi) — luật đổi thì HR sửa ở đây, không phải sửa code
+    [HttpGet]
+    public async Task<IActionResult> Rules() => Content(await _svc.RulesRawAsync(), "application/json");
+
+    public class RuleRowBody { public string Sex { get; set; } = ""; public int Year { get; set; } public int AgeMonths { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveRules([FromBody] List<RuleRowBody>? rows)
+        => Actor == "" ? Content(NoSession, "application/json")
+           : Content(await _svc.SaveRulesRawAsync(new { ROWS = (rows ?? new()).Select(r => new { SEX = r.Sex, YEAR_NO = r.Year, AGE_MONTHS = r.AgeMonths }), ACTOR_EMPCD = Actor }), "application/json");
 
     // Nhập file theo dõi của HR (sheet "list detail"): cột "x" = "continue to work after retirement age" -> tiếp tục làm;
     // cột "ressignation letter" là ngày -> đã nộp đơn; cột "birth day fix" khác ERP -> ngày sinh HR sửa. Không đụng ghi chú HR đã gõ.

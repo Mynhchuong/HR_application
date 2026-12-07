@@ -54,14 +54,17 @@ public class EmpEvalHrService
         if (day.Item == null) return (false, "Không tìm thấy dòng vi phạm");
 
         await using var tx = await _db.BeginTransactionAsync();
-        await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_CASE_DAY SET EXCLUDED = :E WHERE ID = :D",
-            new OracleParameter("E", req.EXCLUDED ? "Y" : "N"), new OracleParameter("D", req.DAY_ID));
+        if (await _cases.LockOpenStatusAsync(tx, caseId) is { } lockErr) return (false, lockErr);
+        int upd = await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_CASE_DAY SET EXCLUDED = :E WHERE ID = :D AND CASE_ID = :C",
+            new OracleParameter("E", req.EXCLUDED ? "Y" : "N"), new OracleParameter("D", req.DAY_ID), new OracleParameter("C", caseId));
+        // Tính lại / Gửi chạy cùng lúc vừa thay dòng chi tiết (ID mới) -> không đổi gì, không báo thành công giả
+        if (upd == 0) return (false, "Dữ liệu vừa được tính lại — tải lại hồ sơ rồi thao tác lại");
         var score = await _cases.RescoreAsync(tx, h.Id);
         await _cases.LogAsync(tx, caseId, "HR_ADJUST", null,
             $"{(req.EXCLUDED ? "Bỏ tính" : "Tính lại")} {EmpEvalRuleService.ItemName(day.Item)} ngày {day.Dat:dd/MM/yyyy} {day.Kind}".Trim()
-            + (string.IsNullOrWhiteSpace(req.NOTE) ? "" : $" — {req.NOTE.Trim()}") + $" → điểm NS {score}", req.ACTOR_EMPCD ?? "SYSTEM");
+            + (string.IsNullOrWhiteSpace(req.NOTE) ? "" : $" — {req.NOTE.Trim()}") + $" → điểm NS {Sc(score)}", req.ACTOR_EMPCD ?? "SYSTEM");
         await tx.CommitAsync();
-        return (true, $"Đã cập nhật — điểm nhân sự {score}");
+        return (true, Done("Đã cập nhật", score));
     }
 
     public async Task<(bool ok, string msg)> AddDayAsync(int caseId, EvalDayAddRequest req)
@@ -71,6 +74,7 @@ public class EmpEvalHrService
         if (h.Form != "RENEW") return (false, "Thử việc không có điểm nhân sự");
         if (!Open(h.Status)) return (false, "Hồ sơ đã chốt / đã huỷ");
         if (!DateTime.TryParse(req.DAT, out var dat)) return (false, "Ngày không hợp lệ");
+        if (req.ITEM_CD == EmpEvalRuleService.BonusItem) return await AddBonusAsync(h, dat, req);
         var rules = await _rules.GetByIdAsync(h.RulesetId);
         var it = rules?.ITEMS.FirstOrDefault(i => i.ITEM_CD == req.ITEM_CD && i.IS_ACTIVE);
         if (it == null) return (false, "Chỉ số không có trong quy tắc của hồ sơ");
@@ -85,6 +89,8 @@ public class EmpEvalHrService
 
         decimal minus = MinusFor(it, req.VAL);
         await using var tx = await _db.BeginTransactionAsync();
+        if (await _cases.LockOpenStatusAsync(tx, caseId) is { } lockErr) return (false, lockErr);
+        if (await DuplicateManualAsync(tx, caseId, req.ITEM_CD, dat, req.VAL, req.NOTE)) return (false, "Đã có dòng giống hệt (cùng ngày, giá trị, ghi chú)");
         await _db.ExecuteNonQueryAsync(tx, @"
             INSERT INTO HRMS.HR_EVAL_CASE_DAY (CASE_ID, ITEM_CD, DAT, KIND, VAL, MINUS_PT, NOTE, EXCLUDED, IS_MANUAL)
             VALUES (:C, :CD, :DT, 'HR', :V, :M, :N, 'N', 'Y')",
@@ -96,9 +102,38 @@ public class EmpEvalHrService
         var score = await _cases.RescoreAsync(tx, h.Id);
         await _cases.LogAsync(tx, caseId, "HR_ADJUST", null,
             $"Thêm tay {EmpEvalRuleService.ItemName(req.ITEM_CD)} ngày {dat:dd/MM/yyyy}" + (req.VAL != null ? $" ({req.VAL})" : "")
-            + (string.IsNullOrWhiteSpace(req.NOTE) ? "" : $" — {req.NOTE.Trim()}") + $" → điểm NS {score}", req.ACTOR_EMPCD ?? "SYSTEM");
+            + (string.IsNullOrWhiteSpace(req.NOTE) ? "" : $" — {req.NOTE.Trim()}") + $" → điểm NS {Sc(score)}", req.ACTOR_EMPCD ?? "SYSTEM");
         await tx.CommitAsync();
-        return (true, $"Đã thêm — điểm nhân sự {score}");
+        return (true, Done("Đã thêm", score));
+    }
+
+    // HR cộng điểm tay (05/12/2026): số điểm + lý do bắt buộc; tổng điểm cộng vẫn không vượt BONUS_MAX của quy tắc
+    private async Task<(bool ok, string msg)> AddBonusAsync(CaseHead h, DateTime dat, EvalDayAddRequest req)
+    {
+        if (req.VAL is not > 0 || req.VAL > 100) return (false, "Nhập số điểm cộng (lớn hơn 0, tối đa 100)");
+        var note = req.NOTE?.Trim();
+        if (string.IsNullOrEmpty(note) || note.Length < 3) return (false, "Ghi lý do cộng điểm");
+        var rules = await _rules.GetByIdAsync(h.RulesetId);
+        decimal max = rules?.BONUS_MAX ?? EmpEvalRuleService.BonusMaxDefault;
+        if (max <= 0) return (false, "Quy tắc của hồ sơ này không cho điểm cộng (tối đa 0)");
+        await using var tx = await _db.BeginTransactionAsync();
+        if (await _cases.LockOpenStatusAsync(tx, h.Id) is { } lockErr) return (false, lockErr);
+        if (await DuplicateManualAsync(tx, h.Id, EmpEvalRuleService.BonusItem, dat, req.VAL, note)) return (false, "Đã có dòng giống hệt (cùng ngày, số điểm, lý do)");
+        await _db.ExecuteNonQueryAsync(tx, @"
+            INSERT INTO HRMS.HR_EVAL_CASE_DAY (CASE_ID, ITEM_CD, DAT, KIND, VAL, MINUS_PT, NOTE, EXCLUDED, IS_MANUAL)
+            VALUES (:C, :CD, :DT, 'HR', :V, 0, :N, 'N', 'Y')",
+            new OracleParameter("C", h.Id), new OracleParameter("CD", EmpEvalRuleService.BonusItem),
+            new OracleParameter("DT", OracleDbType.Date) { Value = dat.Date },
+            new OracleParameter("V", OracleDbType.Decimal) { Value = req.VAL },
+            new OracleParameter("N", OracleDbType.NVarchar2) { Value = Cut(note, 500) });
+        var score = await _cases.RescoreAsync(tx, h.Id);
+        // Tổng điểm cộng (còn tính) vượt trần -> báo HR là phần dư không được cộng
+        var raw = (await _db.ExecuteQueryAsync(tx,
+            "SELECT NVL(SUM(VAL), 0) S FROM HRMS.HR_EVAL_CASE_DAY WHERE CASE_ID = :C AND ITEM_CD = :CD AND EXCLUDED = 'N'",
+            r => Convert.ToDecimal(r["S"]), new OracleParameter("C", h.Id), new OracleParameter("CD", EmpEvalRuleService.BonusItem))).First();
+        await _cases.LogAsync(tx, h.Id, "HR_ADJUST", null, $"Cộng tay +{req.VAL:0.##} điểm — {note} → điểm NS {Sc(score)}", req.ACTOR_EMPCD ?? "SYSTEM");
+        await tx.CommitAsync();
+        return (true, Done("Đã thêm", score) + (raw > max ? $" (tổng điểm cộng {raw:0.##} vượt tối đa, chỉ tính +{max:0.##})" : ""));
     }
 
     public async Task<(bool ok, string msg)> DeleteDayAsync(int caseId, EvalDayDeleteRequest req)
@@ -107,13 +142,33 @@ public class EmpEvalHrService
         if (h == null) return (false, "Không tìm thấy hồ sơ");
         if (!Open(h.Status)) return (false, "Hồ sơ đã chốt / đã huỷ");
         await using var tx = await _db.BeginTransactionAsync();
+        if (await _cases.LockOpenStatusAsync(tx, caseId) is { } lockErr) return (false, lockErr);
         int n = await _db.ExecuteNonQueryAsync(tx, "DELETE FROM HRMS.HR_EVAL_CASE_DAY WHERE ID = :D AND CASE_ID = :C AND IS_MANUAL = 'Y'",
             new OracleParameter("D", req.DAY_ID), new OracleParameter("C", caseId));
         if (n == 0) return (false, "Chỉ xoá được dòng HR thêm tay (dòng từ ERP thì bấm bỏ tính)");
         var score = await _cases.RescoreAsync(tx, h.Id);
-        await _cases.LogAsync(tx, caseId, "HR_ADJUST", null, $"Xoá dòng thêm tay → điểm NS {score}", req.ACTOR_EMPCD ?? "SYSTEM");
+        await _cases.LogAsync(tx, caseId, "HR_ADJUST", null, $"Xoá dòng thêm tay → điểm NS {Sc(score)}", req.ACTOR_EMPCD ?? "SYSTEM");
         await tx.CommitAsync();
-        return (true, $"Đã xoá — điểm nhân sự {score}");
+        return (true, Done("Đã xoá", score));
+    }
+
+    private static string Sc(decimal? score) => score?.ToString("0.##") ?? "(chưa có)";
+    private static string Done(string what, decimal? score) =>
+        score == null ? $"{what} — hồ sơ chưa có điểm nhân sự, bấm \"Tính lại\"" : $"{what} — điểm nhân sự {score:0.##}";
+
+    // Bấm đúp / gửi lại: cùng chỉ số + ngày + giá trị + ghi chú vừa thêm tay (khoá hồ sơ đã giữ nên request sau thấy dòng trước)
+    private async Task<bool> DuplicateManualAsync(OracleTxScope tx, int caseId, string item, DateTime dat, decimal? val, string? note)
+    {
+        var n = (await _db.ExecuteQueryAsync(tx, @"
+            SELECT COUNT(*) N FROM HRMS.HR_EVAL_CASE_DAY
+             WHERE CASE_ID = :C AND ITEM_CD = :CD AND DAT = :DT AND IS_MANUAL = 'Y'
+               AND NVL(VAL, -1) = NVL(:V, -1) AND NVL(NOTE, N' ') = NVL(:N, N' ')",
+            r => Convert.ToInt32(r["N"]),
+            new OracleParameter("C", caseId), new OracleParameter("CD", item),
+            new OracleParameter("DT", OracleDbType.Date) { Value = dat.Date },
+            new OracleParameter("V", OracleDbType.Decimal) { Value = (object?)val ?? DBNull.Value },
+            new OracleParameter("N", OracleDbType.NVarchar2) { Value = (object?)Cut(note?.Trim(), 500) ?? DBNull.Value })).FirstOrDefault();
+        return n > 0;
     }
 
     // Điểm trừ cho 1 dòng theo thông số của chỉ số (dòng HR thêm tay)
@@ -123,6 +178,7 @@ public class EmpEvalHrService
         "DISCIPLINE"  => (val ?? 3) >= (it.P3 ?? 6) ? it.P2 ?? 50 : it.P1 ?? 20,
         "LATE_EARLY"  => (val ?? 0) <= (it.P1 ?? 5) ? it.P2 ?? 10 : it.P3 ?? 20,
         "ATTENDANCE"  => 0,
+        EmpEvalRuleService.OtItem => it.P2 ?? 10,   // khớp EmpEvalScoreService.OtUnconfirmedAsync
         _             => it.P2 ?? 20
     };
 
@@ -134,6 +190,7 @@ public class EmpEvalHrService
         (string Emp, DateTime Due, string Form) notify;
         await using (var tx = await _db.BeginTransactionAsync())
         {
+            if (await _cases.LockOpenStatusAsync(tx, caseId) is { } lockErr) return (false, lockErr);   // khoá hồ sơ trước dòng cấp
             var h = await HeadAsync(caseId, tx);
             if (h == null) return (false, "Không tìm thấy hồ sơ");
             if (h.Status is not ("IN_PROGRESS" or "WAITING_HR")) return (false, "Chỉ yêu cầu làm lại khi hồ sơ đang đánh giá hoặc chờ HR chốt");

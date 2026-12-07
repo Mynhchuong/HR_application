@@ -248,7 +248,7 @@
                         + (r.STATUS === 'LISTED' && r.ASSIGNED_LEVELS < expected ? `<span class="ec-flag miss" title="Tổ mới có ${r.ASSIGNED_LEVELS}/${expected} cấp được phân công">Thiếu cấp ${r.ASSIGNED_LEVELS}/${expected}</span>` : '')
                         + (r.STATUS === 'LISTED' && r.ASSIGNED_LEVELS === 0 ? '<span class="ec-flag miss">Chưa có người chấm</span>' : '')
                         + (conflict(r) ? `<span class="ec-flag conflict" title="${esc(r.SUGGEST_REASON || '')}">HR cần xem</span>` : '')
-                        + (r.MGR_BAD && ['IN_PROGRESS', 'WAITING_HR'].includes(r.STATUS) ? '<span class="ec-flag conflict" title="Có cấp chấm Đồng ý tái ký nhưng số tiêu chí Có chưa đủ ngưỡng — chốt hàng loạt sẽ bỏ qua">Đồng ý dù thiếu tiêu chí</span>' : '');
+                        + (r.MGR_BAD && ['IN_PROGRESS', 'WAITING_HR'].includes(r.STATUS) ? '<span class="ec-flag conflict" title="Có cấp chấm Đồng ý tái ký nhưng điểm tiêu chí chưa đủ ngưỡng — chốt hàng loạt sẽ bỏ qua">Đồng ý dù thiếu điểm</span>' : '');
             return `<tr data-id="${r.ID}" class="${selected.has(r.ID) ? 'sel' : ''}">
                 <td class="px-2">${['LISTED', 'WAITING_HR'].includes(r.STATUS) ? `<input type="checkbox" class="ec-sel" value="${r.ID}" data-st="${r.STATUS}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}</td>
                 <td class="px-2 ec-emp"><b>${esc(r.EMPCD)}</b> <span class="ec-sub">${r.IS_STAFF ? 'Văn phòng' : 'Công nhân'}</span><span class="nm vni-font">${esc(r.CNAME)}</span>${flags}</td>
@@ -264,7 +264,7 @@
     }
 
     function renderChips(summary) {
-        const grp = group;
+        const grp = form === 'RENEW' ? group : '';   // thử việc không chia nhóm
         const cnt = st => (summary || []).filter(s => (!st || s.STATUS === st) && (!grp || s.IS_STAFF === (grp === 'S'))).reduce((a, s) => a + s.N, 0);
         // Thẻ thống kê kiểu chung hệ thống (màu + icon theo trạng thái), bấm để lọc
         const CARD = { '': ['secondary', 'info', 'bi-collection'], LISTED: ['dark', 'dark', 'bi-send'], IN_PROGRESS: ['info', 'info', 'bi-hourglass-split'],
@@ -424,6 +424,23 @@
     async function scanThenLoad() { await scanMonth(); load(); }
 
     // ── Chi tiết ────────────────────────────────────────────────────────
+
+    // Dòng điểm cộng trong chi tiết hồ sơ: khoá học (máy lấy) + HR cộng tay (số điểm + lý do bắt buộc)
+    const KIND_TXT = { SUPP_DONE: 'đã ký bổ sung', SUPP_PEND: 'chưa ký bổ sung', SUPP_REJ: 'trạng thái khác' };   // Quên xác nhận tăng ca
+
+    function bonusRow(it, ds, canEdit, max) {
+        const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);   // ngày giờ máy, không UTC
+        return `<tr><td><b>${esc(it.ITEM_NAME || 'Điểm cộng')}</b><div class="ec-sub">${esc(it.RULE_TEXT || '')}</div></td>
+            <td class="text-nowrap">${it.PERIOD_FROM ? dmy(it.PERIOD_FROM) + ' → ' + dmy(it.PERIOD_TO) : '—'}</td><td>${it.CNT}</td><td><b class="text-success">+${it.SCORE}</b></td>
+            <td class="dt-days">${ds.length ? ds.map(dd => `<div class="dt-day"><span class="${dd.EXCLUDED ? 'ex' : ''}">${dmy(dd.DAT)} · ${esc(dd.NOTE || '')} · <b>+${dd.VAL ?? 0}</b>${dd.IS_MANUAL ? ' <b>[HR cộng]</b>' : ''}</span>
+                ${canEdit ? (dd.IS_MANUAL ? `<button type="button" data-act="del" data-day="${dd.ID}">Xoá</button>`
+                                          : `<button type="button" data-act="tog" data-day="${dd.ID}" data-ex="${dd.EXCLUDED ? 0 : 1}">${dd.EXCLUDED ? 'Tính lại' : 'Bỏ tính'}</button>`) : ''}</div>`).join('') : '—'}
+                ${canEdit && max > 0 ? `<button type="button" class="btn btn-link btn-sm p-0 mt-1" data-act="addopen" data-item="BONUS">＋ Cộng điểm</button> <span class="ec-sub">(tổng tối đa +${max})</span>
+                <div class="dt-add" data-item="BONUS"><input type="date" class="form-control form-control-sm" style="width:140px" value="${today}">
+                    <input type="number" class="form-control form-control-sm" style="width:90px" placeholder="Số điểm" min="0.5" step="0.5">
+                    <input type="text" class="form-control form-control-sm" style="width:220px" placeholder="Lý do (bắt buộc)" maxlength="500">
+                    <button type="button" class="btn btn-sm btn-primary mb-0" data-act="add" data-item="BONUS">Cộng</button></div>` : ''}</td></tr>`;
+    }
     async function openDetail(id) {
         const body = document.getElementById('ecDtBody');
         body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
@@ -456,18 +473,23 @@
         const canEdit = ['LISTED', 'IN_PROGRESS', 'WAITING_HR'].includes(h.STATUS);
         if (renew) {
             const canRecalc = canEdit;
+            // Điểm cộng (BONUS) luôn ở cuối; hồ sơ chưa có thì vẫn hiện dòng để HR cộng tay
+            const items = x.items.filter(it => it.ITEM_CD !== 'BONUS');
+            const bonus = x.items.find(it => it.ITEM_CD === 'BONUS');
+            if (bonus || canEdit) items.push(bonus || { ITEM_CD: 'BONUS', ITEM_NAME: 'Điểm cộng', CNT: 0, SCORE: 0, RULE_TEXT: 'Khoá học HR chọn + HR cộng tay' });
             html += `<div class="dt-sec d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span>Điểm nhân sự: <span class="ec-score ${h.HR_PASS === 'Y' ? 'ec-pass' : 'ec-fail'}">${h.HR_SCORE ?? '—'}</span></span>
+                <span>Điểm nhân sự: <span class="ec-score ${h.HR_PASS === 'Y' ? 'ec-pass' : 'ec-fail'}">${h.HR_SCORE ?? '—'}</span>${bonus?.SCORE > 0 ? ` <span class="ec-sub">(gồm +${bonus.SCORE} điểm cộng)</span>` : ''}</span>
                 ${canRecalc ? `<span class="d-flex gap-1 align-items-center">
                     <select class="form-select form-select-sm" id="ecWin" style="width:auto">${Object.entries(WIN).map(([k, l]) => `<option value="${k}" ${h.WINDOW_MODE === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
                     <button class="btn btn-sm btn-outline-primary mb-0" id="ecRecalc" data-id="${h.ID}">Tính lại</button></span>` : ''}
             </div>
             <table class="dt-table"><thead><tr class="text-secondary"><th>Chỉ số</th><th>Kỳ</th><th>Số lần</th><th>Điểm</th><th>Chi tiết</th></tr></thead><tbody>
-            ${x.items.map(it => {
+            ${items.map(it => {
                 const ds = x.days.filter(dd => dd.ITEM_CD === it.ITEM_CD);
+                if (it.ITEM_CD === 'BONUS') return bonusRow(it, ds, canEdit, x.bonusMax ?? 10);
                 return `<tr><td><b>${esc(it.ITEM_NAME)}</b><div class="ec-sub">${esc(it.RULE_TEXT || '')}</div></td>
                     <td class="text-nowrap">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td>
-                    <td class="dt-days">${ds.length ? ds.map(dd => `<div class="dt-day"><span class="${dd.EXCLUDED ? 'ex' : ''}">${dmy(dd.DAT)}${dd.KIND ? ' · ' + esc(dd.KIND) : ''}${dd.VAL != null ? ' · ' + dd.VAL : ''}${dd.MINUS ? ' (-' + dd.MINUS + ')' : ''}${dd.IS_MANUAL ? ' <b>[HR thêm]</b>' : ''}${dd.NOTE ? ` <span class="${dd.IS_MANUAL ? '' : 'vni-font'}">` + esc(dd.NOTE) + '</span>' : ''}</span>
+                    <td class="dt-days">${ds.length ? ds.map(dd => `<div class="dt-day"><span class="${dd.EXCLUDED ? 'ex' : ''}">${dmy(dd.DAT)}${dd.KIND ? ' · ' + esc(KIND_TXT[dd.KIND] || dd.KIND) : ''}${dd.VAL != null ? ' · ' + dd.VAL : ''}${dd.MINUS ? ' (-' + dd.MINUS + ')' : ''}${dd.IS_MANUAL ? ' <b>[HR thêm]</b>' : ''}${dd.NOTE ? ` <span class="${dd.IS_MANUAL ? '' : 'vni-font'}">` + esc(dd.NOTE) + '</span>' : ''}</span>
                         ${canEdit ? (dd.IS_MANUAL ? `<button type="button" data-act="del" data-day="${dd.ID}">Xoá</button>`
                                                   : `<button type="button" data-act="tog" data-day="${dd.ID}" data-ex="${dd.EXCLUDED ? 0 : 1}">${dd.EXCLUDED ? 'Tính lại' : 'Bỏ tính'}</button>`) : ''}</div>`).join('') : '—'}
                         ${canEdit ? `<button type="button" class="btn btn-link btn-sm p-0 mt-1" data-act="addopen" data-item="${it.ITEM_CD}">＋ Thêm dòng</button>
@@ -543,20 +565,30 @@
             window.showToast?.((r.message || 'Lỗi') + (!r.success && r.skipped?.length ? ' — ' + r.skipped.join('; ') : ''), r.success ? 'success' : 'error');
             if (r.success) { if (keep) openDetail(h.ID); else bootstrap.Modal.getOrCreateInstance(document.getElementById('ecDetail')).hide(); load(); }
         };
+        // Khoá nút trong lúc gửi — bấm đúp không thêm / bỏ tính 2 lần; lỗi thì mở lại
+        const once = async (b, call) => {
+            if (b.disabled) return;
+            b.disabled = true;
+            let r; try { r = await call(); } catch { r = { success: false, message: 'Lỗi kết nối' }; }
+            if (!r.success) b.disabled = false;
+            return after(r);
+        };
         body.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', async () => {
             const a = b.dataset.act;
             if (a === 'addopen') { body.querySelector(`.dt-add[data-item="${b.dataset.item}"]`).classList.toggle('show'); return; }
             if (a === 'tog') {
                 const note = b.dataset.ex === '1' ? (prompt('Lý do bỏ tính ngày này (không bắt buộc):') ?? null) : null;
                 if (b.dataset.ex === '1' && note === null) return;
-                return after(await post(URL.toggle, { Id: h.ID, DayId: +b.dataset.day, Excluded: b.dataset.ex === '1', Note: note }));
+                return once(b, () => post(URL.toggle, { Id: h.ID, DayId: +b.dataset.day, Excluded: b.dataset.ex === '1', Note: note }));
             }
-            if (a === 'del') return window.showConfirm('Xoá dòng HR thêm tay này?', async () => after(await post(URL.del, { Id: h.ID, DayId: +b.dataset.day })), { okText: 'Xoá', okClass: 'btn-danger' });
+            if (a === 'del') return window.showConfirm('Xoá dòng HR thêm tay này?', () => once(b, () => post(URL.del, { Id: h.ID, DayId: +b.dataset.day })), { okText: 'Xoá', okClass: 'btn-danger' });
             if (a === 'add') {
                 const box = body.querySelector(`.dt-add[data-item="${b.dataset.item}"]`), ins = box.querySelectorAll('input');
                 const dat = ins[0].value, val = ins.length === 3 ? ins[1].value : null, note = ins[ins.length - 1].value;
                 if (!dat) { window.showToast?.('Chọn ngày', 'warning'); return; }
-                return after(await post(URL.add, { Id: h.ID, ItemCd: b.dataset.item, Dat: dat, Val: val ? Number(val) : null, Note: note }));
+                if (b.dataset.item === 'BONUS' && !(Number(val) > 0)) { window.showToast?.('Nhập số điểm cộng', 'warning'); return; }
+                if (b.dataset.item === 'BONUS' && note.trim().length < 3) { window.showToast?.('Ghi lý do cộng điểm', 'warning'); return; }
+                return once(b, () => post(URL.add, { Id: h.ID, ItemCd: b.dataset.item, Dat: dat, Val: val ? Number(val) : null, Note: note }));
             }
         }));
         document.getElementById('ecRedoBtn')?.addEventListener('click', () => {
@@ -595,6 +627,7 @@
     document.querySelectorAll('.ec-tab').forEach(b => b.addEventListener('click', async () => {
         document.querySelectorAll('.ec-tab').forEach(x => x.classList.toggle('active', x === b));
         form = b.dataset.form; page = 1; status = ''; clearSel();
+        setGroup('');
         document.getElementById('ecGroupWrap').classList.toggle('d-none', form !== 'RENEW');
         document.getElementById('ecResult').innerHTML = '';
         await loadMonths(false); scanThenLoad();
@@ -602,11 +635,14 @@
     document.getElementById('ecMonth').addEventListener('change', () => { page = 1; clearSel(); scanThenLoad(); });
     document.getElementById('ecPrev').addEventListener('click', () => stepMonth(-1));
     document.getElementById('ecNext').addEventListener('click', () => stepMonth(1));
+    function setGroup(g) { group = g; document.querySelectorAll('#ecGroupWrap button').forEach(x => x.classList.toggle('on', x.dataset.g === g)); }
     document.getElementById('ecGroupWrap').addEventListener('click', e => {
         const b = e.target.closest('button[data-g]'); if (!b) return;
-        group = b.dataset.g; document.querySelectorAll('#ecGroupWrap button').forEach(x => x.classList.toggle('on', x === b));
+        setGroup(b.dataset.g);
         page = 1; clearSel(); load();
     });
+    // Nút "Xóa lọc" (list-page-helper.js) chỉ đặt lại ô nhập — nhóm Công nhân/Văn phòng là nút nên tự đặt lại (chạy trước, pha capture)
+    document.addEventListener('click', e => { if (e.target.closest('[data-clear-filter]')) setGroup(''); }, true);
     let t; document.getElementById('ecSearch').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { page = 1; clearSel(); load(); }, 400); });
 
     loadMonths(false).then(scanThenLoad);

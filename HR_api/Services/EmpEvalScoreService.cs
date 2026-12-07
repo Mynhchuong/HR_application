@@ -55,6 +55,7 @@ public class EmpEvalScoreService
                 "ATTENDANCE"  => await AttendanceAsync(item, empcd, from, to, windowMode == "6M" ? to : endDate.Date),
                 "EARLY_LUNCH" => await EarlyLunchAsync(item, empcd, from, to),
                 "MISS_PUNCH"  => await MissPunchAsync(item, empcd, from, to),
+                EmpEvalRuleService.OtItem => await OtUnconfirmedAsync(item, empcd, from, to),
                 _ => null
             };
             if (s == null) continue;
@@ -67,8 +68,42 @@ public class EmpEvalScoreService
         }
 
         result.HR_SCORE = result.ITEMS.Count == 0 ? 0 : Math.Round(result.ITEMS.Average(i => i.SCORE), 2);
+
+        // Điểm cộng khoá học: hoàn thành trong thời hạn HĐ (không theo kỳ từng mục), mỗi khoá tính 1 lần
+        if (rules.BONUS_COURSES.Count > 0 && result.ITEMS.Count > 0)
+        {
+            var bonus = await TrainingBonusAsync(rules, empcd, contractStart?.Date ?? endDate.Date.AddDays(-365), to);
+            result.HR_SCORE = Math.Min(100, Math.Round(result.HR_SCORE + bonus.SCORE, 2));
+            result.ITEMS.Add(bonus);
+        }
         result.HR_PASS  = result.PASS_LINE == null || result.HR_SCORE >= result.PASS_LINE.Value;
         return result;
+    }
+
+    private async Task<EvalHrItemScore> TrainingBonusAsync(EvalRuleset rules, string empcd, DateTime from, DateTime to)
+    {
+        var pts = rules.BONUS_COURSES.ToDictionary(c => c.COURSE_ID);
+        var done = await _db.ExecuteQueryAsync(@"
+            SELECT CL.COURSE_ID, MAX(C.TITLE) TITLE, MAX(E.COMPLETION_DATE) D
+              FROM HRMS.HR_TRAINING_ENROLLMENT E JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = E.CLASS_ID
+              JOIN HRMS.HR_TRAINING_COURSE C ON C.ID = CL.COURSE_ID
+             WHERE E.EMPCD = :E AND E.STATUS = 'COMPLETED' AND E.COMPLETION_DATE >= :F AND E.COMPLETION_DATE < :T + 1
+             GROUP BY CL.COURSE_ID ORDER BY 3",
+            r => (Course: Convert.ToInt32(r["COURSE_ID"]), Title: r["TITLE"].ToString(), Date: (DateTime)r["D"]), P(empcd, from, to));
+        var details = done.Where(d => pts.ContainsKey(d.Course)).Select(d => new EvalHrDetail
+        {
+            DATE = d.Date.ToString("yyyy-MM-dd"), KIND = $"TRAIN:{d.Course}", VALUE = pts[d.Course].POINTS, NOTE = d.Title
+        }).ToList();
+        decimal max = rules.BONUS_MAX ?? EmpEvalRuleService.BonusMaxDefault;
+        return new EvalHrItemScore
+        {
+            ITEM_CD = EmpEvalRuleService.BonusItem, ITEM_NAME = EmpEvalRuleService.ItemName(EmpEvalRuleService.BonusItem),
+            PERIOD_FROM = from.ToString("yyyy-MM-dd"), PERIOD_TO = to.ToString("yyyy-MM-dd"),
+            COUNT = details.Count,
+            SCORE = Math.Min(max, details.Sum(d => d.VALUE ?? 0)),
+            RULE_TEXT = $"Hoàn thành khoá học HR chọn + HR cộng tay, tối đa +{max:0.##}",
+            DETAILS = details
+        };
     }
 
     // HĐ có thời hạn (EAM900 DEFINITE='T') mới nhất của NV — dùng khi chưa có ngày hết HĐ truyền vào
@@ -231,6 +266,29 @@ public class EmpEvalScoreService
             SCORE = 100 - rows.Count * per,
             RULE_TEXT = $"Quẹt cơm trưa sớm từ {mins:0.##} phút: trừ {per:0.##} / lần",
             DETAILS = rows.Select(x => new EvalHrDetail { DATE = x.D.ToString("yyyy-MM-dd"), VALUE = x.M, MINUS = per }).ToList()
+        };
+    }
+
+    // Quên xác nhận tăng ca: có tăng ca nhưng NV không bấm xác nhận, HR phải gửi "ký bổ sung" (trang Xác nhận chấm công).
+    // Mỗi ngày tính 1 lần, kể cả NV đã ký bổ sung sau đó. KIND: SUPP_DONE đã ký bổ sung | SUPP_PEND chưa ký | SUPP_REJ trạng thái khác (admin / ERP đổi).
+    private async Task<EvalHrItemScore> OtUnconfirmedAsync(EvalRuleItem it, string empcd, DateTime from, DateTime to)
+    {
+        decimal per = it.P2 ?? 10;
+        var rows = await _db.ExecuteQueryAsync(@"
+            SELECT TRUNC(WORK_DATE) D,
+                   CASE WHEN MAX(CASE WHEN CONFIRM_STATUS = 'CONFIRMED' THEN 1 ELSE 0 END) = 1 THEN 'SUPP_DONE'
+                        WHEN MAX(CASE WHEN CONFIRM_STATUS = 'SUPP_PEND' THEN 1 ELSE 0 END) = 1 THEN 'SUPP_PEND'
+                        ELSE 'SUPP_REJ' END ST
+              FROM HRMS.HR_OT_REQUEST
+             WHERE EMPCD = :E AND SUPP_REQUESTED_DATE IS NOT NULL AND WORK_DATE >= :F AND WORK_DATE < :T + 1
+             GROUP BY TRUNC(WORK_DATE) ORDER BY 1",
+            r => (D: (DateTime)r["D"], St: r["ST"].ToString()), P(empcd, from, to));
+        return new EvalHrItemScore
+        {
+            COUNT = rows.Count,
+            SCORE = 100 - rows.Count * per,
+            RULE_TEXT = $"Mỗi ngày HR phải gửi ký bổ sung tăng ca trừ {per:0.##}",
+            DETAILS = rows.Select(x => new EvalHrDetail { DATE = x.D.ToString("yyyy-MM-dd"), KIND = x.St, MINUS = per }).ToList()
         };
     }
 

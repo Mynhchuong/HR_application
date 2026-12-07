@@ -26,7 +26,9 @@ public static class EmpEvalDecision
         r.DEC_PASS_NO  = CellValues.Contains(r.DEC_PASS_NO) ? r.DEC_PASS_NO : HrReview;
         r.DEC_FAIL_YES = CellValues.Contains(r.DEC_FAIL_YES) ? r.DEC_FAIL_YES : HrReview;
         r.MGR_AGG      = Aggs.Contains(r.MGR_AGG) ? r.MGR_AGG : AggLast;
-        r.NO_RESPONSE  = NoResps.Contains(r.NO_RESPONSE) ? r.NO_RESPONSE : NoRespHr;
+        // User chốt 06/12/2026: không cấp nào chấm -> LUÔN để HR xét (tự quyết hoặc yêu cầu chấm lại), bỏ "coi như
+        // đồng ý / không đồng ý" (gộp điểm + coi như đồng ý từng cho QL 100 điểm khi không ai chấm). Giá trị cũ trên DB bỏ qua.
+        r.NO_RESPONSE  = NoRespHr;
         r.AUTO_FINAL   = r.AUTO_FINAL == "Y" ? "Y" : "N";
     }
 
@@ -76,10 +78,7 @@ public static class EmpEvalDecision
         string? mgr; decimal? mgrScore; string mgrTxt;
         if (done.Count == 0)
         {
-            if (rs.NO_RESPONSE == NoRespHr) return new(null, "Không cấp nào chấm (đều quá hạn)");
-            mgr = rs.NO_RESPONSE == NoRespAgree ? "Y" : "N";
-            mgrScore = null;
-            mgrTxt = "không cấp nào chấm → coi như " + (mgr == "Y" ? "đồng ý" : "không đồng ý");
+            return new(null, "Không cấp nào chấm (đều quá hạn) — HR xét hoặc yêu cầu chấm lại");
         }
         else if (rs.MGR_AGG == AggAnyNo)
         {

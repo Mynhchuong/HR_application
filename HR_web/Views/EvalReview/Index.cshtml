@@ -49,6 +49,8 @@
         ["it_ATTENDANCE"]  = new[] { "Tỷ lệ chuyên cần", "Attendance rate", "출근율" },
         ["it_EARLY_LUNCH"] = new[] { "Ăn cơm sớm", "Early lunch", "조기 식사" },
         ["it_MISS_PUNCH"]  = new[] { "Quên chấm công", "Missed punch", "출퇴근 기록 누락" },
+        ["it_OT_UNCONFIRMED"] = new[] { "Quên xác nhận tăng ca", "Unconfirmed overtime", "잔업 미확인" },
+        ["it_BONUS"]       = new[] { "Điểm cộng", "Bonus points", "가산점" },
         ["prev"]        = new[] { "Cấp trước", "Previous level", "이전 단계" },
         ["due"]         = new[] { "Hạn chấm", "Due", "마감" },
         ["review"]      = new[] { "Chấm", "Review", "평가" },
@@ -560,10 +562,15 @@
         rows = d.data || [];
         if (tab === 'TODO') document.getElementById('rvTodoN').textContent = rows.length || '';
         render();
+        updBulk();   // ô "chọn tất cả" theo danh sách mới (sau đồng ý hàng loạt / đổi tab)
     }
 
     // ── Đồng ý hàng loạt ────────────────────────────────────────────────
-    function updBulk() { document.getElementById('rvSelN').textContent = selected.size; document.getElementById('rvBulk').classList.toggle('show', selected.size > 0); }
+    function updBulk() {
+        document.getElementById('rvSelN').textContent = selected.size; document.getElementById('rvBulk').classList.toggle('show', selected.size > 0);
+        const boxes = [...document.querySelectorAll('#rvBody .rv-sel')];
+        document.getElementById('rvAll').checked = selected.size > 0 && boxes.length > 0 && boxes.every(c => c.checked);
+    }
     // Ô chọn có ở cả bảng lẫn thẻ (điện thoại) — đồng bộ 2 nơi
     const onSel = e => { if (!e.target.classList.contains('rv-sel')) return; const id = +e.target.value; e.target.checked ? selected.add(id) : selected.delete(id);
         document.querySelectorAll(`.rv-sel[value="${id}"]`).forEach(c => c.checked = e.target.checked); updBulk(); };
@@ -622,7 +629,9 @@
 
         if (renew) {
             html += `<div class="rv-sec">${T.hrScore}: <span class="${h.HR_PASS === 'Y' ? 'rv-ok' : 'rv-bad'}">${h.HR_SCORE ?? '—'}</span></div>
-                <table class="rv-table"><tbody>${x.items.map(it => `<tr><td>${esc(T['it_' + it.ITEM_CD] || it.ITEM_NAME)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td><td class="rv-sub">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td></tr>`).join('')}</tbody></table>`;
+                <table class="rv-table"><tbody>${[...x.items.filter(it => it.ITEM_CD !== 'BONUS'), ...x.items.filter(it => it.ITEM_CD === 'BONUS' && it.SCORE > 0)].map(it => it.ITEM_CD === 'BONUS'
+                    ? `<tr><td>${esc(T.it_BONUS)}</td><td>${it.CNT}</td><td><b class="rv-ok">+${it.SCORE}</b></td><td class="rv-sub"></td></tr>`
+                    : `<tr><td>${esc(T['it_' + it.ITEM_CD] || it.ITEM_NAME)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td><td class="rv-sub">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td></tr>`).join('')}</tbody></table>`;
         }
 
         if (done.length || x.levels.some(l => l.STATUS === 'TIMEOUT')) {

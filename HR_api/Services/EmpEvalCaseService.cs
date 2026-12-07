@@ -201,15 +201,47 @@ public class EmpEvalCaseService
         return id;
     }
 
+    // Khoá nhận lại dòng HR đã bỏ tính sau khi tính lại. Mặc định chỉ số + ngày + loại; riêng:
+    //   OT_UNCONFIRMED: KIND đổi SUPP_PEND -> SUPP_DONE khi NV ký bổ sung -> chỉ khớp chỉ số + ngày
+    //   BONUS khoá học: ngày = lần hoàn thành gần nhất, học lại thì đổi -> chỉ khớp chỉ số + mã khoá (TRAIN:x)
+    // KIND rỗng = NULL (Oracle lưu "" thành NULL; mã KL trống đọc từ ERP ra "") -> cùng là "-"
+    internal static string ExcludeKey(string item, string yyyymmdd, string? kind)
+    {
+        var k = string.IsNullOrEmpty(kind) ? "-" : kind;
+        return item switch
+        {
+            EmpEvalRuleService.OtItem    => $"{item}|{yyyymmdd}",
+            EmpEvalRuleService.BonusItem => $"{item}|{k}",
+            _                            => $"{item}|{yyyymmdd}|{k}"
+        };
+    }
+
+    // Khoá dòng hồ sơ trong tx (trước mọi ghi điểm / dòng chi tiết): HR khác hoặc job tự chốt đổi trạng thái cùng lúc
+    // thì chờ nhau, và không ghi đè điểm hồ sơ đã chốt / huỷ. Khoá hồ sơ TRƯỚC dòng cấp — cùng thứ tự với chốt.
+    internal async Task<string?> LockOpenStatusAsync(OracleTxScope tx, int caseId)
+    {
+        var st = (await _db.ExecuteQueryAsync(tx, "SELECT STATUS FROM HRMS.HR_EVAL_CASE WHERE ID = :C FOR UPDATE",
+            r => r["STATUS"].ToString(), new OracleParameter("C", caseId))).FirstOrDefault();
+        return st == null ? "Không tìm thấy hồ sơ" : st is "FINAL" or "CANCELLED" ? "Hồ sơ đã chốt / đã huỷ" : null;
+    }
+
     // Lưu điểm nhân sự đã tính (snapshot) — thay toàn bộ dòng do hệ thống tính, giữ dòng HR thêm tay
-    // và các ngày HR đã bỏ tính (khớp theo chỉ số + ngày + loại).
-    public async Task<decimal> SaveScoreAsync(int caseId, EvalHrScore s)
+    // và các ngày HR đã bỏ tính (khớp theo ExcludeKey).
+    // windowMode: Tính lại đổi kỳ -> ghi kỳ trong CÙNG tx sau khi khoá (hồ sơ vừa bị chốt thì không đổi gì).
+    // Trả null = hồ sơ không có điểm nhân sự (không còn chỉ số nào).
+    public async Task<decimal?> SaveScoreAsync(int caseId, EvalHrScore s, string? windowMode = null, string? actor = null)
     {
         await using var tx = await _db.BeginTransactionAsync();
+        var lockErr = await LockOpenStatusAsync(tx, caseId);
+        if (lockErr != null) throw new InvalidOperationException(lockErr);
+        // Lưu kỳ TRƯỚC khi tính lại — RescoreAsync đọc kỳ của hồ sơ để quy ngày công chuẩn chuyên cần
+        if (windowMode != null)
+            await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_CASE SET WINDOW_MODE = :W, UPDT_ID = :A WHERE ID = :C",
+                new OracleParameter("W", windowMode), new OracleParameter("A", actor ?? "SYSTEM"), new OracleParameter("C", caseId));
         var excluded = (await _db.ExecuteQueryAsync(tx, @"
-            SELECT ITEM_CD, DAT, NVL(KIND, '-') KIND FROM HRMS.HR_EVAL_CASE_DAY
+            SELECT ITEM_CD, DAT, KIND FROM HRMS.HR_EVAL_CASE_DAY
              WHERE CASE_ID = :C AND EXCLUDED = 'Y' AND IS_MANUAL = 'N'",
-            r => $"{r["ITEM_CD"]}|{(DateTime)r["DAT"]:yyyyMMdd}|{r["KIND"]}",
+            r => ExcludeKey(r["ITEM_CD"].ToString()!, ((DateTime)r["DAT"]).ToString("yyyyMMdd"), r["KIND"] == DBNull.Value ? null : r["KIND"].ToString()),
             new OracleParameter("C", caseId))).ToHashSet();
 
         await _db.ExecuteNonQueryAsync(tx, "DELETE FROM HRMS.HR_EVAL_CASE_DAY WHERE CASE_ID = :C AND IS_MANUAL = 'N'", new OracleParameter("C", caseId));
@@ -228,7 +260,7 @@ public class EmpEvalCaseService
 
             foreach (var d in it.DETAILS)
             {
-                bool ex = excluded.Contains($"{it.ITEM_CD}|{d.DATE.Replace("-", "")}|{d.KIND ?? "-"}");
+                bool ex = excluded.Contains(ExcludeKey(it.ITEM_CD, d.DATE.Replace("-", ""), Cut(d.KIND, 30)));
                 await _db.ExecuteNonQueryAsync(tx, @"
                     INSERT INTO HRMS.HR_EVAL_CASE_DAY (CASE_ID, ITEM_CD, DAT, KIND, VAL, MINUS_PT, NOTE, EXCLUDED)
                     VALUES (:C, :CD, TO_DATE(:DT, 'YYYY-MM-DD'), :K, :V, :M, :N, :EX)",
@@ -250,7 +282,8 @@ public class EmpEvalCaseService
 
     // Tính lại điểm từng mục từ các dòng vi phạm CÒN TÍNH (EXCLUDED = 'N', gồm dòng HR thêm tay) theo quy tắc
     // của hồ sơ — cùng công thức EmpEvalScoreService — rồi cập nhật điểm nhân sự + đạt/không đạt.
-    internal async Task<decimal> RescoreAsync(OracleTxScope tx, int caseId)
+    // null = hồ sơ chưa có điểm nhân sự (lỗi tính lúc tạo) — khác 0 điểm thật
+    internal async Task<decimal?> RescoreAsync(OracleTxScope tx, int caseId)
     {
         var h = (await _db.ExecuteQueryAsync(tx, "SELECT RULESET_ID, IS_STAFF, END_DATE, WINDOW_MODE FROM HRMS.HR_EVAL_CASE WHERE ID = :C",
             r => (Rid: Convert.ToInt32(r["RULESET_ID"]), Staff: r["IS_STAFF"].ToString() == "Y",
@@ -258,16 +291,19 @@ public class EmpEvalCaseService
             new OracleParameter("C", caseId))).First();
         var rules = await _rules.GetByIdAsync(h.Rid) ?? throw new InvalidOperationException("Không tìm thấy quy tắc của hồ sơ");
         var days = await _db.ExecuteQueryAsync(tx,
-            "SELECT ITEM_CD, NVL(MINUS_PT, 0) MINUS_PT FROM HRMS.HR_EVAL_CASE_DAY WHERE CASE_ID = :C AND EXCLUDED = 'N'",
-            r => (Item: r["ITEM_CD"].ToString()!, Minus: Convert.ToDecimal(r["MINUS_PT"])), new OracleParameter("C", caseId));
+            "SELECT ITEM_CD, NVL(MINUS_PT, 0) MINUS_PT, NVL(VAL, 0) VAL FROM HRMS.HR_EVAL_CASE_DAY WHERE CASE_ID = :C AND EXCLUDED = 'N'",
+            r => (Item: r["ITEM_CD"].ToString()!, Minus: Convert.ToDecimal(r["MINUS_PT"]), Val: Convert.ToDecimal(r["VAL"])), new OracleParameter("C", caseId));
         var items = await _db.ExecuteQueryAsync(tx, "SELECT ITEM_CD, PERIOD_FROM, PERIOD_TO FROM HRMS.HR_EVAL_CASE_ITEM WHERE CASE_ID = :C",
-            r => (Cd: r["ITEM_CD"].ToString()!, From: (DateTime)r["PERIOD_FROM"], To: (DateTime)r["PERIOD_TO"]),
+            // Dòng BONUS chỉ có HR cộng tay thì không có kỳ (NULL) — không ép kiểu thẳng
+            r => (Cd: r["ITEM_CD"].ToString()!, From: r["PERIOD_FROM"] as DateTime? ?? DateTime.MinValue, To: r["PERIOD_TO"] as DateTime? ?? DateTime.MinValue),
             new OracleParameter("C", caseId));
-        if (items.Count == 0) return 0;   // chưa tính điểm được (lỗi lúc tạo) -> giữ trống, không ghi 0 điểm / rớt
+        const string B = EmpEvalRuleService.BonusItem;
+        if (!items.Any(i => i.Cd != B)) return null;   // chưa tính điểm được (lỗi lúc tạo) -> giữ trống, không ghi 0 điểm / rớt
 
         var scores = new List<decimal>();
         foreach (var (cd, pFrom, pTo) in items)
         {
+            if (cd == B) continue;   // điểm cộng tính riêng bên dưới
             var it = rules.ITEMS.FirstOrDefault(i => i.ITEM_CD == cd);
             if (it == null) continue;
             var mine = days.Where(d => d.Item == cd).ToList();
@@ -285,6 +321,22 @@ public class EmpEvalCaseService
                 new OracleParameter("C", caseId), new OracleParameter("CD", cd));
         }
         decimal hr = scores.Count == 0 ? 0 : Math.Round(scores.Average(), 2);
+
+        // Điểm cộng (khoá học + HR cộng tay) — tối đa BONUS_MAX, điểm NS không quá 100
+        var bonusDays = days.Where(d => d.Item == B).ToList();
+        decimal bonus = Math.Clamp(bonusDays.Sum(d => d.Val), 0m, rules.BONUS_MAX ?? EmpEvalRuleService.BonusMaxDefault);
+        if (items.Any(i => i.Cd == B))
+            await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_CASE_ITEM SET CNT = :N, SCORE = :S WHERE CASE_ID = :C AND ITEM_CD = :CD",
+                new OracleParameter("N", bonusDays.Count), new OracleParameter("S", OracleDbType.Decimal) { Value = bonus },
+                new OracleParameter("C", caseId), new OracleParameter("CD", B));
+        else if (bonusDays.Count > 0)   // chỉ có dòng HR cộng tay (quy tắc không chọn khoá nào)
+            await _db.ExecuteNonQueryAsync(tx, @"
+                INSERT INTO HRMS.HR_EVAL_CASE_ITEM (CASE_ID, ITEM_CD, CNT, SCORE, RULE_TEXT) VALUES (:C, :CD, :N, :S, :RT)",
+                new OracleParameter("C", caseId), new OracleParameter("CD", B), new OracleParameter("N", bonusDays.Count),
+                new OracleParameter("S", OracleDbType.Decimal) { Value = bonus },
+                new OracleParameter("RT", OracleDbType.NVarchar2) { Value = $"HR cộng tay, tối đa +{rules.BONUS_MAX ?? EmpEvalRuleService.BonusMaxDefault:0.##}" });
+        hr = Math.Min(100, hr + bonus);
+
         decimal? line = h.Staff ? rules.PASS_STAFF : rules.PASS_WORKER;
         await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_CASE SET HR_SCORE = :S, HR_PASS = :P WHERE ID = :C",
             new OracleParameter("S", OracleDbType.Decimal) { Value = hr },
@@ -315,12 +367,12 @@ public class EmpEvalCaseService
         var rules = await _rules.GetByIdAsync(c.Rid);
         if (rules == null) return (false, "Không tìm thấy phiên bản quy tắc của hồ sơ");
         var s = await _score.ComputeAsync(rules, c.Emp, c.Ed, windowMode, c.St);
-        // Lưu kỳ TRƯỚC khi lưu điểm — RescoreAsync đọc kỳ của hồ sơ để quy ngày công chuẩn chuyên cần
-        await _db.ExecuteNonQueryAsync("UPDATE HRMS.HR_EVAL_CASE SET WINDOW_MODE = :W, UPDT_ID = :A WHERE ID = :C",
-            new OracleParameter("W", windowMode), new OracleParameter("A", actor), new OracleParameter("C", caseId));
-        var hr = await SaveScoreAsync(caseId, s);
-        await LogAsync(null, caseId, "RECALC", null, $"Tính lại điểm nhân sự ({windowMode}): {hr}", actor);
-        return (true, $"Đã tính lại: {hr} điểm");
+        decimal? hr;
+        try { hr = await SaveScoreAsync(caseId, s, windowMode, actor); }
+        catch (InvalidOperationException ex) { return (false, ex.Message); }   // vừa bị chốt / huỷ
+        if (hr == null) return (false, "Quy tắc của hồ sơ không còn chỉ số nào để tính điểm nhân sự");
+        await LogAsync(null, caseId, "RECALC", null, $"Tính lại điểm nhân sự ({windowMode}): {hr:0.##}", actor);
+        return (true, $"Đã tính lại: {hr:0.##} điểm");
     }
 
     // ════════════════════════════════════════════════════════════════════
@@ -454,6 +506,10 @@ public class EmpEvalCaseService
         foreach (var o in overdue)
         {
             await using var tx = await _db.BeginTransactionAsync();
+            // Khoá hồ sơ trước dòng cấp (cùng thứ tự với HR chốt); HR vừa chốt / thu hồi thì bỏ qua
+            var cst = (await _db.ExecuteQueryAsync(tx, "SELECT STATUS FROM HRMS.HR_EVAL_CASE WHERE ID = :C FOR UPDATE",
+                r => r["STATUS"].ToString(), new OracleParameter("C", o.Case))).FirstOrDefault();
+            if (cst != "IN_PROGRESS") continue;
             // Chỉ xử lý nếu cấp đó VẪN đang ACTIVE (người chấm có thể vừa nộp)
             int upd = await _db.ExecuteNonQueryAsync(tx,
                 "UPDATE HRMS.HR_EVAL_CASE_LEVEL SET STATUS = 'TIMEOUT', DONE_DT = SYSDATE WHERE CASE_ID = :C AND SEQ = :S AND STATUS = 'ACTIVE'",
@@ -818,6 +874,7 @@ public class EmpEvalCaseService
         var st = head["STATUS"]?.ToString();
         var suggest = st == "WAITING_HR" ? await DecideAsync(caseId) : null;
         return new { head, items, days, levels, answers, tasks, logs, criteria = rules?.CRITERIA, passManager = rules?.PASS_MANAGER,
+                     bonusMax = rules?.BONUS_MAX,   // trần điểm cộng của phiên bản hồ sơ — hiện cạnh ô HR cộng tay
                      suggest = suggest == null ? null : new { result = suggest.Result, reason = suggest.Reason } };
     }
 

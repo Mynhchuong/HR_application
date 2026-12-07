@@ -438,11 +438,37 @@ public static class ExpatText
         ["Tin nhắn đầu tiên cần mô tả vấn đề. Ví dụ: \"Tháng 10 em bị mất chuyên cần\"."] = "Your first message should describe the issue. Example: \"I lost my attendance bonus in October\".",
         ["Tin nhắn chưa rõ nội dung. Bạn hãy ghi thẳng vấn đề cần hỏi."] = "The message is not clear. Please write your question directly.",
         ["Bạn hãy nhắn thẳng vấn đề ngay tin đầu tiên (không cần chào hỏi) để được trả lời nhanh. Ví dụ: \"Tháng 10 em bị mất chuyên cần, em đã xin phép quản lý\"."] = "Please state the issue in your first message (no greeting needed) to get a faster reply. Example: \"I lost my attendance bonus in October although my manager approved my leave\".",
+        // ── Đánh giá HĐ — màn chấm của quản lý / Expat (06/12/2026) ──
+        ["Staff: please enter the job description in English"] = "Staff: please enter the job description in English",   // API trả sẵn tiếng Anh — để có bản Hàn
+        ["Thiếu người chấm"] = "Missing reviewer",
+        ["Hồ sơ không còn chờ bạn chấm (đã chấm, đã quá hạn hoặc HR đã thu hồi)"] = "This case is no longer waiting for your review (already reviewed, overdue or withdrawn by HR)",
+        ["Hồ sơ không còn đang đánh giá"] = "This case is no longer under review",
+        ["Không tìm thấy quy tắc của hồ sơ"] = "Evaluation rules for this case were not found",
+        ["Chưa có cấp trước chấm — bạn cần chấm chi tiết"] = "No previous level has reviewed yet — please review in detail",
+        ["Chọn đồng ý hoặc không đồng ý ký hợp đồng"] = "Please choose whether you agree to renew the contract",
+        ["Điền ít nhất 1 công việc chính hiện tại của nhân viên"] = "Enter at least one current main task of the employee",
+        ["Nhân viên Staff: nhập mô tả công việc cả tiếng Việt và tiếng Anh"] = "Staff: please enter the job description in both Vietnamese and English",
+        ["Mô tả công việc tối đa 1200 ký tự mỗi ngôn ngữ"] = "Job description: up to 1200 characters per language",
+        ["Đã lưu đánh giá"] = "Evaluation saved",
+        ["Bạn không có quyền xem hồ sơ này"] = "You do not have permission to view this case",
 };
 
     // Câu ghép thêm chi tiết phía sau (kết thúc bằng ": ") -> khớp theo phần đầu, giữ nguyên phần đuôi.
     private static readonly Lazy<string[]> _prefixKeys = new(() =>
         ViToEn.Keys.Where(k => k.EndsWith(": ", StringComparison.Ordinal)).ToArray());
+
+    // Câu có SỐ nằm giữa (không khớp được theo nguyên câu / phần đầu) -> mẫu regex, {1}{2}.. = nhóm bắt được.
+    // Đánh giá HĐ — màn chấm của quản lý / Expat (06/12/2026).
+    private static readonly (System.Text.RegularExpressions.Regex Re, string En, string Ko)[] _patterns =
+    {
+        (new(@"^Chưa chấm tiêu chí (\d+): (.*)$"), "Criterion {1} not answered: {2}", "기준 {1} 미평가: {2}"),
+        (new(@"^Tiêu chí (\d+): chỉ chọn Có / Không$"), "Criterion {1}: choose Yes or No only", "기준 {1}: 예 / 아니오만 선택하세요"),
+        (new(@"^Tiêu chí (\d+): điểm từ 0 đến (.+)$"), "Criterion {1}: score must be from 0 to {2}", "기준 {1}: 점수는 0 ~ {2}"),
+        (new(@"^Chỉ đạt (.+) điểm — cần ít nhất (.+) điểm mới được đồng ý tái ký$"),
+            "Only {1} points — at least {2} points are needed to agree to renew", "{1}점입니다 — 재계약 동의에는 최소 {2}점이 필요합니다"),
+        (new(@"^Cấp trước đồng ý nhưng chỉ đạt (.+) điểm \(cần (.+)\) — bạn cần chấm chi tiết$"),
+            "The previous level agreed but scored only {1} points (needs {2}) — please review in detail", "이전 단계가 동의했지만 {1}점입니다 (필요 {2}점) — 상세 평가를 해 주세요"),
+    };
 
     public static string Msg(string? lang, string? vi)
     {
@@ -452,6 +478,14 @@ public static class ExpatText
         foreach (var p in _prefixKeys.Value)
             if (vi.StartsWith(p, StringComparison.Ordinal))
                 return T(lang, ViToEn[p]) + vi.Substring(p.Length);
+        foreach (var (re, pen, pko) in _patterns)
+        {
+            var m = re.Match(key);
+            if (!m.Success) continue;
+            var tpl = lang == "ko" ? pko : pen;
+            for (int i = 1; i < m.Groups.Count; i++) tpl = tpl.Replace("{" + i + "}", m.Groups[i].Value);
+            return tpl;
+        }
         return vi;
     }
 
@@ -1084,6 +1118,19 @@ public static class ExpatText
         ["CT_GP_OK_BODY"] = "출장 신청이 승인되었으며, 연결된 출입증도 자동 승인되어 ERP에 반영되었습니다 — 직원은 정상적으로 출문할 수 있습니다.",
         ["CT_GP_FAIL_BODY"] = "출장 신청은 승인되었으나, 연결된 출입증이 자동 승인되지 않았습니다 (ERP 동기화 오류이거나 출입증이 삭제된 경우). 직원이 출장을 위해 출문할 수 있도록 출입증을 직접 승인해 주세요.",
     
+        // ── Đánh giá HĐ — màn chấm (06/12/2026) ──
+        ["Staff: please enter the job description in English"] = "사무직: 업무 설명을 영어로 입력해 주세요",
+        ["Missing reviewer"] = "평가자 정보가 없습니다",
+        ["This case is no longer waiting for your review (already reviewed, overdue or withdrawn by HR)"] = "이 건은 더 이상 귀하의 평가 대기 상태가 아닙니다 (이미 평가, 기한 초과 또는 HR 회수)",
+        ["This case is no longer under review"] = "이 건은 더 이상 평가 중이 아닙니다",
+        ["Evaluation rules for this case were not found"] = "이 건의 평가 기준을 찾을 수 없습니다",
+        ["No previous level has reviewed yet — please review in detail"] = "이전 단계 평가가 없습니다 — 상세 평가를 해 주세요",
+        ["Please choose whether you agree to renew the contract"] = "재계약 동의 여부를 선택해 주세요",
+        ["Enter at least one current main task of the employee"] = "직원의 현재 주요 업무를 최소 1개 입력해 주세요",
+        ["Staff: please enter the job description in both Vietnamese and English"] = "사무직: 업무 설명을 베트남어와 영어로 모두 입력해 주세요",
+        ["Job description: up to 1200 characters per language"] = "업무 설명은 언어별 최대 1200자입니다",
+        ["Evaluation saved"] = "평가가 저장되었습니다",
+        ["You do not have permission to view this case"] = "이 건을 볼 권한이 없습니다",
         // ── Bổ sung 2026-11-16: bản tiếng Hàn cho các câu vừa thêm vào ViToEn ở trên. ──
         ["The parent comment does not exist."] = "상위 댓글이 존재하지 않습니다.",
         ["You have not been assigned a department to manage."] = "관리 부서가 아직 지정되지 않았습니다.",

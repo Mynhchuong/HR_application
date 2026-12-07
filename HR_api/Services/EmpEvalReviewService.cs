@@ -209,6 +209,9 @@ public class EmpEvalReviewService
         (string Emp, DateTime Due, string Form)? next;
         await using (var tx = await _db.BeginTransactionAsync())
         {
+            // Khoá hồ sơ TRƯỚC dòng cấp — cùng thứ tự với HR chốt / gửi (tránh ORA-00060 khi chạy cùng lúc)
+            await _db.ExecuteQueryAsync(tx, "SELECT ID FROM HRMS.HR_EVAL_CASE WHERE ID = :C FOR UPDATE",
+                r => Convert.ToInt32(r["ID"]), new OracleParameter("C", req.CASE_ID));
             var lv = (await _db.ExecuteQueryAsync(tx, @"
                 SELECT L.SEQ, L.LEVEL_CD, K.FORM_TYPE, K.STATUS, K.RULESET_ID, K.IS_STAFF
                   FROM HRMS.HR_EVAL_CASE_LEVEL L JOIN HRMS.HR_EVAL_CASE K ON K.ID = L.CASE_ID

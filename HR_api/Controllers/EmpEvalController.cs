@@ -35,7 +35,13 @@ public class EmpEvalController : ControllerBase
             form = (form ?? "").ToUpper();
             if (!EmpEvalRuleService.FormTypes.Contains(form)) return Ok(new { success = false, message = "Loại đánh giá không hợp lệ" });
             var data = await _rules.GetCurrentAsync(form);
-            return Ok(new { success = true, tablesReady = await _rules.TablesReadyAsync(), decisionReady = await _rules.DecisionColsReadyAsync(), data });
+            return Ok(new
+            {
+                success = true, tablesReady = await _rules.TablesReadyAsync(), decisionReady = await _rules.DecisionColsReadyAsync(),
+                bonusReady = await _rules.BonusColsReadyAsync(),
+                courses = form == "RENEW" ? await _rules.BonusCourseOptionsAsync() : null,   // khoá học để chọn cộng điểm
+                data
+            });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }

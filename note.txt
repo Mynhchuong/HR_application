@@ -4474,3 +4474,12 @@ DROP INDEX HRMS.UQ_INQUIRY_ANON_OPEN;
 -- 2026-12-05 Hộp thư: tạo hội thoại lỗi ORA-00001 UQ_HR_INQUIRY_NO (cả công nhân lẫn Expat) từ khi ID > 10000 (chiều 04/12):
 -- trigger dùng LPAD(ID,4) -> Oracle CẮT BỚT (10110..10119 cùng ra INQ-yyyymmdd-1011). Đã sửa trigger (user chạy 09:02, VALID):
 -- || CASE WHEN :NEW.ID < 10000 THEN LPAD(TO_CHAR(:NEW.ID), 4, '0') ELSE TO_CHAR(:NEW.ID) END   (bản đầy đủ: Scripts/create_inquiry_chat.sql)
+
+-- 2026-12-05 Đánh giá HĐ — ĐIỂM CỘNG (khoá học HR chọn + HR cộng tay). User chạy, đã kiểm cột:
+-- ALTER TABLE HRMS.HR_EVAL_RULESET ADD (BONUS_MAX NUMBER(5,2), BONUS_COURSES VARCHAR2(1000));
+-- BONUS_COURSES = "courseId:điểm,..." (vd 9:5,19:3); NULL BONUS_MAX = trần 10. Dòng điểm cộng: HR_EVAL_CASE_ITEM/_DAY ITEM_CD = 'BONUS'.
+
+-- 2026-12-05 Đánh giá HĐ — chỉ số "Quên xác nhận tăng ca" (OT_UNCONFIRMED = ngày HR gửi ký bổ sung OT). User chạy, đã kiểm (ENABLED, VALIDATED):
+-- ALTER TABLE HRMS.HR_EVAL_RULE_ITEM DROP CONSTRAINT CHK_EVRI_ITEM;
+-- ALTER TABLE HRMS.HR_EVAL_RULE_ITEM ADD CONSTRAINT CHK_EVRI_ITEM2 CHECK (ITEM_CD IN ('KP','DISCIPLINE','LATE_EARLY','ATTENDANCE','EARLY_LUNCH','MISS_PUNCH','OT_UNCONFIRMED'));
+-- (code dò tên CHK_EVRI_ITEM2 để hiện mục này)

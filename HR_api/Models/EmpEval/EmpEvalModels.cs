@@ -26,6 +26,9 @@ public class EvalRuleset
     public string? MGR_AGG       { get; set; } = "LAST";   // LAST | ANY_NO | MAJORITY
     public string? NO_RESPONSE   { get; set; } = "HR";     // không cấp nào chấm: HR | AGREE | DISAGREE
     public string? AUTO_FINAL    { get; set; } = "N";      // Y = hệ thống tự chốt
+    // Điểm cộng (05/12/2026) — khoá học HR chọn + HR cộng tay, cộng vào điểm nhân sự (tối đa 100)
+    public decimal? BONUS_MAX    { get; set; } = 10;       // tổng điểm cộng tối đa / hồ sơ
+    public List<EvalBonusCourse> BONUS_COURSES { get; set; } = new();
     public string? NOTE           { get; set; }
     public string? INST_ID        { get; set; }
     public string? INST_DT        { get; set; }
@@ -43,6 +46,14 @@ public class EvalRuleItem
     public decimal? P2          { get; set; }
     public decimal? P3          { get; set; }
     public string?  CODES       { get; set; }   // DISCIPLINE: mã KL không tính (% = khớp mọi ký tự); ATTENDANCE: mã nghỉ tính
+}
+
+// Khoá học được cộng điểm khi NV hoàn thành trong thời hạn HĐ đang đánh giá
+public class EvalBonusCourse
+{
+    public int     COURSE_ID { get; set; }
+    public decimal POINTS    { get; set; }
+    public string? TITLE     { get; set; }   // chỉ để hiển thị
 }
 
 public class EvalCriterion
@@ -171,7 +182,7 @@ public class EvalDayAddRequest
 {
     public string   ITEM_CD     { get; set; } = "";
     public string   DAT         { get; set; } = "";     // yyyy-MM-dd
-    public decimal? VAL         { get; set; }           // phút trễ-sớm / số tháng kỷ luật
+    public decimal? VAL         { get; set; }           // phút trễ-sớm / số tháng kỷ luật / BONUS: số điểm cộng
     public string?  NOTE        { get; set; }
     public string?  ACTOR_EMPCD { get; set; }
 }

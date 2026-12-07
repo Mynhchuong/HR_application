@@ -66,6 +66,11 @@
 
     .er-dec { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid #e2e8f0; }
     .er-dec-h { font-weight: 800; color: #0f172a; font-size: .9rem; margin-bottom: .2rem; }
+    .er-bonus { margin-top: .9rem; padding-top: .7rem; border-top: 1px solid #e2e8f0; }
+    .er-bk { display: flex; align-items: center; gap: .4rem; padding: .25rem 0; flex-wrap: wrap; }
+    .er-bk select { width: auto; max-width: 440px; flex: 1 1 260px; }
+    .er-bk input { width: 80px; }
+    .er-bk .del { border: 0; background: none; color: #dc2626; font-weight: 700; padding: 0 .3rem; }
     .er-dt { border-collapse: separate; border-spacing: 0; margin: .4rem 0 .3rem; font-size: .85rem; }
     .er-dt th { font-size: .7rem; text-transform: uppercase; color: #64748b; font-weight: 800; padding: .3rem .8rem .3rem 0; }
     .er-dt td { padding: .3rem .8rem .3rem 0; border-top: 1px solid #f1f5f9; }
@@ -136,8 +141,9 @@
 
     <div class="er-card" id="erItemsCard">
         <div class="er-h"><span class="st">3</span><h6>Điểm nhân sự (máy tự tính từ ERP)</h6>
-            <span class="hint">Mỗi mục 100 điểm, trừ dần (thấp nhất 0).<br>Điểm nhân sự = trung bình các mục đang bật.</span></div>
+            <span class="hint">Mỗi mục 100 điểm, trừ dần (thấp nhất 0).<br>Điểm nhân sự = trung bình các mục đang bật + điểm cộng.</span></div>
         <div id="erItems"></div>
+        <div id="erBonus" class="er-bonus"></div>
     </div>
 
     <div class="er-card">
@@ -186,7 +192,7 @@
     setSide();
     if (side && window.ResizeObserver) new ResizeObserver(setSide).observe(side);
 
-    let form = 'RENEW', rs = null, tablesReady = true, decisionReady = true, viewingOld = false, orig = '';
+    let form = 'RENEW', rs = null, tablesReady = true, decisionReady = true, bonusReady = true, courses = [], viewingOld = false, orig = '';
     const ro = () => viewingOld ? 'disabled' : '';
 
     // Ô điền trong câu: g = trường chung của bộ quy tắc, k = thông số của 1 chỉ số nhân sự
@@ -214,7 +220,10 @@
         EARLY_LUNCH: { name: 'Ăn cơm sớm',
                        line: it => `${win(it)} quẹt cơm sớm từ ${kNum(it, 'P1')} phút −${kNum(it, 'P2', .5)} / lần` },
         MISS_PUNCH:  { name: 'Quên chấm công',
-                       line: it => `${win(it)} mỗi ngày thiếu quẹt vào/ra −${kNum(it, 'P2', .5)}` }
+                       line: it => `${win(it)} mỗi ngày thiếu quẹt vào/ra −${kNum(it, 'P2', .5)}` },
+        OT_UNCONFIRMED: { name: 'Quên xác nhận tăng ca',
+                       line: it => `${win(it)} mỗi ngày có tăng ca mà HR phải gửi ký bổ sung −${kNum(it, 'P2', .5)}
+                                    <br><span class="er-note">Lấy từ “ký bổ sung” ở Xác nhận chấm công (có dữ liệu từ 09/2026).</span>` }
     };
 
     // Loại HĐ tiếp theo (khớp EmpEvalRuleService.TermCodes)
@@ -267,6 +276,9 @@
                     <div class="bd"><div class="nm">${esc(m.name)}</div><div class="er-line">${m.line(it)}</div></div>
                 </div>`;
             }).join('');
+            rs.BONUS_COURSES = rs.BONUS_COURSES || [];
+            document.getElementById('erBonus').innerHTML = bonusHtml();
+            if (!bonusReady) document.querySelectorAll('#erBonus select, #erBonus input, #erBonus button').forEach(el => el.disabled = true);
         }
 
         // 4. Tiêu chí (thử việc là mục 3 vì không có điểm nhân sự)
@@ -307,13 +319,35 @@
         markDirty();
     }
 
+    // ── Điểm cộng (05/12/2026, khớp HR_api EmpEvalScoreService.TrainingBonusAsync / RescoreAsync) ──
+    function bonusHtml() {
+        const L = rs.BONUS_COURSES, used = new Set(L.map(c => c.COURSE_ID));
+        const opts = c => {
+            const list = courses.filter(x => x.ID === c.COURSE_ID || !used.has(x.ID));
+            const missing = c.COURSE_ID && !courses.some(x => x.ID === c.COURSE_ID) ? `<option value="${c.COURSE_ID}" selected>${esc(c.TITLE || 'Khoá #' + c.COURSE_ID)}</option>` : '';
+            return '<option value="">— Chọn khoá học —</option>' + missing + list.map(x =>
+                `<option value="${x.ID}" ${x.ID === c.COURSE_ID ? 'selected' : ''}>${esc(x.TITLE)}${x.IS_ACTIVE ? '' : ' (đã tắt)'} · ${x.DONE_CNT} người xong</option>`).join('');
+        };
+        return `<div class="er-dec-h">Điểm cộng</div>
+            ${bonusReady ? '' : '<div class="er-banner mt-2 mb-1">Chưa thêm cột điểm cộng trên DB — chưa lưu được phần này. HR vẫn cộng tay trong hồ sơ (tối đa +10).</div>'}
+            <div class="er-line">Cộng thêm vào điểm nhân sự, tổng tối đa +${gNum('BONUS_MAX')} điểm <span class="er-note">(điểm nhân sự không quá 100)</span></div>
+            <div class="er-line">Hoàn thành khoá học trong thời hạn HĐ <span class="er-note">(mỗi khoá tính 1 lần)</span>:</div>
+            ${L.length ? L.map((c, i) => `<div class="er-bk">
+                    <select class="form-select form-select-sm" data-bi="${i}" data-bk="COURSE_ID" ${ro()}>${opts(c)}</select>
+                    + <input type="number" class="form-control form-control-sm" data-bi="${i}" data-bk="POINTS" value="${c.POINTS ?? ''}" min="0" step="0.5" ${ro()}> điểm
+                    <button type="button" class="del" data-bdel="${i}" ${ro()} title="Xoá">✕</button></div>`).join('')
+                : '<div class="er-note">Chưa chọn khoá nào.</div>'}
+            <button type="button" class="btn btn-sm btn-outline-primary mb-0 mt-1" id="erAddBonus" ${ro()}><i class="bi bi-plus"></i> Thêm khoá học</button>
+            <div class="er-note mt-2">HR cộng tay thêm trong chi tiết hồ sơ (bắt buộc ghi lý do).</div>`;
+    }
+
     // ── Hệ thống quyết định kết quả (02/12/2026, khớp HR_api EmpEvalDecision) ──
     const CELL = [['RENEW', 'Tái ký'], ['NOT_RENEW', 'Không tái ký'], ['HR', 'HR xem từng hồ sơ']];
     function decisionHtml(renew) {
         const scope = '<div class="er-note mb-1">Áp dụng ngay cho mọi hồ sơ đang chờ chốt.</div>';
         const warn = decisionReady ? scope : '<div class="er-banner mt-2 mb-1">Chưa thêm cột cài đặt trên DB (Scripts/alter_emp_eval_decision.sql) — phần dưới đang chạy theo mặc định, chưa lưu thay đổi được.</div>';
         const agg = `<div class="er-line">Kết luận quản lý theo ${gSel('MGR_AGG', [['LAST', 'cấp cuối cùng đã chấm'], ['ANY_NO', '1 cấp không đồng ý là không'], ['MAJORITY', 'đa số các cấp (hoà thì HR xem)']])}</div>
-            <div class="er-line"><b>Không cấp nào chấm</b> (quá hạn): ${gSel('NO_RESPONSE', [['HR', 'HR xem từng hồ sơ'], ['AGREE', 'coi như đồng ý'], ['DISAGREE', 'coi như không đồng ý']])}</div>`;
+            <div class="er-line"><b>Không cấp nào chấm</b> (quá hạn): HR xét từng hồ sơ hoặc yêu cầu chấm lại.</div>`;
         const auto = `<div class="er-line"><label class="d-inline-flex align-items-center gap-2 mb-0" style="cursor:pointer">
                 <input type="checkbox" class="form-check-input mt-0" data-auto="1" ${rs.AUTO_FINAL === 'Y' ? 'checked' : ''} ${ro()}>
                 <b>Tự chốt</b> khi các cấp chấm xong / quá hạn</label>
@@ -370,6 +404,10 @@
             if (t.dataset.g === 'DEC_MODE') { render(); return; }
         }
         else if (t.dataset.auto) rs.AUTO_FINAL = t.checked ? 'Y' : 'N';
+        else if (t.dataset.bk) {
+            rs.BONUS_COURSES[+t.dataset.bi][t.dataset.bk] = Number(t.value) || 0;
+            if (t.dataset.bk === 'COURSE_ID') { render(); return; }   // cập nhật danh sách khoá còn chọn được
+        }
         else if (t.closest('.er-item') && t.dataset.k) {
             const row = t.closest('.er-item'), it = rs.ITEMS[+row.dataset.i];
             it[t.dataset.k] = t.type === 'checkbox' ? t.checked : t.type === 'text' ? (t.value.trim() || null) : num(t.value);
@@ -393,6 +431,13 @@
         if (b.dataset.act === 'up' && i > 0) [L[i - 1], L[i]] = [L[i], L[i - 1]];
         else if (b.dataset.act === 'down' && i < L.length - 1) [L[i + 1], L[i]] = [L[i], L[i + 1]];
         else if (b.dataset.act === 'del') L.splice(i, 1);
+        render();
+    });
+    document.getElementById('erBonus').addEventListener('click', e => {
+        const b = e.target.closest('button'); if (!b || viewingOld) return;
+        if (b.id === 'erAddBonus') rs.BONUS_COURSES.push({ COURSE_ID: 0, POINTS: 5 });
+        else if (b.dataset.bdel != null) rs.BONUS_COURSES.splice(+b.dataset.bdel, 1);
+        else return;
         render();
     });
     document.getElementById('erAddCrit').addEventListener('click', () => {
@@ -447,6 +492,7 @@
         if (seq !== loadSeq) return;
         if (!d.success) { window.showToast?.(d.message || 'Không tải được quy tắc', 'error'); return; }
         rs = d.data; tablesReady = d.tablesReady !== false; decisionReady = d.decisionReady !== false; viewingOld = false; orig = '';
+        bonusReady = d.bonusReady !== false; courses = d.courses || courses;
         await loadVersions();
         if (seq !== loadSeq) return;
         render();

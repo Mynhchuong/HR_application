@@ -15,7 +15,11 @@ public class EmpEvalRuleService
     public EmpEvalRuleService(OracleService db) => _db = db;
 
     public static readonly string[] FormTypes = { "RENEW", "PROBATION" };
-    public static readonly string[] ItemCodes = { "KP", "DISCIPLINE", "LATE_EARLY", "ATTENDANCE", "EARLY_LUNCH", "MISS_PUNCH" };
+    public static readonly string[] ItemCodes = { "KP", "DISCIPLINE", "LATE_EARLY", "ATTENDANCE", "EARLY_LUNCH", "MISS_PUNCH", OtItem };
+
+    // Quên xác nhận tăng ca (05/12/2026): HR phải gửi "ký bổ sung" (HR_OT_REQUEST.SUPP_REQUESTED_DATE).
+    // Cần đổi CHECK của HR_EVAL_RULE_ITEM (CHK_EVRI_ITEM -> CHK_EVRI_ITEM2, note.txt) — chưa đổi thì ẩn mục này.
+    public const string OtItem = "OT_UNCONFIRMED";
 
     public static string ItemName(string cd) => cd switch
     {
@@ -25,12 +29,19 @@ public class EmpEvalRuleService
         "ATTENDANCE"  => "Tỷ lệ chuyên cần",
         "EARLY_LUNCH" => "Ăn cơm sớm",
         "MISS_PUNCH"  => "Quên chấm công",
+        OtItem        => "Quên xác nhận tăng ca",
+        BonusItem     => "Điểm cộng",
         _ => cd
     };
 
     // Tái ký: quản lý chỉ được "Đồng ý ký HĐ" khi điểm tiêu chí của chính mình >= ngưỡng này. Bug 02/12/2026:
     // Supervisor chấm 2/5 "Có" vẫn bấm Đồng ý -> lọt qua chốt hàng loạt.
     public const decimal RenewAgreeDefault = 80;
+
+    // Điểm cộng (05/12/2026): dòng ITEM_CD = BONUS trong HR_EVAL_CASE_ITEM / _DAY (VAL = số điểm; KIND TRAIN:<khoá> | HR).
+    // Không phải chỉ số trừ — không tính vào trung bình, cộng sau: điểm NS = min(100, TB các mục + min(BONUS_MAX, tổng)).
+    public const string  BonusItem = "BONUS";
+    public const decimal BonusMaxDefault = 10;
 
     // Điểm tái ký = tổng tỉ trọng các tiêu chí chấm "Có" (HR 02/12: tiêu chí Có/Không có tỉ trọng, tổng tối đa 100).
     // Bộ quy tắc lưu trước đó chưa có tỉ trọng (toàn 0) -> chia đều 100 / số tiêu chí như cũ.
@@ -63,7 +74,7 @@ public class EmpEvalRuleService
         : new EvalRuleset
         {
             FORM_TYPE = "RENEW", VERSION_NO = 1, DAYS_BEFORE = 30, DAYS_PER_LEVEL = 3, PASS_WORKER = 60, PASS_STAFF = 70,
-            PASS_MANAGER = RenewAgreeDefault,
+            PASS_MANAGER = RenewAgreeDefault, BONUS_MAX = BonusMaxDefault,
             NEXT_TERM_1 = "3Y", NEXT_TERM_2 = "KXD", LONG_LEAVE_DAYS = 10, LONG_LEAVE_WINDOW = 14, STAFF_DEPTS = "A01001",
             NOTE = "Bản đầu theo bảng chỉ số HR 28/11/2026",
             ITEMS = new()
@@ -74,6 +85,7 @@ public class EmpEvalRuleService
                 I("ATTENDANCE",  true,  4, 365, 312, null, null, "CP,KP"),
                 I("EARLY_LUNCH", false, 5, 180, 15,  20,   null),
                 I("MISS_PUNCH",  false, 6, 180, null, 20,  null),
+                I(OtItem,        false, 7, 180, null, 10,  null),
             },
             CRITERIA = new()
             {
@@ -140,6 +152,71 @@ public class EmpEvalRuleService
         _decReady = ok;
         _decProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
         return ok;
+    }
+
+    // Cột điểm cộng (BONUS_MAX, BONUS_COURSES — note.txt 05/12/2026) đã thêm chưa — chưa thì trần mặc định, không khoá học nào
+    private static volatile bool _bonusReady;
+    private static DateTime _bonusProbeUtc = DateTime.MinValue;
+    public async Task<bool> BonusColsReadyAsync()
+    {
+        if (_bonusReady) return true;
+        if (DateTime.UtcNow < _bonusProbeUtc) return false;
+        bool ok;
+        try
+        {
+            ok = (await _db.ExecuteQueryAsync(@"
+                SELECT COUNT(*) AS C FROM ALL_TAB_COLUMNS WHERE OWNER = 'HRMS' AND TABLE_NAME = 'HR_EVAL_RULESET' AND COLUMN_NAME = 'BONUS_COURSES'",
+                r => Convert.ToInt32(r["C"]))).FirstOrDefault() > 0;
+        }
+        catch { ok = false; }
+        _bonusReady = ok;
+        _bonusProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
+        return ok;
+    }
+
+    // CHECK mã chỉ số đã gồm OT_UNCONFIRMED chưa (DDL tạo constraint tên mới CHK_EVRI_ITEM2)
+    private static volatile bool _otReady;
+    private static DateTime _otProbeUtc = DateTime.MinValue;
+    public async Task<bool> OtItemReadyAsync()
+    {
+        if (_otReady) return true;
+        if (DateTime.UtcNow < _otProbeUtc) return false;
+        bool ok;
+        try
+        {
+            ok = (await _db.ExecuteQueryAsync(@"
+                SELECT COUNT(*) AS C FROM ALL_CONSTRAINTS WHERE OWNER = 'HRMS' AND TABLE_NAME = 'HR_EVAL_RULE_ITEM' AND CONSTRAINT_NAME = 'CHK_EVRI_ITEM2'",
+                r => Convert.ToInt32(r["C"]))).FirstOrDefault() > 0;
+        }
+        catch { ok = false; }
+        _otReady = ok;
+        _otProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
+        return ok;
+    }
+
+    // "9:5,19:2.5" <-> danh sách khoá + điểm
+    private static List<EvalBonusCourse> ParseBonusCourses(string? s) =>
+        (s ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                 .Select(x => x.Split(':'))
+                 .Where(p => p.Length == 2 && int.TryParse(p[0], out _) && decimal.TryParse(p[1], System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out _))
+                 .Select(p => new EvalBonusCourse { COURSE_ID = int.Parse(p[0]), POINTS = decimal.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture) })
+                 .ToList();
+    private static string? JoinBonusCourses(List<EvalBonusCourse> l) =>
+        l.Count == 0 ? null : string.Join(",", l.Select(c => $"{c.COURSE_ID}:{c.POINTS.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture)}"));
+
+    // Khoá học để HR chọn cộng điểm (đang mở trước) + số lượt đã hoàn thành
+    public async Task<List<object>> BonusCourseOptionsAsync()
+    {
+        return (await _db.ExecuteQueryAsync(@"
+            SELECT C.ID, C.TITLE, C.IS_ACTIVE,
+                   (SELECT COUNT(*) FROM HRMS.HR_TRAINING_CLASS CL, HRMS.HR_TRAINING_ENROLLMENT E
+                     WHERE CL.COURSE_ID = C.ID AND E.CLASS_ID = CL.ID AND E.STATUS = 'COMPLETED') DONE_CNT
+              FROM HRMS.HR_TRAINING_COURSE C ORDER BY C.IS_ACTIVE DESC, C.ID DESC",
+            r => (object)new
+            {
+                ID = Convert.ToInt32(r["ID"]), TITLE = r["TITLE"].ToString(),
+                IS_ACTIVE = Convert.ToInt32(r["IS_ACTIVE"]) == 1, DONE_CNT = Convert.ToInt32(r["DONE_CNT"])
+            })).ToList();
     }
 
     // ── Đọc ─────────────────────────────────────────────────────────────────
@@ -218,6 +295,21 @@ public class EmpEvalRuleService
         }
         EmpEvalDecision.ApplyDefaults(head);
 
+        head.BONUS_MAX = head.FORM_TYPE == "RENEW" ? BonusMaxDefault : null;
+        if (head.FORM_TYPE == "RENEW" && await BonusColsReadyAsync())
+        {
+            var b = (await _db.ExecuteQueryAsync("SELECT BONUS_MAX, BONUS_COURSES FROM HRMS.HR_EVAL_RULESET WHERE ID = :ID",
+                r => (Max: Dec(r["BONUS_MAX"]), Courses: Txt(r["BONUS_COURSES"])), new OracleParameter("ID", id))).First();
+            head.BONUS_MAX = b.Max ?? BonusMaxDefault;
+            head.BONUS_COURSES = ParseBonusCourses(b.Courses);
+            if (head.BONUS_COURSES.Count > 0)
+            {
+                var titles = (await _db.ExecuteQueryAsync("SELECT ID, TITLE FROM HRMS.HR_TRAINING_COURSE",
+                    r => (Id: Convert.ToInt32(r["ID"]), Title: r["TITLE"].ToString()))).ToDictionary(x => x.Id, x => x.Title);
+                foreach (var c in head.BONUS_COURSES) c.TITLE = titles.GetValueOrDefault(c.COURSE_ID) ?? $"Khoá #{c.COURSE_ID} (đã xoá)";
+            }
+        }
+
         head.ITEMS = await _db.ExecuteQueryAsync(@"
             SELECT ITEM_CD, IS_ACTIVE, SORT_ORDER, WINDOW_DAYS, P1, P2, P3, CODES
               FROM HRMS.HR_EVAL_RULE_ITEM WHERE RULESET_ID = :ID ORDER BY SORT_ORDER, ITEM_CD",
@@ -230,6 +322,13 @@ public class EmpEvalRuleService
                 P1 = Dec(r["P1"]), P2 = Dec(r["P2"]), P3 = Dec(r["P3"]), CODES = Txt(r["CODES"])
             },
             new OracleParameter("ID", id));
+        // Chỉ số thêm sau (phiên bản cũ chưa có) -> hiện TẮT với thông số mặc định để HR bật rồi lưu phiên bản mới;
+        // tắt nên hồ sơ của phiên bản cũ không bị tính thêm
+        if (head.FORM_TYPE == "RENEW" && await OtItemReadyAsync() && head.ITEMS.All(i => i.ITEM_CD != OtItem))
+        {
+            var d = def.ITEMS.First(x => x.ITEM_CD == OtItem);
+            head.ITEMS.Add(I(d.ITEM_CD, false, d.SORT_ORDER, d.WINDOW_DAYS, d.P1, d.P2, d.P3));
+        }
         foreach (var it in head.ITEMS)
         {
             var d = def.ITEMS.FirstOrDefault(x => x.ITEM_CD == it.ITEM_CD);
@@ -328,6 +427,12 @@ public class EmpEvalRuleService
                 if (i.ITEM_CD == "DISCIPLINE" && i.IS_ACTIVE && (i.P3 ?? 0) <= 0) return "Vi phạm kỷ luật: số tháng tính KL nặng phải > 0";
             }
             if (r.ITEMS.Select(i => i.ITEM_CD).Distinct().Count() != r.ITEMS.Count) return "Chỉ số bị lặp";
+            r.BONUS_MAX ??= BonusMaxDefault;
+            if (r.BONUS_MAX is < 0 or > 100) return "Điểm cộng tối đa phải từ 0 đến 100";
+            if (r.BONUS_COURSES.Count > 50) return "Tối đa 50 khoá học được cộng điểm";
+            if (r.BONUS_COURSES.Any(c => c.COURSE_ID <= 0)) return "Chọn khoá học cho mỗi dòng điểm cộng";
+            if (r.BONUS_COURSES.Any(c => c.POINTS is <= 0 or > 100)) return "Điểm cộng mỗi khoá phải lớn hơn 0 và không quá 100";
+            if (r.BONUS_COURSES.Select(c => c.COURSE_ID).Distinct().Count() != r.BONUS_COURSES.Count) return "Khoá học được cộng điểm bị lặp";
         }
         else
         {
@@ -349,6 +454,16 @@ public class EmpEvalRuleService
         bool decReady = await DecisionColsReadyAsync();
         if (!decReady && !EmpEvalDecision.IsDefault(r))
             throw new InvalidOperationException("Chưa thêm cột cài đặt quyết định trên DB (Scripts/alter_emp_eval_decision.sql) — để mặc định hoặc nhờ IT chạy script");
+        bool bonusReady = await BonusColsReadyAsync();
+        if (!await OtItemReadyAsync())
+        {
+            if (r.ITEMS.Any(i => i.ITEM_CD == OtItem && i.IS_ACTIVE))
+                throw new InvalidOperationException("Chưa cập nhật DB cho mục \"Quên xác nhận tăng ca\" — tắt mục này hoặc nhờ IT chạy script (note.txt 05/12/2026)");
+            r.ITEMS = r.ITEMS.Where(i => i.ITEM_CD != OtItem).ToList();   // CHECK cũ không nhận mã mới
+        }
+        if (r.FORM_TYPE != "RENEW") { r.BONUS_MAX = null; r.BONUS_COURSES = new(); }
+        else if (!bonusReady && (r.BONUS_COURSES.Count > 0 || r.BONUS_MAX != BonusMaxDefault))
+            throw new InvalidOperationException("Chưa thêm cột điểm cộng trên DB — để mặc định hoặc nhờ IT chạy ALTER (note.txt 05/12/2026)");
 
         await using var tx = await _db.BeginTransactionAsync();
         // Khoá các phiên bản của loại này -> 2 HR lưu cùng lúc không ra 2 bản "hiện hành"
@@ -392,6 +507,10 @@ public class EmpEvalRuleService
                 new OracleParameter("PN", r.DEC_PASS_NO), new OracleParameter("FY", r.DEC_FAIL_YES),
                 new OracleParameter("AG", r.MGR_AGG), new OracleParameter("NR", r.NO_RESPONSE),
                 new OracleParameter("AF", r.AUTO_FINAL == "Y" ? "Y" : "N"), new OracleParameter("ID", id));
+        if (bonusReady && r.FORM_TYPE == "RENEW")
+            await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_RULESET SET BONUS_MAX = :M, BONUS_COURSES = :C WHERE ID = :ID",
+                new OracleParameter("M", OracleDbType.Decimal) { Value = r.BONUS_MAX ?? BonusMaxDefault },
+                new OracleParameter("C", (object?)JoinBonusCourses(r.BONUS_COURSES) ?? DBNull.Value), new OracleParameter("ID", id));
 
         foreach (var i in r.ITEMS)
             await _db.ExecuteNonQueryAsync(tx, @"

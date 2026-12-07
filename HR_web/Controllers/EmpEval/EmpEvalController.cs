@@ -157,10 +157,12 @@ public class EmpEvalController : BaseController
         bool renew = form.ToUpper() == "RENEW";
         string[] levelCodes = { "TEAMLEAD", "SUP", "DEPUTY", "MANAGER", "EXPAT" };
         string[] levelNames = { "Team Lead", "Sup", "Deputy", "Manager", "Expat" };
-        string[] itemCodes  = { "KP", "DISCIPLINE", "LATE_EARLY", "ATTENDANCE", "EARLY_LUNCH", "MISS_PUNCH" };
-        string[] itemNames  = { "Vắng KP", "Kỷ luật", "Trễ / sớm", "Chuyên cần", "Ăn sớm", "Quên chấm công" };
+        string[] itemCodes  = { "KP", "DISCIPLINE", "LATE_EARLY", "ATTENDANCE", "EARLY_LUNCH", "MISS_PUNCH", "OT_UNCONFIRMED" };
+        string[] itemNames  = { "Vắng KP", "Kỷ luật", "Trễ / sớm", "Chuyên cần", "Ăn sớm", "Quên chấm công", "Quên xác nhận TC" };
         // Chỉ xuất các chỉ số thực sự có trong tháng (quy tắc có thể tắt bớt)
         var usedItems = itemCodes.Select((c, i) => (c, n: itemNames[i])).Where(x => items.Any(it => it["ITEM_CD"]?.ToString() == x.c)).ToList();
+        // Điểm cộng (khoá học + HR cộng tay) cột riêng — điểm NS = TB các mục trên + điểm cộng (tối đa 100)
+        bool hasBonus = items.Any(it => it["ITEM_CD"]?.ToString() == "BONUS");
 
         static string U(JToken? t) => VniConverter.ToUnicode(t?.ToString()) ?? "";
         static string D(JToken? t) { var s = t?.ToString(); return string.IsNullOrEmpty(s) ? "" : DateTime.TryParse(s, out var d) ? d.ToString("dd/MM/yyyy") : s; }
@@ -187,7 +189,12 @@ public class EmpEvalController : BaseController
             var ws = wb.Worksheets.Add(name);
             var hdr = new List<string> { "STT", renew ? "Loại HĐ tiếp" : "HĐ tiếp (nếu đạt)", "Số thẻ", "Họ và tên", "Ngày vào làm", "Bộ phận", "Tổ",
                                          renew ? "Hết HĐ" : "Hết thử việc", "HĐ tiếp từ", "HĐ tiếp đến" };
-            if (renew) { foreach (var (c, n) in usedItems) { hdr.Add($"{n} (lần)"); hdr.Add($"Điểm {n}"); } hdr.Add("Điểm NS TB"); hdr.Add("NS đạt"); }
+            if (renew)
+            {
+                foreach (var (c, n) in usedItems) { hdr.Add($"{n} (lần)"); hdr.Add($"Điểm {n}"); }
+                if (hasBonus) hdr.Add("Điểm cộng");
+                hdr.Add(hasBonus ? "Điểm NS (TB + cộng)" : "Điểm NS TB"); hdr.Add("NS đạt");
+            }
             hdr.AddRange(levelNames);
             hdr.AddRange(new[] { renew ? "Quản lý kết luận" : "Điểm quản lý", "Kết quả HR chốt", "Ghi chú HR", "Trạng thái", "Nghỉ dài" });
             for (int i = 0; i < hdr.Count; i++)
@@ -218,6 +225,11 @@ public class EmpEvalController : BaseController
                         var it = items.FirstOrDefault(x => x["CASE_ID"]!.ToObject<int>() == id && x["ITEM_CD"]?.ToString() == c);
                         ws.Cell(r, col++).Value = it?["CNT"]?.ToObject<decimal>() ?? 0;
                         ws.Cell(r, col++).Value = it?["SCORE"]?.ToObject<decimal>() ?? 0;
+                    }
+                    if (hasBonus)
+                    {
+                        var b = items.FirstOrDefault(x => x["CASE_ID"]!.ToObject<int>() == id && x["ITEM_CD"]?.ToString() == "BONUS");
+                        ws.Cell(r, col++).Value = b?["SCORE"]?.ToObject<decimal>() ?? 0;
                     }
                     ws.Cell(r, col++).Value = k["HR_SCORE"]?.Type == JTokenType.Null ? "" : k["HR_SCORE"]!.ToObject<decimal>().ToString("0.##");
                     var pass = k["HR_PASS"]?.ToString();

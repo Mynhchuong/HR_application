@@ -69,6 +69,7 @@ builder.Services.AddScoped<HR_api.Services.EmpEvalScoreService>();
 builder.Services.AddScoped<HR_api.Services.EmpEvalCaseService>();
 builder.Services.AddScoped<HR_api.Services.EmpEvalReviewService>();
 builder.Services.AddScoped<HR_api.Services.EmpEvalHrService>();
+builder.Services.AddScoped<HR_api.Services.RetirementService>();   // Theo dõi nghỉ hưu (07/12/2026)
 builder.Services.AddScoped<HR_api.Services.InquiryReminderService>();   // email nhắc hạn phản hồi hộp thư (Phase 2)
 builder.Services.AddScoped<HR_api.Services.HomeBirthdayService>();
 builder.Services.AddScoped<HR_api.Services.HomeSummaryService>();

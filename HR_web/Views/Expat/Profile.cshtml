@@ -295,6 +295,12 @@
         </div>
     </div>
 
+    <!-- Retirement age (07/12/2026) -->
+    @if (ViewBag.Retire != null)
+    {
+    <partial name="_RetirementCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Retire" view-data='new ViewDataDictionary(ViewData) { ["RtLang"] = vLang, ["RtNoticeDays"] = (int)(ViewBag.RetireNoticeDays ?? 45) }' />
+    }
+
     <!-- Security & Signature -->
     <div class="group-title">@T("Security & Signature")</div>
     <div class="settings-group p-3">

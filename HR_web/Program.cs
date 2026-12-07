@@ -121,6 +121,7 @@ builder.Services.AddScoped<HR_web.API.Service.DropdownService>();
 builder.Services.AddScoped<HR_web.API.Service.UserDeptService>();
 builder.Services.AddScoped<HR_web.API.Service.EvalAssignService>();
 builder.Services.AddScoped<HR_web.API.Service.EmpEvalService>();
+builder.Services.AddScoped<HR_web.API.Service.RetirementService>();   // Theo dõi nghỉ hưu (07/12/2026)
 builder.Services.AddScoped<HR_web.API.Service.GatePassService>();
 builder.Services.AddScoped<HR_web.API.Service.PolicyService>();
 builder.Services.AddScoped<HR_web.API.Service.BulletinService>();

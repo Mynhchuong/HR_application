@@ -10,10 +10,12 @@ namespace HR_web.Controllers.HR;
 public class ProfileController : BaseController
 {
     private readonly AccountService _service;
+    private readonly RetirementService _retire;
 
-    public ProfileController(AccountService service)
+    public ProfileController(AccountService service, RetirementService retire)
     {
         _service = service;
+        _retire = retire;
     }
 
     // ─────────────────────────────────────────────
@@ -57,6 +59,10 @@ public class ProfileController : BaseController
                 catch { /* lỗi đọc network share -> vẫn hiện ảnh, chỉ mất tác dụng cache-bust lần này */ }
                 model.SignatureUrl = Url.Action("GetSignature", "Image", new { empCd = model.EmpCd, v = version });
             }
+
+            // Thẻ "Tuổi nghỉ hưu" — NV chỉ xem của chính mình (empcd lấy từ phiên đăng nhập, không nhận từ URL)
+            var (retire, noticeDays) = await _retire.MeAsync(CurrentUser.EmpCd);
+            ViewBag.Retire = retire; ViewBag.RetireNoticeDays = noticeDays;
 
             if (CurrentUser.RoleName == "Expat")
                 return View(ExpatViews.Profile, model);

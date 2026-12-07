@@ -363,6 +363,12 @@
         </div>
     }
 
+    <!-- Tuổi nghỉ hưu (07/12/2026) -->
+    @if (ViewBag.Retire != null)
+    {
+    <partial name="_RetirementCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Retire" view-data='new ViewDataDictionary(ViewData) { ["RtLang"] = "vi", ["RtAsk"] = false, ["RtNoticeDays"] = (int)(ViewBag.RetireNoticeDays ?? 45) }' />
+    }
+
     <!-- Bảo mật & Chữ ký -->
     <div class="group-title">Bảo mật & Chữ ký</div>
     <div class="settings-group p-3">

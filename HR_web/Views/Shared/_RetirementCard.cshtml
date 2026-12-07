@@ -1,0 +1,87 @@
+@using Newtonsoft.Json.Linq
+@*
+    Thẻ "Tuổi nghỉ hưu" trên trang Hồ sơ (07/12/2026) — NV chỉ thấy của chính mình (ProfileController lấy theo phiên đăng nhập).
+    Model = dòng HR_api /Retirement/me (null = không lấy được -> không hiện thẻ). ViewData["RtLang"] = vi | en | ko.
+    Không hiểu / thấy sai -> mở Hộp thư gửi thẳng HR, chủ đề G07 "Chấm dứt hợp đồng và thôi việc" (HR chốt 07/12).
+*@
+@model JObject?
+@{
+    if (Model == null) { return; }
+    string lang = ViewData["RtLang"] as string ?? "vi";
+    int noticeDays = ViewData["RtNoticeDays"] is int nd ? nd : 45;
+    string L(string vi, string en, string ko) => lang == "ko" ? ko : lang == "en" ? en : vi;
+    string D(string k) => DateTime.TryParse(Model[k]?.ToString(), out var d) ? d.ToString("dd/MM/yyyy") : "—";
+    string status = Model["STATUS"]?.ToString() ?? "NODATA";
+    var age = Model["AGE_TEXT"]?.ToString() ?? "";
+    if (lang != "vi") age = age.Replace(" tuổi", lang == "ko" ? "세" : " years").Replace(" tháng", lang == "ko" ? "개월" : " months");
+    var (stText, stBg, stFg) = status switch
+    {
+        "CONTINUE"    => (L("Đang làm việc sau tuổi nghỉ hưu", "Working after retirement age", "정년 이후 근무 중"), "#dbeafe", "#1e40af"),
+        "PAST"        => (L("Đã đủ tuổi nghỉ hưu", "Reached retirement age", "정년 도달"), "#fee2e2", "#b91c1c"),
+        "NOTICE_DUE"  => (L("Đã đến hạn HR mời trao đổi", "HR meeting is due", "HR 면담 시기 도래"), "#ffedd5", "#c2410c"),
+        "NOTICE_SOON" => (L("Sắp đến hạn HR mời trao đổi", "HR meeting coming soon", "HR 면담 예정"), "#fef9c3", "#a16207"),
+        "NODATA"      => (L("Hồ sơ thiếu ngày sinh / giới tính", "Missing birth date / gender", "생년월일 / 성별 정보 없음"), "#f1f5f9", "#64748b"),
+        _             => (L("Chưa đến tuổi nghỉ hưu", "Not yet at retirement age", "정년 전"), "#dcfce7", "#15803d")
+    };
+}
+
+<div class="group-title">@L("Tuổi nghỉ hưu", "Retirement age", "정년")</div>
+<div class="settings-group">
+    @if (status != "NODATA")
+    {
+        <div class="setting-item">
+            <div class="item-icon"><span class="material-symbols-rounded">elderly</span></div>
+            <div class="item-content">
+                <div class="item-label">@L("Tuổi nghỉ hưu theo quy định", "Statutory retirement age", "법정 정년")</div>
+                <div class="item-description">@L("Theo giới tính và ngày sinh (Nghị định 135/2020)", "By gender and birth date (Decree 135/2020)", "성별·생년월일 기준 (시행령 135/2020)")</div>
+                @if (!string.IsNullOrEmpty(Model["BIRTH_FIX"]?.ToString()))
+                {
+                    <div class="item-description">@L("Ngày sinh HR đã cập nhật:", "Birth date updated by HR:", "HR이 수정한 생년월일:") <b>@D("BIRTH_FIX")</b></div>
+                }
+            </div>
+            <div class="item-value">@age</div>
+        </div>
+        <div class="setting-item">
+            <div class="item-icon"><span class="material-symbols-rounded">cake</span></div>
+            <div class="item-content">
+                <div class="item-label">@L("Ngày đủ tuổi nghỉ hưu", "Date reaching retirement age", "정년 도달일")</div>
+            </div>
+            <div class="item-value">@D("REACH_DATE")</div>
+        </div>
+        <div class="setting-item">
+            <div class="item-icon"><span class="material-symbols-rounded">event_available</span></div>
+            <div class="item-content">
+                <div class="item-label">@L("Nghỉ hưu (hưởng lương hưu) từ", "Retirement (pension) starts", "퇴직(연금 수령) 시작")</div>
+                <div class="item-description">@L("Ngày 1 của tháng liền sau tháng đủ tuổi", "1st day of the month after reaching the age", "정년 도달 다음 달 1일")</div>
+            </div>
+            <div class="item-value">@D("RETIRE_DATE")</div>
+        </div>
+        <div class="setting-item">
+            <div class="item-icon"><span class="material-symbols-rounded">forum</span></div>
+            <div class="item-content">
+                <div class="item-label">@L("HR mời trao đổi", "HR will invite you to discuss", "HR 면담 안내")</div>
+                <div class="item-description">@L($"Trước ngày đủ tuổi {noticeDays} ngày, HR mời bạn lên trao đổi về việc nghỉ hưu / chấm dứt hợp đồng",
+                                                 $"{noticeDays} days before you reach the age, HR will invite you to talk about retirement / contract termination",
+                                                 $"정년 {noticeDays}일 전에 HR이 퇴직 / 계약 종료에 대해 면담을 요청합니다")</div>
+            </div>
+            <div class="item-value">@D("NOTICE_DATE")</div>
+        </div>
+    }
+    <div class="setting-item">
+        <div class="item-icon"><span class="material-symbols-rounded">info</span></div>
+        <div class="item-content">
+            <div class="item-label">@L("Trạng thái", "Status", "상태")</div>
+        </div>
+        <div class="item-value"><span style="background:@stBg;color:@stFg;border-radius:8px;padding:.15rem .55rem;font-size:.78rem;font-weight:700;white-space:nowrap">@stText</span></div>
+    </div>
+</div>
+@* Trang Hồ sơ tiếng Việt đã có link "Phản ánh" cuối trang -> chỉ 1 chỗ hỏi HR (RtAsk = false); Expat chưa có nên giữ *@
+@if (ViewData["RtAsk"] as bool? != false)
+{
+<a href="@Url.Action("Create", "EmployeeInquiry", new { topicCd = "G07", chatType = "DIRECT" })"
+   class="d-flex align-items-center justify-content-between text-decoration-none mt-2 mb-3 px-3 py-2"
+   style="font-size:.82rem;color:#64748b;background:#f8fafc;border-radius:12px;border:1px dashed #cbd5e1;">
+    <span><i class="bi bi-question-circle me-1" style="color:#0ea5e9;"></i>@L("Chưa hiểu hoặc thấy thông tin chưa đúng? Nhắn HR", "Questions or wrong information? Message HR", "궁금하거나 정보가 틀린가요? HR에 문의")</span>
+    <span class="text-primary fw-bold" style="font-size:.8rem;white-space:nowrap">@L("Hỏi HR", "Ask HR", "HR 문의") <i class="bi bi-chevron-right"></i></span>
+</a>
+}

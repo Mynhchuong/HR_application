@@ -281,7 +281,7 @@ async function saveCategoryEdit() {
 async function deleteCategory(catId) {
     const cat = categories.find(c => c.ID === catId);
     if (!cat) return;
-    if (!confirm(`Xóa phân loại "${cat.NAME}"?`)) return;
+    if (!await window.askConfirm(`Xóa phân loại "${cat.NAME}"?`, { title: 'Xác nhận xoá', okText: 'Xoá', okClass: 'btn-danger' })) return;
     const res = await $.ajax({ url: CAT_DELETE_URL + '?id=' + catId, type: 'POST', headers: { 'RequestVerificationToken': CSRF_TOKEN } });
     if (res.OK) {
         showToast ? showToast(res.MESSAGE || 'Đã xóa', 'success') : null;

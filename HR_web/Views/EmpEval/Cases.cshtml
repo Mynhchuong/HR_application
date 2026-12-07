@@ -579,9 +579,10 @@
             const a = b.dataset.act;
             if (a === 'addopen') { body.querySelector(`.dt-add[data-item="${b.dataset.item}"]`).classList.toggle('show'); return; }
             if (a === 'tog') {
-                const note = b.dataset.ex === '1' ? (prompt('Lý do bỏ tính ngày này (không bắt buộc):') ?? null) : null;
-                if (b.dataset.ex === '1' && note === null) return;
-                return once(b, () => post(URL.toggle, { Id: h.ID, DayId: +b.dataset.day, Excluded: b.dataset.ex === '1', Note: note }));
+                const tog = note => once(b, () => post(URL.toggle, { Id: h.ID, DayId: +b.dataset.day, Excluded: b.dataset.ex === '1', Note: note }));
+                if (b.dataset.ex !== '1') return tog(null);
+                return window.showPrompt('Lý do bỏ tính ngày này (không bắt buộc):', note => tog(note || null),
+                    { title: 'Bỏ tính ngày', okText: 'Bỏ tính', maxLength: 500 });
             }
             if (a === 'del') return window.showConfirm('Xoá dòng HR thêm tay này?', () => once(b, () => post(URL.del, { Id: h.ID, DayId: +b.dataset.day })), { okText: 'Xoá', okClass: 'btn-danger' });
             if (a === 'add') {

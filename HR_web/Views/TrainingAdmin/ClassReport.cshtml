@@ -746,9 +746,8 @@
         };
 
         function grantRetake(testId, empcd) {
-            const reason = prompt('Lý do cấp thi lại (không bắt buộc — bận, lỗi kỹ thuật lúc thi, thi rớt...):', '');
-            if (reason === null) return;
-            window.showConfirm(`Cấp thêm 1 lượt thi cho học viên (${empcd})?`, () => {
+            // Hộp nhập lý do cũng là bước xác nhận (trước: prompt rồi showConfirm — 2 hộp liên tiếp)
+            window.showPrompt(`Cấp thêm 1 lượt thi cho học viên (${empcd})?\nLý do (không bắt buộc — bận, lỗi kỹ thuật lúc thi, thi rớt...):`, reason => {
                 fetch(window.TRAINING_URLS.grantRetake, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -770,9 +769,7 @@
         // Cấp thi lại 1 lượt cho TẤT CẢ học viên đang rớt bài thi này (lượt gần nhất đã nộp,
         // rớt, chưa có sẵn lượt cấp PENDING) — server tự xác định danh sách, không truyền EMPCD.
         function grantRetakeAllFailed(testId) {
-            const reason = prompt('Lý do cấp thi lại hàng loạt (không bắt buộc):', '');
-            if (reason === null) return;
-            window.showConfirm('Cấp thêm 1 lượt thi cho TẤT CẢ học viên đang rớt bài thi này?', () => {
+            window.showPrompt('Cấp thêm 1 lượt thi cho TẤT CẢ học viên đang rớt bài thi này?\nLý do (không bắt buộc):', reason => {
                 fetch(window.TRAINING_URLS.grantRetakeAllFailed, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },

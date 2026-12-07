@@ -384,7 +384,7 @@ document.querySelectorAll('.sa-load-text').forEach(btn => {
         try {
             const res  = await fetch('@Url.Action("ReportTextAnswers", "SurveyAdmin")?qid=' + qid + '&page=1');
             const j    = await res.json();
-            if (!j.success) { alert(j.message || 'Lỗi tải'); return; }
+            if (!j.success) { window.showToast(j.message || 'Lỗi tải', 'error'); return; }
             $box.classList.remove('d-none');
             $box.innerHTML = j.data.length === 0
                 ? '<div class="text-muted small">Chưa có câu trả lời</div>'
@@ -396,7 +396,7 @@ document.querySelectorAll('.sa-load-text').forEach(btn => {
                         </div>
                         <div class="sa-text-answer-body">${(a.ANSWER_TEXT || '').replace(/</g, '&lt;')}</div>
                     </div>`).join('');
-        } catch (e) { alert('Lỗi kết nối'); }
+        } catch (e) { window.showToast('Lỗi kết nối', 'error'); }
         finally { btn.disabled = false; }
     });
 });

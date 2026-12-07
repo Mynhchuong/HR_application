@@ -1,0 +1,84 @@
+@*
+    Hộp nhập liệu + xác nhận dạng await dùng chung (_Layout và _LayoutExpat) — thay prompt()/confirm() của trình duyệt (07/12/2026).
+    Nhãn theo window.UI_LANG (vi / en / ko). Đặt SAU showConfirm của layout, TRƯỚC native-ui.js.
+
+    showPrompt(message, onOk(value), { title, value, type: 'text'|'number', integer, placeholder, okText, okClass, min, max, required, maxLength })
+        Bấm Huỷ thì không gọi onOk. type number -> onOk nhận số; required / min / max sai thì báo đỏ trong hộp, không đóng.
+    await askConfirm(message, opts)  -> true / false   (opts như showConfirm)
+    await askPrompt(message, opts)   -> chuỗi / số, hoặc null khi bấm Huỷ
+*@
+<div class="modal fade" id="globalPromptModal" tabindex="-1" aria-hidden="true" style="z-index: 1080;">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 28px;">
+            <form class="modal-body p-4 text-center" id="globalPromptForm" autocomplete="off">
+                <h5 class="fw-bold mb-2" id="globalPromptTitle"></h5>
+                <p class="text-muted small mb-3" id="globalPromptMessage" style="white-space:pre-line"></p>
+                <input class="form-control mb-1 text-center" id="globalPromptInput" style="border:1px solid #94a3b8 !important;border-radius:10px;padding:.45rem .6rem !important">
+                <div class="text-danger small mb-3" id="globalPromptErr" style="min-height:1.2em"></div>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-light w-100 py-2 rounded-3 fw-bold mb-0" id="globalPromptCancel" data-bs-dismiss="modal"></button>
+                    <button type="submit" class="btn btn-success w-100 py-2 rounded-3 fw-bold mb-0" id="globalPromptOk"></button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<script>
+    (function () {
+        const L = { vi: { title: 'Nhập thông tin', ok: 'Lưu', cancel: 'Hủy', req: 'Vui lòng nhập', num: 'Nhập số', int: 'Nhập số nguyên', from: ' từ ', to: ' đến ' },
+                    en: { title: 'Enter', ok: 'Save', cancel: 'Cancel', req: 'Required', num: 'Enter a number', int: 'Enter a whole number', from: ' from ', to: ' to ' },
+                    ko: { title: '입력', ok: '저장', cancel: '취소', req: '입력해 주세요', num: '숫자 입력', int: '정수 입력', from: ' ', to: ' ~ ' } };
+        const t = () => L[window.UI_LANG] || L.vi;
+
+        window.showPrompt = function (message, onOk, options) {
+            const o = options || {}, x = t();
+            const el = document.getElementById('globalPromptModal'), inp = document.getElementById('globalPromptInput');
+            const err = document.getElementById('globalPromptErr'), form = document.getElementById('globalPromptForm');
+            const ok = document.getElementById('globalPromptOk');
+            document.getElementById('globalPromptTitle').textContent = o.title || x.title;
+            document.getElementById('globalPromptMessage').textContent = message || '';
+            document.getElementById('globalPromptCancel').textContent = o.cancelText || x.cancel;
+            ok.textContent = o.okText || x.ok;
+            ok.className = 'btn w-100 py-2 rounded-3 fw-bold mb-0 ' + (o.okClass || 'btn-success');
+            inp.type = o.type === 'number' ? 'number' : 'text';
+            if (o.integer) inp.step = '1'; else inp.removeAttribute('step');
+            inp.value = o.value ?? ''; inp.placeholder = o.placeholder || '';
+            if (o.maxLength) inp.maxLength = o.maxLength; else inp.removeAttribute('maxlength');
+            err.textContent = '';
+            const modal = bootstrap.Modal.getOrCreateInstance(el);
+            form.onsubmit = function (e) {
+                e.preventDefault();
+                const raw = inp.value.trim();
+                if (o.required && raw === '') { err.textContent = x.req; return; }
+                let v = raw;
+                if (o.type === 'number') {
+                    v = Number(raw);
+                    if (raw === '' || !Number.isFinite(v) || (o.integer && !Number.isInteger(v)) || (o.min != null && v < o.min) || (o.max != null && v > o.max)) {
+                        err.textContent = (o.integer ? x.int : x.num) + (o.min != null ? x.from + o.min : '') + (o.max != null ? x.to + o.max : ''); return;
+                    }
+                }
+                form.onsubmit = e2 => e2.preventDefault();               // chặn bấm 2 lần
+                modal.hide(); onOk(v);
+            };
+            el.addEventListener('shown.bs.modal', () => { inp.focus(); try { inp.select(); } catch { } }, { once: true });
+            modal.show();
+            // Mở lồng trong modal khác: nền tối của hộp này phải nằm trên modal bên dưới (như showConfirm)
+            const backdrops = document.querySelectorAll('.modal-backdrop');
+            const last = backdrops[backdrops.length - 1];
+            if (last) last.style.zIndex = '1079';
+        };
+
+        window.askPrompt = (message, options) => new Promise(res => {
+            let done = false;
+            window.showPrompt(message, v => { done = true; res(v); }, options);
+            document.getElementById('globalPromptModal').addEventListener('hidden.bs.modal', () => { if (!done) res(null); }, { once: true });
+        });
+
+        // Trong app, native-ui.js đổi showConfirm sang hộp thoại gốc: bấm Huỷ thì promise không trả về — giống bấm Huỷ (không làm gì)
+        window.askConfirm = (message, options) => new Promise(res => {
+            let done = false;
+            window.showConfirm(message, () => { done = true; res(true); }, options);
+            document.getElementById('globalConfirmModal')?.addEventListener('hidden.bs.modal', () => { if (!done) res(false); }, { once: true });
+        });
+    })();
+</script>

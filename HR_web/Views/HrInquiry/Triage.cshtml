@@ -346,7 +346,7 @@ async function bulkApply() {
     const ids = [...checked]; if (!ids.length) return;
     const body = { ids, reportType: document.getElementById('bType').value || null, topicCd: document.getElementById('bTopic').value || null, severityCd: document.getElementById('bSev').value || null,
                    picDeptRoleId: document.getElementById('bPic').value ? parseInt(document.getElementById('bPic').value, 10) : null, deadlineMode: document.getElementById('bDl').value };
-    if (!body.reportType && !body.topicCd && !body.severityCd && !body.picDeptRoleId && !confirm(`Xác nhận ${ids.length} chat mà KHÔNG đổi gì (chỉ đánh dấu đã xem)?`)) return;
+    if (!body.reportType && !body.topicCd && !body.severityCd && !body.picDeptRoleId && !await window.askConfirm(`Xác nhận ${ids.length} chat mà KHÔNG đổi gì (chỉ đánh dấu đã xem)?`, { title: 'Chỉ đánh dấu đã xem', okText: 'Xác nhận', okClass: 'btn-success', icon: 'visibility', iconColor: '#16a34a', iconBg: '#dcfce7' })) return;
     const btn = document.getElementById('bulkBtn'); btn.disabled = true;
     const d = await post(body); btn.disabled = false;
     if (!d.success && !d.confirmed) { toast(d.message || 'Thất bại', 'error'); return; }

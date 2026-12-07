@@ -183,7 +183,7 @@
     async function report(itemCode) {
         const desc = ($('tpmDesc').value || '').trim();
         if (!desc) { toast('Vui lòng mô tả lỗi', 'error'); return; }
-        if (!confirm('Xác nhận báo máy ' + itemCode + ' bị hư?')) return;
+        if (!await window.askConfirm('Xác nhận báo máy ' + itemCode + ' bị hư?', { title: 'Báo máy hư', okText: 'Báo hư', okClass: 'btn-danger', icon: 'build', iconColor: '#dc2626', iconBg: '#fee2e2' })) return;
         const btn = $('btnReport'); btn.disabled = true;
         try {
             const r = await fetch(URL_REPORT, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':TOKEN},
@@ -258,7 +258,7 @@
 
     async function sendLocation(itemCode) {
         if (!locLeafId) { toast('Vui lòng chọn vị trí đúng của máy', 'error'); return; }
-        if (!confirm('Xác nhận báo vị trí máy ' + itemCode + ' bị sai?')) return;
+        if (!await window.askConfirm('Xác nhận báo vị trí máy ' + itemCode + ' bị sai?', { title: 'Báo sai vị trí', okText: 'Gửi', okClass: 'btn-success', icon: 'location_on', iconColor: '#16a34a', iconBg: '#dcfce7' })) return;
         const btn = $('btnLocSend'); btn.disabled = true;
         try {
             const r = await fetch(URL_LOCREP, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':TOKEN},

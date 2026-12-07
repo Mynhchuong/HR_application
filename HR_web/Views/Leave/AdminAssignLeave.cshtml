@@ -700,7 +700,7 @@
         }
         const newIsSingleDayCt = leaveType === 'CT' && fromDate === toDate && !!ctOutVal && !!ctInVal;
 
-        if (backdated && !confirm(`Bạn đang SẮP LÙI: ngày nghỉ bắt đầu từ ${fromDate.split('-').reverse().join('/')} (đã qua).\nHệ thống sẽ ghi log "HR sắp lùi" cho ${selectedSet.size} nhân viên. Tiếp tục?`)) return;
+        if (backdated && !await window.askConfirm(`Bạn đang SẮP LÙI: ngày nghỉ bắt đầu từ ${fromDate.split('-').reverse().join('/')} (đã qua).\nHệ thống sẽ ghi log "HR sắp lùi" cho ${selectedSet.size} nhân viên. Tiếp tục?`, { title: 'Sắp lùi ngày nghỉ', okText: 'Tiếp tục', okClass: 'btn-warning', icon: 'history', iconColor: '#d97706', iconBg: '#fef3c7' })) return;
 
         const btn = document.getElementById('btnSubmit');
         btn.disabled  = true;

@@ -337,7 +337,7 @@ async function exportExcel() {
         a.remove();
         URL.revokeObjectURL(blobUrl);
     } catch (e) {
-        alert('Xuất Excel thất bại: ' + e.message);
+        window.showToast('Xuất Excel thất bại: ' + e.message, 'error');
     } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;
@@ -598,7 +598,7 @@ async function exportUnresolved() {
         document.body.appendChild(a); a.click(); a.remove();
         URL.revokeObjectURL(blobUrl);
     } catch (e) {
-        alert('Xuất Excel thất bại: ' + e.message);
+        window.showToast('Xuất Excel thất bại: ' + e.message, 'error');
     } finally {
         btn.disabled = false;
         btn.innerHTML = originalHtml;

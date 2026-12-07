@@ -510,7 +510,7 @@ async function toggleTopic(topicCd, makeActive) {
 async function deleteTopic(topicCd, usage) {
     let msg = `Xóa chủ đề "${topicCd}"?`;
     if (usage > 0) msg = `Chủ đề "${topicCd}" đang được dùng trong ${usage} hội thoại — không thể xóa. Bạn nên ẩn thay vì xóa.\n\nTiếp tục thử xóa?`;
-    if (!confirm(msg)) return;
+    if (!await window.askConfirm(msg, { title: 'Xác nhận xoá', okText: 'Xoá', okClass: 'btn-danger' })) return;
     try {
         const res = await fetch(URL_DELETE, {
             method: 'POST',

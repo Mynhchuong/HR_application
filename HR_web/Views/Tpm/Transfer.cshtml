@@ -167,7 +167,7 @@
     // ── Chuyển
     $('btnGo').onclick = async () => {
         if (!destId || !machines.length) return;
-        if (!confirm(`Chuyển ${machines.length} máy tới "${destPath}"?`)) return;
+        if (!await window.askConfirm(`Chuyển ${machines.length} máy tới "${destPath}"?`, { title: 'Chuyển máy', okText: 'Chuyển', okClass: 'btn-success', icon: 'swap_horiz', iconColor: '#16a34a', iconBg: '#dcfce7' })) return;
         const btn = $('btnGo'); btn.disabled = true; btn.textContent = 'Đang chuyển...';
         try {
             const r = await fetch(URL_XFER, { method:'POST', headers:{'Content-Type':'application/json','RequestVerificationToken':TOKEN},

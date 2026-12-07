@@ -27,7 +27,9 @@
                 onCancel: function () {},
                 onError: function (msg) {
                     if (msg === 'camera_denied') {
-                        alert('Chưa cấp quyền camera cho ứng dụng. Vào Cài đặt để bật.\nPlease allow camera access in Settings.');
+                        var camMsg = 'Chưa cấp quyền camera cho ứng dụng. Vào Cài đặt để bật.\nPlease allow camera access in Settings.';
+                        // Trang chưa đăng nhập (Layout = null) không có showToast
+                        if (window.showToast) window.showToast(camMsg, 'warning'); else alert(camMsg);
                         return;
                     }
                     openQrScanner();   // rơi về quét trong trang
@@ -87,6 +89,7 @@
             if (!empCd) {
                 var statusEl = document.getElementById('qrStatus');
                 if (statusEl) statusEl.textContent = @DJ("Mã QR không chứa mã số nhân viên / QR code did not contain an employee ID.", "QR code did not contain an employee ID.");
+                else if (window.showToast) window.showToast(@DJ("Mã QR không chứa mã số nhân viên / QR code did not contain an employee ID.", "QR code did not contain an employee ID."), 'warning');
                 else alert(@DJ("Mã QR không chứa mã số nhân viên / QR code did not contain an employee ID.", "QR code did not contain an employee ID."));
                 qrBusy = false;
                 return;

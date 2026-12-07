@@ -64,9 +64,9 @@ window.TpmMaint = (function () {
             const b = e.target.closest('[data-tm]'); if (!b) return;
             const act = b.dataset.tm, id = parseInt(b.dataset.id, 10), code = b.dataset.code;
             const box = document.getElementById('tm' + id);
-            if (act === 'recv')   { if (confirm('Nhận phiếu này để xử lý?')) call(b, 'recv', { brokenId: id }, 'Đã nhận phiếu'); }
-            else if (act === 'repair') { if (confirm('Xác nhận máy ' + code + ' đã sửa xong?')) call(b, 'repair', { brokenId: id, itemCode: code }, 'Đã ghi nhận sửa xong'); }
-            else if (act === 'cancel') { if (confirm('Hủy phiếu báo hư này?')) call(b, 'cancel', { brokenId: id }, 'Đã hủy phiếu'); }
+            if (act === 'recv')   window.showConfirm('Nhận phiếu này để xử lý?', () => call(b, 'recv', { brokenId: id }, 'Đã nhận phiếu'), { title: 'Nhận phiếu', okText: 'Nhận', okClass: 'btn-success', icon: 'assignment_ind', iconColor: '#16a34a', iconBg: '#dcfce7' });
+            else if (act === 'repair') window.showConfirm('Xác nhận máy ' + code + ' đã sửa xong?', () => call(b, 'repair', { brokenId: id, itemCode: code }, 'Đã ghi nhận sửa xong'), { title: 'Sửa xong', okText: 'Xác nhận', okClass: 'btn-success', icon: 'check_circle', iconColor: '#16a34a', iconBg: '#dcfce7' });
+            else if (act === 'cancel') window.showConfirm('Hủy phiếu báo hư này?', () => call(b, 'cancel', { brokenId: id }, 'Đã hủy phiếu'), { title: 'Hủy phiếu', okText: 'Hủy phiếu', okClass: 'btn-danger', icon: 'cancel', iconColor: '#dc2626', iconBg: '#fee2e2' });
             else if (act === 'parts')  { showPartsForm(box, id); }
             else if (act === 'partsBack') { box.innerHTML = box.dataset.prev || ''; }
             else if (act === 'partsSend') {

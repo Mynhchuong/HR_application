@@ -115,7 +115,7 @@ async function addMail() {
     if (d.success) { inp.value = ''; loadMail(); } else mailMsg(d.message || 'Không thêm được', false);
 }
 async function removeMail(btn) {
-    if (!confirm('Xóa email này khỏi danh sách nhận báo cáo?')) return;
+    if (!await window.askConfirm('Xóa email này khỏi danh sách nhận báo cáo?', { title: 'Xác nhận xoá', okText: 'Xoá', okClass: 'btn-danger' })) return;
     const d = await mailPost(MAIL_URLS.remove, { id: parseInt(btn.dataset.id, 10) });
     if (d.success) loadMail(); else mailMsg(d.message || 'Không xóa được', false);
 }

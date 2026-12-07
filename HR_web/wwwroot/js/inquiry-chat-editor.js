@@ -71,9 +71,12 @@ if (target) {
     document.getElementById('ed-clear-fmt')?.addEventListener('click', () => editor.chain().focus().unsetAllMarks().clearNodes().run());
     document.getElementById('ed-color')?.addEventListener('input',     e => editor.chain().focus().setColor(e.target.value).run());
 
-    document.getElementById('ed-link')?.addEventListener('click', () => {
+    document.getElementById('ed-link')?.addEventListener('click', async () => {
         const prev = editor.getAttributes('link').href || '';
-        const url  = prompt(window.UI_LANG && window.UI_LANG !== 'vi' ? 'URL:' : 'Nhập URL:', prev || 'https://');
+        const vi = !window.UI_LANG || window.UI_LANG === 'vi';
+        // Để trống = bỏ link
+        const url  = await window.askPrompt(vi ? 'Để trống để bỏ link' : 'Leave empty to remove the link',
+                                            { title: vi ? 'Chèn link' : 'Link', value: prev || 'https://', okText: 'OK', placeholder: 'https://' });
         if (url === null) return;
         if (url === '') { editor.chain().focus().unsetLink().run(); return; }
         editor.chain().focus().extendMarkRange('link').setLink({ href: url, target: '_blank' }).run();

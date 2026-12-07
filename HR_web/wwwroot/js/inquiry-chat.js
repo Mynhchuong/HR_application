@@ -865,7 +865,7 @@ window.InquiryChat = (function () {
 
     function pickCanned(item) {
         if (!window.InquiryEditor?.insertContent) {
-            alert('Ô soạn tin đang tải, vui lòng chờ vài giây rồi bấm Chèn lại.');
+            window.showToast('Ô soạn tin đang tải, vui lòng chờ vài giây rồi bấm Chèn lại.', 'warning');
             return;
         }
         // Mẫu soạn ở bản test lưu ảnh dạng "/HR_test/Image/..." — đổi về đúng site đang chạy, không thì ảnh không hiện.

@@ -609,7 +609,7 @@ async function lvDelete() {
         <td class="px-2 text-nowrap">${fmtD(r.FROM_DATE)}</td>
         <td class="px-2 text-nowrap">${fmtD(r.TO_DATE)}</td>
     </tr>`).join('');
-    showConfirm(`Bạn chắc chắn muốn xóa <strong>${ids.length} đơn nghỉ phép</strong> khỏi hệ thống?`, ids.length, lvHead, lvRows, async () => {
+    showDeleteConfirm(`Bạn chắc chắn muốn xóa <strong>${ids.length} đơn nghỉ phép</strong> khỏi hệ thống?`, ids.length, lvHead, lvRows, async () => {
         try {
             const res  = await fetch(URL_DELETE_LEAVES, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -634,10 +634,13 @@ async function reapprove(kind, data, selected, reload) {
     const what = kind === 'gp' ? 'phiếu ra cổng' : 'đơn nghỉ';
     const skip = selected.size - late.length;
     const until = new Date(Date.now() + 3 * 864e5).toLocaleDateString('vi-VN');
-    const ok = confirm(`Mở ký lại ${late.length} ${what} quá hạn trong 3 ngày (tới hết ${until})?`
+    window.showConfirm(`Mở ký lại ${late.length} ${what} quá hạn trong 3 ngày (tới hết ${until})?`
         + (skip > 0 ? `\nBỏ qua ${skip} ${what} không phải chờ duyệt quá hạn.` : '')
-        + '\nHệ thống không gửi thông báo — nhớ nhắn quản lý ký.');
-    if (!ok) return;
+        + '\nHệ thống không gửi thông báo — nhớ nhắn quản lý ký.',
+        () => doReapprove(kind, late, selected, reload),
+        { title: 'Yêu cầu ký lại', okText: 'Mở ký lại', okClass: 'btn-success', icon: 'history', iconColor: '#2e7d32', iconBg: '#dcfce7' });
+}
+async function doReapprove(kind, late, selected, reload) {
     try {
         const res = await fetch(URL_REAPPROVE + '?kind=' + kind, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -787,7 +790,7 @@ async function gpDelete() {
         <td class="px-2"><span class="badge ${gpBadge[r.GP_TYPE]||'bg-secondary'}" style="font-size:.65rem;">${gpLabel[r.GP_TYPE]||r.GP_TYPE||''}</span></td>
         <td class="px-2 text-nowrap">${fmtDt2(r.OUT_TIME)}</td>
     </tr>`).join('');
-    showConfirm(`Bạn chắc chắn muốn xóa <strong>${ids.length} phiếu ra/vào cổng</strong> khỏi hệ thống?`, ids.length, gpHead, gpRows, async () => {
+    showDeleteConfirm(`Bạn chắc chắn muốn xóa <strong>${ids.length} phiếu ra/vào cổng</strong> khỏi hệ thống?`, ids.length, gpHead, gpRows, async () => {
         try {
             const res  = await fetch(URL_DELETE_GP, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -914,7 +917,9 @@ function buildParams(prefix) {
 
 let _confirmCb = null;
 let _confirmCount = 0;
-function showConfirm(msg, count, headHtml, rowsFn, cb) {
+// Hộp xoá riêng của trang (phải gõ đúng số lượng mới bấm được). Tên khác showConfirm chung của layout —
+// trước đặt trùng tên nên đè mất hàm chung trên trang này.
+function showDeleteConfirm(msg, count, headHtml, rowsFn, cb) {
     _confirmCount = count;
     _confirmCb = cb;
     document.getElementById('confirmMsg').innerHTML = msg;

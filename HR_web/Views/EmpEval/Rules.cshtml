@@ -498,22 +498,30 @@
         render();
         orig = snapshot(); markDirty();
     }
-    document.getElementById('erVersions').addEventListener('change', async function () {
+    // Có thay đổi chưa lưu -> hỏi bằng hộp xác nhận chung trước khi bỏ
+    const dirty = () => rs && !viewingOld && orig && snapshot() !== orig;
+    const askDiscard = (msg, go) => dirty()
+        ? window.showConfirm(msg, go, { title: 'Có thay đổi chưa lưu', okText: 'Bỏ thay đổi', okClass: 'btn-warning', icon: 'warning', iconColor: '#d97706', iconBg: '#fef3c7' })
+        : go();
+    document.getElementById('erVersions').addEventListener('change', function () {
         if (!this.value) return;
-        if (!viewingOld && orig && snapshot() !== orig && !confirm('Có thay đổi chưa lưu — xem phiên bản khác sẽ bỏ các thay đổi này?')) {
-            this.value = this.dataset.current; return;
-        }
-        if (this.value === this.dataset.current) { await load(); return; }
-        const seq = ++loadSeq;
-        let d; try { d = await getJson(URL.ruleset + '?id=' + this.value); } catch { d = { success: false }; }
-        if (seq !== loadSeq || !d.success) return;
-        rs = d.data; viewingOld = true; render();
+        const sel = this, v = sel.value;
+        sel.value = sel.dataset.current;                                 // chờ xác nhận rồi mới đổi
+        askDiscard('Xem phiên bản khác sẽ bỏ các thay đổi chưa lưu.', async () => {
+            sel.value = v;
+            if (v === sel.dataset.current) { await load(); return; }
+            const seq = ++loadSeq;
+            let d; try { d = await getJson(URL.ruleset + '?id=' + v); } catch { d = { success: false }; }
+            if (seq !== loadSeq || !d.success) return;
+            rs = d.data; viewingOld = true; render();
+        });
     });
     document.querySelectorAll('.er-tab').forEach(b => b.addEventListener('click', () => {
-        if (rs && !viewingOld && orig && snapshot() !== orig && !confirm('Có thay đổi chưa lưu — chuyển tab sẽ bỏ các thay đổi này?')) return;
-        document.querySelectorAll('.er-tab').forEach(x => x.classList.toggle('active', x === b));
-        form = b.dataset.form;
-        load();
+        askDiscard('Chuyển tab sẽ bỏ các thay đổi chưa lưu.', () => {
+            document.querySelectorAll('.er-tab').forEach(x => x.classList.toggle('active', x === b));
+            form = b.dataset.form;
+            load();
+        });
     }));
 
     load();

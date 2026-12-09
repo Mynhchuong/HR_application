@@ -409,7 +409,9 @@ public class GatePassController : ControllerBase
 
             string whereSql = @"
                 WHERE (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
-                  AND TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) BETWEEN :D_FROM AND :D_TO
+                  AND (TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) BETWEEN :D_FROM AND :D_TO
+                       -- HR mở ký lại: phiếu qua ngày vẫn hiện ở mọi ngày lọc tới khi ký xong / hết hạn
+                       OR (R.STATUS = 'PENDING' AND GP.REAPPROVE_UNTIL >= TRUNC(SYSDATE)))
                   " + scopeFilter.SqlClause + @"
                   AND (:ST_FLAG   IS NULL OR R.STATUS        = :ST_VAL)
                   AND (:SRCH_FLAG IS NULL OR UPPER(GP.EMPCD) LIKE :SRCH_VAL)
@@ -456,7 +458,7 @@ public class GatePassController : ControllerBase
 
             string sqlData = @"
                 SELECT /*+ FIRST_ROWS(" + page_size + @") */ * FROM (
-                    SELECT T.*, ROW_NUMBER() OVER (ORDER BY CASE WHEN T.STATUS = 'PENDING' THEN 0 ELSE 1 END,
+                    SELECT T.*, ROW_NUMBER() OVER (ORDER BY CASE WHEN T.STATUS = 'PENDING' AND T.REAPPROVE_UNTIL >= TRUNC(SYSDATE) THEN -1 WHEN T.STATUS = 'PENDING' THEN 0 ELSE 1 END,
                                                              T.CREATED_DATE DESC,
                                                              T.EMPCD) RN
                     FROM (
@@ -467,7 +469,7 @@ public class GatePassController : ControllerBase
                                GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
                                R.STATUS, GP.CREATED_DATE,
                                R.FINAL_APPROVER, AP.CNAME APPROVER_NAME, R.FINAL_DATE, R.REMARK,
-                               RR.ROLE_NAME REQUESTER_ROLE
+                               RR.ROLE_NAME REQUESTER_ROLE, GP.REAPPROVE_UNTIL
                         " + fromSql + whereSql + @"
                     ) T
                 ) WHERE RN > :R_MIN AND RN <= :R_MAX";
@@ -497,7 +499,10 @@ public class GatePassController : ControllerBase
                 APPROVER_NAME  = r["APPROVER_NAME"]?.ToString(),
                 FINAL_DATE     = r["FINAL_DATE"]   == DBNull.Value ? null : Convert.ToDateTime(r["FINAL_DATE"]),
                 REMARK         = r["REMARK"]?.ToString(),
-                REQUESTER_ROLE = r["REQUESTER_ROLE"]?.ToString()
+                REQUESTER_ROLE = r["REQUESTER_ROLE"]?.ToString(),
+                REAPPROVE_UNTIL = r["STATUS"]?.ToString() == "PENDING" && r["REAPPROVE_UNTIL"] != DBNull.Value
+                                  && Convert.ToDateTime(r["REAPPROVE_UNTIL"]).Date >= DateTime.Today
+                                  ? Convert.ToDateTime(r["REAPPROVE_UNTIL"]) : null
             }, dataParams.ToArray());
 
             return Ok(new

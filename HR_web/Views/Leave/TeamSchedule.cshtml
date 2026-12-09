@@ -114,6 +114,10 @@
     .ts-reason { margin-top: 8px; font-size: .88rem; color: #334155; background: #f8fafc; border-radius: 10px; padding: 8px 10px; line-height: 1.4; word-break: break-word; }
     .ts-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-top: 8px; font-size: .75rem; color: #94a3b8; }
     .ts-meta .pending-age { margin-top: 0; }
+    /* HR "Yêu cầu ký lại" — đơn quá hạn được HR mở cho ký bổ sung */
+    .reap-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; white-space: nowrap; }
+    .ts-item.reap { border-left: 3px solid #3b82f6; }
+    tr.row-reap > td:first-child { box-shadow: inset 3px 0 0 #3b82f6; }
     .ts-link { border: 0; background: none; padding: 0; color: #2563eb; font-weight: 700; font-size: .78rem; }
     .ts-sig { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px dashed #e2e8f0; }
     .ts-sig.open { display: block; }
@@ -994,7 +998,11 @@ function apvView(item) {
         ? `<span class="pending-age ${v.isStale ? 'stale' : ''}"><i class="bi bi-alarm me-1"></i>Đã ${v.pendingDays} ngày chờ</span>` : '';
     const isSelf = item.EMPCD === CURRENT_EMPCD;
     v.canAct = !isSelf && CAN_APPROVE && (ROLE_LEVELS[item.REQUESTER_ROLE]||1) < MY_LEVEL;
-    v.expired = isFromDateExpired(item.FROM_DATE);
+    // Hạn duyệt = APPROVE_UNTIL (ngày nghỉ + khai lùi, hoặc hạn HR mở ký lại) — trước đây chỉ so ngày nghỉ
+    // nên đơn HR đã "Yêu cầu ký lại" vẫn bị khoá nút ở trang này
+    v.expired = isApproveExpired(item);
+    v.reopen = item.STATUS === 'PENDING' && !!item.REAPPROVE_UNTIL;
+    v.reapHtml = v.reopen ? `<span class="reap-tag" title="HR đã mở lại cho ký bổ sung đơn quá hạn"><i class="bi bi-pen-fill"></i>HR yêu cầu ký bổ sung · hạn ${formatDate(item.REAPPROVE_UNTIL)}</span>` : '';
     // 'act' = được bấm Duyệt/Từ chối; còn lại là lý do không bấm được
     v.state = item.STATUS !== 'PENDING' ? 'done' : !v.canAct ? 'higher' : v.expired ? 'expired' : 'act';
     // 1 ngày: "23/11/2026"; khoảng ngày cùng năm: "21/11 → 23/11/2026" (gọn, không xuống dòng lung tung)
@@ -1017,14 +1025,16 @@ function buildApprovalRow(item, idx) {
     const v = apvView(item);
     let statusHtml = `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</span>`;
     if (v.ageHtml) statusHtml += `<div>${v.ageHtml}</div>`;
+    if (v.reapHtml) statusHtml += `<div>${v.reapHtml}</div>`;
     if (item.STATUS === 'APPROVED') statusHtml = `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Đã duyệt</span>`;
     if (item.STATUS === 'REJECTED') statusHtml = `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Từ chối</span>`;
     const actions = v.state === 'done' ? '<span class="text-muted text-xs">-</span>'
         : v.state === 'higher'  ? `<span class="text-warning text-xxs"><i class="bi bi-exclamation-triangle-fill me-1"></i>Cần cấp cao hơn</span>`
-        : v.state === 'expired' ? `<span class="text-muted text-xs"><i class="bi bi-clock-history me-1"></i>Đã quá hạn</span>`
+        : v.state === 'expired' ? `<div class="text-muted text-xxs mb-1" title="Nhờ HR &quot;Yêu cầu ký lại&quot; nếu cần duyệt"><i class="bi bi-clock-history me-1"></i>Quá hạn duyệt</div>
+               <button class="btn btn-sm btn-outline-danger" onclick="openApvAction('${item.REQUEST_ID}','reject')">Từ chối</button>`
         : `<div class="ts-act">
-               <button class="btn btn-sm btn-success" onclick="openApvAction('${item.REQUEST_ID}','approve','${item.FROM_DATE||''}')"><i class="bi bi-check-lg me-1"></i>Duyệt</button>
-               <button class="btn btn-sm btn-outline-danger" onclick="openApvAction('${item.REQUEST_ID}','reject','${item.FROM_DATE||''}')">Từ chối</button>
+               <button class="btn btn-sm btn-success" onclick="openApvAction('${item.REQUEST_ID}','approve')"><i class="bi bi-check-lg me-1"></i>Duyệt</button>
+               <button class="btn btn-sm btn-outline-danger" onclick="openApvAction('${item.REQUEST_ID}','reject')">Từ chối</button>
            </div>`;
     const empCell = `<div class="d-flex align-items-center" data-emp-photo="${escHtml(item.EMPCD||'')}" data-emp-name="${escHtml(item.EMP_NAME||'')}"><div style="min-width:0">
         <div class="text-xs text-secondary">${escHtml(item.EMPCD||'')}</div>
@@ -1035,7 +1045,7 @@ function buildApprovalRow(item, idx) {
         ${item.TOTAL_DAYS != null ? `<div class="text-xs fw-bold text-primary mt-1">${item.TOTAL_DAYS} ngày</div>` : ''}
         ${item.CREATED_DATE ? `<div class="ts-time-created">Tạo: ${formatDateTime(item.CREATED_DATE)}</div>` : ''}`;
 
-    return `<tr class="${v.isStale ? 'row-stale-pending' : ''}">
+    return `<tr class="${v.isStale ? 'row-stale-pending' : ''}${v.reopen ? ' row-reap' : ''}">
         <td class="px-2 text-xs text-secondary">${idx}</td>
         <td class="px-2">${empCell}</td>
         <td class="px-2"><span class="badge bg-${v.ltColor}">${v.ltLabel}</span></td>
@@ -1056,14 +1066,15 @@ function buildApprovalCard(item) {
     const photo = window.HrEmpPhoto && HrEmpPhoto.enabled() ? HrEmpPhoto.avatarHtml(item.EMPCD, item.EMP_NAME, 'ep-av--card') : '';
     const foot = v.state === 'act'
         ? `<div class="ts-btns">
-               <button type="button" class="btn btn-reject" onclick="openApvAction('${item.REQUEST_ID}','reject','${item.FROM_DATE||''}')"><i class="bi bi-x-lg"></i>Từ chối</button>
-               <button type="button" class="btn btn-approve" onclick="openApvAction('${item.REQUEST_ID}','approve','${item.FROM_DATE||''}')"><i class="bi bi-check-lg"></i>Duyệt</button>
+               <button type="button" class="btn btn-reject" onclick="openApvAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i>Từ chối</button>
+               <button type="button" class="btn btn-approve" onclick="openApvAction('${item.REQUEST_ID}','approve')"><i class="bi bi-check-lg"></i>Duyệt</button>
            </div>`
         : v.state === 'higher'  ? `<div class="ts-note"><i class="bi bi-exclamation-triangle-fill me-1"></i>Đơn này cần cấp cao hơn duyệt</div>`
-        : v.state === 'expired' ? `<div class="ts-note muted"><i class="bi bi-clock-history me-1"></i>Đã quá ngày nghỉ — không duyệt được nữa</div>`
+        : v.state === 'expired' ? `<div class="ts-note muted"><i class="bi bi-clock-history me-1"></i>Quá hạn duyệt — nhờ HR "Yêu cầu ký lại" nếu cần duyệt</div>
+               <div class="ts-btns"><button type="button" class="btn btn-reject" onclick="openApvAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i>Từ chối</button></div>`
         : '';
     const sigId = 'sig' + item.REQUEST_ID;
-    return `<div class="ts-item ${v.isStale ? 'stale' : ''}">
+    return `<div class="ts-item ${v.isStale ? 'stale' : ''}${v.reopen ? ' reap' : ''}">
         <div class="ts-item-top">
             ${photo}
             <div class="ts-who">
@@ -1077,6 +1088,7 @@ function buildApprovalCard(item) {
             <span class="ts-date"><i class="bi bi-calendar-event me-1 text-secondary"></i>${v.dateStr}</span>
             ${item.TOTAL_DAYS != null ? `<span class="ts-days">${item.TOTAL_DAYS} ngày</span>` : ''}
         </div>
+        ${v.reapHtml ? `<div>${v.reapHtml}</div>` : ''}
         ${item.REASON ? `<div class="ts-reason">${escHtml(item.REASON)}</div>` : ''}
         <div class="ts-meta">
             ${v.ageHtml}
@@ -1151,16 +1163,16 @@ function renderApvPagination() {
     $bar.append(mk('&rsaquo;',apvPage+1,apvPage>=apvTotalPages));
 }
 
-function isFromDateExpired(fromDate) {
-    if (!fromDate) return false;
+function isApproveExpired(item) {
+    const last = item && (item.APPROVE_UNTIL || item.FROM_DATE);
+    if (!last) return false;
     const today = new Date(); today.setHours(0, 0, 0, 0);
-    const fd = new Date(fromDate); fd.setHours(0, 0, 0, 0);
-    return fd < today;
+    return new Date(String(last).slice(0, 10) + 'T00:00:00') < today;
 }
 
-function openApvAction(id, type, fromDate) {
-    if (isFromDateExpired(fromDate)) {
-        showToast('Không thể xử lý đơn nghỉ đã bắt đầu hoặc quá hạn', 'error');
+function openApvAction(id, type) {
+    if (type === 'approve' && isApproveExpired(apvItems[id])) {
+        showToast('Đơn đã quá hạn duyệt — nhờ HR "Yêu cầu ký lại" hoặc từ chối đơn', 'error');
         return;
     }
     $('#tsActionId').val(id); $('#tsActionType').val(type);

@@ -139,7 +139,7 @@ html[data-theme] .main-header {
     border-bottom: 0 !important;
 }
 html[data-theme] .main-header::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0;
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: .55;
     background-image: var(--fine);
     background-size: 180px 60px, 180px 60px, 220px 70px, 220px 70px, 260px 80px, 260px 80px;
     animation: thFine 12s linear infinite;
@@ -165,7 +165,7 @@ html[data-theme] .hr-pal-btn kbd { background: var(--glass) !important; color: v
 html[data-theme] .header-user-name,
 html[data-theme] .header-user-name-m { color: var(--on) !important; }
 html[data-theme] .header-user-toggle::after { color: var(--on-sub) !important; border-top-color: var(--on-sub) !important; }
-html[data-theme] .header-user-icon { box-shadow: var(--halo) !important; }
+html[data-theme] .header-user-icon { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .6) !important; }   /* halo cũ + vòng của khung = 2 vòng lệch tâm */
 
 /* ── 3. Menu trái: cùng nền + hạt rơi + cảnh ở đáy (khối riêng, không đè chữ) ── */
 html[data-theme] #hr-sidebar {
@@ -185,8 +185,9 @@ html[data-theme] #hr-sidebar::after {
     content: ""; display: block; flex: 0 0 140px; order: 99; align-self: stretch; width: 100%; pointer-events: none; z-index: 1;
     background: var(--scene) no-repeat center bottom / cover;
 }
-html[data-theme] #hr-sidebar::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2;
+@media (max-height: 700px) { html[data-theme] #hr-sidebar::after { display: none; } }   /* màn thấp: cảnh 140px chiếm chỗ menu */
+html[data-theme] #hr-sidebar::before {   /* z-index 0: hạt nằm DƯỚI chữ menu (z 1), không đè "Đăng ký nghỉ phép"... */
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: .55;
     background-image: var(--fine);
     background-size: 180px 60px, 180px 60px, 220px 70px, 220px 70px, 260px 80px, 260px 80px;
     animation: thFine 16s linear infinite;
@@ -234,7 +235,7 @@ html[data-theme] #hr-sidebar .menu-pin-btn.pinned { color: #fbbf24 !important; }
 html[data-theme] .hr-ag-panel { background: var(--side) !important; position: relative; overflow: hidden; }
 html[data-theme] .hr-ag-panel > * { position: relative; z-index: 1; }
 html[data-theme] .hr-ag-panel::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 2; border-radius: inherit;
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: .55; border-radius: inherit;
     background-image: var(--fine);
     background-size: 180px 60px, 180px 60px, 220px 70px, 220px 70px, 260px 80px, 260px 80px;
     animation: thFine 16s linear infinite;
@@ -245,8 +246,8 @@ html[data-theme] .hr-ag-body {
             mask-image: linear-gradient(180deg, #000 calc(100% - 24px), transparent);
 }
 html[data-theme] .hr-ag-panel::after {
-    content: ""; display: block; flex: 0 0 110px; order: 99; pointer-events: none; z-index: 1;
-    background: var(--scene) no-repeat center bottom / cover;
+    content: ""; display: block; flex: 0 0 96px; order: 99; pointer-events: none; z-index: 1;
+    background: var(--scene) no-repeat center bottom / auto 100%;   /* cover cắt mất đầu cảnh (trăng, đèn lồng, bó hoa) */
 }
 html[data-theme] .hr-ag-head b { color: var(--on) !important; }
 html[data-theme] .hr-ag-close { background: var(--glass) !important; }
@@ -273,6 +274,9 @@ html[data-theme] .home-greeting-bar::before {
     background-image: var(--fine);
     background-size: 180px 60px, 180px 60px, 220px 70px, 220px 70px, 260px 80px, 260px 80px;
     animation: thFine 10s linear infinite;
+    opacity: .5;   /* hạt chỉ ở nửa phải thẻ, nửa có chữ để sạch */
+    -webkit-mask-image: linear-gradient(90deg, transparent 0 45%, #000 75%);
+            mask-image: linear-gradient(90deg, transparent 0 45%, #000 75%);
 }
 html[data-theme] .home-greeting-top,
 html[data-theme] .home-greeting-message { position: relative; z-index: 1; }
@@ -306,6 +310,10 @@ body.has-theme-ribbon .login-screen {
     min-height: calc(100dvh - 2.1rem - env(safe-area-inset-top));
 }
 body.has-theme-ribbon .login-screen { padding-top: 28px; }   /* dải đã chừa tai thỏ -> không cộng safe-area lần 2 */
+/* Điện thoại: lời chúc dài cho xuống tối đa 2 dòng thay vì bị cắt "…" giữa câu */
+@media (max-width: 480px) {
+    .theme-login-ribbon { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+}
 
 /* ── 7. Lớp hạt rơi toàn màn hình (js/theme-fx.js) ── */
 .theme-fx-canvas { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1019; transition: opacity 1.2s ease; }
@@ -318,6 +326,7 @@ body.has-theme-ribbon .login-screen { padding-top: 28px; }   /* dải đã chừ
 
 /* Chữ "My" (đỏ) trong logo menu: nền đỏ của Tết / 30/4 / 2/9 làm chìm -> đổi vàng */
 html:is([data-theme="TET"], [data-theme="REUNIFY"], [data-theme="NATIONAL"]) #hr-sidebar .navbar-brand span[style*="ed1c24"] { color: #fde68a !important; }
+html:is([data-theme="WINTER"], [data-theme="XMAS"], [data-theme="NEWYEAR"], [data-theme="MIDAUTUMN"]) #hr-sidebar .navbar-brand span[style*="ed1c24"] { color: #ff6b6b !important; }
 
 /* ── Hạt trong header / menu / thẻ lời chào ĐÚNG theo theme (user 09/12: "Tết là mai đào rơi chứ sao tuyết rơi") ──
    Mùa đông + Giáng sinh giữ chấm tròn = tuyết. Các theme khác thay bằng ô hình lặp (3 lớp, cùng kích thước ô với --fine
@@ -337,10 +346,10 @@ html[data-theme="MIDAUTUMN"] .home-greeting-bar::before { animation-direction: r
 @media (max-width: 639.98px) {
     html[data-theme] .home-greeting-bar {
         /* đủ 5 giá trị = cảnh + hoạ tiết + tối đa 3 lớp nền (--card-bg); thiếu thì trình duyệt lặp lại danh sách -> nền bị sọc */
-        background-size: auto 58%, 180px 60px, 100% 100%, 100% 100%, 100% 100% !important;
+        background-size: auto 46%, 180px 60px, 100% 100%, 100% 100%, 100% 100% !important;
         background-position: right bottom, 0 0, 0 0, 0 0, 0 0 !important;
     }
-    html[data-theme] .home-greeting-message { padding-right: 22%; }
+    html[data-theme] .home-greeting-message { padding-right: 30%; }
 }
 
 /* ================================================================
@@ -385,6 +394,9 @@ html[data-theme] #hr-sidebar .navbar-brand > div:first-child::after {
     filter: drop-shadow(0 1px 1.5px rgba(0, 0, 0, .35));
 }
 
+/* Nút Đăng nhập theo màu nhấn của theme (trước đây vẫn indigo lệch tông với dải lời chúc) */
+html[data-theme] .btn-login { background: var(--theme-accent) !important; box-shadow: 0 10px 15px -3px var(--theme-accent-soft) !important; }
+html[data-theme] .btn-login:active { filter: brightness(.92); }
 /* Logo 2 trang Đăng nhập */
 html[data-theme] .login-logo { position: relative; overflow: visible; box-shadow: var(--halo), 0 10px 24px rgba(0, 0, 0, .25) !important; }
 html[data-theme] .login-logo::after {
@@ -408,3 +420,9 @@ html.theme-fx-off[data-theme] .main-header::before,
 html.theme-fx-off[data-theme] #hr-sidebar::before,
 html.theme-fx-off[data-theme] .home-greeting-bar::before,
 html.theme-fx-off[data-theme] .hr-ag-panel::before { display: none !important; }
+
+/* Hết "thời gian rơi" HR đặt (class theme-fx-done do _ThemeHead gắn sau N giây): lớp hạt CSS mờ dần rồi thôi */
+html.theme-fx-done[data-theme] .main-header::before,
+html.theme-fx-done[data-theme] #hr-sidebar::before,
+html.theme-fx-done[data-theme] .home-greeting-bar::before,
+html.theme-fx-done[data-theme] .hr-ag-panel::before { opacity: 0 !important; transition: opacity 1.5s ease; animation-play-state: paused; }   /* dừng vẽ lại, chỉ còn mờ dần */

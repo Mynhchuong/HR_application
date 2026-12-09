@@ -144,6 +144,8 @@ public class LeaveListModel
     // Ngày cuối còn được DUYỆT (yyyy-MM-dd) = ngày nghỉ + số ngày khai lùi HR cài cho loại nghỉ (2026-12-01, cách 2).
     // Màn hình duyệt dùng để hiện / ẩn nút Duyệt khi ngày nghỉ đã qua.
     public string?   APPROVE_UNTIL  { get; set; }
+    // HR "Yêu cầu ký lại" còn hạn (yyyy-MM-dd) — màn hình duyệt hiện nhãn "HR yêu cầu ký bổ sung"
+    public string?   REAPPROVE_UNTIL { get; set; }
     public string    REQUEST_ID     { get; set; } = string.Empty;
     public string    EMPCD          { get; set; } = string.Empty;
     public string?   EMP_NAME       { get; set; }

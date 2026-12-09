@@ -45,6 +45,9 @@
         .container-fluid { padding-left: 8px !important; padding-right: 8px !important; }
         .pagination .page-link { padding: .25rem .45rem; font-size: .75rem; }
     }
+    /* HR "Yêu cầu ký lại" — đơn quá hạn được HR mở cho ký bổ sung */
+    .reap-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; white-space: nowrap; }
+    tr.row-reap > td:first-child { box-shadow: inset 3px 0 0 #3b82f6; }
 </style>
 }
 
@@ -273,6 +276,8 @@ function buildRow(item, idx) {
     }
     if (item.STATUS === 'APPROVED') statusHtml = `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>@T("Approved")</span>`;
     if (item.STATUS === 'REJECTED') statusHtml = `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>@T("Rejected")</span>`;
+    const reopen = item.STATUS === 'PENDING' && !!item.REAPPROVE_UNTIL;   // HR "Yêu cầu ký lại" còn hạn
+    if (reopen) statusHtml += `<div><span class="reap-tag"><i class="bi bi-pen-fill"></i>@T("Re-sign requested by HR") · @T("Due") ${formatDate(item.REAPPROVE_UNTIL)}</span></div>`;
 
     let remarkDiv = '';
     if (item.STATUS !== 'PENDING' && item.REMARK) {
@@ -322,7 +327,7 @@ function buildRow(item, idx) {
     const sigCell = `<div class="sig-cell">${reqSig}${apSig}</div>`;
     const deptLineWork = [item.DEPT_NAME, item.LINE_NAME, item.WORK_NAME].filter(Boolean).map(escHtml).join(' / ') || '-';
 
-    return `<tr class="${isStale ? 'row-stale-pending' : ''}">
+    return `<tr class="${isStale ? 'row-stale-pending' : ''}${reopen ? ' row-reap' : ''}">
         <td class="px-2 text-xs text-secondary">${idx}</td>
         <td class="px-2 text-sm">
             <div class="d-flex align-items-center flex-wrap gap-1" data-emp-photo="${escHtml(item.EMPCD||'')}" data-emp-name="${escHtml(item.EMP_NAME||'')}">

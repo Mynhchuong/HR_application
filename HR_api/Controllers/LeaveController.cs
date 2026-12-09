@@ -1253,7 +1253,7 @@ END;";
 
             string sqlData = $@"
                 SELECT /*+ FIRST_ROWS({page_size}) */ * FROM (
-                    SELECT T.*, ROW_NUMBER() OVER (ORDER BY CASE WHEN T.STATUS = 'PENDING' AND T.FROM_DATE >= TRUNC(SYSDATE) THEN 0 WHEN T.STATUS = 'PENDING' AND T.FROM_DATE < TRUNC(SYSDATE) THEN 2 ELSE 1 END,
+                    SELECT T.*, ROW_NUMBER() OVER (ORDER BY CASE WHEN T.STATUS = 'PENDING' AND T.REAPPROVE_UNTIL >= TRUNC(SYSDATE) THEN -1 WHEN T.STATUS = 'PENDING' AND T.FROM_DATE >= TRUNC(SYSDATE) THEN 0 WHEN T.STATUS = 'PENDING' AND T.FROM_DATE < TRUNC(SYSDATE) THEN 2 ELSE 1 END,
                                                              CASE WHEN T.REQUESTER_ROLE = 'Expat' THEN 1 WHEN T.REQUESTER_ROLE = 'Manager' THEN 2 WHEN T.REQUESTER_ROLE = 'DeputyManager' THEN 3 WHEN T.REQUESTER_ROLE = 'Supervisor' THEN 4 WHEN T.REQUESTER_ROLE = 'HR' THEN 5 WHEN T.REQUESTER_ROLE = 'Clerk' THEN 6 WHEN T.REQUESTER_ROLE = 'Employee' THEN 7 ELSE 8 END,
                                                              T.FROM_DATE DESC) RN
                     FROM (
@@ -1264,7 +1264,7 @@ END;";
                                L.LEAVE_TYPE, L.SOURCE, L.FROM_DATE, L.TO_DATE, L.TOTAL_DAYS, L.REASON,
                                R.STATUS, L.CONFIRM_STATUS, L.CREATED_DATE,
                                R.FINAL_APPROVER, AP.CNAME APPROVER_NAME, R.FINAL_DATE, R.REMARK, RR.ROLE_NAME REQUESTER_ROLE,
-                               L.CT_OUT_TIME, L.CT_IN_TIME
+                               L.CT_OUT_TIME, L.CT_IN_TIME, L.REAPPROVE_UNTIL
                         {fromSql}{whereSql}
                     ) T
                 ) WHERE RN > :R_MIN AND RN <= :R_MAX";
@@ -1307,6 +1307,8 @@ END;";
             var reopen = await ActiveReapproveAsync();   // HR mở ký lại -> quản lý duyệt được tới hạn mới
             foreach (var it in list.Where(x => x.FROM_DATE != null))
                 it.APPROVE_UNTIL = ApproveUntil(it.FROM_DATE!.Value, approveRules.TryGetValue(it.LEAVE_TYPE ?? "", out var ar) ? ar.BackDays : 0, it.REQUEST_ID ?? "", reopen);
+            foreach (var it in list.Where(x => x.STATUS == "PENDING"))
+                if (reopen.TryGetValue(it.REQUEST_ID, out var ru)) it.REAPPROVE_UNTIL = ru.ToString("yyyy-MM-dd");
 
             return Ok(new
             {

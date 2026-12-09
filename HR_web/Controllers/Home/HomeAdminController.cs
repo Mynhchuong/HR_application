@@ -92,6 +92,18 @@ public class HomeAdminController : BaseController
         return Content(raw, "application/json");
     }
 
+    public class ThemeFxBody { public int Seconds { get; set; } }
+
+    // Thời gian hạt rơi mỗi lần mở trang — 1 giá trị chung cho mọi theme (0 = rơi liên tục)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ThemeFx([FromBody] ThemeFxBody b)
+    {
+        if (!IsHrOrAdmin()) return Forbid403();
+        var raw = await _api.ThemeFxRawAsync(new { SECONDS = b?.Seconds ?? 0, ACTOR_EMPCD = CurrentUser?.EmpCd });
+        _theme.Clear();
+        return Content(raw, "application/json");
+    }
+
     public class ThemeIdBody { public int Id { get; set; } }
 
     [HttpPost, ValidateAntiForgeryToken]

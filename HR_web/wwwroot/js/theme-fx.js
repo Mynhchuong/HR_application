@@ -105,11 +105,25 @@
         for (var i = 0; i < 28; i++) { var a = i / 28 * Math.PI * 2, s = rnd(1.2, 2.8); sparks.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c: c }); }
     }
 
-    var raf = 0, last = 0, acc = 0, nextBurst = 0, running = false;
+    var raf = 0, last = 0, acc = 0, nextBurst = 0, running = false, fading = false, dead = false;
+    // Gỡ hẳn: canvas ra khỏi trang + bỏ nghe visibilitychange — trước đây app từ nền quay lại thì play() chạy lại
+    // vòng vẽ 30 khung/giây trên canvas đã gỡ, mãi tới khi rời trang (tốn pin). Bật lại trong Cài đặt có hiệu lực từ trang sau.
+    function kill() {
+        dead = true; pause();
+        if (cv.parentNode) cv.parentNode.removeChild(cv);
+        document.removeEventListener('visibilitychange', onVis);
+    }
     function frame(t) {
+        if (dead) return;
         // NV vừa tắt trong Cài đặt (class theme-fx-off) -> dừng hẳn, gỡ canvas
-        if (document.documentElement.classList.contains('theme-fx-off')) { pause(); if (cv.parentNode) cv.parentNode.removeChild(cv); return; }
+        if (document.documentElement.classList.contains('theme-fx-off')) { kill(); return; }
         raf = requestAnimationFrame(frame);
+        // Hết thời gian rơi HR đặt (theme-fx-done): ngừng sinh hạt mới, canvas mờ dần 1.5s (cùng nhịp lớp hạt CSS) rồi gỡ
+        var ending = document.documentElement.classList.contains('theme-fx-done');
+        if (ending && !fading) {
+            fading = true; cv.style.transition = 'opacity 1.5s ease'; cv.style.opacity = '0';
+            setTimeout(kill, 1600);
+        }
         if (!last) last = t;
         acc += t - last; last = t;
         if (acc < FRAME_MS) return;                                  // giới hạn 30 khung/giây
@@ -121,11 +135,14 @@
             p.sway += .03 * k; p.a += p.va * k;
             p.x += (p.vx + Math.sin(p.sway) * .35) * k;
             p.y += (KIND.up ? -p.vy : p.vy) * k;
-            if ((KIND.up && p.y < -30) || (!KIND.up && p.y > H + 30) || p.x < -30 || p.x > W + 30) { parts[i] = spawn(false); continue; }
+            if ((KIND.up && p.y < -30) || (!KIND.up && p.y > H + 30) || p.x < -30 || p.x > W + 30) {
+                if (ending) { parts.splice(i--, 1); continue; }
+                parts[i] = spawn(false); continue;
+            }
             KIND.draw(p, ts);
         }
         if (KIND.fireworks) {
-            if (t > nextBurst) { burst(); nextBurst = t + rnd(3500, 6000); }
+            if (!ending && t > nextBurst) { burst(); nextBurst = t + rnd(3500, 6000); }
             for (var j = sparks.length - 1; j >= 0; j--) {
                 var s = sparks[j]; s.x += s.vx * k; s.y += s.vy * k; s.vy += .035 * k; s.vx *= Math.pow(.985, k); s.life -= .014 * k;
                 if (s.life <= 0) { sparks.splice(j, 1); continue; }
@@ -133,15 +150,16 @@
             }
         }
     }
-    function play() { if (running) return; running = true; last = 0; acc = 0; raf = requestAnimationFrame(frame); }
+    function play() { if (running || dead) return; running = true; last = 0; acc = 0; raf = requestAnimationFrame(frame); }
     function pause() { running = false; cancelAnimationFrame(raf); }
+    function onVis() { document.hidden ? pause() : play(); }
 
     function start() {
         size(); fill();
         document.body.appendChild(cv);
-        window.addEventListener('resize', function () { size(); fill(); });
+        window.addEventListener('resize', function () { size(); if (!document.documentElement.classList.contains('theme-fx-done')) fill(); });
         // App chạy nền / chuyển tab: dừng hẳn; quay lại thì chạy tiếp
-        document.addEventListener('visibilitychange', function () { document.hidden ? pause() : play(); });
+        document.addEventListener('visibilitychange', onVis);
         if (!document.hidden) play();
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

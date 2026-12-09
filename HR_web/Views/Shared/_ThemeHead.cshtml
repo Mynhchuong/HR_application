@@ -9,7 +9,21 @@
     <link href="~/css/themes.css" rel="stylesheet" asp-append-version="true" />
     @* NV tắt "Hiệu ứng theo mùa" (Cài đặt, lưu trên máy) -> tắt CẢ lớp hạt rơi bằng CSS (header / menu / thẻ lời chào),
        gắn class trước khi vẽ trang để không nháy. theme-fx.js tự đọc cùng khoá. *@
-    <script>try { if (localStorage.getItem('mysamho.themeFx') === 'off') document.documentElement.classList.add('theme-fx-off'); } catch (e) { }</script>
+    @if (!Model.Effect)
+    {
+        @* Lịch bỏ tick "Hiệu ứng": tắt luôn lớp hạt CSS (header / menu / thẻ lời chào), không chỉ canvas *@
+        <script>document.documentElement.classList.add('theme-fx-off');</script>
+    }
+    else
+    {
+        <script>try { if (localStorage.getItem('mysamho.themeFx') === 'off') document.documentElement.classList.add('theme-fx-off'); } catch (e) { }</script>
+    }
+    @* HR đặt "Thời gian rơi" (Cấu hình Trang chủ > Giao diện theo mùa): hết N giây thì gắn theme-fx-done —
+       lớp hạt CSS mờ dần, canvas (theme-fx.js) ngừng sinh hạt mới, để hạt đang rơi rơi hết rồi tự gỡ. 0 = liên tục. *@
+    @if (Model.Effect && Model.FxSeconds > 0)
+    {
+        <script>setTimeout(function () { document.documentElement.classList.add('theme-fx-done'); }, @(Model.FxSeconds) * 1000);</script>
+    }
     @if (Model.Effect)
     {
         <script src="~/js/theme-fx.js" asp-append-version="true" defer></script>

@@ -20,11 +20,12 @@ public class UiThemeController : ControllerBase
         try
         {
             var day = DateTime.TryParse(date, out var d) ? d : DateTime.Today;
-            var c = await _svc.CurrentAsync(day);
-            if (c == null) return Ok(new { success = true, data = (object?)null });
+            var (c, fx) = await _svc.CurrentAsync(day);
+            // fxSeconds trả cả khi không có theme — HR "xem thử" (?theme=) vẫn rơi đúng thời gian đã đặt
+            if (c == null) return Ok(new { success = true, fxSeconds = fx, data = (object?)null });
             var (r, st, en) = c.Value;
-            return Ok(new { success = true, data = new { r.ID, r.THEME_CD, r.EFFECT, r.GREET_VI, r.GREET_EN, r.GREET_KO,
-                                                          START = st.ToString("yyyy-MM-dd"), END = en.ToString("yyyy-MM-dd") } });
+            return Ok(new { success = true, fxSeconds = fx, data = new { r.ID, r.THEME_CD, r.EFFECT, r.GREET_VI, r.GREET_EN, r.GREET_KO,
+                                                          START = st.ToString("yyyy-MM-dd"), END = en.ToString("yyyy-MM-dd"), FX_SECONDS = fx } });
         }
         catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
     }
@@ -32,7 +33,11 @@ public class UiThemeController : ControllerBase
     [HttpGet("list")]
     public async Task<IActionResult> List()
     {
-        try { return Ok(new { success = true, codes = UiThemeService.Codes, data = await _svc.ListAsync() }); }
+        try
+        {
+            var rows = await _svc.ListAsync();
+            return Ok(new { success = true, codes = UiThemeService.Codes, fxSeconds = UiThemeService.FxSeconds(rows), data = rows });
+        }
         catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
     }
 
@@ -40,6 +45,16 @@ public class UiThemeController : ControllerBase
     public async Task<IActionResult> Save([FromBody] UiThemeService.SaveReq b)
     {
         try { var (ok, msg) = await _svc.SaveAsync(b); return Ok(new { success = ok, message = msg }); }
+        catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
+    }
+
+    public class FxBody { public int SECONDS { get; set; } public string? ACTOR_EMPCD { get; set; } }
+
+    // POST /apiHR/Home/theme/fx-seconds — thời gian hạt rơi chung cho mọi theme
+    [HttpPost("fx-seconds")]
+    public async Task<IActionResult> FxSeconds([FromBody] FxBody b)
+    {
+        try { var (ok, msg) = await _svc.SaveFxSecondsAsync(b.SECONDS, b.ACTOR_EMPCD); return Ok(new { success = ok, message = msg }); }
         catch (Exception ex) { return Ok(new { success = false, message = Msg(ex) }); }
     }
 

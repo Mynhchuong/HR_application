@@ -67,6 +67,8 @@ public class GpListModel
     public DateTime? FINAL_DATE { get; set; }
     public string? REMARK { get; set; }
     public string? REQUESTER_ROLE { get; set; }
+    // HR "Yêu cầu ký lại" còn hạn — phiếu qua ngày vẫn duyệt được tới ngày này
+    public DateTime? REAPPROVE_UNTIL { get; set; }
 }
 
 public class GpSummary

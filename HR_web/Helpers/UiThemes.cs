@@ -37,7 +37,8 @@ public static class UiThemes
 
     public static Preset? Get(string? code) => All.FirstOrDefault(p => p.Code == code);
 
-    public record Current(string Code, bool Effect, string Greeting, string Icon);
+    // FxSeconds: hạt rơi bao nhiêu giây mỗi lần mở trang rồi dừng (0 = liên tục) — HR đặt chung cho mọi theme
+    public record Current(string Code, bool Effect, string Greeting, string Icon, int FxSeconds = 0);
 
     // Lời chúc theo ngôn ngữ (lang vi / en / ko): HR gõ riêng thì dùng, không thì câu mặc định của theme
     public static Current? Build(JObject? d, string lang)
@@ -48,7 +49,8 @@ public static class UiThemes
         string g = !string.IsNullOrWhiteSpace(custom) ? custom! : lang == "ko" ? p.GreetKo : lang == "en" ? p.GreetEn : p.GreetVi;
         var today = DateTime.Today;
         g = g.Replace("{year}", (today.Month == 12 ? today.Year + 1 : today.Year).ToString());
-        return new Current(p.Code, d["EFFECT"]?.ToObject<bool>() != false, g, p.Icon);
+        int fx = d["FX_SECONDS"]?.Type == JTokenType.Integer ? d["FX_SECONDS"]!.ToObject<int>() : 0;
+        return new Current(p.Code, d["EFFECT"]?.ToObject<bool>() != false, g, p.Icon, Math.Max(0, fx));
     }
 }
 
@@ -57,17 +59,20 @@ public class UiThemeService
 {
     private readonly ApiService _api;
     private readonly IMemoryCache _cache;
-    private const string Key = "ui:theme:current";
+    // Khoá theo ngày: qua 0h là đọc lại ngay, không giữ theme hôm trước thêm tới 5 phút
+    private static string Key => "ui:theme:current:" + DateTime.Today.ToString("yyyyMMdd");
     private static readonly SemaphoreSlim _gate = new(1, 1);   // hết cache: chỉ 1 request gọi API, các request khác chờ kết quả
+    private static int _ver;                                   // tăng mỗi lần Clear -> lần gọi API đang dở không ghi đè dữ liệu cũ vào cache
     public UiThemeService(ApiService api, IMemoryCache cache) { _api = api; _cache = cache; }
 
-    public void Clear() => _cache.Remove(Key);
+    public void Clear() { Interlocked.Increment(ref _ver); _cache.Remove(Key); }
 
+    // Trả nguyên phản hồi API: data = theme hôm nay (null = không có), fxSeconds = thời gian rơi chung
     private async Task<JObject?> TodayAsync()
     {
         if (_cache.TryGetValue(Key, out JObject? hit)) return hit;
-        // Nằm trên đường render MỌI trang (kể cả Đăng nhập): API treo thì chờ tối đa 2s rồi coi như không có theme
-        if (!await _gate.WaitAsync(TimeSpan.FromSeconds(3))) return null;
+        // Nằm trên đường render MỌI trang (kể cả Đăng nhập): chờ lượt tối đa 2s, API thêm tối đa 2s, quá thì coi như không có theme
+        if (!await _gate.WaitAsync(TimeSpan.FromSeconds(2))) return null;
         try
         {
             if (_cache.TryGetValue(Key, out hit)) return hit;
@@ -78,21 +83,28 @@ public class UiThemeService
 
     private async Task<JObject?> FetchAsync()
     {
-        JObject? d = null;
+        int ver = Volatile.Read(ref _ver);
+        string key = Key;
+        JObject? o = null;
         bool ok = false;
         try
         {
             var res = await _api.GetAsync_Raw("Home/theme/current", "", TimeSpan.FromSeconds(2));
             if (res != null && res.IsSuccessStatusCode)
             {
-                var o = JObject.Parse(await res.Content.ReadAsStringAsync());
+                o = JObject.Parse(await res.Content.ReadAsStringAsync());
                 ok = o["success"]?.ToObject<bool>() == true;
-                d = o["data"] as JObject;
+                if (!ok) o = null;
             }
         }
         catch { /* API lỗi -> giao diện thường */ }
-        _cache.Set(Key, d, TimeSpan.FromMinutes(ok ? 5 : 1));
-        return d;
+        if (ver == Volatile.Read(ref _ver))
+        {
+            var ttl = TimeSpan.FromMinutes(ok ? 5 : 1);
+            var toMidnight = DateTime.Today.AddDays(1) - DateTime.Now;
+            _cache.Set(key, o, toMidnight < ttl ? toMidnight + TimeSpan.FromSeconds(1) : ttl);
+        }
+        return o;
     }
 
     // Theme cho request này (view Home chạy TRƯỚC layout nên nhớ theo request, không hỏi 2 lần).
@@ -105,8 +117,9 @@ public class UiThemeService
         var q = ctx.Request.Query["theme"].ToString().ToUpperInvariant();
         bool canPreview = q != "" && AuthHelper.GetCurrentUser(ctx.User).HasAnyRole("HR", "CSR", "Admin");
         if (canPreview && q == "OFF") cur = null;
-        else if (canPreview && UiThemes.Get(q) != null) cur = UiThemes.Build(new JObject { ["THEME_CD"] = q, ["EFFECT"] = true }, lang);
-        else cur = UiThemes.Build(await TodayAsync(), lang);
+        else if (canPreview && UiThemes.Get(q) != null)   // xem thử theo đúng thời gian rơi HR đang đặt
+            cur = UiThemes.Build(new JObject { ["THEME_CD"] = q, ["EFFECT"] = true, ["FX_SECONDS"] = (await TodayAsync())?["fxSeconds"]?.DeepClone() }, lang);
+        else cur = UiThemes.Build((await TodayAsync())?["data"] as JObject, lang);
         ctx.Items[key] = cur;
         return cur;
     }

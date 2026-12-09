@@ -19,6 +19,9 @@
         .container-fluid { padding-left: 8px !important; padding-right: 8px !important; }
         .pagination .page-link { padding: .25rem .45rem; font-size: .75rem; }
     }
+    /* HR "Yêu cầu ký lại" — phiếu qua ngày được HR mở cho ký bổ sung */
+    .reap-tag { display: inline-flex; align-items: center; gap: 4px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: .7rem; font-weight: 700; background: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; white-space: nowrap; }
+    tr.row-reap > td:first-child { box-shadow: inset 3px 0 0 #3b82f6; }
 </style>
 }
 
@@ -155,6 +158,10 @@ function buildRow(item, idx) {
     let statusHtml = `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</span>`;
     if (item.STATUS === 'APPROVED') statusHtml = `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Đã duyệt</span>`;
     if (item.STATUS === 'REJECTED') statusHtml = `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Từ chối</span>`;
+    // API chỉ trả REAPPROVE_UNTIL khi phiếu còn chờ duyệt và HR đang mở ký lại
+    const reopen  = item.STATUS === 'PENDING' && !!item.REAPPROVE_UNTIL;
+    const expired = item.STATUS === 'PENDING' && !reopen && isPastDay(item.OUT_TIME || item.IN_TIME);
+    if (reopen) statusHtml += `<div><span class="reap-tag" title="HR đã mở lại cho ký bổ sung phiếu qua ngày"><i class="bi bi-pen-fill"></i>HR yêu cầu ký bổ sung · hạn ${formatDate(item.REAPPROVE_UNTIL)}</span></div>`;
 
     let signInfo = '';
     if (item.STATUS !== 'PENDING') {
@@ -174,6 +181,9 @@ function buildRow(item, idx) {
     const approveOk     = !isSelf && canApproveRole(item.REQUESTER_ROLE);
     const actions = item.STATUS !== 'PENDING'
         ? '<span class="text-muted text-xs">-</span>'
+        : approveOk && expired
+            ? `<div class="text-muted text-xxs mb-1" title="Nhờ HR &quot;Yêu cầu ký lại&quot; nếu cần duyệt"><i class="bi bi-clock-history me-1"></i>Quá ngày</div>
+               <button class="btn btn-xs btn-danger" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i></button>`
         : approveOk
             ? `<button class="btn btn-xs btn-success me-1" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','approve')"><i class="bi bi-check-lg"></i></button>
                <button class="btn btn-xs btn-danger"  onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i></button>`
@@ -194,7 +204,7 @@ function buildRow(item, idx) {
            </div>` : '';
     const sigCell = `<div class="sig-cell">${reqSig}${apSig}</div>`;
 
-    return `<tr>
+    return `<tr class="${reopen ? 'row-reap' : ''}">
         <td class="px-2 text-xs text-secondary">${idx}</td>
         <td class="px-2 text-sm text-nowrap" data-emp-photo="${escHtml(item.EMPCD||'')}" data-emp-name="${escHtml(item.EMP_NAME||'')}">${escHtml(item.EMPCD||'')}</td>
         <td class="px-2 text-sm">
@@ -280,6 +290,13 @@ function renderPagination() {
     let from=Math.max(1,currentPage-2),to=Math.min(totalPages,currentPage+2);
     for(let p=from;p<=to;p++) $bar.append(mk(p,p,false,p===currentPage));
     $bar.append(mk('&rsaquo;',currentPage+1,currentPage>=totalPages));
+}
+
+function isPastDay(v) {
+    if (!v) return false;
+    const d = new Date(v); d.setHours(0, 0, 0, 0);
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    return d < t;
 }
 
 function openAction(id, type) {

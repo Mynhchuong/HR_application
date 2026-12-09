@@ -29,6 +29,7 @@ public class UiThemeService
         public string? GREET_KO { get; set; }
         public string? UPDT_ID { get; set; }
         public DateTime? UPDT_DT { get; set; }
+        public int? FX_SECONDS { get; set; }
     }
 
     public class SaveReq
@@ -49,10 +50,17 @@ public class UiThemeService
     private static string? S(OracleDataReader r, string k) => r[k] == DBNull.Value ? null : r[k].ToString();
 
     public async Task<List<Row>> ListAsync()
-        => await _db.ExecuteQueryAsync(@"SELECT ID, THEME_CD, FROM_DT, TO_DT, YEARLY, EFFECT, IS_ACTIVE, GREET_VI, GREET_EN, GREET_KO, UPDT_ID, UPDT_DT
+    {
+        try { return await ListAsync(true); }
+        catch (OracleException ex) when (ex.Number == 904) { return await ListAsync(false); }   // chưa ALTER thêm FX_SECONDS
+    }
+
+    private async Task<List<Row>> ListAsync(bool withFx)
+        => await _db.ExecuteQueryAsync($@"SELECT ID, THEME_CD, FROM_DT, TO_DT, YEARLY, EFFECT, IS_ACTIVE, GREET_VI, GREET_EN, GREET_KO, UPDT_ID, UPDT_DT{(withFx ? ", FX_SECONDS" : "")}
                                            FROM HRMS.HR_UI_THEME ORDER BY FROM_DT DESC, ID DESC",
             r => new Row
             {
+                FX_SECONDS = withFx && r["FX_SECONDS"] != DBNull.Value ? Convert.ToInt32(r["FX_SECONDS"]) : null,
                 ID = Convert.ToInt32(r["ID"]), THEME_CD = r["THEME_CD"].ToString()!,
                 FROM_DT = Convert.ToDateTime(r["FROM_DT"]), TO_DT = Convert.ToDateTime(r["TO_DT"]),
                 YEARLY = S(r, "YEARLY") == "Y", EFFECT = S(r, "EFFECT") != "N", IS_ACTIVE = S(r, "IS_ACTIVE") != "N",
@@ -60,13 +68,34 @@ public class UiThemeService
                 UPDT_ID = S(r, "UPDT_ID"), UPDT_DT = r["UPDT_DT"] == DBNull.Value ? null : Convert.ToDateTime(r["UPDT_DT"])
             });
 
+    // Thời gian hạt rơi mỗi lần mở trang (giây, 0 = rơi liên tục) — 1 giá trị chung cho MỌI theme (09/12/2026, user:
+    // "set được thời gian rơi, set cho all"). Lưu vào cột FX_SECONDS của mọi dòng; dòng thêm sau chưa có giá trị thì lấy dòng khác.
+    public static int FxSeconds(IEnumerable<Row> rows) => rows.Max(r => r.FX_SECONDS) ?? 0;
+    public const int FxMaxSeconds = 600;
+
+    public async Task<(bool ok, string msg)> SaveFxSecondsAsync(int seconds, string? actor)
+    {
+        if (seconds < 0 || seconds > FxMaxSeconds) return (false, $"Thời gian rơi từ 0 đến {FxMaxSeconds} giây (0 = rơi liên tục)");
+        try
+        {
+            // Chỉ đổi FX_SECONDS — không đụng UPDT_ID/UPDT_DT, để giữ đúng ai sửa từng lịch
+            int n = await _db.ExecuteNonQueryAsync("UPDATE HRMS.HR_UI_THEME SET FX_SECONDS = :S", new OracleParameter("S", seconds));
+            if (n == 0) return (false, "Chưa có lịch theme nào — thêm lịch trước rồi đặt thời gian rơi");
+            return (true, seconds == 0 ? "Đã đặt: hạt rơi liên tục" : $"Đã đặt: hạt rơi {seconds} giây mỗi lần mở trang");
+        }
+        catch (OracleException ex) when (ex.Number == 904) { return (false, NoFxColumn); }
+        catch (OracleException ex) when (ex.Number == 942) { return (false, NoTable); }
+    }
+
+    public const string NoFxColumn = "Chưa thêm cột thời gian rơi — nhờ IT chạy: ALTER TABLE HRMS.HR_UI_THEME ADD FX_SECONDS NUMBER(4)";
+
     // Theme áp dụng ngày `day` (null = không có). Bảng chưa tạo -> null.
-    public async Task<(Row Row, DateTime Start, DateTime End)?> CurrentAsync(DateTime day)
+    public async Task<((Row Row, DateTime Start, DateTime End)? Cur, int FxSeconds)> CurrentAsync(DateTime day)
     {
         List<Row> rows;
         try { rows = await ListAsync(); }
-        catch (OracleException ex) when (ex.Number == 942) { return null; }
-        return Pick(rows, day.Date);
+        catch (OracleException ex) when (ex.Number == 942) { return (null, 0); }
+        return (Pick(rows, day.Date), FxSeconds(rows));
     }
 
     public static (Row Row, DateTime Start, DateTime End)? Pick(IEnumerable<Row> rows, DateTime day)
@@ -113,7 +142,9 @@ public class UiThemeService
         {
             new OracleParameter("C", b.THEME_CD), new OracleParameter("F", from), new OracleParameter("T", to),
             new OracleParameter("Y", b.YEARLY ? "Y" : "N"), new OracleParameter("E", b.EFFECT ? "Y" : "N"), new OracleParameter("A", b.IS_ACTIVE ? "Y" : "N"),
-            new OracleParameter("GV", G(b.GREET_VI)), new OracleParameter("GE", G(b.GREET_EN)), new OracleParameter("GK", G(b.GREET_KO)),
+            new OracleParameter("GV", OracleDbType.NVarchar2) { Value = (object?)G(b.GREET_VI) ?? DBNull.Value },
+            new OracleParameter("GE", OracleDbType.NVarchar2) { Value = (object?)G(b.GREET_EN) ?? DBNull.Value },
+            new OracleParameter("GK", OracleDbType.NVarchar2) { Value = (object?)G(b.GREET_KO) ?? DBNull.Value },
             new OracleParameter("U", b.ACTOR_EMPCD ?? "SYSTEM")
         };
         try

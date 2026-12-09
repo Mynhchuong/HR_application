@@ -1040,6 +1040,10 @@ public static class ExpatText
         ["Could not save, please try again."] = "저장하지 못했습니다. 다시 시도해 주세요.",
         ["Approval screens"] = "승인 화면",
         ["Your shift today:"] = "오늘 근무:",
+        // HR "Yêu cầu ký lại" — đơn / phiếu quá hạn HR mở cho ký bổ sung
+        ["Re-sign requested by HR"] = "HR 추가 서명 요청",
+        ["Due"] = "기한",
+        ["Date passed"] = "기한 지남",
         // Cài đặt — Hiệu ứng theo mùa (09/12/2026)
         ["Appearance"] = "화면",
         ["Seasonal effects"] = "시즌 효과",

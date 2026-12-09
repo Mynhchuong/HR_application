@@ -37,6 +37,7 @@ public class HomeAdminApiService
     public Task<string> ThemeCurrentRawAsync()               => GetRawAsync("Home/theme/current", "");
     public Task<string> ThemeSaveRawAsync(object payload)    => PostRawAsync("Home/theme/save", payload);
     public Task<string> ThemeDeleteRawAsync(object payload)  => PostRawAsync("Home/theme/delete", payload);
+    public Task<string> ThemeFxRawAsync(object payload)      => PostRawAsync("Home/theme/fx-seconds", payload);
 
     private async Task<string> GetRawAsync(string path, string qs)
     {

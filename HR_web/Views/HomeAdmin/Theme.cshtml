@@ -19,6 +19,8 @@
     .tg-now { border-radius: 14px; padding: .7rem 1rem; margin-bottom: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; font-size: .9rem; }
     #tgTable td, #tgTable th { vertical-align: middle; font-size: .85rem; }
     #tgTable .badge { font-weight: 600; }
+    .tg-fx { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin-left: auto; font-size: .85rem; }
+    .tg-fx input { width: 84px; border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .25rem .5rem !important; text-align: right; }
     .tg-form label.lb { font-size: .8rem; font-weight: 700; margin-bottom: .2rem; display: block; }
     .tg-form .form-control, .tg-form .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .35rem .6rem !important; background: #fff; }
     .tg-form .form-check-input, #tgTable .form-check-input { width: 1.1rem; height: 1.1rem; border: 1.5px solid #64748b !important; background-color: #fff !important; margin: 0; cursor: pointer; }
@@ -32,7 +34,7 @@
         <h1>🎨 Giao diện theo mùa</h1>
         <p class="text-muted">
             Đặt lịch theme cho dịp lễ — tới ngày tự bật, hết ngày tự về giao diện thường. Đổi màu header / thanh dưới, dây trang trí
-            (mọi trang + trang Đăng nhập), lời chúc và hiệu ứng động ở Trang chủ (chạy vài giây rồi dừng; NV tắt được trong Cài đặt).
+            (mọi trang + trang Đăng nhập), lời chúc và hạt rơi trên mọi trang (NV tắt được trong Cài đặt).
         </p>
     </div>
 
@@ -53,6 +55,13 @@
     <div class="d-flex gap-2 flex-wrap mb-2">
         <button type="button" class="btn btn-sm btn-success mb-0" id="tgAdd">+ Thêm lịch</button>
         <button type="button" class="btn btn-sm btn-outline-success mb-0" id="tgNowBtn" title="Bật 1 theme từ hôm nay tới ngày bạn chọn">⚡ Bật ngay</button>
+        <div class="tg-fx" title="Áp dụng cho tất cả theme. Mỗi lần mở trang, hạt rơi trong số giây này rồi nhẹ nhàng dừng. 0 = rơi liên tục.">
+            <span>❄️ Thời gian rơi (mọi theme):</span>
+            <input type="number" id="tgFx" min="0" max="600" step="1" inputmode="numeric" value="0">
+            <span>giây</span>
+            <button type="button" class="btn btn-sm btn-outline-primary mb-0" id="tgFxSave">Lưu</button>
+            <span class="text-muted small" id="tgFxHint">0 = rơi liên tục</span>
+        </div>
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0" id="tgTable">
@@ -60,7 +69,8 @@
             <tbody id="tgBody"><tr><td colspan="7" class="text-center text-secondary py-4">Đang tải…</td></tr></tbody>
         </table>
     </div>
-    <div class="text-muted small mt-2">Nhiều lịch trùng ngày: lịch đặt riêng (không lặp / "Bật ngay") được ưu tiên, rồi tới lịch bắt đầu muộn hơn.
+    <div class="text-muted small mt-2">Nhiều lịch trùng ngày: lịch <b>ngắn hơn</b> được ưu tiên (vd Giáng sinh 15–25/12 thắng Mùa đông 01/12–28/02),
+        bằng nhau thì lịch không lặp / "Bật ngay" thắng, rồi tới lịch bắt đầu muộn hơn. Muốn "Bật ngay" thắng một lịch ngắn hơn thì tắt lịch đó.
         Tết và Trung thu theo âm lịch nên đổi ngày mỗi năm — để "không lặp" và đặt lại ngày cho năm sau.</div>
 </div>
 
@@ -79,12 +89,13 @@
                 <div class="col-6"><label class="lb">Đến hết ngày</label><input type="date" class="form-control form-control-sm" id="fTo"></div>
             </div>
             <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fYearly"> Lặp lại mỗi năm (cùng ngày/tháng)</label>
-            <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fEffect" checked> Hiệu ứng động ở Trang chủ</label>
+            <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fEffect" checked> Hạt rơi (mọi trang)</label>
             <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" class="form-check-input" id="fActive" checked> Bật</label>
-            <label class="lb">Lời chúc riêng <span class="fw-normal text-muted">— để trống dùng câu mặc định</span></label>
-            <input class="form-control form-control-sm mb-1" id="fVi" maxlength="200" placeholder="Tiếng Việt">
-            <input class="form-control form-control-sm mb-1" id="fEn" maxlength="200" placeholder="English (Expat)">
-            <input class="form-control form-control-sm" id="fKo" maxlength="200" placeholder="한국어 (Expat)">
+            <label class="lb">Lời chúc riêng <span class="fw-normal text-muted">— hiện trên dải ở trang Đăng nhập; để trống dùng câu mặc định</span></label>
+            <input class="form-control form-control-sm mb-1" id="fVi" maxlength="80" placeholder="Tiếng Việt (tối đa 80 ký tự)">
+            @* Lời chúc EN/KO chưa hiện ở đâu (trang Đăng nhập chưa biết ngôn ngữ người dùng) -> ẩn ô, giữ id để dữ liệu cũ không mất khi sửa *@
+            <input type="hidden" id="fEn">
+            <input type="hidden" id="fKo">
         </div>
         <div class="modal-footer"><button type="button" class="btn btn-sm btn-success mb-0" id="tgSave">Lưu</button></div>
     </div></div>
@@ -93,7 +104,7 @@
 @section Scripts {
 <script>
 (function () {
-    const API = { list: "@Url.Action("ThemeList", "HomeAdmin")", save: "@Url.Action("ThemeSave", "HomeAdmin")", del: "@Url.Action("ThemeDelete", "HomeAdmin")" };
+    const API = { list: "@Url.Action("ThemeList", "HomeAdmin")", save: "@Url.Action("ThemeSave", "HomeAdmin")", del: "@Url.Action("ThemeDelete", "HomeAdmin")", fx: "@Url.Action("ThemeFx", "HomeAdmin")" };
     const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
     const P = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(UiThemes.All.ToDictionary(p => p.Code, p => new { p.Name, p.Icon, p.GreetVi, p.GreetEn, p.GreetKo })));
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -115,6 +126,9 @@
             return;
         }
         rows = d.data || [];
+        const fx = d.fxSeconds || 0;
+        document.getElementById('tgFx').value = fx;
+        document.getElementById('tgFxHint').textContent = fx ? `đang: rơi ${fx} giây rồi dừng` : 'đang: rơi liên tục';
         const cur = d.current;
         document.querySelectorAll('.tg-card').forEach(c => c.classList.toggle('on', !!cur && c.dataset.code === cur.THEME_CD));
         document.getElementById('tgNow').innerHTML = cur
@@ -138,6 +152,16 @@
             </tr>`;
         }).join('') : '<tr><td colspan="7" class="text-center text-secondary py-4">Chưa có lịch nào — bấm "+ Thêm lịch"</td></tr>';
     }
+
+    document.getElementById('tgFxSave').addEventListener('click', async function () {
+        const v = document.getElementById('tgFx').value.trim();
+        if (!/^\d+$/.test(v) || +v > 600) { showToast('Nhập số giây từ 0 đến 600 (0 = rơi liên tục)', 'error'); return; }
+        this.disabled = true;
+        const res = await post(API.fx, { seconds: +v });
+        this.disabled = false;
+        showToast(res.message || (res.success ? 'Đã lưu' : 'Không lưu được'), res.success ? 'success' : 'error');
+        if (res.success) load();
+    });
 
     function openForm(r) {
         document.getElementById('tgModalTitle').textContent = r?.ID ? 'Sửa lịch' : 'Thêm lịch';

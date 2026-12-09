@@ -74,6 +74,8 @@ public class GpListModel
     public DateTime? FINAL_DATE { get; set; }
     public string? REMARK { get; set; }
     public string? REQUESTER_ROLE { get; set; }  // Role của người gửi đơn (dùng để kiểm tra phân cấp ở frontend)
+    // HR "Yêu cầu ký lại" còn hạn — phiếu qua ngày vẫn duyệt được tới ngày này, màn hình quản lý hiện nhãn ký bổ sung
+    public DateTime? REAPPROVE_UNTIL { get; set; }
 }
 
 public class GpSummary

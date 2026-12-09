@@ -145,6 +145,7 @@ builder.Services.AddScoped<HR_web.API.Service.TpmService>(); // Báo máy hư (T
 builder.Services.AddScoped<HR_web.API.Service.DirectoryService>();
 builder.Services.AddScoped<HR_web.API.Service.HomeApiService>();
 builder.Services.AddScoped<HR_web.API.Service.HomeAdminApiService>();
+builder.Services.AddScoped<HR_web.Helpers.UiThemeService>();   // Giao diện theo mùa (09/12/2026)
 builder.Services.AddScoped<HR_web.API.Service.SurveyService>();
 builder.Services.AddScoped<HR_web.API.Service.SurveyAdminService>();
 builder.Services.AddScoped<HR_web.API.Service.SurveyReportService>();

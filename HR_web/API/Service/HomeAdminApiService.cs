@@ -32,6 +32,12 @@ public class HomeAdminApiService
     public Task<string> GreetingDeleteRawAsync(object payload) => PostRawAsync("home/admin/greeting/delete", payload);
     public Task<string> RuleSaveRawAsync(object payload)     => PostRawAsync("home/admin/rule/save",     payload);
 
+    // Giao diện theo mùa (/apiHR/Home/theme/*)
+    public Task<string> ThemeListRawAsync()                  => GetRawAsync("Home/theme/list", "");
+    public Task<string> ThemeCurrentRawAsync()               => GetRawAsync("Home/theme/current", "");
+    public Task<string> ThemeSaveRawAsync(object payload)    => PostRawAsync("Home/theme/save", payload);
+    public Task<string> ThemeDeleteRawAsync(object payload)  => PostRawAsync("Home/theme/delete", payload);
+
     private async Task<string> GetRawAsync(string path, string qs)
     {
         try

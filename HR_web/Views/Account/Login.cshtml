@@ -1,10 +1,12 @@
+@inject HR_web.Helpers.UiThemeService UiTheme
 @model HR_web.Models.Account.LoginModel
 @{
     ViewData["Title"] = "Đăng nhập / Sign in";
     Layout = null;
+    var uiTheme = await UiTheme.ForRequestAsync(Context, "vi");   // giao diện theo mùa (null = thường)
 }
 <!DOCTYPE html>
-<html lang="vi">
+<html lang="vi" data-theme="@(uiTheme?.Code)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0">
@@ -194,8 +196,13 @@
         }
     </style>
     <style>.ic3d{width:1.25em;height:1.25em;object-fit:contain;display:inline-block;vertical-align:-0.25em}</style>
+    <partial name="_ThemeHead" model="uiTheme" />
 </head>
-<body>
+<body class="@(uiTheme != null ? "has-theme-ribbon" : null)">
+    @if (uiTheme != null)
+    {
+        <div class="theme-login-ribbon"><span aria-hidden="true">@uiTheme.Icon</span> @uiTheme.Greeting</div>
+    }
     <div class="login-wrapper">
 
         <div class="login-card">

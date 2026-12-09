@@ -1,0 +1,209 @@
+/* =============================================================
+   Khung app (header, menu trái, thanh nút dưới, bảng menu dạng lưới) — kiểu app Hàn Quốc
+   (09/12/2026, GM yêu cầu, đồng bộ với trang chủ home-k.css). Nạp CUỐI <head> của _Layout và _LayoutExpat
+   để thắng style inline của layout. Chỉ đổi cách trình bày, không đổi cấu trúc / JS.
+   Nguyên tắc: nền trắng, nút phụ nền xám nhạt #f2f4f6 không viền, chữ đậm #191f28, chữ phụ #8b95a1,
+   màu nhấn theo theme mùa (--theme-accent) — mặc định xanh #3182f6.
+   Lưu ý: style inline trong <body> (chuông thông báo) và hr-nav.css có selector mạnh hơn → ở đây
+   phải thêm tiền tố (.main-header / #hr-sidebar) mới thắng.
+   ============================================================= */
+
+:root {
+    --ak-text: #191f28;
+    --ak-sub: #4e5968;
+    --ak-faint: #8b95a1;
+    --ak-fill: #f2f4f6;
+    --ak-fill-hover: #e8ebed;
+    --ak-line: #eef0f3;
+    --ak-accent: var(--theme-accent, #3182f6);
+    --ak-accent-soft: var(--theme-accent-soft, rgba(49, 130, 246, .1));
+    --ak-hdr-fill: var(--ak-fill);              /* nền nút trên header */
+    --ak-hdr-fill-hover: var(--ak-fill-hover);
+    --header-surface: #fff;
+    --header-border: #eef0f3;
+    --header-title: #191f28;
+}
+/* Có theme mùa: header có nền màu nhạt → nút trên header dùng trắng mờ thay vì xám (xám trên nền hồng/đỏ nhìn bẩn) */
+html[data-theme]:not([data-theme=""]) { --ak-hdr-fill: rgba(255, 255, 255, .72); --ak-hdr-fill-hover: #fff; }
+
+/* ── Header ─────────────────────────────────────────────────── */
+/* Không làm mờ nền (blur trên thanh cố định nặng với Android đời thấp) — nền trắng đặc + 1 đường kẻ mảnh */
+.main-header, .main-header.shadow-sm {
+    background: var(--header-surface) !important;
+    border-bottom: 1px solid var(--header-border) !important;
+    box-shadow: none !important;
+}
+.header-title { color: var(--header-title) !important; font-weight: 800 !important; letter-spacing: -0.02em; }
+@media (min-width: 992px) { .header-title { font-size: 1.22rem !important; } }
+@media (max-width: 991.98px) { .header-title { font-size: 1.12rem !important; } }
+
+/* Nút ☰: bỏ margin-bottom của .btn (Material) làm icon lệch lên trên */
+.main-header .header-toggle-btn {
+    width: 40px !important; height: 40px !important; border-radius: 12px !important; padding: 0 !important; margin: 0 !important;
+    display: inline-flex !important; align-items: center; justify-content: center;
+    background: transparent !important; color: var(--ak-sub) !important; transform: none !important;
+}
+.main-header .header-toggle-btn:hover { background: var(--ak-hdr-fill) !important; }
+.main-header .header-toggle-btn .material-symbols-rounded, .main-header .header-toggle-btn i { color: var(--ak-sub) !important; font-size: 1.5rem !important; }
+
+/* Ô "Tìm chức năng" (máy tính) */
+.main-header .hr-pal-btn {
+    border: 0 !important; background: var(--ak-hdr-fill) !important; color: var(--ak-faint) !important;
+    border-radius: 12px !important; height: 42px; padding: 0 .85rem !important; font-weight: 500 !important;
+}
+.main-header .hr-pal-btn:hover { background: var(--ak-hdr-fill-hover) !important; color: var(--ak-sub) !important; }
+.main-header .hr-pal-btn kbd { background: #fff; border: 0; color: var(--ak-faint); font-weight: 600; }
+
+/* Tên người dùng: viên xám nhạt chữ đậm (thay viên tím). hr-nav.css tô .nav-link.active bằng nền tím
+   → phải ghi đè cả trường hợp .active và bỏ background-image */
+.main-header .header-user-toggle.nav-link,
+.main-header .header-user-toggle.nav-link.active,
+.main-header .header-user-toggle.nav-link:hover,
+.main-header .header-user-toggle.nav-link:focus {
+    background: var(--ak-hdr-fill) !important; background-image: none !important;
+    border: 0 !important; box-shadow: none !important; transform: none !important;
+    color: var(--ak-text) !important; padding: 3px 12px 3px 3px !important; margin: 0 !important;
+}
+.main-header .header-user-toggle.nav-link:hover,
+.main-header .show > .header-user-toggle.nav-link { background: var(--ak-hdr-fill-hover) !important; }
+.main-header .header-user-toggle::after {
+    color: var(--ak-faint) !important; border-top-width: 5px !important; border-left-width: 4.5px !important; border-right-width: 4.5px !important;
+    margin-left: .4rem !important;
+}
+.main-header .header-user-icon { width: 36px !important; height: 36px !important; background: #e5e8eb !important; color: var(--ak-faint) !important; }
+.main-header .header-user-name, .main-header .header-user-name-m { color: var(--ak-text) !important; text-shadow: none !important; font-weight: 700 !important; }
+@media (max-width: 991.98px) {
+    .main-header .header-user-icon { width: 34px !important; height: 34px !important; }
+    .main-header .header-user-name-m { font-size: .86rem !important; max-width: 110px !important; margin-left: 4px; }
+}
+
+/* Chuông thông báo (máy tính) — style gốc nằm trong <body> (_HeaderNotiBell) nên cần tiền tố .main-header */
+.main-header .hdr-noti-btn { border: 0 !important; background: var(--ak-hdr-fill) !important; width: 42px; height: 42px; color: var(--ak-sub); }
+.main-header .hdr-noti-btn:hover, .main-header .hdr-noti.show .hdr-noti-btn { background: var(--ak-hdr-fill-hover) !important; color: var(--ak-text); }
+.main-header .hdr-noti-panel { border-radius: 20px; box-shadow: 0 12px 36px rgba(0, 27, 55, .12); }
+.main-header .hdr-noti-head h6 { color: var(--ak-text); letter-spacing: -0.02em; }
+.main-header .hdr-noti-markall { color: var(--ak-accent); }
+.main-header .hdr-noti-markall:hover, .main-header .hdr-noti-item:hover { background: var(--ak-fill); }
+.main-header .hdr-noti-tab { color: var(--ak-sub); }
+.main-header .hdr-noti-tab.active { background: var(--ak-text); color: #fff; }
+.main-header .hdr-noti-ico { background: var(--ak-fill); }
+.main-header .hdr-noti-item.unread .hdr-noti-time { color: var(--ak-accent); }
+.main-header .hdr-noti-dot { background: var(--ak-accent); }
+
+/* Menu tài khoản */
+.acct-menu { border-radius: 18px !important; padding: .4rem !important; box-shadow: 0 12px 36px rgba(0, 27, 55, .12) !important; border: 0 !important; }
+.acct-menu .dropdown-item { border-radius: 12px; font-weight: 600; color: var(--ak-text); }
+.acct-menu .dropdown-item:hover, .acct-menu .dropdown-item:focus { background: var(--ak-fill); color: var(--ak-text); }
+.acct-menu .dropdown-item .material-symbols-rounded.text-primary { color: var(--ak-sub) !important; }
+.acct-menu .dropdown-item.text-danger { color: #f04452 !important; }
+
+/* ── Menu trái ─────────────────────────────────────────────── */
+#hr-sidebar { background: #fff !important; }
+#hr-sidebar .sidenav-header .navbar-brand { border-bottom-color: var(--header-border) !important; }
+#hr-sidebar .sidenav-header .navbar-brand > .shadow-sm { box-shadow: none !important; border-color: var(--ak-line) !important; }
+#hr-sidebar .sidenav-header .text-uppercase { text-transform: none !important; letter-spacing: 0 !important; color: var(--ak-faint) !important; font-weight: 600 !important; }
+#sidenavSearch {
+    background: var(--ak-fill) !important; border: 0 !important; border-radius: 12px !important;
+    color: var(--ak-text); box-shadow: none !important;
+}
+#sidenavSearch:focus { background: #fff !important; box-shadow: 0 0 0 2px var(--ak-accent) !important; }
+
+/* Tiêu đề nhóm: bỏ thanh màu có viền; giữ màu riêng từng nhóm (chữ màu nhóm, ô icon nền nhạt màu nhóm),
+   nhóm đang mở nền rất nhạt màu nhóm */
+#hr-sidebar .navbar-nav > .nav-item > .nav-link[data-bs-toggle="collapse"],
+#hr-sidebar .navbar-nav > [class*="menu-theme-"] > .nav-link[data-bs-toggle="collapse"] {
+    border: 0 !important; border-left: 0 !important; border-radius: 14px !important;
+    background: transparent !important; box-shadow: none !important; transform: none !important;
+}
+#hr-sidebar .navbar-nav > .nav-item > .nav-link[aria-expanded="true"],
+#hr-sidebar .navbar-nav > [class*="menu-theme-"] > .nav-link[aria-expanded="true"] { background: var(--mt-bg, var(--ak-fill)) !important; }
+#hr-sidebar .navbar-nav > .nav-item > .nav-link[data-bs-toggle="collapse"]:hover,
+#hr-sidebar .navbar-nav > [class*="menu-theme-"] > .nav-link[data-bs-toggle="collapse"]:hover { background: var(--mt-bg, var(--ak-fill)) !important; }
+#hr-sidebar .navbar-nav > .nav-item > .nav-link[data-bs-toggle="collapse"] .nav-link-text {
+    text-transform: none !important; letter-spacing: -0.01em !important; font-size: .95rem !important; font-weight: 800 !important;
+}
+#hr-sidebar .navbar-nav > .nav-item > .nav-link[data-bs-toggle="collapse"] > .material-symbols-rounded { color: var(--ak-faint) !important; }
+#hr-sidebar .menu-icon-shell {
+    box-shadow: none !important; border: 0 !important; border-radius: 12px !important;
+    background: var(--mt-bg, var(--ak-fill)) !important;
+}
+#hr-sidebar .nav-link[aria-expanded="true"] .menu-icon-shell { background: #fff !important; }
+#hr-sidebar .navbar-nav > .nav-item > .collapse > .navbar-nav,
+#hr-sidebar .navbar-nav > [class*="menu-theme-"] > .collapse > .navbar-nav { border-left: 0 !important; }
+.menu-group-badge, #hr-sidebar .menu-unread-badge { background: #f04452 !important; }   /* đỏ đồng bộ với Home */
+
+/* Trang con: ô icon giữ nền nhạt màu cụm (inline từ MenuGroupCatalog), chữ xám đậm; đang mở = màu nhấn theme */
+#hr-sidebar .menu-child-item .nav-link { border-radius: 12px !important; transform: none !important; }
+#hr-sidebar .menu-child-item .nav-link-text { color: var(--ak-sub) !important; font-weight: 600 !important; }
+#hr-sidebar .menu-child-item .menu-child-icon { border-radius: 9px !important; }
+#hr-sidebar .menu-child-item .menu-child-icon:not([style*="background"]) { background: var(--ak-fill); }
+#hr-sidebar .menu-child-item .nav-link.active,
+#hr-sidebar [class*="menu-theme-"] .menu-child-item .nav-link.active { background: var(--ak-accent-soft) !important; }
+@media (min-width: 992px) {
+    #hr-sidebar .menu-child-item .nav-link.active { border-left-color: var(--ak-accent) !important; }
+}
+#hr-sidebar .menu-child-item .nav-link.active .nav-link-text,
+#hr-sidebar [class*="menu-theme-"] .menu-child-item .nav-link.active .nav-link-text { color: var(--ak-accent) !important; font-weight: 800 !important; }
+/* Rê chuột: máy tính giữ nền nhạt màu cụm + vạch trái của hr-nav.css (chống bấm nhầm 01/12); điện thoại xám nhạt */
+@media (max-width: 991.98px) {
+    /* Theme Material ép .sidenav max-width 14rem → menu điện thoại chỉ rộng 224px, tên trang xuống dòng,
+       nút ghim tràn ra ngoài. Bỏ giới hạn để dùng đúng độ rộng hr-nav.css đặt (min(84vw, 340px)) */
+    #hr-sidebar { max-width: none !important; }
+    #hr-sidebar .menu-child-item .nav-link { border-left: 0 !important; }
+    #hr-sidebar .menu-child-item .nav-link:hover { background: var(--ak-fill) !important; }
+    /* width:auto — .navbar-nav của theme rộng 100% + margin trái → dòng tràn, nút ghim bị cắt ở mép menu */
+    #hr-sidebar .navbar-nav > .nav-item > .collapse > .navbar-nav { margin-left: 1rem !important; width: auto !important; }
+}
+/* Nhãn cụm: chữ thường như dữ liệu gốc, xám; chấm tròn nhỏ giữ màu cụm */
+#hr-sidebar .menu-group-label {
+    color: var(--ak-faint) !important; text-transform: none !important; letter-spacing: 0 !important;
+    font-size: .74rem !important; font-weight: 700 !important;
+}
+#hr-sidebar .menu-group-dot { display: inline-block; width: 6px; height: 6px; }
+
+/* Ô "Hay dùng" + bảng menu dạng lưới (điện thoại) */
+.hr-freq-head { color: var(--ak-faint) !important; text-transform: none !important; letter-spacing: 0 !important; font-size: .78rem !important; font-weight: 700 !important; }
+.hr-tile { background: transparent !important; border: 0 !important; min-height: 0 !important; padding: 6px 2px !important; border-radius: 14px; }
+.hr-tile:hover { background: var(--ak-fill) !important; }
+.hr-tile:active { background: var(--ak-fill) !important; transform: scale(.96); }
+.hr-tile-ic { background: var(--ak-fill) !important; box-shadow: none !important; border-radius: 16px !important; }
+.hr-tile-ic .material-symbols-rounded { color: var(--ak-sub) !important; }
+.hr-tile-tx { font-weight: 600 !important; color: var(--ak-sub); letter-spacing: -0.01em; }
+.hr-tile-badge { background: #f04452 !important; }
+.hr-appgrid.open { background: rgba(0, 0, 0, .4); }
+.hr-ag-panel { border-radius: 24px 24px 0 0 !important; }
+.hr-ag-head { padding: 18px 20px 8px !important; }
+.hr-ag-head b { color: var(--ak-text) !important; letter-spacing: -0.02em; font-size: 1.25rem !important; font-weight: 800; }
+.hr-ag-close { background: var(--ak-fill) !important; width: 36px !important; height: 36px !important; }
+.hr-ag-close .material-symbols-rounded { color: var(--ak-sub) !important; }
+.hr-ag-search { margin: 4px 20px 10px !important; }
+.hr-ag-search input { border: 0 !important; background: var(--ak-fill) !important; border-radius: 14px !important; }
+.hr-ag-search input:focus { background: #fff !important; box-shadow: 0 0 0 2px var(--ak-accent); }
+.hr-ag-body { padding: 4px 16px 20px !important; }
+.hr-ag-group { margin-bottom: 18px !important; }
+.hr-ag-group h6 { text-transform: none !important; letter-spacing: -0.01em !important; color: var(--ak-text) !important; font-size: 1rem !important; margin: 6px 4px 10px !important; }
+.hr-ag-freq .hr-tile { background: transparent !important; }
+
+/* ── Thanh nút dưới (điện thoại) ───────────────────────────── */
+/* Nền trắng đặc (nền mờ .96 làm chữ trang lộ qua), không bóng */
+.mobile-bottom-nav {
+    background: #fff !important;
+    border-top: 1px solid var(--ak-line) !important; box-shadow: none !important;
+    height: calc(62px + env(safe-area-inset-bottom)) !important;
+    padding: 0 6px env(safe-area-inset-bottom) !important;
+}
+.nav-item-mobile { color: var(--ak-faint) !important; -webkit-tap-highlight-color: transparent; }
+.nav-item-mobile span.nav-text {
+    text-transform: none !important; letter-spacing: -0.01em !important;
+    font-size: 11px !important; font-weight: 600 !important; margin-top: 3px !important;
+}
+.nav-item-mobile .icon-wrap { background: transparent !important; transition: transform .15s ease; }
+.nav-item-mobile:active .icon-wrap { transform: scale(.9); }
+.nav-item-mobile .icon-wrap .material-symbols-rounded { color: inherit; font-size: 26px; }
+.nav-item-mobile.active { color: var(--ak-accent) !important; }
+.nav-item-mobile.active span.nav-text { font-weight: 800 !important; }
+.mobile-bottom-nav .nav-item-mobile:not(.active) .icon-wrap .ic3d { opacity: .55 !important; filter: grayscale(.6) !important; }
+
+/* Chân trang: trong app ẩn chữ "© … Powered by" (trông như web) nhưng GIỮ khoảng đệm chừa chỗ thanh nút dưới */
+html.native-ui .app-footer { font-size: 0 !important; }
+.app-footer { background: transparent !important; }

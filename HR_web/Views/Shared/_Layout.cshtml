@@ -1,5 +1,7 @@
 @using HR_web.Helpers
+@inject HR_web.Helpers.UiThemeService UiTheme
 @{
+    var uiTheme = await UiTheme.ForRequestAsync(Context, "vi");   // giao diện theo mùa (null = thường)
     // Layout của NV thường — thuần tiếng Việt. NV nước ngoài (role Expat) dùng _LayoutExpat.cshtml
     // riêng (Anh/Hàn), xem Views/Expat/_ViewStart.cshtml — KHÔNG thêm nhánh ngôn ngữ vào file này.
     var layoutUser = AuthHelper.GetCurrentUser(User);
@@ -16,7 +18,7 @@
 }
 <!DOCTYPE html>
 @* data-ep-*: ảnh NV ở trang duyệt (wwwroot/js/emp-photo.js) — bật/tắt theo Cài đặt của người xem *@
-<html lang="vi" data-ep-on="@(layoutUser.EmpPhotoOn() ? "1" : "0")" data-ep-thumb="@Url.Action("GetEmployeeThumb", "Image")"
+<html lang="vi" data-theme="@(uiTheme?.Code)" data-ep-on="@(layoutUser.EmpPhotoOn() ? "1" : "0")" data-ep-thumb="@Url.Action("GetEmployeeThumb", "Image")"
       data-ep-none="Không có ảnh" data-ep-close="Đóng">
 <head>
     <meta charset="utf-8" />
@@ -58,6 +60,7 @@
     <link href="~/assets/css/video-fullscreen.css" rel="stylesheet" asp-append-version="true" />
     <!-- Menu điều hướng (sidebar + hamburger + mobile bottom-nav) — tách riêng 2026-10-13 cho dễ sửa -->
     <link href="~/assets/css/hr-nav.css" rel="stylesheet" asp-append-version="true" />
+    <partial name="_ThemeHead" model="uiTheme" />
 
     <script>
         // Icon 3D dùng chung cho JS (xem Helpers/Icon3DHelper.cs)
@@ -344,6 +347,8 @@
         .acct-menu .dropdown-item + .dropdown-item { margin-top: 2px; }
         .acct-menu .material-symbols-rounded { font-size: 1.35rem; }
 </style>
+    @* Khung app kiểu Hàn (09/12/2026, GM) — nạp cuối để thắng style inline ở trên *@
+    <link href="~/assets/css/app-k.css" rel="stylesheet" asp-append-version="true" />
 </head>
 <body class="bg-gray-100">
 
@@ -492,7 +497,7 @@
             <div class="icon-wrap">
                 @Html.Icon3D("m-home")
             </div>
-            <span class="nav-text">Home</span>
+            <span class="nav-text">Trang chủ</span>
         </a>
         <a href="@Url.Content("~/Bulletin/Index")" class="nav-item-mobile @(Context.Request.Path.Value?.Contains("/Bulletin") == true ? "active" : "")">
             <div class="icon-wrap" style="position:relative;">

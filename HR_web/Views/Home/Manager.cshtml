@@ -4,13 +4,15 @@
 }
 
 <link rel="stylesheet" href="~/assets/css/home.css" asp-append-version="true" />
+@* Giao diện kiểu app Hàn (09/12/2026, GM) — nạp sau home.css *@
+<link rel="stylesheet" href="~/assets/css/home-k.css" asp-append-version="true" />
 
 <div class="home-page" data-role="@Model.RoleName" data-lang="@Model.Lang">
     <partial name="_BirthdayBanner" model="Model" />
     <partial name="_PaydayBanner"   model="Model" />
     <partial name="_MealLockBanner" model="Model" />
     <partial name="_GreetingBar"    model="Model" />
-    <partial name="_ShiftChip"      model="Model" />
+    <partial name="_ThemeGreeting" model="Model.Lang" />
     <partial name="_SummaryCard"    model="Model" />
     <partial name="_HeroBanner"     model="Model" />
     <partial name="_PinnedBulletin" model="Model" />

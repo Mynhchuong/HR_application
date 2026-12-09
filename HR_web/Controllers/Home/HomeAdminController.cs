@@ -22,8 +22,9 @@ public class HomeAdminController : BaseController
         : (CurrentUser?.RoleName ?? "");
 
     private readonly HomeAdminApiService _api;
+    private readonly HR_web.Helpers.UiThemeService _theme;
 
-    public HomeAdminController(HomeAdminApiService api) { _api = api; }
+    public HomeAdminController(HomeAdminApiService api, HR_web.Helpers.UiThemeService theme) { _api = api; _theme = theme; }
 
     private bool IsHrOrAdmin() => CurrentUser.HasAnyRole("HR", "Admin", "CSR");
     // HR đã có mục "Cấu hình Trang chủ" trong menu nhưng trước đây chỉ XEM được, mọi nút sửa
@@ -53,6 +54,53 @@ public class HomeAdminController : BaseController
         if (!IsHrOrAdmin()) return RedirectToAction("Index", "Home");
         ViewBag.IsAdmin = IsAdmin();
         return View();
+    }
+
+    // Giao diện theo mùa (09/12/2026) — HR / CSR / Admin đặt lịch theme
+    public IActionResult Theme()
+    {
+        if (!IsHrOrAdmin()) return RedirectToAction("Index", "Home");
+        return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> ThemeList()
+    {
+        if (!IsHrOrAdmin()) return Forbid403();
+        JObject list;
+        try { list = JObject.Parse(await _api.ThemeListRawAsync()); }
+        catch { return Json(new { success = false, message = "Không kết nối được máy chủ" }); }
+        try { list["current"] = JObject.Parse(await _api.ThemeCurrentRawAsync())["data"]; } catch { /* chỉ để hiện "đang áp dụng" */ }
+        return Content(list.ToString(Formatting.None), "application/json");
+    }
+
+    public class ThemeSaveBody
+    {
+        public int? Id { get; set; } public string? ThemeCd { get; set; } public string? FromDt { get; set; } public string? ToDt { get; set; }
+        public bool Yearly { get; set; } public bool Effect { get; set; } = true; public bool IsActive { get; set; } = true;
+        public string? GreetVi { get; set; } public string? GreetEn { get; set; } public string? GreetKo { get; set; }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ThemeSave([FromBody] ThemeSaveBody b)
+    {
+        if (!IsHrOrAdmin()) return Forbid403();
+        if (b == null) return Json(new { success = false, message = "Thiếu dữ liệu" });
+        var raw = await _api.ThemeSaveRawAsync(new { ID = b.Id, THEME_CD = b.ThemeCd, FROM_DT = b.FromDt, TO_DT = b.ToDt, YEARLY = b.Yearly, EFFECT = b.Effect,
+                                                       IS_ACTIVE = b.IsActive, GREET_VI = b.GreetVi, GREET_EN = b.GreetEn, GREET_KO = b.GreetKo, ACTOR_EMPCD = CurrentUser?.EmpCd });
+        _theme.Clear();   // mọi người thấy theme mới ngay ở lần tải trang kế tiếp (máy chủ này)
+        return Content(raw, "application/json");
+    }
+
+    public class ThemeIdBody { public int Id { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ThemeDelete([FromBody] ThemeIdBody b)
+    {
+        if (!IsHrOrAdmin()) return Forbid403();
+        var raw = await _api.ThemeDeleteRawAsync(new { ID = b?.Id ?? 0 });
+        _theme.Clear();
+        return Content(raw, "application/json");
     }
 
     public IActionResult Audit()

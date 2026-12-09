@@ -25,6 +25,16 @@ public class ApiService
         catch { return null; }
     }
 
+    // Có hạn chờ riêng (client chung timeout 300s) — dùng cho lệnh gọi nằm trên đường render mọi trang (vd theme mùa)
+    public async Task<HttpResponseMessage?> GetAsync_Raw(string endpoint, string queryString, TimeSpan timeout)
+    {
+        var client = _httpClientFactory.CreateClient(ClientName);
+        var url = string.IsNullOrEmpty(queryString) ? endpoint : endpoint + "?" + queryString;
+        using var cts = new CancellationTokenSource(timeout);
+        try { return await client.GetAsync(url, cts.Token); }
+        catch { return null; }
+    }
+
     public async Task<T?> GetAsync<T>(string endpoint, string queryString = "")
     {
         var client = _httpClientFactory.CreateClient(ClientName);

@@ -28,6 +28,14 @@
             </div>
         </a>
 
+        <a href="@Url.Action("Theme", "HomeAdmin")" class="admin-home-tab">
+            <div class="admin-home-tab-icon" style="font-size:2rem;line-height:1">🎨</div>
+            <div class="admin-home-tab-body">
+                <div class="admin-home-tab-title">Giao diện theo mùa</div>
+                <div class="admin-home-tab-desc">Tết, Giáng sinh, 30/4, 2/9, Trung thu, 8/3... — đặt lịch tự đổi màu, trang trí, lời chúc, hiệu ứng</div>
+            </div>
+        </a>
+
         @if (isAdmin)
         {
             <a href="@Url.Action("Audit", "HomeAdmin")" class="admin-home-tab">

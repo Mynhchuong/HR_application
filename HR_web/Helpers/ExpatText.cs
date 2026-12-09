@@ -1039,6 +1039,12 @@ public static class ExpatText
         ["Saved"] = "저장되었습니다.",
         ["Could not save, please try again."] = "저장하지 못했습니다. 다시 시도해 주세요.",
         ["Approval screens"] = "승인 화면",
+        ["Your shift today:"] = "오늘 근무:",
+        // Cài đặt — Hiệu ứng theo mùa (09/12/2026)
+        ["Appearance"] = "화면",
+        ["Seasonal effects"] = "시즌 효과",
+        ["Sparkles, snow, falling petals... on every screen during holidays. Turn off if your phone is slow or it distracts you."] =
+            "명절·기념일 기간 모든 화면에 반짝임, 눈, 꽃잎 효과가 표시됩니다. 휴대폰이 느리거나 산만하면 꺼 주세요.",
         ["Show employee photos"] = "직원 사진 표시",
         ["Shows each employee's ID photo next to their code on leave, gate pass, overtime and attendance screens. Tap a photo to enlarge it."]
             = "휴가·게이트패스·잔업·근태 승인 화면에서 사번 옆에 직원 사진을 표시합니다. 사진을 누르면 크게 볼 수 있습니다.",

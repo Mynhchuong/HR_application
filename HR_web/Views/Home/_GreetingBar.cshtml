@@ -4,11 +4,18 @@
     var greeting = Model.Greeting;
     var isEn = Model.Lang != "vi";
     var hello = isEn ? ExpatText.T(Model.Lang, "Hello") : "Xin chào";
-    var displayName = string.IsNullOrEmpty(Model.FullName) ? Model.EmpCd : Model.FullName;
 }
 
+@* Khung lời chào (09/12/2026, user): dòng 1 = "Xin chào 👋" + viên ca làm hôm nay, dòng 2 = câu nhắc.
+   Bỏ họ tên — tên đã có ở góc phải header. Viên ca làm nằm trong khung này (không còn partial riêng ở Home). *@
 <div class="home-greeting-bar">
-    <div class="home-greeting-hi">@hello, <strong class="vni-font">@displayName</strong></div>
+    <div class="home-greeting-top">
+        <div class="home-greeting-hi">@hello 👋</div>
+        @if (Model.ShowShift)
+        {
+            <partial name="_ShiftChip" model="Model" />
+        }
+    </div>
     @if (greeting != null)
     {
         <div class="home-greeting-message">

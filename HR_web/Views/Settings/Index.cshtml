@@ -121,6 +121,25 @@
             </div>
         }
 
+        @* ── Giao diện theo mùa (09/12/2026): tắt hiệu ứng động ở Trang chủ (tuyết / hoa rơi...) — lưu trên máy này ── *@
+        <div class="st-group">
+            <div class="st-head">@L("Giao diện", "Appearance")</div>
+            <div class="st-row">
+                <div class="st-icon"><span class="material-symbols-rounded">celebration</span></div>
+                <div class="st-body">
+                    <div class="st-label">@L("Hiệu ứng theo mùa", "Seasonal effects")</div>
+                    <div class="st-desc">
+                        @L("Hạt lấp lánh, tuyết, hoa rơi... trên các trang vào dịp lễ. Tắt nếu máy chậm hoặc thấy rối mắt.",
+                           "Sparkles, snow, falling petals... on every screen during holidays. Turn off if your phone is slow or it distracts you.")
+                    </div>
+                </div>
+                <div class="st-sw">
+                    <input class="form-check-input" type="checkbox" role="switch" id="swThemeFx" checked>
+                    <span class="st-state" data-on="@L("BẬT", "ON")" data-off="@L("TẮT", "OFF")"></span>
+                </div>
+            </div>
+        </div>
+
         @* ── Màn hình chính: thêm widget ───────────────────────────────────
            Phần lớn người dùng là công nhân, không ai biết nhấn giữ màn hình rồi mò trong danh sách
            tiện ích — nên đưa hẳn lối vào ra đây.
@@ -231,6 +250,19 @@
 <div class="st-toast" id="stToast"></div>
 
 @section Scripts {
+<script>
+    // Hiệu ứng theo mùa: chỉ lưu trên máy (js/theme-fx.js đọc mysamho.themeFx)
+    (function () {
+        const sw = document.getElementById('swThemeFx'); if (!sw) return;
+        try { sw.checked = localStorage.getItem('mysamho.themeFx') !== 'off'; } catch (e) { }
+        sw.addEventListener('change', () => {
+            try { localStorage.setItem('mysamho.themeFx', sw.checked ? 'on' : 'off'); } catch (e) { }
+            // Áp dụng ngay: lớp hạt rơi CSS theo class này; lớp canvas (theme-fx.js) gỡ khỏi trang hiện tại
+            document.documentElement.classList.toggle('theme-fx-off', !sw.checked);
+            if (!sw.checked) document.querySelectorAll('canvas.theme-fx-canvas').forEach(c => c.remove());
+        });
+    })();
+</script>
 <script>
     // Toast dùng chung cho cả khối Bảo mật lẫn công tắc thông báo
     function stToastMsg(msg) {

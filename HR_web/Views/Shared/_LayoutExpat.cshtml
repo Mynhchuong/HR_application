@@ -1,4 +1,5 @@
 @using HR_web.Helpers
+@inject HR_web.Helpers.UiThemeService UiTheme
 @{
     // ════════════════════════════════════════════════════════════════════════════════
     // LAYOUT RIÊNG CHO NV NƯỚC NGOÀI (role Expat) — tách khỏi _Layout.cshtml (tiếng Việt)
@@ -11,6 +12,7 @@
     // ════════════════════════════════════════════════════════════════════════════════
     var layoutUser = AuthHelper.GetCurrentUser(User);
     var lang = layoutUser?.UiLang == "ko" ? "ko" : "en";   // chuẩn hoá ở UserInfoModel.UiLang
+    var uiTheme = await UiTheme.ForRequestAsync(Context, lang);   // giao diện theo mùa (null = thường)
     var isKo = lang == "ko";
     // T("tiếng Anh", "tiếng Hàn") — gom chuỗi hiển thị về 1 chỗ cho dễ đọc, khỏi lồng ternary.
     Func<string, string, string> T = (en, ko) => isKo ? ko : en;
@@ -30,7 +32,7 @@
 }
 <!DOCTYPE html>
 @* data-ep-*: ảnh NV ở trang duyệt (wwwroot/js/emp-photo.js) — Expat mặc định bật, tắt được ở Settings *@
-<html lang="@lang" data-ep-on="@(layoutUser.EmpPhotoOn() ? "1" : "0")" data-ep-thumb="@Url.Action("GetEmployeeThumb", "Image")"
+<html lang="@lang" data-theme="@(uiTheme?.Code)" data-ep-on="@(layoutUser.EmpPhotoOn() ? "1" : "0")" data-ep-thumb="@Url.Action("GetEmployeeThumb", "Image")"
       data-ep-none="@ExpatText.T(lang, "No photo")" data-ep-close="@ExpatText.T(lang, "Close")">
 <head>
     <meta charset="utf-8" />
@@ -72,6 +74,7 @@
     <link href="~/assets/css/video-fullscreen.css" rel="stylesheet" asp-append-version="true" />
     <!-- Menu điều hướng (sidebar + hamburger + mobile bottom-nav) — tách riêng 2026-10-13 cho dễ sửa -->
     <link href="~/assets/css/hr-nav.css" rel="stylesheet" asp-append-version="true" />
+    <partial name="_ThemeHead" model="uiTheme" />
 
     <script>
         // Icon 3D dùng chung cho JS (xem Helpers/Icon3DHelper.cs)
@@ -365,6 +368,8 @@
         window.CLEAR_FILTER_LABEL = window.trExpat('Clear filters');
     </script>
 
+    @* Khung app kiểu Hàn (09/12/2026, GM) — nạp cuối để thắng style inline ở trên *@
+    <link href="~/assets/css/app-k.css" rel="stylesheet" asp-append-version="true" />
 </head>
 <body class="bg-gray-100">
 

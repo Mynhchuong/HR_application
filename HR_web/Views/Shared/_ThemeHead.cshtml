@@ -1,0 +1,17 @@
+@*
+    Giao diện theo mùa — nạp CSS theme + hiệu ứng hạt rơi (đặt trong <head> của _Layout, _LayoutExpat, Account/Login, LoginMobile).
+    Layout tự gắn data-theme lên <html> bằng uiTheme (xem UiThemeService.ForRequestAsync).
+    Hiệu ứng (js/theme-fx.js) chạy trên MỌI trang từ 09/12/2026 khi lịch theme bật "Hiệu ứng" — NV tắt được trong Cài đặt.
+*@
+@model HR_web.Helpers.UiThemes.Current?
+@if (Model != null)
+{
+    <link href="~/css/themes.css" rel="stylesheet" asp-append-version="true" />
+    @* NV tắt "Hiệu ứng theo mùa" (Cài đặt, lưu trên máy) -> tắt CẢ lớp hạt rơi bằng CSS (header / menu / thẻ lời chào),
+       gắn class trước khi vẽ trang để không nháy. theme-fx.js tự đọc cùng khoá. *@
+    <script>try { if (localStorage.getItem('mysamho.themeFx') === 'off') document.documentElement.classList.add('theme-fx-off'); } catch (e) { }</script>
+    @if (Model.Effect)
+    {
+        <script src="~/js/theme-fx.js" asp-append-version="true" defer></script>
+    }
+}

@@ -1,0 +1,208 @@
+@using HR_web.Helpers
+@{
+    ViewData["Title"] = "Giao diện theo mùa";
+}
+@* Giao diện theo mùa (09/12/2026, GM yêu cầu) — HR / CSR / Admin đặt lịch theme (HR_UI_THEME).
+   Theme đổi: màu header + thanh dưới, dây trang trí dưới header (mọi trang + 2 trang Đăng nhập),
+   thẻ lời chúc + hiệu ứng động ở Home. Xem thử: mở Home với ?theme=MÃ (chỉ người bấm thấy). *@
+
+<link rel="stylesheet" href="~/assets/css/home-admin.css" asp-append-version="true" />
+<style>
+    .tg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: .75rem; margin-bottom: 1.5rem; }
+    .tg-card { border-radius: 16px; color: #fff; padding: .85rem 1rem; position: relative; min-height: 96px; box-shadow: 0 6px 16px -8px rgba(0,0,0,.35); }
+    .tg-card .ic { font-size: 1.7rem; line-height: 1; }
+    .tg-card .nm { font-weight: 800; margin-top: .35rem; }
+    .tg-card .gr { font-size: .74rem; opacity: .92; margin-top: .15rem; }
+    .tg-card .tg-try { position: absolute; top: .6rem; right: .6rem; font-size: .7rem; font-weight: 700; color: #fff; background: rgba(255,255,255,.22);
+                       border-radius: 999px; padding: .1rem .55rem; text-decoration: none; }
+    .tg-card.on { outline: 3px solid #facc15; outline-offset: 2px; }
+    .tg-now { border-radius: 14px; padding: .7rem 1rem; margin-bottom: 1rem; background: #f8fafc; border: 1px solid #e2e8f0; font-size: .9rem; }
+    #tgTable td, #tgTable th { vertical-align: middle; font-size: .85rem; }
+    #tgTable .badge { font-weight: 600; }
+    .tg-form label.lb { font-size: .8rem; font-weight: 700; margin-bottom: .2rem; display: block; }
+    .tg-form .form-control, .tg-form .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .35rem .6rem !important; background: #fff; }
+    .tg-form .form-check-input, #tgTable .form-check-input { width: 1.1rem; height: 1.1rem; border: 1.5px solid #64748b !important; background-color: #fff !important; margin: 0; cursor: pointer; }
+    .tg-form .form-check-input:checked, #tgTable .form-check-input:checked { background: #2e7d32 url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='m6 10 3 3 6-6'/%3e%3c/svg%3e") center / 100% no-repeat !important; border-color: #2e7d32 !important; }
+</style>
+
+@Html.AntiForgeryToken()
+<div class="admin-home-page">
+    <div class="admin-home-header">
+        <a href="@Url.Action("Index", "HomeAdmin")" class="admin-home-back">← Quay lại</a>
+        <h1>🎨 Giao diện theo mùa</h1>
+        <p class="text-muted">
+            Đặt lịch theme cho dịp lễ — tới ngày tự bật, hết ngày tự về giao diện thường. Đổi màu header / thanh dưới, dây trang trí
+            (mọi trang + trang Đăng nhập), lời chúc và hiệu ứng động ở Trang chủ (chạy vài giây rồi dừng; NV tắt được trong Cài đặt).
+        </p>
+    </div>
+
+    <div class="tg-now" id="tgNow">Đang tải…</div>
+
+    <div class="tg-grid">
+        @foreach (var p in UiThemes.All)
+        {
+            <div class="tg-card" data-code="@p.Code" style="background:@p.Grad">
+                <a class="tg-try" href="@Url.Content("~/Home/Index")?theme=@p.Code" target="_blank" title="Mở Trang chủ với theme này — chỉ bạn thấy">Xem thử ↗</a>
+                <div class="ic">@p.Icon</div>
+                <div class="nm">@p.Name</div>
+                <div class="gr">@p.GreetVi.Replace("{year}", (DateTime.Today.Month == 12 ? DateTime.Today.Year + 1 : DateTime.Today.Year).ToString())</div>
+            </div>
+        }
+    </div>
+
+    <div class="d-flex gap-2 flex-wrap mb-2">
+        <button type="button" class="btn btn-sm btn-success mb-0" id="tgAdd">+ Thêm lịch</button>
+        <button type="button" class="btn btn-sm btn-outline-success mb-0" id="tgNowBtn" title="Bật 1 theme từ hôm nay tới ngày bạn chọn">⚡ Bật ngay</button>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover mb-0" id="tgTable">
+            <thead><tr><th>Theme</th><th>Thời gian</th><th>Lặp mỗi năm</th><th>Hiệu ứng</th><th>Lời chúc riêng</th><th class="text-center">Bật</th><th></th></tr></thead>
+            <tbody id="tgBody"><tr><td colspan="7" class="text-center text-secondary py-4">Đang tải…</td></tr></tbody>
+        </table>
+    </div>
+    <div class="text-muted small mt-2">Nhiều lịch trùng ngày: lịch đặt riêng (không lặp / "Bật ngay") được ưu tiên, rồi tới lịch bắt đầu muộn hơn.
+        Tết và Trung thu theo âm lịch nên đổi ngày mỗi năm — để "không lặp" và đặt lại ngày cho năm sau.</div>
+</div>
+
+<!-- Thêm / sửa lịch -->
+<div class="modal fade" id="tgModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered"><div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title" id="tgModalTitle">Thêm lịch</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body tg-form">
+            <input type="hidden" id="fId">
+            <label class="lb">Theme</label>
+            <select class="form-select form-select-sm mb-3" id="fCode">
+                @foreach (var p in UiThemes.All) { <option value="@p.Code">@p.Icon @p.Name</option> }
+            </select>
+            <div class="row g-2 mb-3">
+                <div class="col-6"><label class="lb">Từ ngày</label><input type="date" class="form-control form-control-sm" id="fFrom"></div>
+                <div class="col-6"><label class="lb">Đến hết ngày</label><input type="date" class="form-control form-control-sm" id="fTo"></div>
+            </div>
+            <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fYearly"> Lặp lại mỗi năm (cùng ngày/tháng)</label>
+            <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fEffect" checked> Hiệu ứng động ở Trang chủ</label>
+            <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" class="form-check-input" id="fActive" checked> Bật</label>
+            <label class="lb">Lời chúc riêng <span class="fw-normal text-muted">— để trống dùng câu mặc định</span></label>
+            <input class="form-control form-control-sm mb-1" id="fVi" maxlength="200" placeholder="Tiếng Việt">
+            <input class="form-control form-control-sm mb-1" id="fEn" maxlength="200" placeholder="English (Expat)">
+            <input class="form-control form-control-sm" id="fKo" maxlength="200" placeholder="한국어 (Expat)">
+        </div>
+        <div class="modal-footer"><button type="button" class="btn btn-sm btn-success mb-0" id="tgSave">Lưu</button></div>
+    </div></div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const API = { list: "@Url.Action("ThemeList", "HomeAdmin")", save: "@Url.Action("ThemeSave", "HomeAdmin")", del: "@Url.Action("ThemeDelete", "HomeAdmin")" };
+    const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+    const P = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(UiThemes.All.ToDictionary(p => p.Code, p => new { p.Name, p.Icon, p.GreetVi, p.GreetEn, p.GreetKo })));
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const d10 = s => (s || '').slice(0, 10);
+    const dmy = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) + (s.length >= 10 ? '/' + s.slice(0, 4) : '') : '';
+    const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+    let rows = [];
+
+    async function post(u, body) {
+        const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN }, body: JSON.stringify(body) });
+        try { return await r.json(); } catch { return { success: false, message: 'Lỗi máy chủ (HTTP ' + r.status + ')' }; }
+    }
+
+    async function load() {
+        let d; try { d = await (await fetch(API.list)).json(); } catch { d = { success: false, message: 'Lỗi kết nối' }; }
+        if (!d.success) {
+            document.getElementById('tgBody').innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(d.message || 'Không tải được')}</td></tr>`;
+            document.getElementById('tgNow').textContent = '';
+            return;
+        }
+        rows = d.data || [];
+        const cur = d.current;
+        document.querySelectorAll('.tg-card').forEach(c => c.classList.toggle('on', !!cur && c.dataset.code === cur.THEME_CD));
+        document.getElementById('tgNow').innerHTML = cur
+            ? `Hôm nay đang áp dụng: <b>${P[cur.THEME_CD]?.Icon || ''} ${esc(P[cur.THEME_CD]?.Name || cur.THEME_CD)}</b> (${dmy(cur.START)} – ${dmy(cur.END)})`
+            : 'Hôm nay: <b>giao diện thường</b> (không có lịch theme nào đang chạy)';
+        document.getElementById('tgBody').innerHTML = rows.length ? rows.map(r => {
+            const p = P[r.THEME_CD] || { Name: r.THEME_CD, Icon: '' };
+            const range = r.YEARLY ? `${dmy(d10(r.FROM_DT)).slice(0, 5)} – ${dmy(d10(r.TO_DT)).slice(0, 5)} <span class="text-muted small">hằng năm</span>`
+                                   : `${dmy(d10(r.FROM_DT))} – ${dmy(d10(r.TO_DT))}`;
+            const greet = [r.GREET_VI, r.GREET_EN, r.GREET_KO].filter(Boolean).map(esc).join(' · ');
+            return `<tr class="${r.IS_ACTIVE ? '' : 'text-muted'}">
+                <td class="text-nowrap">${p.Icon} <b>${esc(p.Name)}</b></td>
+                <td class="text-nowrap">${range}</td>
+                <td>${r.YEARLY ? 'Có' : '—'}</td>
+                <td>${r.EFFECT ? 'Có' : '—'}</td>
+                <td style="max-width:260px;white-space:normal">${greet || '<span class="text-muted">mặc định</span>'}</td>
+                <td class="text-center"><input type="checkbox" class="form-check-input" data-tog="${r.ID}" ${r.IS_ACTIVE ? 'checked' : ''} title="Bật / tắt lịch này"></td>
+                <td class="text-end text-nowrap">
+                    <button class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" data-edit="${r.ID}">Sửa</button>
+                    <button class="btn btn-sm btn-outline-danger mb-0 py-1 px-2" data-del="${r.ID}">Xoá</button></td>
+            </tr>`;
+        }).join('') : '<tr><td colspan="7" class="text-center text-secondary py-4">Chưa có lịch nào — bấm "+ Thêm lịch"</td></tr>';
+    }
+
+    function openForm(r) {
+        document.getElementById('tgModalTitle').textContent = r?.ID ? 'Sửa lịch' : 'Thêm lịch';
+        document.getElementById('fId').value = r?.ID || '';
+        document.getElementById('fCode').value = r?.THEME_CD || 'XMAS';
+        document.getElementById('fFrom').value = d10(r?.FROM_DT) || iso(new Date());
+        document.getElementById('fTo').value = d10(r?.TO_DT) || iso(new Date(Date.now() + 7 * 864e5));
+        document.getElementById('fYearly').checked = !!r?.YEARLY;
+        document.getElementById('fEffect').checked = r ? !!r.EFFECT : true;
+        document.getElementById('fActive').checked = r ? !!r.IS_ACTIVE : true;
+        document.getElementById('fVi').value = r?.GREET_VI || '';
+        document.getElementById('fEn').value = r?.GREET_EN || '';
+        document.getElementById('fKo').value = r?.GREET_KO || '';
+        placeholders();
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('tgModal')).show();
+    }
+    // Ô lời chúc gợi ý câu mặc định của theme đang chọn
+    function placeholders() {
+        const p = P[document.getElementById('fCode').value]; if (!p) return;
+        document.getElementById('fVi').placeholder = 'Mặc định: ' + p.GreetVi;
+        document.getElementById('fEn').placeholder = 'Default: ' + p.GreetEn;
+        document.getElementById('fKo').placeholder = '기본: ' + p.GreetKo;
+    }
+    document.getElementById('fCode').addEventListener('change', placeholders);
+
+    const body = r => ({ Id: r.ID || null, ThemeCd: r.THEME_CD, FromDt: d10(r.FROM_DT), ToDt: d10(r.TO_DT), Yearly: !!r.YEARLY, Effect: !!r.EFFECT,
+                         IsActive: !!r.IS_ACTIVE, GreetVi: r.GREET_VI || null, GreetEn: r.GREET_EN || null, GreetKo: r.GREET_KO || null });
+
+    document.getElementById('tgAdd').addEventListener('click', () => openForm(null));
+    document.getElementById('tgNowBtn').addEventListener('click', () => openForm({ THEME_CD: 'XMAS', FROM_DT: iso(new Date()), TO_DT: iso(new Date(Date.now() + 3 * 864e5)), EFFECT: true, IS_ACTIVE: true }));
+    document.getElementById('tgSave').addEventListener('click', async function () {
+        const v = id => document.getElementById(id).value.trim();
+        if (!v('fFrom') || !v('fTo')) { window.showToast('Chọn ngày bắt đầu và kết thúc', 'warning'); return; }
+        if (v('fTo') < v('fFrom')) { window.showToast('Ngày kết thúc phải từ ngày bắt đầu trở đi', 'warning'); return; }
+        this.disabled = true;
+        const d = await post(API.save, body({ ID: +v('fId') || null, THEME_CD: v('fCode'), FROM_DT: v('fFrom'), TO_DT: v('fTo'),
+            YEARLY: document.getElementById('fYearly').checked, EFFECT: document.getElementById('fEffect').checked, IS_ACTIVE: document.getElementById('fActive').checked,
+            GREET_VI: v('fVi'), GREET_EN: v('fEn'), GREET_KO: v('fKo') }));
+        this.disabled = false;
+        window.showToast(d.message || (d.success ? 'Đã lưu' : 'Lỗi'), d.success ? 'success' : 'error');
+        if (d.success) { bootstrap.Modal.getInstance(document.getElementById('tgModal'))?.hide(); load(); }
+    });
+
+    document.getElementById('tgBody').addEventListener('click', async e => {
+        const ed = e.target.closest('[data-edit]'), de = e.target.closest('[data-del]');
+        if (ed) { openForm(rows.find(r => r.ID === +ed.dataset.edit)); return; }
+        if (de) {
+            const r = rows.find(x => x.ID === +de.dataset.del); if (!r) return;
+            if (!await window.askConfirm(`Xoá lịch "${P[r.THEME_CD]?.Name || r.THEME_CD}" (${dmy(d10(r.FROM_DT))} – ${dmy(d10(r.TO_DT))})?`, { title: 'Xoá lịch', okText: 'Xoá', okClass: 'btn-danger' })) return;
+            const d = await post(API.del, { Id: r.ID });
+            window.showToast(d.message || 'Lỗi', d.success ? 'success' : 'error');
+            if (d.success) load();
+        }
+    });
+    document.getElementById('tgBody').addEventListener('change', async e => {
+        const t = e.target.closest('[data-tog]'); if (!t) return;
+        const r = rows.find(x => x.ID === +t.dataset.tog); if (!r) return;
+        t.disabled = true;
+        const d = await post(API.save, body({ ...r, IS_ACTIVE: t.checked }));
+        t.disabled = false;
+        window.showToast(d.success ? (t.checked ? 'Đã bật lịch' : 'Đã tắt lịch') : (d.message || 'Lỗi'), d.success ? 'success' : 'error');
+        load();
+    });
+
+    load();
+})();
+</script>
+}

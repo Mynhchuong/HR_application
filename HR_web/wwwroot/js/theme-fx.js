@@ -4,7 +4,8 @@
  * Chạy LIÊN TỤC nhưng nhẹ: ít hạt, tối đa 30 khung/giây, dừng khi trang ẩn (app chạy nền) và chạy lại khi hiện.
  * Không chạy khi: NV tắt "Hiệu ứng theo mùa" trong Cài đặt (localStorage mysamho.themeFx = 'off'),
  * hoặc máy bật "giảm chuyển động". Canvas nằm dưới header / thanh dưới / hộp thoại, không chặn bấm.
- * Tự vẽ hình (hạt lấp lánh, tuyết, hoa mai/đào, cờ giấy, sao, đèn lồng, pháo hoa) — không dùng ảnh ngoài.
+ * Tự vẽ hình (hạt lấp lánh, tuyết, hoa mai/đào, cờ giấy, sao, đèn lồng) — không dùng ảnh ngoài.
+ * Trần cường độ (09/12 lượt 3): n × r² ≤ 120 (WINTER ≈ 80 là chuẩn); hạt có hình n ≤ 8; không bắn pháo hoa (đè nội dung).
  */
 (function () {
     'use strict';
@@ -47,19 +48,19 @@
     }
     function lantern(x, y, r, color) {
         ctx.save(); ctx.translate(x, y);
-        ctx.shadowColor = color; ctx.shadowBlur = r * 1.4;
+        ctx.shadowColor = 'rgba(251, 146, 60, .35)'; ctx.shadowBlur = Math.min(12, r * 1.6);   // quầng ≤ 12px, alpha ≤ .35
         ctx.fillStyle = color; ctx.beginPath(); ctx.ellipse(0, 0, r, r * .85, 0, 0, Math.PI * 2); ctx.fill();
         ctx.shadowBlur = 0; ctx.fillStyle = '#facc15'; ctx.fillRect(-r * .45, -r * 1.0, r * .9, r * .25); ctx.fillRect(-r * .45, r * .78, r * .9, r * .25);
         ctx.restore();
     }
     // Hạt lấp lánh (Mùa đông): chấm sáng có quầng, độ sáng nhấp nháy; vài hạt loé chữ thập
     function sparkle(p, t) {
-        var a = .45 + .55 * Math.abs(Math.sin(t * p.tw + p.ph));
+        var a = (.45 + .55 * Math.abs(Math.sin(t * p.tw + p.ph))) * (KIND.amax || 1);
         ctx.save(); ctx.translate(p.x, p.y); ctx.globalAlpha = a;
         var g = ctx.createRadialGradient(0, 0, 0, 0, 0, p.r * 2.6);
         g.addColorStop(0, p.c); g.addColorStop(.35, p.c); g.addColorStop(1, 'rgba(255,255,255,0)');
         ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, p.r * 2.6, 0, Math.PI * 2); ctx.fill();
-        if (p.k && a > .8) {                                  // loé chữ thập lúc sáng nhất
+        if (p.k && a > .8 && !KIND.amax) {                    // loé chữ thập lúc sáng nhất
             ctx.strokeStyle = p.c; ctx.lineWidth = 1; ctx.globalAlpha = (a - .8) * 4;
             ctx.beginPath(); ctx.moveTo(-p.r * 4, 0); ctx.lineTo(p.r * 4, 0); ctx.moveTo(0, -p.r * 4); ctx.lineTo(0, p.r * 4); ctx.stroke();
         }
@@ -76,16 +77,16 @@
     var KIND = {
         WINTER:    { n: 22, draw: SP, c: ['#93c5fd', '#bfdbfe', '#a5b4fc', '#7dd3fc', '#fde68a'], r: [1.2, 2.6], vy: [.25, .7] },
         XMAS:      { n: 22, draw: SP, c: ['#ffffff', '#e0f2fe', '#fde68a', '#fcd34d'], r: [1.2, 2.6], vy: [.25, .7] },             // tuyết mịn + hạt vàng
-        NEWYEAR:   { n: 22, draw: SP, c: ['#fde68a', '#fcd34d', '#e2e8f0', '#f9a8d4'], r: [1.1, 2.4], vy: [.3, .8], fireworks: true }, // kim tuyến + thỉnh thoảng pháo hoa
-        TET:       { n: 12, draw: function (p) { flower(p.x, p.y, p.r, p.c, p.k ? '#c2410c' : '#be185d', p.a); }, c: ['#facc15', '#fbbf24', '#f9a8d4', '#fda4af'], r: [3.5, 6.5], vy: [.45, 1] },
-        WOMEN:     { n: 12, draw: function (p) { flower(p.x, p.y, p.r, p.c, '#fdf2f8', p.a); }, c: ['#f9a8d4', '#f472b6', '#c4b5fd', '#fda4af'], r: [3.5, 6], vy: [.4, .9] },
-        REUNIFY:   { n: 18, draw: function (p, t) { p.k ? star(p.x, p.y, p.r * 1.6, '#ffde00', p.a) : sparkle(p, t); }, c: ['#ffde00', '#fde68a'], r: [1.4, 2.6], vy: [.3, .75] },
-        NATIONAL:  { n: 16, draw: function (p, t) { p.k ? star(p.x, p.y, p.r * 1.6, '#ffde00', p.a) : sparkle(p, t); }, c: ['#ffde00', '#fde68a'], r: [1.4, 2.6], vy: [.3, .75], fireworks: true },
-        MIDAUTUMN: { n: 8, up: true, draw: function (p, t) { p.k ? sparkle(p, t) : lantern(p.x, p.y, p.r, p.c); }, c: ['#f97316', '#ef4444', '#f59e0b'], r: [5, 8], vy: [.3, .7] }   // đèn lồng bay lên + đom đóm
+        NEWYEAR:   { n: 18, draw: SP, c: ['#fde68a', '#fcd34d', '#e2e8f0', '#f9a8d4'], r: [1.1, 2.4], vy: [.3, .8] },   // kim tuyến (pháo hoa đã có ở logo mùa — không bắn trên canvas)
+        TET:       { n: 7, draw: function (p) { flower(p.x, p.y, p.r, p.c, p.k ? '#c2410c' : '#be185d', p.a); }, c: ['#facc15', '#fbbf24', '#f9a8d4', '#fda4af'], r: [3, 5], vy: [.45, 1] },
+        WOMEN:     { n: 7, draw: function (p) { flower(p.x, p.y, p.r, p.c, '#fdf2f8', p.a); }, c: ['#f9a8d4', '#f472b6', '#fda4af', '#fbcfe8'], r: [3, 5], vy: [.4, .9] },
+        REUNIFY:   { n: 14, draw: function (p, t) { p.k ? star(p.x, p.y, p.r * 1.6, '#ffde00', p.a) : sparkle(p, t); }, c: ['#ffde00', '#fde68a'], r: [1.4, 2.6], vy: [.3, .75] },
+        NATIONAL:  { n: 12, draw: function (p, t) { p.k ? star(p.x, p.y, p.r * 1.6, '#f5c542', p.a) : sparkle(p, t); }, c: ['#f5c542', '#fde9b0'], r: [1.4, 2.6], vy: [.3, .75] },
+        MIDAUTUMN: { n: 5, up: true, amax: .6, draw: function (p, t) { p.k ? sparkle(p, t) : lantern(p.x, p.y, p.r, p.c); }, c: ['#f97316', '#ef4444', '#f59e0b'], r: [4, 6], vy: [.3, .7] }   // đèn lồng bay lên + đom đóm mờ
     }[theme];
     if (!KIND) return;
 
-    var parts = [], sparks = [];
+    var parts = [];
     function spawn(initial) {
         var o = { x: rnd(0, W), y: KIND.up ? (initial ? rnd(0, H) : H + 30) : (initial ? rnd(-20, H) : -20),
                  r: rnd(KIND.r[0], KIND.r[1]), vy: rnd(KIND.vy[0], KIND.vy[1]), vx: rnd(-.25, .25), sway: rnd(0, Math.PI * 2),
@@ -99,13 +100,7 @@
         while (parts.length < want) parts.push(spawn(true));
         if (parts.length > want) parts.length = want;
     }
-    // Pháo hoa (Năm mới): thỉnh thoảng 1 chùm ở nửa trên
-    function burst() {
-        var x = rnd(W * .15, W * .85), y = rnd(H * .12, H * .4), c = theme === 'NATIONAL' ? pick(['#ffde00', '#ef4444', '#fde68a']) : pick(KIND.c);
-        for (var i = 0; i < 28; i++) { var a = i / 28 * Math.PI * 2, s = rnd(1.2, 2.8); sparks.push({ x: x, y: y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, c: c }); }
-    }
-
-    var raf = 0, last = 0, acc = 0, nextBurst = 0, running = false, fading = false, dead = false;
+    var raf = 0, last = 0, acc = 0, running = false, fading = false, dead = false;
     // Gỡ hẳn: canvas ra khỏi trang + bỏ nghe visibilitychange — trước đây app từ nền quay lại thì play() chạy lại
     // vòng vẽ 30 khung/giây trên canvas đã gỡ, mãi tới khi rời trang (tốn pin). Bật lại trong Cài đặt có hiệu lực từ trang sau.
     function kill() {
@@ -140,14 +135,6 @@
                 parts[i] = spawn(false); continue;
             }
             KIND.draw(p, ts);
-        }
-        if (KIND.fireworks) {
-            if (!ending && t > nextBurst) { burst(); nextBurst = t + rnd(3500, 6000); }
-            for (var j = sparks.length - 1; j >= 0; j--) {
-                var s = sparks[j]; s.x += s.vx * k; s.y += s.vy * k; s.vy += .035 * k; s.vx *= Math.pow(.985, k); s.life -= .014 * k;
-                if (s.life <= 0) { sparks.splice(j, 1); continue; }
-                ctx.globalAlpha = s.life; ctx.fillStyle = s.c; ctx.beginPath(); ctx.arc(s.x, s.y, 2, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-            }
         }
     }
     function play() { if (running || dead) return; running = true; last = 0; acc = 0; raf = requestAnimationFrame(frame); }

@@ -4495,6 +4495,6 @@ DROP INDEX HRMS.UQ_INQUIRY_ANON_OPEN;
 -- PROFILE_MONTHS 0 = mọi NV thấy; N = chỉ NV còn <= N tháng tới ngày đủ tuổi (đã đủ tuổi / làm sau tuổi hưu vẫn thấy)
 
 -- 2026-12-09 Giao diện theo mùa — "Thời gian rơi" (Cấu hình Trang chủ > Giao diện theo mùa), 1 giá trị chung cho mọi theme.
--- Chưa chạy thì hạt rơi liên tục như cũ, bấm Lưu báo "chưa thêm cột".
+-- ĐÃ CHẠY 09/12/2026 (user chạy, đã kiểm cột tồn tại).
 -- ALTER TABLE HRMS.HR_UI_THEME ADD FX_SECONDS NUMBER(4);
 -- 0 / NULL = rơi liên tục; N = mỗi lần mở trang rơi N giây rồi mờ dần dừng.

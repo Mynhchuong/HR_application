@@ -1,9 +1,7 @@
-@inject HR_web.Helpers.UiThemeService UiTheme
 @model HR_web.Models.Account.LoginModel
 @{
     ViewData["Title"] = "Đăng nhập / Sign in";
     Layout = null;
-    var uiTheme = await UiTheme.ForRequestAsync(Context, "vi");   // giao diện theo mùa (null = thường)
 }
 @*
     Trang đăng nhập dành riêng cho ĐIỆN THOẠI + app My Samho (WebView).
@@ -20,7 +18,7 @@
     đúng các khoá đó, và trang Cài đặt đọc cùng khoá localStorage 'bio_login_v2'.
 *@
 <!DOCTYPE html>
-<html lang="vi" data-theme="@(uiTheme?.Code)">
+<html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover">
@@ -204,13 +202,9 @@
         .d-none { display: none !important; }
     </style>
     <style>.ic3d{width:1.25em;height:1.25em;object-fit:contain;display:inline-block;vertical-align:-0.25em}</style>
-    <partial name="_ThemeHead" model="uiTheme" />
 </head>
-<body class="@(uiTheme != null ? "has-theme-ribbon" : null)">
-    @if (uiTheme != null)
-    {
-        <div class="theme-login-ribbon"><span aria-hidden="true">@uiTheme.Icon</span> @uiTheme.Greeting</div>
-    }
+@* Trang đăng nhập không dùng giao diện theo mùa (user 09/12/2026) *@
+<body>
     <div class="login-screen">
 
         <div class="login-head">

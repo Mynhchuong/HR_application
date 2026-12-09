@@ -3,8 +3,8 @@
     ViewData["Title"] = "Giao diện theo mùa";
 }
 @* Giao diện theo mùa (09/12/2026, GM yêu cầu) — HR / CSR / Admin đặt lịch theme (HR_UI_THEME).
-   Theme đổi: màu header + thanh dưới, dây trang trí dưới header (mọi trang + 2 trang Đăng nhập),
-   thẻ lời chúc + hiệu ứng động ở Home. Xem thử: mở Home với ?theme=MÃ (chỉ người bấm thấy). *@
+   Theme đổi: màu header + thanh dưới, dây trang trí dưới header, logo, hạt rơi (mọi trang sau đăng nhập;
+   trang Đăng nhập KHÔNG dùng theme từ 09/12/2026 nên lời chúc riêng không còn hiện ở đâu -> ẩn ô). Xem thử: mở Home với ?theme=MÃ (chỉ người bấm thấy). *@
 
 <link rel="stylesheet" href="~/assets/css/home-admin.css" asp-append-version="true" />
 <style>
@@ -33,8 +33,8 @@
         <a href="@Url.Action("Index", "HomeAdmin")" class="admin-home-back">← Quay lại</a>
         <h1>🎨 Giao diện theo mùa</h1>
         <p class="text-muted">
-            Đặt lịch theme cho dịp lễ — tới ngày tự bật, hết ngày tự về giao diện thường. Đổi màu header / thanh dưới, dây trang trí
-            (mọi trang + trang Đăng nhập), lời chúc và hạt rơi trên mọi trang (NV tắt được trong Cài đặt).
+            Đặt lịch theme cho dịp lễ — tới ngày tự bật, hết ngày tự về giao diện thường. Đổi màu header / menu / thanh dưới,
+            logo, dây trang trí và hạt rơi trên mọi trang sau khi đăng nhập (NV tắt hạt rơi được trong Cài đặt).
         </p>
     </div>
 
@@ -65,8 +65,8 @@
     </div>
     <div class="table-responsive">
         <table class="table table-hover mb-0" id="tgTable">
-            <thead><tr><th>Theme</th><th>Thời gian</th><th>Lặp mỗi năm</th><th>Hiệu ứng</th><th>Lời chúc riêng</th><th class="text-center">Bật</th><th></th></tr></thead>
-            <tbody id="tgBody"><tr><td colspan="7" class="text-center text-secondary py-4">Đang tải…</td></tr></tbody>
+            <thead><tr><th>Theme</th><th>Thời gian</th><th>Lặp mỗi năm</th><th>Hiệu ứng</th><th class="text-center">Bật</th><th></th></tr></thead>
+            <tbody id="tgBody"><tr><td colspan="6" class="text-center text-secondary py-4">Đang tải…</td></tr></tbody>
         </table>
     </div>
     <div class="text-muted small mt-2">Nhiều lịch trùng ngày: lịch <b>ngắn hơn</b> được ưu tiên (vd Giáng sinh 15–25/12 thắng Mùa đông 01/12–28/02),
@@ -91,9 +91,8 @@
             <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fYearly"> Lặp lại mỗi năm (cùng ngày/tháng)</label>
             <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fEffect" checked> Hạt rơi (mọi trang)</label>
             <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" class="form-check-input" id="fActive" checked> Bật</label>
-            <label class="lb">Lời chúc riêng <span class="fw-normal text-muted">— hiện trên dải ở trang Đăng nhập; để trống dùng câu mặc định</span></label>
-            <input class="form-control form-control-sm mb-1" id="fVi" maxlength="80" placeholder="Tiếng Việt (tối đa 80 ký tự)">
-            @* Lời chúc EN/KO chưa hiện ở đâu (trang Đăng nhập chưa biết ngôn ngữ người dùng) -> ẩn ô, giữ id để dữ liệu cũ không mất khi sửa *@
+            @* Lời chúc chỉ từng hiện ở trang Đăng nhập — trang đó bỏ theme -> ẩn ô, giữ id để dữ liệu cũ không mất khi sửa *@
+            <input type="hidden" id="fVi">
             <input type="hidden" id="fEn">
             <input type="hidden" id="fKo">
         </div>
@@ -121,7 +120,7 @@
     async function load() {
         let d; try { d = await (await fetch(API.list)).json(); } catch { d = { success: false, message: 'Lỗi kết nối' }; }
         if (!d.success) {
-            document.getElementById('tgBody').innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(d.message || 'Không tải được')}</td></tr>`;
+            document.getElementById('tgBody').innerHTML = `<tr><td colspan="6" class="text-center text-danger py-4">${esc(d.message || 'Không tải được')}</td></tr>`;
             document.getElementById('tgNow').textContent = '';
             return;
         }
@@ -138,19 +137,17 @@
             const p = P[r.THEME_CD] || { Name: r.THEME_CD, Icon: '' };
             const range = r.YEARLY ? `${dmy(d10(r.FROM_DT)).slice(0, 5)} – ${dmy(d10(r.TO_DT)).slice(0, 5)} <span class="text-muted small">hằng năm</span>`
                                    : `${dmy(d10(r.FROM_DT))} – ${dmy(d10(r.TO_DT))}`;
-            const greet = [r.GREET_VI, r.GREET_EN, r.GREET_KO].filter(Boolean).map(esc).join(' · ');
             return `<tr class="${r.IS_ACTIVE ? '' : 'text-muted'}">
                 <td class="text-nowrap">${p.Icon} <b>${esc(p.Name)}</b></td>
                 <td class="text-nowrap">${range}</td>
                 <td>${r.YEARLY ? 'Có' : '—'}</td>
                 <td>${r.EFFECT ? 'Có' : '—'}</td>
-                <td style="max-width:260px;white-space:normal">${greet || '<span class="text-muted">mặc định</span>'}</td>
                 <td class="text-center"><input type="checkbox" class="form-check-input" data-tog="${r.ID}" ${r.IS_ACTIVE ? 'checked' : ''} title="Bật / tắt lịch này"></td>
                 <td class="text-end text-nowrap">
                     <button class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" data-edit="${r.ID}">Sửa</button>
                     <button class="btn btn-sm btn-outline-danger mb-0 py-1 px-2" data-del="${r.ID}">Xoá</button></td>
             </tr>`;
-        }).join('') : '<tr><td colspan="7" class="text-center text-secondary py-4">Chưa có lịch nào — bấm "+ Thêm lịch"</td></tr>';
+        }).join('') : '<tr><td colspan="6" class="text-center text-secondary py-4">Chưa có lịch nào — bấm "+ Thêm lịch"</td></tr>';
     }
 
     document.getElementById('tgFxSave').addEventListener('click', async function () {

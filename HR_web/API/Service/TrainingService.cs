@@ -122,11 +122,11 @@ public class TrainingService
         catch (Exception ex) { Console.WriteLine($"[TrainingService] GetTestDetail error: {ex.Message}"); return null; }
     }
 
-    public async Task<List<CourseTestItem>?> GetCourseTestsAsync(int classId)
+    public async Task<List<CourseTestItem>?> GetCourseTestsAsync(int classId, string empcd)
     {
         try
         {
-            var res = await _api.GetAsync<CourseTestsResponse>("TrainingTeach/course-tests", $"classId={classId}");
+            var res = await _api.GetAsync<CourseTestsResponse>("TrainingTeach/course-tests", $"classId={classId}&empcd={Uri.EscapeDataString(empcd)}");
             return res?.data;
         }
         catch (Exception ex) { Console.WriteLine($"[TrainingService] GetCourseTests error: {ex.Message}"); return null; }

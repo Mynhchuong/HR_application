@@ -67,6 +67,8 @@ public class TrainingTeamService
              WHERE E.STATUS = 'ENROLLED'
                AND S.SESSION_DATE BETWEEN :D_FROM AND :D_TO
                AND S.STATUS <> 'CANCELLED'
+               AND CL.STATUS NOT IN ('CANCELLED','DRAFT','OPEN_FOR_REGISTRATION')   -- lớp huỷ / nháp không hiện (rà soát 09/12/2026)
+               AND NVL(CL.DELIVERY_MODE,'OFFLINE') <> 'ONLINE'   -- buổi online = video, không có giờ học thật (R23)
                AND (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
                {statusFilter}
                {scope.SqlClause}
@@ -84,10 +86,13 @@ public class TrainingTeamService
               FROM HRMS.HR_TRAINING_ENROLLMENT E
               JOIN HRMS.HR_TRAINING_SESSION S ON S.CLASS_ID = E.CLASS_ID
                                             AND (S.GROUP_ID IS NULL OR S.GROUP_ID = E.GROUP_ID)
+              JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = E.CLASS_ID
               JOIN HRMS.ECM100 EC ON EC.EMPCD = E.EMPCD
              WHERE E.STATUS = 'ENROLLED'
                AND S.SESSION_DATE = TRUNC(SYSDATE)
                AND S.STATUS <> 'CANCELLED'
+               AND CL.STATUS NOT IN ('CANCELLED','DRAFT','OPEN_FOR_REGISTRATION')
+               AND NVL(CL.DELIVERY_MODE,'OFFLINE') <> 'ONLINE'
                AND (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
                {scope.SqlClause}";
         var rows = await _db.ExecuteQueryAsync(sql, r => Convert.ToInt32(r["CNT"]), scope.Params.ToArray());

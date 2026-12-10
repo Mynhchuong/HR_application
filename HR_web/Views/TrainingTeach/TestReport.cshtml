@@ -5,48 +5,45 @@
     var classId = ViewBag.ClassId;
 }
 
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+
+@* Kiểu trang quản lý OT (10/12/2026): 4 thẻ số liệu (bấm Đạt / Không đạt = lọc bảng điểm) -> card đầu gradient ->
+   nhắc thi lại nhiều lần + top nộp nhanh -> 2 mục Bảng điểm / Câu sai nhiều. Tìm theo tên hoặc mã (trước chỉ mã),
+   có ảnh NV, điện thoại hiện thẻ dọc. *@
 <div class="container-fluid py-4">
+    <div class="row mb-2">
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card tc-stat" data-res="" onclick="filterByResult('')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-info">Lượt làm bài</p><h5 class="font-weight-bolder mb-0" id="st-attempts">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-info text-white shadow-info ms-auto"><i class="bi bi-people fs-4"></i></div></div></div></div></div></div>
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card tc-stat" data-res="1" onclick="filterByResult('1')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-success">Đạt</p><h5 class="font-weight-bolder mb-0" id="st-pass">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-success text-white shadow-success ms-auto"><i class="bi bi-check-circle fs-4"></i></div></div></div></div></div></div>
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card tc-stat" data-res="0" onclick="filterByResult('0')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-danger">Không đạt</p><h5 class="font-weight-bolder mb-0" id="st-fail">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-danger text-white shadow-danger ms-auto"><i class="bi bi-x-circle fs-4"></i></div></div></div></div></div></div>
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-dark">Điểm TB</p><h5 class="font-weight-bolder mb-0" id="st-avg">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-dark text-white shadow-dark ms-auto"><i class="bi bi-bar-chart fs-4"></i></div></div></div></div></div></div>
+    </div>
+
     <div class="card my-4">
         @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
         {
-            Title = "Điểm & Chi tiết câu sai",
+            Title = "Điểm & câu sai",
             Icon = "bi-clipboard-data",
-            Gradient = "primary",
-            BackUrl = classId != null ? Url.Action("ClassManage", "TrainingTeach", new { id = classId }) : Url.Action("MyClasses", "TrainingTeach"),
+            Gradient = "success",
+            BackUrl = classId != null ? Url.Action("ClassManage", "TrainingTeach", new { id = classId }) + "#tests" : Url.Action("MyClasses", "TrainingTeach"),
         })
-        <div class="card-body">
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;" id="report-card">
-                <div id="reportContent" class="py-5 text-center">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="mt-2 text-muted mb-0">Đang tải báo cáo...</p>
-                </div>
-            </div>
+        <div id="reportContent" class="px-3 px-md-4 pt-3 pb-3">
+            <div class="tc-empty"><span class="spinner-border spinner-border-sm text-success me-2"></span>Đang tải báo cáo...</div>
         </div>
     </div>
 </div>
 
 <style>
-    .kpi-box {
-        border: 1px solid rgba(0, 0, 0, 0.05);
-        border-radius: 12px;
-        padding: 1.25rem;
-        background: #f8fafc;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-    }
-    .kpi-box .val { font-size: 1.8rem; font-weight: 700; color: #0d6efd; }
-    .kpi-box .lbl { font-size: .8rem; color: #6c757d; text-transform: uppercase; letter-spacing: .5px; font-weight: 600; }
-    .top-wrong-item {
-        border-left: 3px solid #dc3545;
-        padding: .5rem .8rem;
-        background: #fff5f5;
-        border-radius: 4px;
-        margin-bottom: .6rem;
-    }
-    @@media (max-width: 767.98px) {
-        .kpi-box { padding: .75rem; }
-        .kpi-box .val { font-size: 1.3rem; }
-        .kpi-box .lbl { font-size: .68rem; letter-spacing: 0; }
-    }
+    .rp-note { border-radius: 12px; padding: 10px 14px; font-size: .88rem; }
+    .rp-note.is-warn { background: #fff7ed; color: #7c2d12; }
+    .rp-note.is-good { background: #f0fdf4; color: #14532d; }
+    .rp-note .badge { font-weight: 600; white-space: normal; text-align: left; }
+    .top-wrong-item { border: 1px solid #fee2e2; background: #fff7f7; border-radius: 12px; padding: 10px 12px; }
+    .top-wrong-item + .top-wrong-item { margin-top: 10px; }
+    .tw-bar { height: 6px; border-radius: 999px; background: #fee2e2; overflow: hidden; margin: 6px 0; }
+    .tw-bar > i { display: block; height: 100%; background: #ef4444; }
+    .rp-pag .btn { margin: 0; min-height: 40px; }
 </style>
 
 @section Scripts {
@@ -72,9 +69,12 @@
         }
         function num(v) { return v == null ? '-' : v; }
 
+        let resultFilter = '';   // '' | '1' đạt | '0' không đạt
+
         async function loadTestReport() {
-            const res = await fetch(`${window.TRAINING_URLS.getTestReport}?id=${TEST_ID}`);
-            const json = await res.json();
+            let json;
+            try { json = await fetch(`${window.TRAINING_URLS.getTestReport}?id=${TEST_ID}`).then(r => r.json()); }
+            catch { return renderErr('Lỗi kết nối — thử tải lại trang.'); }
             if (!json || json.status === 403 || json.statusCode === 403) {
                 return renderErr('Bạn không có quyền xem báo cáo bài kiểm tra này.');
             }
@@ -86,96 +86,91 @@
             testReportData = d;
             scoresPage = 1;
             scoresFilterText = '';
-            const html = `
-                <div class="mb-4">
-                    <h4 class="fw-bold mb-0 text-dark">${esc(d.TEST_TITLE)}</h4>
-                    <span class="text-muted small">Điểm sàn: ${num(d.PASS_SCORE)}</span>
-                </div>
+            document.getElementById('st-attempts').textContent = d.ATTEMPT_COUNT;
+            document.getElementById('st-pass').textContent = d.PASS_COUNT;
+            document.getElementById('st-fail').textContent = d.FAIL_COUNT;
+            document.getElementById('st-avg').textContent = num(d.AVG_SCORE?.toFixed?.(1));
 
-                <div class="row g-3 mb-4">
-                    <div class="col-6 col-md-3"><div class="kpi-box"><div class="val">${d.ATTEMPT_COUNT}</div><div class="lbl">Lượt làm bài</div></div></div>
-                    <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-success">${d.PASS_COUNT}</div><div class="lbl">Học viên Đạt</div></div></div>
-                    <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-danger">${d.FAIL_COUNT}</div><div class="lbl">Học viên Rớt</div></div></div>
-                    <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-primary">${num(d.AVG_SCORE?.toFixed?.(1))}</div><div class="lbl">Điểm TB</div></div></div>
-                </div>
-
-                ${(() => {
-                    // HR/giáo viên cần biết ai thi lại nhiều lần (≥3 lượt) — dấu hiệu học viên gặp khó khăn.
-                    const attemptCountByEmp = {};
-                    d.SCORES.forEach(s => { attemptCountByEmp[s.EMPCD] = (attemptCountByEmp[s.EMPCD] || 0) + 1; });
-                    const heavyRetake = Object.entries(attemptCountByEmp).filter(([, c]) => c >= 3);
-                    if (heavyRetake.length === 0) return '';
-                    const nameByEmp = {};
-                    d.SCORES.forEach(s => { nameByEmp[s.EMPCD] = s.EMP_NAME || s.EMPCD; });
-                    return `
-                        <div class="alert alert-warning border-0 p-3 mb-4 rounded-3">
-                            <div class="fw-bold text-dark mb-2"><i class="bi bi-exclamation-triangle me-1"></i>${heavyRetake.length} học viên thi lại từ 3 lần trở lên</div>
-                            <div class="d-flex flex-wrap gap-2">
-                                ${heavyRetake.map(([empcd, c]) => `<span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle"><span class="vni-font">${esc(nameByEmp[empcd])}</span> (#${esc(empcd)}) — ${c} lượt</span>`).join('')}
-                            </div>
-                        </div>`;
-                })()}
-
-                ${(() => {
-                    // Top 5 nộp bài nhanh nhất (theo giờ nộp sớm nhất) — để sau này xét giải/thưởng.
-                    const submitted = d.SCORES.filter(s => s.SUBMIT_DT).slice().sort((a, b) => new Date(a.SUBMIT_DT) - new Date(b.SUBMIT_DT));
-                    if (submitted.length === 0) return '';
-                    const medals = ['🥇', '🥈', '🥉', '4️⃣', '5️⃣'];
-                    return `
-                        <div class="alert alert-success border-0 p-3 mb-4 rounded-3">
-                            <div class="fw-bold text-dark mb-2"><i class="bi bi-stopwatch me-1"></i>Top 5 nộp bài nhanh nhất</div>
-                            <div class="d-flex flex-wrap gap-2">
-                                ${submitted.slice(0, 5).map((s, i) => `<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">${medals[i]} <span class="vni-font">${esc(s.EMP_NAME || s.EMPCD)}</span> (#${esc(s.EMPCD)}) — ${new Date(s.SUBMIT_DT).toLocaleString('vi-VN')}</span>`).join('')}
-                            </div>
-                        </div>`;
-                })()}
-
-                <div class="row g-4">
-                    <div class="col-12 col-lg-7">
-                        <div class="card border p-3 shadow-sm rounded-3">
-                            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
-                                <h6 class="fw-bold mb-0 text-dark">Bảng điểm học viên</h6>
-                                <input type="text" id="scoresFilterInput" class="form-control form-control-sm" style="max-width: 220px;" placeholder="Tìm theo mã NV..." oninput="onScoresFilterChange(this.value)" />
-                            </div>
-                            <div class="table-responsive" style="max-height: 480px; overflow-y: auto;">
-                                <table class="table table-hover align-middle mb-0">
-                                    <thead><tr>
-                                        <th>Mã NV</th><th>Họ và tên</th><th>Lượt</th><th>Điểm</th><th>Kết quả</th><th>Nộp bài</th>
-                                    </tr></thead>
-                                    <tbody id="testScoresTbody"></tbody>
-                                </table>
-                            </div>
-                            <div id="testScoresPagination"></div>
-                        </div>
-                    </div>
-                    <div class="col-12 col-lg-5">
-                        <div class="card border p-3 shadow-sm rounded-3">
-                            <h6 class="fw-bold mb-3 text-dark">Chi tiết câu hỏi sai</h6>
-                            <div style="max-height: 480px; overflow-y: auto;" class="pe-1">
-                                ${d.TOP_WRONG_QUESTIONS.length === 0
-                                    ? '<p class="text-muted text-center py-4 small">Chưa ghi nhận câu trả lời sai.</p>'
-                                    : d.TOP_WRONG_QUESTIONS.map(q => `<div class="top-wrong-item">
-                                        <div class="small text-muted mb-1">${esc(q.QUESTION_TYPE)}</div>
-                                        <div class="small text-dark fw-bold mb-1">${esc(q.QUESTION_TEXT)}</div>
-                                        <div class="small text-danger fw-bold mb-1">${q.WRONG_COUNT}/${q.ATTEMPT_COUNT} học viên trả lời sai (${q.WRONG_PERCENT}%)</div>
-                                        <details>
-                                            <summary class="small text-primary" style="cursor:pointer;">Xem danh sách học viên sai</summary>
-                                            <ul class="small mb-0 mt-1 ps-3" id="wrongStudentsList_${q.QUESTION_ID}">
-                                                ${q.WRONG_STUDENTS.slice(0, WRONG_STUDENTS_CAP).map(st => wrongStudentLi(st)).join('')}
-                                            </ul>
-                                            ${q.WRONG_STUDENTS.length > WRONG_STUDENTS_CAP
-                                                ? `<button type="button" class="btn btn-sm btn-link p-0 small" onclick="showMoreWrongStudents(${q.QUESTION_ID}, this)">+ ${q.WRONG_STUDENTS.length - WRONG_STUDENTS_CAP} người khác</button>`
-                                                : ''}
-                                        </details>
-                                      </div>`).join('')}
-                            </div>
-                        </div>
-                    </div>
+            // HR/giáo viên cần biết ai thi lại nhiều lần (≥3 lượt) — dấu hiệu học viên gặp khó khăn.
+            const attemptCountByEmp = {}, nameByEmp = {};
+            d.SCORES.forEach(s => { attemptCountByEmp[s.EMPCD] = (attemptCountByEmp[s.EMPCD] || 0) + 1; nameByEmp[s.EMPCD] = s.EMP_NAME || s.EMPCD; });
+            const heavyRetake = Object.entries(attemptCountByEmp).filter(([, c]) => c >= 3);
+            const retakeHtml = heavyRetake.length === 0 ? '' : `
+                <div class="rp-note is-warn mt-3">
+                    <div class="fw-bold mb-2"><i class="bi bi-exclamation-triangle me-1"></i>${heavyRetake.length} học viên thi lại từ 3 lần trở lên</div>
+                    <div class="d-flex flex-wrap gap-2">${heavyRetake.map(([empcd, c]) => `<span class="badge bg-white text-dark border"><span class="vni-font">${esc(nameByEmp[empcd])}</span> · ${esc(empcd)} · ${c} lượt</span>`).join('')}</div>
+                </div>`;
+            // Top 5 nộp bài nhanh nhất (theo giờ nộp sớm nhất) — để sau này xét giải/thưởng.
+            const submitted = d.SCORES.filter(s => s.SUBMIT_DT).slice().sort((a, b) => new Date(a.SUBMIT_DT) - new Date(b.SUBMIT_DT));
+            const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+            const topHtml = submitted.length === 0 ? '' : `
+                <div class="rp-note is-good mt-3">
+                    <div class="fw-bold mb-2"><i class="bi bi-stopwatch me-1"></i>Top 5 nộp bài sớm nhất</div>
+                    <div class="d-flex flex-wrap gap-2">${submitted.slice(0, 5).map((s, i) => `<span class="badge bg-white text-dark border">${medals[i]} <span class="vni-font">${esc(s.EMP_NAME || s.EMPCD)}</span> · ${new Date(s.SUBMIT_DT).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</span>`).join('')}</div>
                 </div>`;
 
-            document.getElementById('reportContent').innerHTML = html;
+            const wrongHtml = d.TOP_WRONG_QUESTIONS.length === 0
+                ? '<div class="tc-empty"><i class="bi bi-emoji-smile"></i>Chưa ghi nhận câu trả lời sai.</div>'
+                : d.TOP_WRONG_QUESTIONS.map((q, i) => `<div class="top-wrong-item">
+                    <div class="d-flex justify-content-between gap-2"><b class="text-dark">${i + 1}. ${esc(q.QUESTION_TEXT)}</b></div>
+                    <div class="tw-bar"><i style="width:${Number(q.WRONG_PERCENT) || 0}%"></i></div>
+                    <div class="text-sm text-danger fw-bold">${q.WRONG_COUNT}/${q.ATTEMPT_COUNT} học viên sai (${q.WRONG_PERCENT}%)</div>
+                    <details class="mt-1">
+                        <summary class="text-sm text-primary" style="cursor:pointer;">Xem ai trả lời sai</summary>
+                        <ul class="text-sm mb-0 mt-1 ps-3" id="wrongStudentsList_${q.QUESTION_ID}">
+                            ${q.WRONG_STUDENTS.slice(0, WRONG_STUDENTS_CAP).map(st => wrongStudentLi(st)).join('')}
+                        </ul>
+                        ${q.WRONG_STUDENTS.length > WRONG_STUDENTS_CAP
+                            ? `<button type="button" class="btn btn-link p-0 text-sm mb-0" onclick="showMoreWrongStudents(${q.QUESTION_ID}, this)">+ ${q.WRONG_STUDENTS.length - WRONG_STUDENTS_CAP} người khác</button>` : ''}
+                    </details>
+                  </div>`).join('');
+
+            document.getElementById('reportContent').innerHTML = `
+                <div class="tc-course" style="font-size:1.1rem;max-width:none">${esc(d.TEST_TITLE)}</div>
+                <div class="tc-class">Điểm đạt: ${num(d.PASS_SCORE)}</div>
+                ${retakeHtml}${topHtml}
+                <div class="tc-seg mt-3" id="rpTabs">
+                    <button type="button" class="active" data-tab="scores" onclick="rpTab('scores')"><i class="bi bi-table"></i><span>Bảng điểm</span></button>
+                    <button type="button" data-tab="wrong" onclick="rpTab('wrong')"><i class="bi bi-x-octagon"></i><span>Câu sai nhiều</span><span class="tc-n">${d.TOP_WRONG_QUESTIONS.length}</span></button>
+                </div>
+                <div id="rp-scores" class="mt-3">
+                    <div class="row g-2 mb-2">
+                        <div class="col-12 col-md-6"><input type="search" id="scoresFilterInput" class="form-control tc-input" placeholder="Tìm tên hoặc mã học viên..." oninput="onScoresFilterChange(this.value)" /></div>
+                    </div>
+                    <div class="table-responsive tc-table-wrap">
+                        <table class="table align-items-center mb-0 tc-table">
+                            <thead class="bg-light"><tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Học viên</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Lượt</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Điểm</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Kết quả</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Nộp bài</th>
+                            </tr></thead>
+                            <tbody id="testScoresTbody"></tbody>
+                        </table>
+                    </div>
+                    <div class="tc-card-list px-0" id="testScoresCards"></div>
+                    <div id="testScoresPagination"></div>
+                </div>
+                <div id="rp-wrong" class="mt-3 d-none">${wrongHtml}</div>`;
             renderScoresTable();
         }
+
+        window.rpTab = function (t) {
+            document.querySelectorAll('#rpTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
+            document.getElementById('rp-scores').classList.toggle('d-none', t !== 'scores');
+            document.getElementById('rp-wrong').classList.toggle('d-none', t !== 'wrong');
+        };
+
+        // Bấm thẻ Đạt / Không đạt = lọc bảng điểm (bấm lại bỏ lọc)
+        window.filterByResult = function (r) {
+            if (!testReportData) return;
+            resultFilter = resultFilter === r ? '' : r;
+            document.querySelectorAll('.tc-stat').forEach(el => el.classList.toggle('is-active', !!resultFilter && el.dataset.res === resultFilter));
+            rpTab('scores');
+            scoresPage = 1;
+            renderScoresTable();
+        };
 
         function wrongStudentLi(s) {
             return `<li><span class="vni-font">${esc(s.EMP_NAME || s.EMPCD)}</span> <span class="text-muted">(#${esc(s.EMPCD)}${s.ATTEMPT_NO > 1 ? `, lượt ${s.ATTEMPT_NO}` : ''})</span></li>`;
@@ -197,37 +192,47 @@
 
         function renderScoresTable() {
             const d = testReportData;
-            const filtered = scoresFilterText
-                ? d.SCORES.filter(s => (s.EMPCD || '').toLowerCase().includes(scoresFilterText))
-                : d.SCORES;
+            const q = scoresFilterText;
+            const filtered = d.SCORES.filter(s =>
+                (!q || (s.EMPCD || '').toLowerCase().includes(q) || (s.EMP_NAME || '').toLowerCase().includes(q)) &&
+                (!resultFilter || String(s.IS_PASS) === resultFilter));
 
             const totalPages = Math.max(1, Math.ceil(filtered.length / SCORES_PER_PAGE));
             scoresPage = Math.min(Math.max(1, scoresPage), totalPages);
             const start = (scoresPage - 1) * SCORES_PER_PAGE;
             const pageItems = filtered.slice(start, start + SCORES_PER_PAGE);
+            const photo = s => window.HrEmpPhoto ? window.HrEmpPhoto.avatarHtml(s.EMPCD, s.EMP_NAME, 'ep-av--sm') : '';
+            const result = s => s.IS_PASS == 1 ? '<span class="badge bg-success-subtle text-success-emphasis">Đạt</span>'
+                              : s.IS_PASS == 0 ? '<span class="badge bg-danger-subtle text-danger-emphasis">Không đạt</span>'
+                              : '<span class="badge bg-light text-dark border">Chờ chấm</span>';
+            const score = s => `${s.SCORE == null ? '-' : s.SCORE}${s.MAX_SCORE ? '/' + s.MAX_SCORE : ''}`;
+            const when = s => s.SUBMIT_DT ? new Date(s.SUBMIT_DT).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '–';
 
+            const empty = 'Không có học viên phù hợp.';
             document.getElementById('testScoresTbody').innerHTML = pageItems.map(s => `<tr>
-                <td>${esc(s.EMPCD)}</td>
-                <td class="fw-bold vni-font" style="text-transform:uppercase;">${esc(s.EMP_NAME||'')}</td>
-                <td>${s.ATTEMPT_NO || 1}</td>
-                <td><strong>${s.SCORE == null ? '-' : s.SCORE}${s.MAX_SCORE ? '/' + s.MAX_SCORE : ''}</strong></td>
-                <td>${s.IS_PASS == 1 ? '<span class="badge bg-success-subtle text-success-emphasis">Đạt</span>' : s.IS_PASS == 0 ? '<span class="badge bg-danger-subtle text-danger-emphasis">Không đạt</span>' : '-'}</td>
-                <td class="text-muted small">${s.SUBMIT_DT ? new Date(s.SUBMIT_DT).toLocaleString('vi-VN') : '-'}</td>
-            </tr>`).join('') || '<tr><td colspan="6" class="text-center text-muted py-4">Không tìm thấy học viên phù hợp.</td></tr>';
+                <td class="px-2"><div class="tc-who">${photo(s)}<div style="min-width:0"><div class="tc-who-name vni-font">${esc(s.EMP_NAME || '')}</div><div class="tc-who-sub">${esc(s.EMPCD)}</div></div></div></td>
+                <td class="text-center">${s.ATTEMPT_NO || 1}</td>
+                <td class="text-center fw-bold">${score(s)}</td>
+                <td class="text-center">${result(s)}</td>
+                <td class="px-2 text-sm text-secondary">${when(s)}</td>
+            </tr>`).join('') || `<tr><td colspan="5" class="tc-empty">${empty}</td></tr>`;
+            document.getElementById('testScoresCards').innerHTML = pageItems.map(s => `
+                <div class="tc-card">
+                    <div class="d-flex align-items-center justify-content-between gap-2">
+                        <div class="tc-who">${photo(s)}<div style="min-width:0"><div class="tc-who-name vni-font">${esc(s.EMP_NAME || '')}</div><div class="tc-who-sub">${esc(s.EMPCD)} · lượt ${s.ATTEMPT_NO || 1} · ${when(s)}</div></div></div>
+                        <div class="text-end flex-shrink-0"><div class="fw-bold">${score(s)}</div>${result(s)}</div>
+                    </div>
+                </div>`).join('') || `<div class="tc-empty">${empty}</div>`;
 
             const pagDiv = document.getElementById('testScoresPagination');
-            if (totalPages > 1) {
-                pagDiv.innerHTML = `
-                    <div class="d-flex justify-content-between align-items-center mt-2 px-1">
-                        <span class="small text-muted">Trang ${scoresPage}/${totalPages} (${filtered.length} lượt thi)</span>
-                        <div class="btn-group btn-group-sm">
-                            <button type="button" class="btn btn-outline-secondary" ${scoresPage <= 1 ? 'disabled' : ''} onclick="changeScoresPage(${scoresPage - 1})">‹ Trước</button>
-                            <button type="button" class="btn btn-outline-secondary" ${scoresPage >= totalPages ? 'disabled' : ''} onclick="changeScoresPage(${scoresPage + 1})">Sau ›</button>
-                        </div>
-                    </div>`;
-            } else {
-                pagDiv.innerHTML = '';
-            }
+            pagDiv.innerHTML = totalPages <= 1 ? '' : `
+                <div class="d-flex justify-content-between align-items-center mt-3 rp-pag">
+                    <span class="text-sm text-secondary">Trang ${scoresPage}/${totalPages} · ${filtered.length} lượt</span>
+                    <div class="d-flex gap-2">
+                        <button type="button" class="btn btn-outline-secondary" ${scoresPage <= 1 ? 'disabled' : ''} onclick="changeScoresPage(${scoresPage - 1})">‹ Trước</button>
+                        <button type="button" class="btn btn-outline-secondary" ${scoresPage >= totalPages ? 'disabled' : ''} onclick="changeScoresPage(${scoresPage + 1})">Sau ›</button>
+                    </div>
+                </div>`;
         }
 
         window.changeScoresPage = function(p) {
@@ -236,12 +241,7 @@
         };
 
         function renderErr(msg) {
-            document.getElementById('reportContent').innerHTML = `
-                <div class="alert alert-warning text-center border-0 py-4 shadow-sm" style="border-radius: 12px;">
-                    <i class="bi bi-exclamation-triangle text-warning mb-2" style="font-size: 2.5rem;"></i>
-                    <p class="mb-0 text-dark fw-bold">${esc(msg)}</p>
-                </div>
-            `;
+            document.getElementById('reportContent').innerHTML = `<div class="tc-empty"><i class="bi bi-exclamation-triangle"></i>${esc(msg)}</div>`;
         }
     </script>
 }

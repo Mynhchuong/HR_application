@@ -54,7 +54,8 @@ public class TrainingTeachController : ControllerBase
         var all = await _class.ListAsync(null, null, null);
         var teach = await _class.GetTeachersForEmpAsync(empcd);   // helper (thêm dưới đây)
         var classIds = teach.Select(t => t.CLASS_ID).ToHashSet();
-        var mine = all.Where(c => classIds.Contains(c.ID) && c.STATUS != "CANCELLED").ToList();
+        // Bỏ lớp NHÁP: IsTeacherAsync chặn lớp DRAFT nên GV bấm vào là 403 (rà soát 09/12/2026, R16) — HR chưa mở lớp thì GV chưa cần thấy
+        var mine = all.Where(c => classIds.Contains(c.ID) && c.STATUS != "CANCELLED" && c.STATUS != "DRAFT").ToList();
         return Ok(new { success = true, data = mine });
     }
 
@@ -65,14 +66,16 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(empcd))
             return Ok(new { success = false, message = "empcd required" });
 
-        if (!await _auth.IsTeacherOfSessionAsync(empcd, id) && !await _auth.IsHrOrAdminAsync(empcd))
+        if (!await _auth.IsTeacherOfSessionAsync(empcd, id) && !await HrCanAsync(empcd, "SESSION", id))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền truy cập buổi học này" });
         }
 
         var v = await _session.GetAttendanceViewAsync(id);
         if (v.SESSION == null) return Ok(new { success = false, message = "Không tìm thấy session" });
-        return Ok(new { success = true, data = v });
+        // CAN_EDIT=false: GV nhóm khác chỉ được xem (dạy thay — HR chốt 10/12/2026)
+        var canEdit = await _auth.IsTeacherOfSessionGroupAsync(empcd, id) || await HrCanAsync(empcd, "SESSION", id);
+        return Ok(new { success = true, data = new { v.SESSION, v.ATTENDANCE, CAN_EDIT = canEdit } });
     }
 
     // POST /apiHR/TrainingTeach/session/confirm
@@ -82,9 +85,9 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfSessionAsync(req.LOGIN_USER, req.SESSION_ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfSessionGroupAsync(req.LOGIN_USER, req.SESSION_ID) && !await HrCanAsync(req.LOGIN_USER, "SESSION", req.SESSION_ID))
         {
-            return StatusCode(403, new { success = false, message = "Bạn không có quyền xác nhận điểm danh cho buổi học này" });
+            return StatusCode(403, new { success = false, message = "Buổi này của nhóm khác — bạn chỉ xem được. Nhờ HR gán thêm nhóm nếu dạy thay." });
         }
 
         try
@@ -105,9 +108,9 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfSessionAsync(req.LOGIN_USER, req.SESSION_ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfSessionGroupAsync(req.LOGIN_USER, req.SESSION_ID) && !await HrCanAsync(req.LOGIN_USER, "SESSION", req.SESSION_ID))
         {
-            return StatusCode(403, new { success = false, message = "Bạn không có quyền xác nhận điểm danh cho buổi học này" });
+            return StatusCode(403, new { success = false, message = "Buổi này của nhóm khác — bạn chỉ xem được. Nhờ HR gán thêm nhóm nếu dạy thay." });
         }
 
         try
@@ -128,7 +131,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(empcd))
             return Ok(new { success = false, message = "empcd required" });
 
-        if (!await _auth.IsTeacherAsync(empcd, id) && !await _auth.IsHrOrAdminAsync(empcd))
+        if (!await _auth.IsTeacherAsync(empcd, id) && !await HrCanAsync(empcd, "CLASS", id))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền xem thống kê vắng của lớp học này" });
         }
@@ -144,7 +147,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID) && !await HrCanAsync(req.LOGIN_USER, "CLASS", req.CLASS_ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền xoá học viên khỏi lớp học này" });
         }
@@ -169,21 +172,22 @@ public class TrainingTeachController : ControllerBase
 
         if (req.CLASS_ID.HasValue)
         {
-            if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID.Value) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+            if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID.Value) && !await HrCanAsync(req.LOGIN_USER, "CLASS", req.CLASS_ID.Value))
             {
                 return StatusCode(403, new { success = false, message = "Bạn không có quyền tải tài liệu lên lớp học này" });
             }
         }
         else if (req.SESSION_ID.HasValue)
         {
-            if (!await _auth.IsTeacherOfSessionAsync(req.LOGIN_USER, req.SESSION_ID.Value) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+            if (!await _auth.IsTeacherOfSessionGroupAsync(req.LOGIN_USER, req.SESSION_ID.Value) && !await HrCanAsync(req.LOGIN_USER, "SESSION", req.SESSION_ID.Value))
             {
                 return StatusCode(403, new { success = false, message = "Bạn không có quyền tải video lên buổi học này" });
             }
         }
         else
         {
-            if (!await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+            if (!await _auth.IsHrOrAdminAsync(req.LOGIN_USER)
+                || (req.COURSE_ID.HasValue && !await _auth.CanAccessCourseAsync(req.LOGIN_USER, req.COURSE_ID.Value)))
             {
                 return StatusCode(403, new { success = false, message = "Chỉ có HR/Admin mới được tải tài liệu hệ thống" });
             }
@@ -207,7 +211,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfMaterialAsync(req.LOGIN_USER, req.ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfMaterialAsync(req.LOGIN_USER, req.ID) && !await HrCanAsync(req.LOGIN_USER, "MATERIAL", req.ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền xoá tài liệu này" });
         }
@@ -230,14 +234,17 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfQuestionAsync(req.LOGIN_USER, req.ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        // GV của lớp, hoặc HR/CSR/Lean trong phạm vi role tạo khoá trả lời thay (HR chốt 10/12/2026 —
+        // trước đây HR qua được cổng này nhưng service lại chặn "không phải teacher" → bấm gửi là lỗi)
+        var qaTeacher = await _auth.IsTeacherOfQuestionAsync(req.LOGIN_USER, req.ID);
+        if (!qaTeacher && !await HrCanAsync(req.LOGIN_USER, "QUESTION", req.ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền trả lời câu hỏi này" });
         }
 
         try
         {
-            await _qa.AnswerAsync(req);
+            await _qa.AnswerAsync(req, hrOverride: !qaTeacher);
             return Ok(new { success = true });
         }
         catch (InvalidOperationException ex)
@@ -253,7 +260,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfQuestionAsync(req.LOGIN_USER, req.ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfQuestionAsync(req.LOGIN_USER, req.ID) && !await HrCanAsync(req.LOGIN_USER, "QUESTION", req.ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền xoá câu hỏi này" });
         }
@@ -282,14 +289,15 @@ public class TrainingTeachController : ControllerBase
 
         if (req.CLASS_ID.HasValue)
         {
-            if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID.Value) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+            if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID.Value) && !await HrCanAsync(req.LOGIN_USER, "CLASS", req.CLASS_ID.Value))
             {
                 return StatusCode(403, new { success = false, message = "Bạn không có quyền tạo/sửa bài kiểm tra cho lớp học này" });
             }
         }
         else
         {
-            if (!await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+            if (!await _auth.IsHrOrAdminAsync(req.LOGIN_USER)
+                || (req.TEMPLATE_COURSE_ID.HasValue && !await _auth.CanAccessCourseAsync(req.LOGIN_USER, req.TEMPLATE_COURSE_ID.Value)))
             {
                 return StatusCode(403, new { success = false, message = "Chỉ có HR/Admin mới được tạo đề thi mẫu" });
             }
@@ -316,7 +324,7 @@ public class TrainingTeachController : ControllerBase
         // Phải là teacher CỦA CHÍNH Class chứa TEST_ID này (hoặc HR/Admin) — không dùng
         // IsActiveTeacherAsync (chỉ check "đang dạy lớp active nào đó", không gắn với TEST_ID
         // truyền vào) vì sẽ cho phép teacher lớp A sửa câu hỏi test của lớp B (đã phát hiện ở audit).
-        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.TEST_ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.TEST_ID) && !await HrCanAsync(req.LOGIN_USER, "TEST", req.TEST_ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền sửa câu hỏi cho bài kiểm tra này" });
         }
@@ -339,7 +347,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await HrCanAsync(req.LOGIN_USER, "TEST", req.ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền xuất bản bài kiểm tra này" });
         }
@@ -362,7 +370,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await HrCanAsync(req.LOGIN_USER, "TEST", req.ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền sửa lịch bài kiểm tra này" });
         }
@@ -385,7 +393,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(empcd))
             return Ok(new { success = false, message = "empcd required" });
 
-        if (!await _auth.IsTeacherOfTestAsync(empcd, id) && !await _auth.IsHrOrAdminAsync(empcd))
+        if (!await _auth.IsTeacherOfTestAsync(empcd, id) && !await HrCanAsync(empcd, "TEST", id))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền xem báo cáo bài kiểm tra này" });
         }
@@ -402,7 +410,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(empcd))
             return Ok(new { success = false, message = "empcd required" });
 
-        if (!await _auth.IsTeacherOfTestAsync(empcd, id) && !await _auth.IsHrOrAdminAsync(empcd))
+        if (!await _auth.IsTeacherOfTestAsync(empcd, id) && !await HrCanAsync(empcd, "TEST", id))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền chấm bài kiểm tra này" });
         }
@@ -419,12 +427,14 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfAnswerAsync(req.LOGIN_USER, req.ANSWER_ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        // GV của lớp (đúng nhóm — service kiểm tiếp), hoặc HR/CSR/Lean trong phạm vi role chấm thay (HR chốt 10/12/2026)
+        var gradeTeacher = await _auth.IsTeacherOfAnswerAsync(req.LOGIN_USER, req.ANSWER_ID);
+        if (!gradeTeacher && !await HrCanAsync(req.LOGIN_USER, "ANSWER", req.ANSWER_ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền chấm câu hỏi này" });
         }
 
-        var (ok, err) = await _attempt.GradeAnswerAsync(req);
+        var (ok, err) = await _attempt.GradeAnswerAsync(req, hrOverride: !gradeTeacher);
         return Ok(new { success = ok, message = err });
     }
 
@@ -437,7 +447,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await HrCanAsync(req.LOGIN_USER, "TEST", req.ID))
             return StatusCode(403, new { success = false, message = "Không có quyền dừng bài kiểm tra này" });
 
         try
@@ -460,7 +470,7 @@ public class TrainingTeachController : ControllerBase
 
         // Phải là teacher của Class chứa test này (hoặc HR/Admin) — trước đây dùng IsActiveTeacherAsync
         // (chỉ check "đang dạy lớp active nào đó") nên teacher lớp khác cũng xoá được test này.
-        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherOfTestAsync(req.LOGIN_USER, req.ID) && !await HrCanAsync(req.LOGIN_USER, "TEST", req.ID))
             return StatusCode(403, new { success = false, message = "Không có quyền xóa bài kiểm tra" });
 
         try
@@ -481,7 +491,7 @@ public class TrainingTeachController : ControllerBase
         if (string.IsNullOrWhiteSpace(req.LOGIN_USER))
             return Ok(new { success = false, message = "LOGIN_USER required" });
 
-        if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID) && !await _auth.IsHrOrAdminAsync(req.LOGIN_USER))
+        if (!await _auth.IsTeacherAsync(req.LOGIN_USER, req.CLASS_ID) && !await HrCanAsync(req.LOGIN_USER, "CLASS", req.CLASS_ID))
         {
             return StatusCode(403, new { success = false, message = "Bạn không có quyền sửa cấu hình lớp học này" });
         }
@@ -542,10 +552,26 @@ public class TrainingTeachController : ControllerBase
         return Ok(new { success = true, data = hasAccess });
     }
 
-    // GET /apiHR/TrainingTeach/course-tests?classId=15
+    // HR/CSR/Lean chỉ được đi tắt (không phải GV) với lớp / buổi / đề / tài liệu thuộc khoá do role mình tạo —
+    // trước đây mọi HR/CSR/Lean ghi được dữ liệu lớp của role khác qua các trang giảng dạy (rà soát 09/12/2026).
+    // Luôn đặt SAU điều kiện IsTeacher… (GV kiêm CSR như 24092522 vẫn qua bằng quyền GV).
+    private async Task<bool> HrCanAsync(string? empcd, string kind, int id)
+        => !string.IsNullOrWhiteSpace(empcd) && await _auth.IsHrOrAdminAsync(empcd)
+           && (kind == "CLASS" ? await _auth.CanAccessClassAsync(empcd, id) : await _auth.CanAccessEntityAsync(empcd, kind, id));
+
+    // GV của lớp, hoặc HR/CSR/Lean trong phạm vi role tạo khoá — thứ tự OR này giữ được GV kiêm CSR (vd 24092522)
+    private async Task<bool> CanManageClassAsync(string? empcd, int classId)
+        => !string.IsNullOrWhiteSpace(empcd)
+           && (await _auth.IsTeacherAsync(empcd, classId)
+               || (await _auth.IsHrOrAdminAsync(empcd) && await _auth.CanAccessClassAsync(empcd, classId)));
+
+    // GET /apiHR/TrainingTeach/course-tests?classId=15&empcd=
+    // Trước đây không kiểm quyền: ai đăng nhập cũng liệt kê được đề mọi khoá (rà soát 09/12/2026)
     [HttpGet("course-tests")]
-    public async Task<IActionResult> GetCourseTests(int classId)
+    public async Task<IActionResult> GetCourseTests(int classId, string? empcd = null)
     {
+        if (!await CanManageClassAsync(empcd, classId))
+            return StatusCode(403, new { success = false, message = "Bạn không phụ trách lớp học này" });
         var list = await _test.GetCourseTestsAsync(classId);
         return Ok(new { success = true, data = list });
     }
@@ -574,6 +600,44 @@ public class TrainingTeachController : ControllerBase
         else
         {
             return Ok(new { success = false, message = "Vui lòng chọn lớp học cần sao chép đề thi" });
+        }
+
+        // Kiểm quyền (rà soát 09/12/2026 — trước đây ai cũng copy được đề bất kỳ sang lớp bất kỳ, bản copy mang
+        // CREATED_BY người copy nên người đó mở TestPreview thấy đáp án):
+        //  - người copy phải là GV lớp đích hoặc HR/CSR/Lean trong phạm vi; "tất cả lớp trong khoá" chỉ HR/CSR/Lean;
+        //  - đề nguồn phải CÙNG KHOÁ với lớp đích;
+        //  - không copy đề của lớp mình đang HỌC (GV kiêm HV) trừ khi là HR/CSR/Lean.
+        bool isHr = await _auth.IsHrOrAdminAsync(req.LOGIN_USER);
+        if (req.COPY_TO_ALL_CLASSES_IN_COURSE && !(isHr && await _auth.CanAccessClassAsync(req.LOGIN_USER, req.TARGET_CLASS_ID!.Value)))
+            return StatusCode(403, new { success = false, message = "Chỉ HR được sao chép đề cho tất cả lớp trong khoá" });
+        var srcCourse = await _test.GetTestCourseIdAsync(req.SOURCE_TEST_ID);
+        if (srcCourse == null)
+            return Ok(new { success = false, message = "Không tìm thấy đề nguồn" });
+        if (!isHr && await _auth.IsStudentOfTestAsync(req.LOGIN_USER, req.SOURCE_TEST_ID))
+            return StatusCode(403, new { success = false, message = "Không thể sao chép đề của lớp bạn đang học" });
+        if (!isHr)
+        {
+            // HR chốt 10/12/2026: GV chỉ copy đề MẪU của khoá, đề ĐÃ KHOÁ, hoặc đề của lớp mình dạy — không lấy
+            // được đề đang mở / nháp của lớp khác (tránh lộ đề đang thi).
+            var src = (await _db.ExecuteQueryAsync(
+                "SELECT STATUS, IS_TEMPLATE, CLASS_ID FROM HRMS.HR_TRAINING_TEST WHERE ID = :ID",
+                r => new
+                {
+                    ST  = r["STATUS"]?.ToString() ?? "",
+                    TPL = r["IS_TEMPLATE"] is DBNull ? 0 : Convert.ToInt32(r["IS_TEMPLATE"]),
+                    CID = r["CLASS_ID"] is DBNull ? (int?)null : Convert.ToInt32(r["CLASS_ID"]),
+                }, new OracleParameter("ID", req.SOURCE_TEST_ID))).FirstOrDefault();
+            bool okSrc = src != null && (src.TPL == 1 || src.ST == "CLOSED"
+                         || (src.CID.HasValue && await _auth.IsTeacherAsync(req.LOGIN_USER, src.CID.Value)));
+            if (!okSrc)
+                return Ok(new { success = false, message = "Đề này đang mở / còn nháp ở lớp khác — chỉ sao chép được đề mẫu của khoá hoặc đề đã khoá. Cần gấp thì nhờ HR sao chép." });
+        }
+        foreach (var cid in targetClassIds)
+        {
+            if (await _test.GetClassCourseIdAsync(cid) != srcCourse)
+                return Ok(new { success = false, message = "Chỉ sao chép được đề trong cùng khoá học" });
+            if (!await CanManageClassAsync(req.LOGIN_USER, cid))
+                return StatusCode(403, new { success = false, message = "Bạn không phụ trách lớp học đích" });
         }
 
         try

@@ -7,51 +7,59 @@
     var classId = ViewBag.ClassId;
 }
 
-<div class="container-fluid py-4">
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+
+@* Kiểu trang quản lý OT (10/12/2026). Sửa: khoá nút Lưu khi đang lưu (bấm 2 lần = 2 đề); lưu đề xong mà lưu câu
+   hỏi lỗi thì lần bấm lại cập nhật CHÍNH đề đó (trước tạo thêm đề mới); báo rõ khi "áp dụng tất cả lớp" bị từ chối
+   (chỉ HR được — rà soát 09/12). Câu hỏi đánh số, ô câu hỏi nhiều dòng, thanh dưới cùng: số câu + tổng điểm + Lưu. *@
+<div class="container-fluid py-4 pb-5">
     <div class="card my-4">
         @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
         {
             Title = editTestId.HasValue ? "Sửa đề thi" : "Tạo đề thi",
             Icon = "bi-file-earmark-plus",
             Gradient = "success",
-            BackUrl = Url.Action("ClassManage", "TrainingTeach", new { id = classId }),
+            BackUrl = Url.Action("ClassManage", "TrainingTeach", new { id = classId }) + "#tests",
         })
     <div class="card-body">
     <div class="row">
         <div class="col-12 col-lg-8 mx-auto">
-            <div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 16px;">
-                <h4 class="fw-bold text-dark mb-4">@(editTestId.HasValue ? "Cấu hình Đề kiểm tra" : "Cấu hình Đề kiểm tra mới")</h4>
+            <div class="tc-card mb-4">
+                <div class="tc-course mb-3" style="font-size:1.05rem">1. Thông tin bài thi</div>
 
                 <form id="testConfigForm">
                     <div class="row g-3">
                         <div class="col-12">
                             <label class="form-label small fw-bold text-muted">Tiêu đề bài kiểm tra</label>
-                            <input type="text" id="test-title" class="form-control py-2.5" placeholder="Ví dụ: Kiểm tra cuối khoá An toàn Lao động..." required style="border-radius: 8px;" />
+                            <input type="text" id="test-title" class="form-control tc-input" placeholder="Ví dụ: Kiểm tra cuối khoá An toàn Lao động..." required />
                         </div>
                         <div class="col-12">
                             <label class="form-label small fw-bold text-muted">Mô tả bài kiểm tra</label>
-                            <textarea id="test-desc" class="form-control" rows="2" placeholder="Nhập mô tả hoặc hướng dẫn làm bài..." style="border-radius: 8px;"></textarea>
+                            <textarea id="test-desc" class="form-control tc-input" rows="2" placeholder="Nhập mô tả hoặc hướng dẫn làm bài..."></textarea>
                         </div>
                         <div class="col-12 col-md-4">
                             <label class="form-label small fw-bold text-muted">Thời gian làm bài (Phút)</label>
-                            <input type="number" id="test-duration" class="form-control py-2.5" value="45" min="5" style="border-radius: 8px;" />
+                            <input type="number" id="test-duration" class="form-control tc-input" value="45" min="5" />
                         </div>
                         <div class="col-12 col-md-4">
-                            <label class="form-label small fw-bold text-muted">Điểm sàn đạt (Pass score)</label>
-                            <input type="number" id="test-pass-score" class="form-control py-2.5" value="5.0" step="0.5" min="0" style="border-radius: 8px;" />
+                            <label class="form-label small fw-bold text-muted">Điểm đạt (tối thiểu)</label>
+                            <input type="number" id="test-pass-score" class="form-control tc-input" value="5.0" step="0.5" min="0" />
                         </div>
                         <div class="col-12 col-md-4">
                             <label class="form-label small fw-bold text-muted">Số lượt thi tối đa</label>
-                            <input type="number" id="test-max-attempts" class="form-control py-2.5" value="1" min="1" style="border-radius: 8px;" />
+                            <input type="number" id="test-max-attempts" class="form-control tc-input" value="1" min="1" />
                         </div>
                         @if (!editTestId.HasValue)
                         {
                             <div class="col-12">
                                 <div class="form-check form-switch p-3 bg-light rounded-3 border">
                                     <input class="form-check-input ms-0 me-2" type="checkbox" id="copy-to-all-classes">
-                                    <label class="form-check-label fw-bold text-primary" for="copy-to-all-classes">
-                                        <i class="bi bi-intersect me-1"></i> Tự động áp dụng đề thi này cho TẤT CẢ các Lớp học trong cùng Khóa học
+                                    <label class="form-check-label fw-bold text-dark" for="copy-to-all-classes">
+                                        <i class="bi bi-intersect me-1"></i> Áp dụng đề này cho TẤT CẢ lớp cùng khoá
                                     </label>
+                                    <div class="text-xs text-secondary mt-1">Chỉ HR dùng được. Giáo viên muốn dùng chung đề: nhờ HR, hoặc lớp khác bấm "Copy đề từ lớp khác".</div>
                                 </div>
                             </div>
                         }
@@ -60,25 +68,16 @@
             </div>
 
             <!-- Questions Creator Section -->
-            <div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 16px;">
-                <div class="mb-4">
-                    <h5 class="fw-bold mb-0 text-dark">Danh sách câu hỏi</h5>
-                </div>
+            <div class="tc-card mb-4">
+                <div class="tc-course mb-3" style="font-size:1.05rem">2. Câu hỏi</div>
 
                 <div id="questions-builder-container">
                     <!-- Dynamic Question Cards -->
                 </div>
 
                 <div class="d-grid mt-3">
-                    <button onclick="addQuestionCard()" class="btn btn-outline-success fw-bold rounded-3 py-2">
-                        + Thêm câu hỏi
-                    </button>
-                </div>
-
-                <div class="d-grid mt-3">
-                    <button type="button" onclick="saveTestWithQuestions()" class="btn btn-primary py-3 rounded-3 fw-bold shadow-sm">
-                        <span id="save-spinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
-                        @(editTestId.HasValue ? "Lưu thay đổi" : "Lưu đề thi (Nháp)")
+                    <button type="button" onclick="addQuestionCard(); scrollToLastQuestion()" class="btn btn-outline-success fw-bold mb-0" style="min-height:48px">
+                        <i class="bi bi-plus-lg me-1"></i>Thêm câu hỏi
                     </button>
                 </div>
             </div>
@@ -88,12 +87,31 @@
     </div>
 </div>
 
+<!-- Thanh lưu dính đáy: luôn thấy số câu / tổng điểm và nút Lưu, khỏi cuộn xuống cuối đề dài -->
+<div class="tq-bar">
+    <div class="tq-bar-in">
+        <div class="tq-sum"><b id="sum-q">0 câu</b><span id="sum-pts">Tổng 0 điểm</span></div>
+        <button type="button" id="save-btn" onclick="saveTestWithQuestions()" class="btn btn-success fw-bold mb-0">
+            <span id="save-spinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
+            <span id="save-label">@(editTestId.HasValue ? "Lưu thay đổi" : "Lưu đề (nháp)")</span>
+        </button>
+    </div>
+</div>
+
 <style>
-    .builder-question-card {
-        border-radius: 12px;
-        border: 1px solid #e9ecef;
-        background-color: #f8f9fa;
-    }
+    .builder-question-card { border-radius: 14px; border: 1px solid #e9ecef; background-color: #f8f9fa; }
+    .bq-no { font-weight: 800; color: #1e293b; }
+    .bq-del { min-height: 40px; margin: 0; text-transform: none; }
+    .tq-bar { position: sticky; bottom: 0; z-index: 20; background: rgba(255,255,255,.96); border-top: 1px solid #e9ecef; box-shadow: 0 -4px 12px rgba(0,0,0,.05); margin: 0; border-radius: 14px 14px 0 0; }
+    /* Điện thoại / máy tính bảng: nằm ngay trên thanh menu dưới (hr-nav.css, hiện < 992px); bàn phím mở thì menu ẩn */
+    @@media (max-width: 991.98px) { .tq-bar { bottom: calc(68px + env(safe-area-inset-bottom)); } }
+    body.kb-open .tq-bar { bottom: 0; }
+    .tq-bar-in { max-width: 900px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .tq-sum { display: flex; flex-direction: column; line-height: 1.25; }
+    .tq-sum b { color: #1e293b; }
+    .tq-sum span { font-size: .85rem; color: #67748e; }
+    .tq-sum span.is-warn { color: #dc2626; font-weight: 700; }
+    .tq-bar .btn { min-height: 48px; padding: 0 22px; white-space: nowrap; flex-shrink: 0; }
 </style>
 
 @section Scripts {
@@ -102,7 +120,7 @@
             testSave: '@Url.Action("TestSave", "TrainingTeach")',
             testQuestionsSave: '@Url.Action("TestQuestionsSave", "TrainingTeach")',
             testPublish: '@Url.Action("TestPublish", "TrainingTeach")',
-            classManage: '@Url.Action("ClassManage", "TrainingTeach", new { id = classId })'
+            classManage: '@Url.Action("ClassManage", "TrainingTeach", new { id = classId })#tests'
         };
         const empCd = '@empCd';
         const classId = @classId;
@@ -112,6 +130,7 @@
         let questionCount = 0;
 
         document.addEventListener('DOMContentLoaded', function () {
+            document.getElementById('test-pass-score').addEventListener('input', updateSummary);
             if (EDIT_DATA) {
                 document.getElementById('test-title').value = EDIT_DATA.title || '';
                 document.getElementById('test-desc').value = EDIT_DATA.description || '';
@@ -138,24 +157,27 @@
             card.className = 'card builder-question-card p-3 mb-3 position-relative';
             card.id = `q_card_${qId}`;
             card.innerHTML = `
-                <button type="button" onclick="removeQuestionCard(${qId})" class="btn-close position-absolute end-0 top-0 m-3" aria-label="Close"></button>
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="bq-no">Câu ?</span>
+                    <button type="button" onclick="removeQuestionCard(${qId})" class="btn btn-outline-danger btn-sm bq-del"><i class="bi bi-trash me-1"></i>Xoá câu</button>
+                </div>
 
                 <div class="row g-3">
-                    <div class="col-12 col-md-3">
+                    <div class="col-12 col-md-4">
                         <label class="form-label small fw-bold text-muted">Loại câu hỏi</label>
-                        <select class="form-select" id="q_type_${qId}" onchange="toggleOptionsArea(${qId})" style="border-radius: 8px;">
+                        <select class="form-select tc-input" id="q_type_${qId}" onchange="toggleOptionsArea(${qId})">
                             <option value="SINGLE">Trắc nghiệm 1 đáp án</option>
                             <option value="MULTI">Trắc nghiệm nhiều đáp án</option>
                             <option value="TEXT">Tự luận viết tay</option>
                         </select>
                     </div>
-                    <div class="col-12 col-md-7">
+                    <div class="col-12 col-md-6">
                         <label class="form-label small fw-bold text-muted">Nội dung câu hỏi</label>
-                        <input type="text" id="q_text_${qId}" class="form-control" placeholder="Nhập câu hỏi..." style="border-radius: 8px;" />
+                        <textarea id="q_text_${qId}" class="form-control tc-input" rows="2" placeholder="Nhập câu hỏi..."></textarea>
                     </div>
                     <div class="col-12 col-md-2">
                         <label class="form-label small fw-bold text-muted">Điểm số</label>
-                        <input type="number" id="q_points_${qId}" class="form-control" value="1.0" min="0.5" step="0.5" style="border-radius: 8px;" />
+                        <input type="number" id="q_points_${qId}" class="form-control tc-input" value="1.0" min="0.5" step="0.5" oninput="updateSummary()" />
                     </div>
 
                     <!-- Options area (hidden for text/essay question) -->
@@ -164,13 +186,14 @@
                         <div id="options_container_${qId}">
                             <!-- Options added below -->
                         </div>
-                        <button type="button" onclick="addOptionRow(${qId})" class="btn btn-xs btn-outline-success mt-2">
-                            + Thêm đáp án
+                        <button type="button" onclick="addOptionRow(${qId})" class="btn btn-outline-success mt-1 mb-0" style="min-height:42px">
+                            <i class="bi bi-plus-lg me-1"></i>Thêm đáp án
                         </button>
                     </div>
                 </div>
             `;
             container.appendChild(card);
+            updateSummary();
 
             if (initial) {
                 document.getElementById(`q_type_${qId}`).value = initial.QUESTION_TYPE || 'SINGLE';
@@ -184,6 +207,7 @@
                     if (optInputs[idx])  optInputs[idx].value = o.OPTION_TEXT || '';
                     if (indicators[idx]) indicators[idx].checked = o.IS_CORRECT === 1;
                 });
+                updateSummary();
                 return;
             }
 
@@ -194,7 +218,35 @@
 
         function removeQuestionCard(qId) {
             const card = document.getElementById(`q_card_${qId}`);
-            if (card) card.remove();
+            if (!card) return;
+            const text = document.getElementById(`q_text_${qId}`).value.trim();
+            const doRemove = () => { card.remove(); updateSummary(); };
+            // Câu đã có nội dung thì hỏi lại trước khi xoá (dễ bấm nhầm trên điện thoại)
+            if (text) window.showConfirm('Xoá câu hỏi này?', doRemove, { title: 'Xoá câu hỏi', okText: 'Xoá', okClass: 'btn-danger' });
+            else doRemove();
+        }
+
+        // Đánh lại số "Câu n" + tổng điểm ở thanh dưới; cảnh báo khi điểm đạt lớn hơn tổng điểm đề
+        function updateSummary() {
+            const cards = document.querySelectorAll('.builder-question-card');
+            let total = 0;
+            cards.forEach((c, i) => {
+                c.querySelector('.bq-no').textContent = `Câu ${i + 1}`;
+                const id = c.id.replace('q_card_', '');
+                total += parseFloat(document.getElementById(`q_points_${id}`).value) || 0;
+            });
+            total = Math.round(total * 100) / 100;
+            const pass = parseFloat(document.getElementById('test-pass-score').value) || 0;
+            document.getElementById('sum-q').textContent = `${cards.length} câu`;
+            const el = document.getElementById('sum-pts');
+            el.textContent = pass > total ? `Tổng ${total}đ — nhỏ hơn điểm đạt ${pass}!` : `Tổng ${total} điểm · đạt từ ${pass}`;
+            el.classList.toggle('is-warn', pass > total);
+            return total;
+        }
+        function scrollToLastQuestion() {
+            const cards = document.querySelectorAll('.builder-question-card');
+            const last = cards[cards.length - 1];
+            if (last) { last.scrollIntoView({ behavior: 'smooth', block: 'center' }); setTimeout(() => last.querySelector('textarea').focus(), 300); }
         }
 
         function toggleOptionsArea(qId) {
@@ -256,7 +308,18 @@
             if (row) row.remove();
         }
 
+        // ID đề đã lưu trong lần bấm trước: nếu lưu đề OK nhưng lưu câu hỏi lỗi, lần bấm lại cập nhật đúng đề đó
+        // thay vì tạo thêm 1 đề nháp mới (trước đây mỗi lần thử lại sinh 1 đề rác).
+        let currentTestId = EDIT_TEST_ID;
+        let saving = false;
+        function setSaving(on) {
+            saving = on;
+            document.getElementById('save-btn').disabled = on;
+            document.getElementById('save-spinner').classList.toggle('d-none', !on);
+        }
+
         function saveTestWithQuestions() {
+            if (saving) return;
             const title = document.getElementById('test-title').value.trim();
             const desc = document.getElementById('test-desc').value.trim();
             const duration = parseInt(document.getElementById('test-duration').value);
@@ -269,7 +332,12 @@
             }
 
             if (!passScore || passScore <= 0) {
-                window.showToast('Vui lòng nhập Điểm sàn đạt (Pass score) lớn hơn 0!', 'warning');
+                window.showToast('Nhập điểm đạt lớn hơn 0.', 'warning');
+                return;
+            }
+            const totalPts = updateSummary();
+            if (passScore > totalPts && document.querySelectorAll('.builder-question-card').length > 0) {
+                window.showToast(`Điểm đạt (${passScore}) lớn hơn tổng điểm đề (${totalPts}) — không ai đạt được.`, 'warning');
                 return;
             }
 
@@ -321,15 +389,14 @@
                 return;
             }
 
-            const spinner = document.getElementById('save-spinner');
-            spinner.classList.remove('d-none');
+            setSaving(true);
 
             // 1. Save Test Config
             fetch(window.TRAINING_URLS.testSave, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
-                    ID: EDIT_TEST_ID,
+                    ID: currentTestId,
                     CLASS_ID: classId,
                     IS_TEMPLATE: 0,
                     TITLE: title,
@@ -344,7 +411,8 @@
                 if (!res.success) {
                     throw new Error(res.message || 'Lỗi lưu thông tin bài thi.');
                 }
-                const savedTestId = res.data?.id || res.data?.ID;
+                const savedTestId = res.data?.id || res.data?.ID || currentTestId;
+                currentTestId = savedTestId;
 
                 // 2. Prepare questions payload
                 const questionsPayload = [];
@@ -401,9 +469,10 @@
                 }).then(async resQ => {
                     const copyToAllEl = document.getElementById('copy-to-all-classes');
                     const copyToAll = copyToAllEl ? copyToAllEl.checked : false;
+                    let copyMsg = '';
                     if (copyToAll) {
                         try {
-                            await fetch('@Url.Action("CopyTest", "TrainingTeach")', {
+                            const cr = await fetch('@Url.Action("CopyTest", "TrainingTeach")', {
                                 method: 'POST',
                                 headers: { 'Content-Type': 'application/json' },
                                 body: JSON.stringify({
@@ -411,24 +480,26 @@
                                     target_class_id: classId,
                                     copy_to_all_classes_in_course: true
                                 })
-                            });
+                            }).then(r => r.json());
+                            copyMsg = cr && cr.success ? 'ok' : ((cr && cr.message) || 'không áp dụng được cho các lớp khác');
                         } catch (e) {
-                            console.error('Error auto-copying test to all classes:', e);
+                            copyMsg = 'lỗi kết nối khi áp dụng cho các lớp khác';
                         }
                     }
 
-                    spinner.classList.add('d-none');
-                    const successMsg = EDIT_TEST_ID
-                        ? 'Đã lưu thay đổi đề thi!'
-                        : (copyToAll ? 'Tạo đề thi và đồng bộ thành công cho tất cả các lớp trong khóa!' : 'Tạo đề thi nháp thành công!');
-                    window.showToast(successMsg, 'success');
+                    if (copyMsg && copyMsg !== 'ok') {
+                        // Đề của lớp này ĐÃ lưu — chỉ phần copy sang lớp khác bị từ chối; báo rõ, không chuyển trang vội
+                        window.showToast(`Đã lưu đề cho lớp này, nhưng ${copyMsg}.`, 'warning');
+                    } else {
+                        window.showToast(EDIT_TEST_ID ? 'Đã lưu thay đổi đề thi.' : (copyToAll ? 'Đã tạo đề và áp dụng cho tất cả lớp cùng khoá.' : 'Đã tạo đề thi (nháp).'), 'success');
+                    }
                     setTimeout(() => {
                         window.location.href = window.TRAINING_URLS.classManage;
-                    }, 1500);
+                    }, copyMsg && copyMsg !== 'ok' ? 3500 : 1200);
                 });
             })
             .catch(err => {
-                spinner.classList.add('d-none');
+                setSaving(false);
                 window.showToast(err.message || 'Lỗi hệ thống', 'error');
             });
         }

@@ -5,304 +5,188 @@
     var classId = ViewBag.ClassId;
 }
 
-<div class="container-fluid py-4">
-    <div class="card my-4">
-    @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
-    {
-        Title = "Chi tiết Lớp học",
-        Icon = "bi-mortarboard",
-        Gradient = "primary",
-        BackUrl = Url.Action("MyClasses", "Training"),
-    })
-    <div class="card-body">
+@section Styles {
+    <link href="~/assets/css/training-k.css" rel="stylesheet" asp-append-version="true" />
+}
 
-    <!-- Class Header Card -->
-    <div class="row mb-4">
-        <div class="col-12" id="class-header-container">
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                <div class="placeholder-glow">
-                    <span class="placeholder col-6 mb-2"></span>
-                    <span class="placeholder col-4 mb-3 d-block"></span>
-                    <span class="placeholder col-2"></span>
-                </div>
+@* 10/12/2026 — làm lại cho công nhân lớn tuổi: MỖI MÀN HÌNH 1 VIỆC.
+   Màn chính: thẻ lớp -> "Việc cần làm" (nút to: Điểm danh / Làm bài thi / Đánh giá) -> 5 dòng menu chữ to.
+   Bấm 1 dòng -> mở màn riêng của mục đó (#sessions, #tests...), nút ← hoặc phím Back điện thoại quay về màn chính.
+   Lớp nhiều buổi không còn đẩy Tài liệu / Hỏi đáp / Đánh giá xuống cuối trang như accordion cũ. *@
+<div class="tk-page tk-detail cd-page">
+    <div class="tk-head">
+        <a class="tk-back" href="@Url.Action("MyClasses", "Training")" id="training-back-btn" aria-label="Quay lại" onclick="return backClick()"><i class="bi bi-arrow-left"></i></a>
+        <div class="tk-head-text"><div class="tk-h1" id="cd-title">Lớp học của tôi</div></div>
+    </div>
+
+    <!-- ══ MÀN CHÍNH ══ -->
+    <div id="cd-home" class="cd-screen">
+        <div id="class-header-container">
+            <div class="tk-card"><div class="tk-loading"><span class="tk-spin"></span>Đang tải lớp học...</div></div>
+        </div>
+
+        <div id="todo-card"></div>
+
+        <div class="tk-card cd-menu">
+            <a class="cd-mi" href="#sessions">
+                <span class="cd-mi-ic is-blue"><i class="bi bi-calendar-week"></i></span>
+                <span class="cd-mi-main"><b>Lịch học</b><small id="sessions-sub">&nbsp;</small></span>
+                <i class="bi bi-chevron-right cd-mi-go"></i>
+            </a>
+            <a class="cd-mi" href="#tests">
+                <span class="cd-mi-ic is-red"><i class="bi bi-pencil-square"></i></span>
+                <span class="cd-mi-main"><b>Bài thi</b><small id="tests-sub">&nbsp;</small></span>
+                <i class="bi bi-chevron-right cd-mi-go"></i>
+            </a>
+            <a class="cd-mi" href="#materials">
+                <span class="cd-mi-ic is-orange"><i class="bi bi-folder2-open"></i></span>
+                <span class="cd-mi-main"><b>Tài liệu học</b><small id="materials-sub">&nbsp;</small></span>
+                <i class="bi bi-chevron-right cd-mi-go"></i>
+            </a>
+            <a class="cd-mi" href="#qa">
+                <span class="cd-mi-ic is-green"><i class="bi bi-chat-dots"></i></span>
+                <span class="cd-mi-main"><b>Hỏi giảng viên</b><small id="qa-sub">Đặt câu hỏi khi chưa hiểu bài</small></span>
+                <i class="bi bi-chevron-right cd-mi-go"></i>
+            </a>
+            <a class="cd-mi" href="#review">
+                <span class="cd-mi-ic is-violet"><i class="bi bi-star"></i></span>
+                <span class="cd-mi-main"><b>Đánh giá lớp học</b><small id="review-sub">&nbsp;</small></span>
+                <em id="review-need-dot" class="review-need-dot d-none"></em>
+                <i class="bi bi-chevron-right cd-mi-go"></i>
+            </a>
+        </div>
+    </div>
+
+    <!-- ══ CÁC MÀN RIÊNG ══ -->
+    <div class="cd-screen d-none" id="sessions-pane">
+        <div class="tk-card">
+            <div id="sessions-list">
+                <div class="tk-loading"><span class="tk-spin"></span>Đang tải buổi học...</div>
             </div>
         </div>
     </div>
 
-    <!-- Banner nhắc đánh giá — chỉ hiện khi lớp bắt buộc đánh giá, đang học, và chưa nộp. Đặt ngay
-         đầu trang (trước khi vào tab) + màu nổi bật + rung nhẹ để công nhân không lướt qua bỏ sót. -->
-    <div id="review-reminder-banner" class="d-none alert border-0 shadow-sm mb-4 d-flex align-items-center justify-content-between flex-wrap gap-2"
-         style="background: linear-gradient(90deg, #fff7ed 0%, #ffedd5 100%); border-left: 5px solid #ea580c !important; border-radius: 12px;">
-        <div class="d-flex align-items-center gap-2">
-            <i class="bi bi-star-fill" style="color:#ea580c; font-size:1.4rem;" id="review-reminder-icon"></i>
-            <span class="fw-bold" style="color:#9a3412;">Đừng quên đánh giá lớp học này nhé!</span>
-        </div>
-        <button onclick="goToReview()" class="btn btn-sm fw-bold text-white px-3 py-2 rounded-3" style="background:#ea580c;">
-            Đánh giá ngay
-        </button>
-    </div>
-
-    <!-- Chỉ 2 tab công nhân bấm THƯỜNG XUYÊN: Buổi học / Bài kiểm tra. Tab ngang cuộn được rất dễ
-         bị bỏ sót với người ít rành công nghệ (không biết vuốt để thấy hết) — Tài liệu/Hỏi đáp/Đánh
-         giá (ít bấm hơn) chuyển xuống dạng accordion cố định bên dưới, cuộn dọc là thấy hết,
-         không có gì bị giấu. -->
-    <ul class="nav nav-tabs mb-4" id="classDetailTabs" role="tablist">
-        <li class="nav-item" role="presentation">
-            <button class="nav-link active" id="sessions-tab-btn" data-bs-toggle="tab" data-bs-target="#sessions-pane" type="button" role="tab" aria-controls="sessions-pane" aria-selected="true">
-                <i class="bi bi-calendar-event align-middle" style="font-size:1.1rem;"></i>
-                <span>Buổi học</span>
-            </button>
-        </li>
-        <li class="nav-item" role="presentation">
-            <button class="nav-link" id="tests-tab-btn" data-bs-toggle="tab" data-bs-target="#tests-pane" type="button" role="tab" aria-controls="tests-pane" aria-selected="false">
-                <i class="bi bi-question-circle align-middle" style="font-size:1.1rem;"></i>
-                <span>Bài kiểm tra</span>
-            </button>
-        </li>
-    </ul>
-
-    <div class="tab-content">
-        <!-- Pane: Sessions / Timeline -->
-        <div class="tab-pane fade show active" id="sessions-pane" role="tabpanel" aria-labelledby="sessions-tab-btn">
-            <div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 16px;">
-                <h5 class="fw-bold mb-4 d-flex align-items-center gap-2 text-dark">
-                    <i class="bi bi-calendar-event text-primary"></i>
-                    Lộ trình & Điểm danh buổi học
-                </h5>
-                <div class="timeline-container" id="sessions-list">
-                    <div class="text-center py-4">
-                        <div class="spinner-border text-primary" role="status"></div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Pane: Tests List -->
-        <div class="tab-pane fade" id="tests-pane" role="tabpanel" aria-labelledby="tests-tab-btn">
-            <div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 16px;" id="tests-section">
-                <h5 class="fw-bold mb-3 d-flex align-items-center gap-2 text-dark">
-                    <i class="bi bi-question-circle text-info"></i>
-                    Bài kiểm tra
-                </h5>
-                <ul class="nav nav-tabs mb-3" id="tests-tabs">
-                    <li class="nav-item">
-                        <button type="button" class="nav-link active" data-tab="ALL" onclick="switchTestsTab('ALL')">Tất cả</button>
-                    </li>
-                    <li class="nav-item">
-                        <button type="button" class="nav-link" data-tab="FINAL" onclick="switchTestsTab('FINAL')">Bài thi cuối khóa</button>
-                    </li>
-                </ul>
-                <div id="tests-list">
-                    <div class="text-center py-4">
-                        <div class="spinner-border text-info" role="status"></div>
-                    </div>
-                </div>
+    <div class="cd-screen d-none" id="tests-pane">
+        <div class="tk-card" id="tests-section">
+            <ul class="nav nav-tabs mb-3" id="tests-tabs">
+                <li class="nav-item">
+                    <button type="button" class="nav-link active" data-tab="ALL" onclick="switchTestsTab('ALL')">Tất cả</button>
+                </li>
+                <li class="nav-item">
+                    <button type="button" class="nav-link" data-tab="FINAL" onclick="switchTestsTab('FINAL')">Thi cuối khóa</button>
+                </li>
+            </ul>
+            <div id="tests-list">
+                <div class="tk-loading"><span class="tk-spin"></span>Đang tải bài thi...</div>
             </div>
         </div>
     </div>
 
-    <!-- Tài liệu / Hỏi đáp / Đánh giá — accordion luôn hiện sẵn 3 tiêu đề (không tab, không cuộn
-         ngang), bấm vào đâu xổ ra đó ngay tại chỗ. -->
-    <div class="accordion mb-4" id="classDetailAccordion">
-        <div class="accordion-item border-0 shadow-sm mb-3" style="border-radius: 16px; overflow: hidden;">
-            <h2 class="accordion-header">
-                <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#materials-pane" id="materials-tab-btn">
-                    <i class="bi bi-folder2-open text-primary me-2" style="font-size:1.2rem;"></i> Tài liệu học tập
-                    <span id="materials-count-badge" class="badge bg-primary rounded-pill ms-2 d-none"></span>
-                </button>
-            </h2>
-            <div id="materials-pane" class="accordion-collapse collapse" data-bs-parent="#classDetailAccordion">
-                <div class="accordion-body">
-                    <div class="row" id="materials-list">
-                        <div class="col-12 text-center py-4">
-                            <div class="spinner-border text-primary" role="status"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="accordion-item border-0 shadow-sm mb-3" style="border-radius: 16px; overflow: hidden;">
-            <h2 class="accordion-header">
-                <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#qa-pane" id="qa-tab-btn">
-                    <i class="bi bi-chat-dots text-success me-2" style="font-size:1.2rem;"></i> Hỏi đáp cùng giảng viên
-                    <span id="qa-count-badge" class="badge bg-success rounded-pill ms-2 d-none"></span>
-                </button>
-            </h2>
-            <div id="qa-pane" class="accordion-collapse collapse" data-bs-parent="#classDetailAccordion">
-                <div class="accordion-body">
-                    <div class="mb-4">
-                        <textarea id="qa-input" class="form-control py-3" placeholder="Nhập câu hỏi của bạn về bài học hoặc tài liệu tại đây..." rows="3" style="border-radius: 12px;"></textarea>
-                        <div class="text-end mt-2">
-                            <button onclick="askQuestion()" class="btn btn-success px-4 py-2 rounded-3 fw-bold shadow-sm">Gửi câu hỏi</button>
-                        </div>
-                    </div>
-                    <div id="qa-list">
-                        <div class="text-center py-4">
-                            <div class="spinner-border text-success" role="status"></div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="accordion-item border-0 shadow-sm mb-3" style="border-radius: 16px; overflow: hidden;">
-            <h2 class="accordion-header">
-                <button class="accordion-button collapsed fw-bold" type="button" data-bs-toggle="collapse" data-bs-target="#review-pane" id="review-tab-btn">
-                    <i class="bi bi-star text-warning me-2" style="font-size:1.2rem;"></i> Đánh giá & Phản hồi
-                    <span id="review-need-dot" class="review-need-dot d-none"></span>
-                </button>
-            </h2>
-            <div id="review-pane" class="accordion-collapse collapse" data-bs-parent="#classDetailAccordion">
-                <div class="accordion-body">
-                    <div class="row">
-                        <div class="col-12 col-md-8 col-lg-6 mx-auto">
-                            <div id="review-form-card">
-                                <div class="text-center py-4">
-                                    <div class="spinner-border text-primary" role="status"></div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+    <div class="cd-screen d-none" id="materials-pane">
+        <div class="tk-card">
+            <div class="row" id="materials-list">
+                <div class="col-12 tk-loading"><span class="tk-spin"></span>Đang tải tài liệu...</div>
             </div>
         </div>
     </div>
+
+    <div class="cd-screen d-none" id="qa-pane">
+        <div class="tk-card">
+            <div class="mb-4">
+                <textarea id="qa-input" class="form-control py-3" placeholder="Viết câu hỏi của bạn vào đây..." rows="3"></textarea>
+                <button onclick="askQuestion()" class="tk-btn is-primary is-block is-lg mt-2"><i class="bi bi-send"></i>Gửi câu hỏi</button>
+            </div>
+            <div id="qa-list">
+                <div class="tk-loading"><span class="tk-spin"></span>Đang tải...</div>
+            </div>
+        </div>
     </div>
+
+    <div class="cd-screen d-none" id="review-pane">
+        <div class="tk-card">
+            <div class="row">
+                <div class="col-12 col-md-8 col-lg-6 mx-auto">
+                    <div id="review-form-card">
+                        <div class="tk-loading"><span class="tk-spin"></span>Đang tải...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 
 <style>
-    /* Accordion Tài liệu/Hỏi đáp/Đánh giá — nút to, dễ bấm trên điện thoại công nhân */
-    #classDetailAccordion .accordion-button {
-        font-size: .95rem;
-        padding: 1rem 1.1rem;
-        background: #fff;
-    }
-    #classDetailAccordion .accordion-button:not(.collapsed) {
-        background: #f8f9fa;
-        color: #212529;
-        box-shadow: none;
-    }
-    #classDetailAccordion .accordion-button:focus {
-        box-shadow: none;
-        border-color: rgba(0,0,0,.125);
-    }
-    /* Chấm đỏ + rung nhẹ nhắc "chưa đánh giá" — bắt mắt hơn dòng chữ tĩnh */
+    .cd-screen { display: flex; flex-direction: column; gap: 14px; }
+    .cd-screen.d-none { display: none !important; }
+
+    /* Chữ to hơn mặc định cho người lớn tuổi */
+    .cd-page .tk-row-title { font-size: 1.05rem; }
+    .cd-page .tk-row-sub, .cd-page .tk-meta { font-size: .95rem; }
+
+    /* "Việc cần làm" */
+    .cd-todo-t { font-size: 1.05rem; font-weight: 800; margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+    .cd-todo { display: flex; flex-direction: column; gap: 10px; }
+    .cd-todo-item { border-radius: 14px; background: var(--tk-fill); padding: 14px; }
+    .cd-todo-item .cd-todo-k { font-size: .85rem; font-weight: 800; color: var(--tk-accent); display: flex; align-items: center; gap: 6px; margin-bottom: 2px; }
+    .cd-todo-item .cd-todo-k.is-live::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--tk-red); animation: reviewDotPulse 1.4s ease-in-out infinite; }
+    .cd-todo-item .cd-todo-k.is-red { color: var(--tk-red); }
+    .cd-todo-item .cd-todo-k.is-orange { color: var(--tk-orange); }
+    .cd-todo-item .cd-todo-name { font-size: 1.1rem; font-weight: 800; line-height: 1.35; color: var(--tk-text); }
+    .cd-todo-item .tk-btn { margin-top: 12px; }
+    @@media (min-width: 768px) { .cd-todo-item .tk-btn.is-block { width: auto; min-width: 260px; } }
+    .cd-todo-none { display: flex; align-items: center; gap: 12px; font-size: 1rem; color: var(--tk-sub); }
+    .cd-todo-none i { font-size: 1.8rem; color: var(--tk-green); }
+
+    /* Menu 5 dòng — dòng cao 64px, chữ 1.08rem, cả dòng bấm được */
+    .cd-menu { padding: 4px 16px; }
+    .cd-mi { display: flex; align-items: center; gap: 14px; min-height: 68px; padding: 10px 0; border-top: 1px solid var(--tk-line); color: var(--tk-text); text-decoration: none; position: relative; }
+    .cd-mi:first-child { border-top: 0; }
+    .cd-mi:active { opacity: .6; }
+    .cd-mi-ic { width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; }
+    .cd-mi-ic.is-blue { background: var(--tk-accent-soft); color: var(--tk-accent); }
+    .cd-mi-ic.is-red { background: var(--tk-red-soft); color: var(--tk-red); }
+    .cd-mi-ic.is-orange { background: var(--tk-orange-soft); color: var(--tk-orange); }
+    .cd-mi-ic.is-green { background: var(--tk-green-soft); color: var(--tk-green); }
+    .cd-mi-ic.is-violet { background: var(--tk-violet-soft); color: var(--tk-violet); }
+    .cd-mi-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .cd-mi-main b { font-size: 1.08rem; font-weight: 800; line-height: 1.3; }
+    .cd-mi-main small { font-size: .92rem; color: var(--tk-sub); line-height: 1.35; }
+    .cd-mi-main small.is-red { color: var(--tk-red); font-weight: 700; }
+    .cd-mi-main small.is-green { color: var(--tk-green); font-weight: 700; }
+    .cd-mi-go { color: var(--tk-faint); font-size: 1.1rem; }
+
+    /* Danh sách buổi — mỗi buổi 1 dòng gọn, 20 buổi vẫn đọc được */
+    .cd-ses { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-top: 1px solid var(--tk-line); color: inherit; text-decoration: none; cursor: pointer; }
+    .cd-group-t + .cd-ses { border-top: 0; padding-top: 4px; }
+    .cd-ses.is-off .tk-row-title { color: var(--tk-sub); text-decoration: line-through; }
+    .cd-ses.is-now { background: var(--tk-accent-soft); margin: 0 -10px; padding: 12px 10px; border-radius: 12px; border-top-color: transparent; }
+    .cd-date { width: 50px; flex-shrink: 0; text-align: center; background: var(--tk-fill); border-radius: 12px; padding: 6px 0; line-height: 1.1; }
+    .cd-date b { display: block; font-size: 1.2rem; font-weight: 800; color: var(--tk-text); }
+    .cd-date span { font-size: .78rem; font-weight: 700; color: var(--tk-sub); }
+    .cd-ses .cd-mi-go { align-self: center; }
+    .cd-ses.is-done .cd-date { background: var(--tk-green-soft); }
+    .cd-ses.is-done .cd-date b { color: var(--tk-green); }
+    .cd-group-t { font-size: .92rem; font-weight: 800; color: var(--tk-sub); margin: 16px 0 6px; }
+    .cd-group-t:first-child { margin-top: 0; }
+    .cd-more { width: 100%; margin-top: 10px; }
+
+    /* Chấm đỏ + rung nhẹ nhắc "chưa đánh giá" */
     .review-need-dot {
-        display: inline-block; width: 9px; height: 9px; border-radius: 50%;
-        background: #dc3545; margin-left: 6px; animation: reviewDotPulse 1.4s ease-in-out infinite;
+        display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+        background: #dc3545; animation: reviewDotPulse 1.4s ease-in-out infinite;
     }
     @@keyframes reviewDotPulse {
         0%, 100% { transform: scale(1); opacity: 1; }
         50% { transform: scale(1.6); opacity: .5; }
     }
-    #review-reminder-icon { animation: reviewDotPulse 1.4s ease-in-out infinite; }
-    /* Material card (tab Tài liệu) */
-    .material-card {
-        border-radius: 14px;
-        transition: all 0.2s ease;
-        border: 1px solid rgba(0,0,0,0.04);
-    }
-    .material-card:hover {
-        transform: translateY(-3px);
-        box-shadow: 0 8px 16px rgba(0,0,0,0.06) !important;
-    }
+    /* Material card (Tài liệu) */
+    .material-card { border-radius: 14px; border: 1px solid rgba(0,0,0,0.04); }
     .material-row { gap: 1rem; }
     .material-icon { flex-shrink: 0; }
     .material-actions { flex-shrink: 0; }
-    /* Star rating (tab Đánh giá) */
-    .star-rating {
-        font-size: clamp(1.8rem, 8vw, 2.5rem);
-        cursor: pointer;
-        color: #dee2e6;
-        transition: color 0.1s;
-    }
-    .star-rating.active {
-        color: #ffc107;
-    }
-    /* Timeline style */
-    .timeline-container {
-        position: relative;
-        padding-left: 24px;
-        border-left: 2px solid #dee2e6;
-    }
-    .timeline-item {
-        position: relative;
-        padding-bottom: 24px;
-    }
-    .timeline-item:last-child {
-        padding-bottom: 0;
-    }
-    .timeline-badge {
-        position: absolute;
-        left: -35px;
-        top: 4px;
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        background-color: #dee2e6;
-        border: 4px solid #fff;
-    }
-    .timeline-badge.completed { background-color: #198754; }
-    .timeline-badge.ongoing { background-color: #0d6efd; }
-    .timeline-badge.upcoming { background-color: #adb5bd; }
-
-    @@media (max-width: 767.98px) {
-        /* Class header card: badges + tiêu đề + thời gian + tiến độ */
-        #class-header-container .card { padding: 1rem !important; }
-        #class-header-container .badge { font-size: .65rem !important; padding: .35rem .6rem !important; }
-        #class-header-container h3 { font-size: 1.05rem !important; }
-        #class-header-container h6 { font-size: .75rem !important; }
-        #class-header-container p.small { font-size: .7rem !important; }
-        #class-header-container .card.bg-light { padding: .65rem !important; }
-        #class-header-container .card.bg-light .small { font-size: .68rem !important; }
-        #class-header-container .card.bg-light .text-end.small { font-size: .75rem !important; }
-
-        /* Main tabs: Buổi học / Bài kiểm tra */
-        #classDetailTabs .nav-link { font-size: .8rem; padding: .6rem .8rem; }
-        #classDetailTabs .nav-link i { font-size: .95rem !important; }
-
-        /* Accordion Tài liệu/Hỏi đáp/Đánh giá */
-        #classDetailAccordion .accordion-button { font-size: .82rem; padding: .85rem .9rem; }
-
-        /* Session timeline cards */
-        .timeline-container { padding-left: 18px; }
-        .timeline-item h6 { font-size: .8rem; }
-        .timeline-item .small { font-size: .68rem; }
-        .timeline-item .badge { font-size: .6rem !important; padding: .3rem .5rem; }
-        .timeline-item .btn { font-size: .72rem; padding: .3rem .6rem; }
-
-        /* Tests list */
-        #tests-tabs .nav-link { font-size: .75rem; padding: .4rem .6rem; }
-        #tests-list .card h6 { font-size: .8rem; }
-        #tests-list .card .small { font-size: .68rem; }
-        #tests-list .badge { font-size: .6rem !important; }
-        #tests-list .btn { font-size: .78rem; }
-
-        /* Materials list */
-        .material-card { padding: .65rem !important; }
-        .material-row { gap: .5rem; }
-        .material-icon { padding: .5rem !important; }
-        .material-icon i { font-size: 1.4rem !important; }
-        .material-card h6 { font-size: .82rem; }
-        .material-card p.material-meta { font-size: .65rem; }
-        .material-card p.material-meta .badge { font-size: .58rem; padding: .25rem .4rem; }
-        /* Vùng chạm nút eye/download trước đây 32x32px, sát nhau — dễ bấm nhầm trên điện thoại NV
-           xưởng (chuẩn khuyến nghị tối thiểu ~40-44px, yêu cầu 2026-10-26). */
-        .material-actions.d-flex.gap-1 { gap: .4rem !important; }
-        .material-actions .btn.rounded-circle { width: 40px; height: 40px; padding: 0 !important; }
-        .material-actions .btn.rounded-circle i { font-size: 1rem !important; }
-        .material-actions .btn.rounded-3 { padding: .3rem .5rem !important; font-size: .68rem; }
-        .material-actions .btn.rounded-3 i { font-size: .8rem !important; }
-
-        /* Q&A list */
-        #qa-list .card { padding: .85rem !important; }
-        #qa-list .small { font-size: .68rem; }
-
-        /* Review form */
-        #review-form-card h4 { font-size: 1.05rem; }
-    }
+    /* Star rating (Đánh giá) */
+    .star-rating { font-size: clamp(2rem, 9vw, 2.6rem); cursor: pointer; color: #dee2e6; transition: color 0.1s; }
+    .star-rating.active { color: #ffc107; }
 </style>
 
 <!-- SESSION VIDEO PLAYER MODAL (đào tạo online) — fullscreen trên điện thoại (modal-fullscreen-sm-down,
@@ -350,8 +234,9 @@
         let allTests = [];
         let testsTabFilter = 'ALL';
 
+        // Escape cả dấu nháy — dùng được cho cả nội dung lẫn thuộc tính title="..." (rà soát 09/12/2026)
         function escHtml(str) {
-            return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
 
         document.addEventListener('DOMContentLoaded', function () {
@@ -359,6 +244,8 @@
             // phải chờ loadClassDetail() gán xong classData, nếu không sẽ race (tests list load
             // xong trước → classData vẫn null → badge không hiện dù DB đã set đúng).
             loadClassDetail().then(() => {
+                if (!classData) return;
+                if (curScreen === 'review') loadReviewForm();
                 loadTestsList();
                 renderMaterials();
                 // Tải trước Hỏi đáp ngay từ đầu (không đợi bấm mở accordion) chỉ để có số hiện lên
@@ -366,37 +253,47 @@
                 loadQAList();
             });
 
-            // Hỏi đáp + Đánh giá gộp thành accordion luôn thay vì trang riêng — nạp lười (lazy)
-            // lúc bấm xổ ra lần đầu mỗi lượt xem trang, đỡ tốn request nếu học viên không xem tới.
-            document.getElementById('qa-pane').addEventListener('shown.bs.collapse', () => loadQAList());
-            document.getElementById('review-pane').addEventListener('shown.bs.collapse', () => loadReviewForm());
-
-            // Mở sẵn đúng mục nếu link tới có ?tab=materials|qa|review|tests (thay cho các trang
-            // riêng Materials/QA/Review cũ — VD banner "Nhắc đánh giá" ở MyClasses).
+            // Link cũ ?tab=materials|qa|review|tests (VD banner "Nhắc đánh giá" ở MyClasses) -> mở màn đó.
+            // Đẩy thêm 1 mục lịch sử để phím Back quay về màn chính của lớp, không văng ra ngoài.
             const wantTab = new URLSearchParams(window.location.search).get('tab');
-            if (wantTab) {
-                if (wantTab === 'tests') {
-                    new bootstrap.Tab(document.getElementById('tests-tab-btn')).show();
-                } else {
-                    const pane = document.getElementById(`${wantTab}-pane`);
-                    if (pane) {
-                        new bootstrap.Collapse(pane, { show: true });
-                        pane.addEventListener('shown.bs.collapse', () => pane.scrollIntoView({ behavior: 'smooth', block: 'start' }), { once: true });
-                    }
-                }
-            }
+            if (wantTab && SCREENS[wantTab] && !location.hash) location.hash = wantTab;
+            window.addEventListener('hashchange', route);
+            route();
         });
+
+        // ── Chuyển màn: #sessions / #tests / #materials / #qa / #review, không có # = màn chính ──
+        const SCREENS = { sessions: 'Lịch học', tests: 'Bài thi', materials: 'Tài liệu học', qa: 'Hỏi giảng viên', review: 'Đánh giá lớp học' };
+        let curScreen = '';
+        function route() {
+            if (!document.getElementById('cd-home')) return;   // trang đã thay bằng thông báo lỗi
+            const name = location.hash.replace('#', '');
+            curScreen = SCREENS[name] ? name : '';
+            document.getElementById('cd-home').classList.toggle('d-none', !!curScreen);
+            Object.keys(SCREENS).forEach(k => document.getElementById(`${k}-pane`).classList.toggle('d-none', k !== curScreen));
+            document.getElementById('cd-title').textContent = curScreen ? SCREENS[curScreen] : 'Lớp học của tôi';
+            // Hỏi đáp / Đánh giá nạp lại mỗi lần mở (có thể GV vừa trả lời)
+            if (curScreen === 'qa' && classData) loadQAList();
+            if (curScreen === 'review' && classData) loadReviewForm();
+            window.scrollTo(0, 0);
+        }
+        // Nút ← trên đầu: đang ở màn con thì về màn chính của lớp, ở màn chính thì về "Đào tạo của tôi"
+        function backClick() {
+            if (!curScreen) return true;
+            if (history.length > 1) history.back(); else location.hash = '';
+            return false;
+        }
+        function openScreen(name) { location.hash = name; }
 
         function loadClassDetail() {
             return fetch(`${window.TRAINING_URLS.getClassDetail}?classId=${classId}&empcd=${empCd}`)
                 .then(r => r.json())
                 .then(res => {
                     if (res.status === 403) {
-                        document.querySelector('.container-fluid').innerHTML = `<div class="alert alert-danger p-4 text-center">Bạn không có quyền truy cập thông tin lớp học này!</div>`;
+                        document.querySelector('.tk-page').innerHTML = `<div class="alert alert-danger p-4 text-center">Bạn không có quyền truy cập thông tin lớp học này!</div>`;
                         return;
                     }
                     if (!res.success) {
-                        document.querySelector('.container-fluid').innerHTML = `<div class="alert alert-warning p-4 text-center">${res.message || 'Lỗi tải lớp học.'}</div>`;
+                        document.querySelector('.tk-page').innerHTML = `<div class="alert alert-warning p-4 text-center">${res.message || 'Lỗi tải lớp học.'}</div>`;
                         return;
                     }
                     classData = res.data;
@@ -412,14 +309,69 @@
             const cls = classData.cls;
             const enr = classData.myEnrollment;
             const needsReview = cls.STATUS === 'IN_PROGRESS' && enr && enr.REQUIRE_POST_REVIEW && !enr.HAS_REVIEWED;
-            document.getElementById('review-reminder-banner').classList.toggle('d-none', !needsReview);
             document.getElementById('review-need-dot').classList.toggle('d-none', !needsReview);
+            const sub = document.getElementById('review-sub');
+            if (needsReview) { sub.textContent = 'Bạn chưa đánh giá lớp này'; sub.className = 'is-red'; }
+            else if (enr && enr.HAS_REVIEWED) { sub.textContent = 'Đã gửi đánh giá — cảm ơn bạn'; sub.className = 'is-green'; }
+            else { sub.textContent = 'Góp ý cho lớp học'; sub.className = ''; }
+            renderTodo();
         }
 
-        function goToReview() {
-            const pane = document.getElementById('review-pane');
-            new bootstrap.Collapse(pane, { show: true });
-            pane.addEventListener('shown.bs.collapse', () => pane.scrollIntoView({ behavior: 'smooth', block: 'start' }), { once: true });
+        function goToReview() { openScreen('review'); }
+
+        // ── "Việc cần làm" — gom các việc học viên phải làm ngay thành nút to ở đầu trang ──
+        // Thứ tự: buổi đang học (điểm danh) > bài thi chưa làm > đánh giá > buổi tiếp theo (chỉ xem).
+        let todoTests = [];
+        function renderTodo() {
+            const box = document.getElementById('todo-card');
+            if (!classData) return;
+            const isOnline = isOnlineClass();
+            const items = [];
+            const sess = mySessions();
+            const now = sess.find(x => x.STATUS === 'ONGOING');
+            const next = sess.find(x => x.STATUS !== 'COMPLETED' && x.STATUS !== 'CANCELLED' && x.STATUS !== 'ONGOING');
+            const when = s => {
+                const d = s.SESSION_DATE ? new Date(s.SESSION_DATE).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' }) : '';
+                return `${d} · ${fmtTime(s.START_TIME)}–${fmtTime(s.END_TIME)}${isOnline ? '' : ' · ' + escHtml(s.LOCATION || 'Phòng học')}`;
+            };
+
+            if (now) {
+                const st = sessionState(now);
+                const btn = isOnline
+                    ? `<button type="button" class="tk-btn is-primary is-block is-lg" onclick="openSessionVideo(${now.ID}, ${now.SESSION_NO})"><i class="bi bi-play-circle-fill"></i>Xem video bài học</button>`
+                    : now.ATTENDANCE_STATUS
+                        ? `<div class="mt-2">Bạn đã điểm danh: ${ATT_CHIP[now.ATTENDANCE_STATUS] || ''}</div>`
+                        : `<a class="tk-btn is-primary is-block is-lg" href="${sessionUrl(now)}"><i class="bi bi-qr-code-scan"></i>Điểm danh</a>`;
+                items.push(`<div class="cd-todo-item">
+                        <div class="cd-todo-k ${st.live ? 'is-live' : 'is-orange'}">${st.live ? 'ĐANG HỌC' : 'CHỜ CHỐT ĐIỂM DANH'}</div>
+                        <div class="cd-todo-name">Buổi ${now.SESSION_NO}: ${escHtml(now.TOPIC || 'Buổi học')}</div>
+                        <div class="tk-sub mt-1">${when(now)}</div>${st.lockNote || ''}${btn}</div>`);
+            }
+            todoTests.forEach(t => {
+                const deadline = !t.HAS_PENDING_GRANT && t.AVAILABLE_TO ? `<div class="tk-sub mt-1"><i class="bi bi-alarm me-1"></i>Hạn: ${new Date(t.AVAILABLE_TO).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>` : '';
+                items.push(`<div class="cd-todo-item">
+                        <div class="cd-todo-k is-red"><i class="bi bi-pencil-square"></i>${t.HAS_PENDING_GRANT ? 'ĐƯỢC THI LẠI' : 'BÀI THI CHƯA LÀM'}</div>
+                        <div class="cd-todo-name">${escHtml(t.TITLE)}</div>${deadline}
+                        <a class="tk-btn is-primary is-block is-lg" href="${window.TRAINING_URLS.testDoTemplate.replace('__ID__', t.ID)}">${t.HAS_PENDING_GRANT ? 'Làm bài lại' : 'Làm bài thi'}</a></div>`);
+            });
+            const enr = classData.myEnrollment;
+            if (classData.cls.STATUS === 'IN_PROGRESS' && enr && enr.REQUIRE_POST_REVIEW && !enr.HAS_REVIEWED) {
+                items.push(`<div class="cd-todo-item">
+                        <div class="cd-todo-k is-orange"><i class="bi bi-star-fill"></i>CHƯA ĐÁNH GIÁ</div>
+                        <div class="cd-todo-name">Đánh giá lớp học</div>
+                        <button type="button" class="tk-btn is-soft is-block is-lg" onclick="goToReview()">Đánh giá ngay</button></div>`);
+            }
+            if (!now && next) {
+                items.push(`<div class="cd-todo-item">
+                        <div class="cd-todo-k"><i class="bi bi-calendar-event"></i>BUỔI HỌC TIẾP THEO</div>
+                        <div class="cd-todo-name">Buổi ${next.SESSION_NO}: ${escHtml(next.TOPIC || 'Buổi học')}</div>
+                        <div class="tk-sub mt-1">${when(next)}</div></div>`);
+            }
+            box.innerHTML = `<div class="tk-card">
+                    <div class="cd-todo-t">Việc cần làm</div>
+                    ${items.length ? `<div class="cd-todo">${items.join('')}</div>`
+                                   : `<div class="cd-todo-none"><i class="bi bi-check-circle-fill"></i>Bạn đã làm xong hết, không còn việc gì.</div>`}
+                </div>`;
         }
 
         function renderHeader() {
@@ -452,7 +404,7 @@
                     return `<span class="vni-font">${t.NAME}</span> (${role}${grp})`;
                 }).join(', ');
             const myGroupLabel = classData.myEnrollment && classData.myEnrollment.GROUP_NAME
-                ? `<span class="badge bg-info-subtle text-info-emphasis text-dark px-3 py-2 rounded-pill">Nhóm của bạn: ${classData.myEnrollment.GROUP_NAME}</span>`
+                ? `<span class="tk-chip is-blue">Nhóm của bạn: ${escHtml(classData.myEnrollment.GROUP_NAME)}</span>`
                 : '';
             
             let badgeRegText = 'Chỉ định';
@@ -467,30 +419,21 @@
             const endDt = cls.END_DATE ? new Date(cls.END_DATE).toLocaleDateString('vi-VN') : '-';
 
             hWrap.innerHTML = `
-                <div class="card border-0 shadow-sm p-4 position-relative overflow-hidden" style="border-radius: 16px;">
-                    <div class="row align-items-center">
-                        <div class="col-12 col-md-8">
-                            <div class="d-flex align-items-center gap-2 mb-2 flex-wrap">
-                                <span class="badge bg-primary px-3 py-2 rounded-pill">${cls.CLASS_MODE === 'EXPRESS' ? 'Học nhanh' : 'Tiêu chuẩn'}</span>
-                                <span class="badge ${badgeRegClass} px-3 py-2 rounded-pill">Đăng ký: ${badgeRegText}</span>
-                                ${myGroupLabel}
-                            </div>
-                            <h3 class="fw-bold text-dark mb-1">${cls.COURSE_TITLE}</h3>
-                            <h6 class="text-muted mb-3">Lớp: ${cls.CLASS_NAME} | Thời gian: ${startDt} - ${endDt}</h6>
-                            <p class="text-muted mb-0 small"><strong>Giáo viên:</strong> ${teachers || 'Chưa phân công'}</p>
-                        </div>
-                        <div class="col-12 col-md-4 mt-3 mt-md-0">
-                            <div class="card bg-light border-0 p-3" style="border-radius: 12px;">
-                                <div class="d-flex justify-content-between small text-muted mb-1">
-                                    <span>Buổi đã hoàn thành</span>
-                                    <span class="fw-bold text-dark">${cls.COMPLETED_SESSIONS}/${cls.TOTAL_SESSIONS}</span>
-                                </div>
-                                <div class="progress" style="height: 8px; border-radius: 4px;">
-                                    <div class="progress-bar" style="width: ${pct}%"></div>
-                                </div>
-                                <div class="text-end small text-primary fw-bold mt-1">${pct}% Tiến độ</div>
-                            </div>
-                        </div>
+                <div class="tk-card">
+                    <div class="tk-chips mb-2">
+                        ${cls.CLASS_MODE === 'EXPRESS' ? '<span class="tk-chip is-orange">Học nhanh</span>' : ''}
+                        ${cls.DELIVERY_MODE === 'ONLINE' ? '<span class="tk-chip is-violet"><i class="bi bi-camera-video-fill"></i>Online</span>' : ''}
+                        ${myGroupLabel}
+                    </div>
+                    <h1 class="tk-title" style="font-size:1.2rem">${escHtml(cls.COURSE_TITLE)}</h1>
+                    <div class="tk-meta mt-2">
+                        <span><i class="bi bi-people"></i>${escHtml(cls.CLASS_NAME)}</span>
+                        <span><i class="bi bi-calendar3"></i>${startDt} – ${endDt}</span>
+                        <span><i class="bi bi-person-badge"></i>GV: ${teachers || 'Chưa phân công'}</span>
+                    </div>
+                    <div class="mt-3">
+                        <div class="tk-progress-label"><span>Đã học</span><b>${cls.COMPLETED_SESSIONS}/${cls.TOTAL_SESSIONS} buổi · ${pct}%</b></div>
+                        <div class="tk-progress"><i style="width:${pct}%"></i></div>
                     </div>
                 </div>
             `;
@@ -517,94 +460,116 @@
 
         const isOnlineClass = () => classData && classData.cls && classData.cls.DELIVERY_MODE === 'ONLINE';
 
-        function renderSessions() {
+        const fmtTime = t => {
+            if (!t) return '';
+            const s2 = String(t).replace(':', '').padStart(4, '0');
+            return s2.slice(0, 2) + ':' + s2.slice(2, 4);
+        };
+        const ATT_CHIP = {
+            'PRESENT': '<span class="tk-chip is-green">Có mặt</span>',
+            'LATE':    '<span class="tk-chip is-orange">Đi muộn</span>',
+            'ABSENT':  '<span class="tk-chip is-red">Vắng</span>',
+            'EXCUSED': '<span class="tk-chip is-violet">Có phép</span>'
+        };
+
+        // Trạng thái hiển thị 1 buổi: chữ + màu + ghi chú giờ khoá điểm danh (nếu đang chờ chốt)
+        function sessionState(s) {
+            if (s.STATUS === 'COMPLETED') return { key: 'done', chip: '<span class="tk-chip is-green">Đã học</span>' };
+            if (s.STATUS === 'CANCELLED') return { key: 'off', chip: '<span class="tk-chip is-red">Đã huỷ</span>' };
+            if (s.STATUS === 'ONGOING') {
+                // Hệ thống chỉ tự chuyển ONGOING -> COMPLETED sau khi hết giờ 30 phút (tránh chốt
+                // vắng nhầm khi lớp trễ giờ) — trong lúc chờ, ghi rõ "chờ chốt" + GIỜ KHOÁ cụ thể.
+                if (isPastSessionEndTime(s)) {
+                    const lockDt = getAutoLockTime(s);
+                    return {
+                        key: 'now', label: 'CHỜ CHỐT ĐIỂM DANH',
+                        chip: '<span class="tk-chip is-orange">Chờ chốt</span>',
+                        lockNote: lockDt ? `<div class="tk-faint mt-1" style="color:var(--tk-orange)"><i class="bi bi-lock me-1"></i>Tự khoá điểm danh lúc ${lockDt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</div>` : ''
+                    };
+                }
+                return { key: 'now', label: 'ĐANG DIỄN RA', live: true, chip: '<span class="tk-chip is-blue">Đang học</span>' };
+            }
+            return { key: 'next', chip: '<span class="tk-chip">Sắp tới</span>' };
+        }
+
+        function sessionUrl(s) { return window.TRAINING_URLS.sessionDetailTemplate.replace('__ID__', s.ID); }
+
+        // 1 dòng buổi học: ô ngày | tên buổi + giờ/địa điểm | trạng thái. Lớp online bấm vào là mở video.
+        function sessionRow(s, isOnline) {
+            const st = sessionState(s);
+            const d = s.SESSION_DATE ? new Date(s.SESSION_DATE) : null;
+            const dateBox = d ? `<div class="cd-date"><b>${d.getDate()}</b><span>Th${d.getMonth() + 1}</span></div>` : `<div class="cd-date"><b>–</b></div>`;
+            const where = isOnline ? 'Học online' : escHtml(s.LOCATION || 'Phòng học');
+            // Nhãn trạng thái nằm dưới giờ học (không chiếm cột phải -> tên buổi hiện đủ chữ).
+            // Buổi sắp tới không gắn nhãn — đỡ rối mắt, chỉ buổi có gì cần chú ý mới có nhãn.
+            let right = st.key === 'next' ? '' : st.chip;
+            if (isOnline) right = `<span class="tk-chip" id="video-watch-badge-${s.ID}">Đang tải...</span>`;
+            else if (s.ATTENDANCE_STATUS) right = ATT_CHIP[s.ATTENDANCE_STATUS] || `<span class="tk-chip">${escHtml(s.ATTENDANCE_STATUS)}</span>`;
+            const open = isOnline ? `role="button" onclick="openSessionVideo(${s.ID}, ${s.SESSION_NO})"` : `href="${sessionUrl(s)}"`;
+            return `
+                <a class="cd-ses is-${st.key}" ${open}>
+                    ${dateBox}
+                    <div class="tk-row-main">
+                        <div class="tk-row-title">Buổi ${s.SESSION_NO}: ${escHtml(s.TOPIC || 'Buổi học')}</div>
+                        <div class="tk-row-sub">${fmtTime(s.START_TIME)}–${fmtTime(s.END_TIME)} · ${where}</div>
+                        ${right ? `<div class="mt-1">${right}</div>` : ''}
+                        ${st.lockNote || ''}
+                    </div>
+                    <i class="bi bi-chevron-right cd-mi-go"></i>
+                </a>`;
+        }
+
+        let showAllUpcoming = false, showDoneSessions = false;
+
+        function mySessions() {
             // Buổi GROUP_ID null = chung cả lớp → luôn hiện; buổi có GROUP_ID chỉ hiện nếu đúng nhóm học viên.
             const myGroupId = classData.myEnrollment ? classData.myEnrollment.GROUP_ID : null;
-            const list = (classData.sessions || []).filter(s => !myGroupId || !s.GROUP_ID || s.GROUP_ID === myGroupId);
+            // Chưa có nhóm -> chỉ buổi chung cả lớp (trước thấy cả buổi riêng nhóm khác, bấm điểm danh bị chặn — R17)
+            return (classData.sessions || []).filter(s => !s.GROUP_ID || (myGroupId && s.GROUP_ID === myGroupId));
+        }
+
+        function renderSessions() {
+            const list = mySessions();
             const wrap = document.getElementById('sessions-list');
+            const isOnline = isOnlineClass();
+            const doneN = list.filter(s => s.STATUS === 'COMPLETED').length;
+            document.getElementById('sessions-sub').textContent = list.length ? `Đã học ${doneN}/${list.length} buổi` : 'Chưa có lịch học';
+
             if (list.length === 0) {
-                wrap.innerHTML = '<p class="text-muted small">Lớp học chưa có lịch học nào.</p>';
+                wrap.innerHTML = '<div class="tk-empty"><i class="bi bi-calendar-x tk-empty-ic"></i><b>Lớp chưa có lịch học</b></div>';
                 return;
             }
 
-            const isOnline = isOnlineClass();
-            wrap.innerHTML = '';
-            list.forEach(s => {
-                let badgeClass = 'upcoming';
-                let statusLabel = 'Chưa diễn ra';
-                let lockNote = '';
-
-                if (s.STATUS === 'COMPLETED') {
-                    badgeClass = 'completed';
-                    statusLabel = 'Đã hoàn thành';
-                } else if (s.STATUS === 'ONGOING') {
-                    badgeClass = 'ongoing';
-                    // Hệ thống chỉ tự chuyển ONGOING -> COMPLETED sau khi hết giờ 30 phút (tránh chốt
-                    // vắng nhầm khi lớp trễ giờ) — trong lúc chờ mốc đó, ghi rõ "chờ chốt" + GIỜ KHOÁ
-                    // CỤ THỂ thay vì "Đang diễn ra" gây hiểu lầm là buổi học vẫn còn đang học thật.
-                    if (isPastSessionEndTime(s)) {
-                        statusLabel = 'Chờ chốt điểm danh';
-                        const lockDt = getAutoLockTime(s);
-                        if (lockDt) lockNote = `<div class="small text-warning fw-bold mt-1"><i class="bi bi-lock-clock me-1"></i>Hệ thống sẽ tự khóa điểm danh lúc ${lockDt.toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit'})}</div>`;
-                    } else {
-                        statusLabel = 'Đang diễn ra';
-                    }
+            // Lớp nhiều buổi: sắp tới hiện 5 buổi gần nhất (bấm "Xem thêm" để mở hết); buổi đã qua
+            // (học xong / huỷ) gom lại, mặc định thu gọn — trang không dài ra theo số buổi.
+            const UPCOMING_MAX = 5;
+            const upcoming = list.filter(s => s.STATUS !== 'COMPLETED' && s.STATUS !== 'CANCELLED');
+            const past = list.filter(s => s.STATUS === 'COMPLETED' || s.STATUS === 'CANCELLED').reverse();   // mới nhất lên trên
+            let html = '';
+            if (upcoming.length) {
+                const shown = showAllUpcoming ? upcoming : upcoming.slice(0, UPCOMING_MAX);
+                html += `<div class="cd-group-t">Sắp tới (${upcoming.length})</div>` + shown.map(s => sessionRow(s, isOnline)).join('');
+                if (upcoming.length > UPCOMING_MAX) {
+                    html += `<button type="button" class="tk-btn cd-more" onclick="showAllUpcoming=!showAllUpcoming;renderSessions()">
+                                 ${showAllUpcoming ? 'Thu gọn <i class="bi bi-chevron-up"></i>' : `Xem thêm ${upcoming.length - UPCOMING_MAX} buổi <i class="bi bi-chevron-down"></i>`}</button>`;
                 }
-
-                // Điểm danh — lớp ONLINE không điểm danh, thay bằng trạng thái xem video (nạp async bên dưới).
-                let attendText = '<span class="text-muted small">Chưa điểm danh</span>';
-                if (isOnline) {
-                    attendText = `<span class="badge bg-secondary" id="video-watch-badge-${s.ID}">Đang tải...</span>`;
-                } else if (s.ATTENDANCE_STATUS) {
-                    const attMap = {
-                        'PRESENT': { cls: 'bg-success', lbl: 'Có mặt' },
-                        'LATE':    { cls: 'bg-warning text-dark', lbl: 'Đi muộn' },
-                        'ABSENT':  { cls: 'bg-danger',  lbl: 'Vắng' },
-                        'EXCUSED': { cls: 'bg-info text-dark',   lbl: 'Có phép' }
-                    };
-                    const att = attMap[s.ATTENDANCE_STATUS] || { cls: 'bg-secondary', lbl: s.ATTENDANCE_STATUS };
-                    attendText = `<span class="badge ${att.cls}">${att.lbl}</span>`;
+            }
+            if (past.length) {
+                const done = past.filter(s => s.STATUS === 'COMPLETED').length;
+                const t = `Đã học ${done}/${list.length} buổi`;
+                if (upcoming.length === 0 || showDoneSessions) {
+                    html += `<div class="cd-group-t">${t}</div>` + past.map(s => sessionRow(s, isOnline)).join('');
+                    if (upcoming.length) html += `<button type="button" class="tk-btn cd-more" onclick="showDoneSessions=false;renderSessions()">Ẩn buổi đã học <i class="bi bi-chevron-up"></i></button>`;
+                } else {
+                    html += `<button type="button" class="tk-btn cd-more" onclick="showDoneSessions=true;renderSessions()"><i class="bi bi-check2-circle"></i>${t} — Xem lại <i class="bi bi-chevron-down"></i></button>`;
                 }
-
-                const sDate = s.SESSION_DATE ? new Date(s.SESSION_DATE).toLocaleDateString('vi-VN') : '';
-                const fmtTime = t => {
-                    if (!t) return '';
-                    const s2 = String(t).replace(':', '').padStart(4, '0');
-                    return s2.slice(0, 2) + ':' + s2.slice(2, 4);
-                };
-                const timeText = `${fmtTime(s.START_TIME)} - ${fmtTime(s.END_TIME)}`;
-
-                wrap.innerHTML += `
-                    <div class="timeline-item">
-                        <div class="timeline-badge ${badgeClass}"></div>
-                        <div class="card border bg-white p-3 shadow-sm rounded-3">
-                            <div class="d-flex justify-content-between align-items-start mb-2 flex-wrap">
-                                <div>
-                                    <h6 class="fw-bold mb-0 text-dark">Buổi ${s.SESSION_NO}: ${s.TOPIC || 'Chủ đề buổi học'}</h6>
-                                    <span class="small text-muted"><i class="bi bi-clock me-1"></i>${sDate} | ${timeText}</span>
-                                    ${lockNote}
-                                </div>
-                                <div class="text-end">
-                                    <span class="badge bg-light text-dark border me-1">${statusLabel}</span>
-                                    ${attendText}
-                                </div>
-                            </div>
-                            <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
-                                ${isOnline ? '' : `<span class="small text-muted"><i class="bi bi-geo-alt me-1"></i>Địa điểm: ${s.LOCATION || 'Phòng học'}</span>`}
-                                ${isOnline
-                                    ? `<button type="button" onclick="openSessionVideo(${s.ID}, ${s.SESSION_NO})" class="btn btn-sm btn-primary px-3 rounded-2 fw-bold d-flex align-items-center gap-1 ms-auto">
-                                           <i class="bi bi-play-circle" style="font-size: 1rem;"></i>
-                                           Xem video bài học
-                                       </button>`
-                                    : `<a href="${window.TRAINING_URLS.sessionDetailTemplate.replace('__ID__', s.ID)}" class="btn btn-sm btn-primary px-3 rounded-2 fw-bold d-flex align-items-center gap-1">
-                                           <i class="bi bi-qr-code-scan" style="font-size: 1rem;"></i>
-                                           Điểm danh & Chi tiết
-                                       </a>`}
-                            </div>
-                        </div>
-                    </div>
-                `;
-            });
+            }
+            // Lớp có buổi riêng theo nhóm mà HV chưa được xếp nhóm -> nhắc liên hệ HR
+            const myGroupId = classData.myEnrollment ? classData.myEnrollment.GROUP_ID : null;
+            if (!myGroupId && (classData.sessions || []).some(s => s.GROUP_ID)) {
+                html = `<div class="tk-banner is-orange mb-3"><i class="bi bi-exclamation-circle"></i><span>Bạn <b>chưa được xếp nhóm</b> nên chỉ thấy các buổi học chung. Liên hệ HR để được xếp nhóm.</span></div>` + html;
+            }
+            wrap.innerHTML = html;
 
             if (isOnline) {
                 list.forEach(s => refreshVideoWatchBadge(s.ID));
@@ -621,12 +586,12 @@
                     if (!badge) return;
                     const mats = (res.success && res.data) || [];
                     if (mats.length === 0) {
-                        badge.className = 'badge bg-secondary';
+                        badge.className = 'tk-chip';
                         badge.textContent = 'Chưa có video';
                         return;
                     }
                     const allDone = mats.every(m => m.IS_COMPLETED === 1);
-                    badge.className = allDone ? 'badge bg-success' : 'badge bg-warning text-dark';
+                    badge.className = allDone ? 'tk-chip is-green' : 'tk-chip is-orange';
                     badge.textContent = allDone ? 'Đã xem hết' : 'Chưa xem hết';
                 });
         }
@@ -730,6 +695,17 @@
                         return;
                     }
                     allTests = res.data || [];
+                    // Bài còn phải làm -> dòng menu ghi đỏ + đưa lên "Việc cần làm"
+                    todoTests = allTests.filter(t => {
+                        const done = t.ATTEMPT_STATUS === 'SUBMITTED' || t.ATTEMPT_STATUS === 'AUTO_SUBMITTED' || t.ATTEMPT_STATUS === 'GRADED';
+                        const closed = t.STATUS === 'CLOSED' || (t.AVAILABLE_TO && new Date(t.AVAILABLE_TO) < new Date());
+                        // Lượt thi lại HR cấp làm được cả khi bài đã khoá (HR chốt 10/12/2026)
+                        return t.HAS_PENDING_GRANT ? t.STATUS !== 'DRAFT' : (!done && !closed);
+                    });
+                    const sub = document.getElementById('tests-sub');
+                    if (todoTests.length) { sub.textContent = `Còn ${todoTests.length} bài chưa làm`; sub.className = 'is-red'; }
+                    else { sub.textContent = allTests.length ? `${allTests.length} bài · đã làm hết` : 'Chưa có bài thi'; sub.className = allTests.length ? 'is-green' : ''; }
+                    renderTodo();
                     renderTestsList();
                 });
         }
@@ -773,9 +749,8 @@
                         const borderClass = isFinalTest ? 'border-start border-danger border-3' : '';
 
                         let actionBtn = '';
-                        // Chỉ cho làm lại nếu test còn PUBLISHED/OPEN — Test bị CLOSED hẳn thì
-                        // backend StartAttemptAsync vẫn chặn dù có grant (khớp check server).
-                        if (t.HAS_PENDING_GRANT && (t.STATUS === 'PUBLISHED' || t.STATUS === 'OPEN')) {
+                        // HR chốt 10/12/2026: lượt thi lại HR cấp làm được cả khi bài đã KHOÁ / lớp đã chốt (server cho phép)
+                        if (t.HAS_PENDING_GRANT && t.STATUS !== 'DRAFT') {
                             // Cấp thi lại = mục đích chính là vượt qua hạn nộp đã đóng — backend
                             // StartAttemptAsync cũng bỏ qua AVAILABLE_TO khi có grant PENDING.
                             actionBtn = `
@@ -820,7 +795,7 @@
 
                         wrap.innerHTML += `
                             <div class="card border p-3 mb-3 rounded-3 shadow-sm ${borderClass}">
-                                <h6 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap">${t.TITLE}${finalBadge}</h6>
+                                <h6 class="fw-bold mb-1 text-dark d-flex align-items-center flex-wrap">${escHtml(t.TITLE)}${finalBadge}</h6>
                                 <p class="text-muted small mb-2">Thời gian làm bài: ${durationText}</p>
                                 ${deadlineText}
                                 <div class="d-flex justify-content-between align-items-center mb-3">
@@ -843,9 +818,7 @@
             const list = (classData && classData.materials) || [];
 
             // Ghi số lượng ngay trên tiêu đề — công nhân nhìn là biết bên trong có gì, khỏi phải bấm thử.
-            const mBadge = document.getElementById('materials-count-badge');
-            mBadge.classList.toggle('d-none', list.length === 0);
-            mBadge.textContent = list.length;
+            document.getElementById('materials-sub').textContent = list.length ? `${list.length} tài liệu` : 'Chưa có tài liệu';
 
             if (list.length === 0) {
                 mList.innerHTML = `
@@ -880,18 +853,18 @@
                                     <i class="${icon}" style="font-size: 2.2rem;"></i>
                                 </div>
                                 <div class="flex-fill min-w-0">
-                                    <h6 class="fw-bold text-dark text-truncate mb-1" title="${m.TITLE}">${m.TITLE}</h6>
+                                    <h6 class="fw-bold text-dark text-truncate mb-1" title="${escHtml(m.TITLE)}">${escHtml(m.TITLE)}</h6>
                                     <p class="text-muted small material-meta mb-0">${m.FILE_TYPE} | ${reqBadge} ${viewedBadge}</p>
                                 </div>
                                 <div class="material-actions d-flex gap-1">
                                     ${m.FILE_TYPE === 'LINK' ? `
-                                    <button onclick="previewMaterial(${m.ID}, '${m.FILE_URL}')" class="btn btn-sm btn-outline-primary rounded-3 fw-bold d-flex align-items-center gap-1">
+                                    <button onclick="previewMaterialById(${m.ID})" class="btn btn-sm btn-outline-primary rounded-3 fw-bold d-flex align-items-center gap-1">
                                         <i class="bi bi-box-arrow-up-right"></i> Mở liên kết
                                     </button>` : `
                                     <a href="${buildPreviewUrl(m)}" title="Xem trước" class="btn btn-sm btn-outline-primary rounded-circle p-2.5 d-flex align-items-center justify-content-center">
                                         <i class="bi bi-eye" style="font-size: 1.1rem;"></i>
                                     </a>
-                                    <button onclick="downloadMaterial(${m.ID}, '${m.FILE_URL}', '${(m.FILE_NAME || m.TITLE || 'tailieu').replace(/'/g, "\\'")}')" title="Tải về" class="btn btn-sm btn-primary rounded-circle p-2.5 d-flex align-items-center justify-content-center shadow-sm">
+                                    <button onclick="downloadMaterialById(${m.ID})" title="Tải về" class="btn btn-sm btn-primary rounded-circle p-2.5 d-flex align-items-center justify-content-center shadow-sm">
                                         <i class="bi bi-download" style="font-size: 1.1rem;"></i>
                                     </button>`}
                                 </div>
@@ -924,6 +897,11 @@
         }
 
         // Xem trước — mở file/link trong tab mới (PDF/ảnh/video render trực tiếp trên trình duyệt).
+        // onclick chỉ truyền ID, URL / tên file tra từ dữ liệu đã tải — trước đây chèn thẳng FILE_URL vào chuỗi JS
+        function findMaterial(id) { return ((classData && classData.materials) || []).find(x => x.ID === id); }
+        function previewMaterialById(id) { const m = findMaterial(id); if (m) previewMaterial(m.ID, m.FILE_URL); }
+        function downloadMaterialById(id) { const m = findMaterial(id); if (m) downloadMaterial(m.ID, m.FILE_URL, m.FILE_NAME || m.TITLE || 'tailieu'); }
+
         function previewMaterial(materialId, url) {
             trackView(materialId).then(() => {
                 window.open(url, '_blank');
@@ -962,9 +940,7 @@
 
                     // Ghi số lượng ngay trên tiêu đề — giống Tài liệu, để công nhân biết đã có
                     // thảo luận/trả lời trong đó mà không cần bấm mở thử.
-                    const qBadge = document.getElementById('qa-count-badge');
-                    qBadge.classList.toggle('d-none', list.length === 0);
-                    qBadge.textContent = list.length;
+                    document.getElementById('qa-sub').textContent = list.length ? `${list.length} câu hỏi trong lớp` : 'Đặt câu hỏi khi chưa hiểu bài';
 
                     if (list.length === 0) {
                         qaWrap.innerHTML = `
@@ -1005,7 +981,7 @@
                             ? `<div class="small text-muted"><i class="bi bi-diagram-3 me-1"></i>${orgParts.join(' / ')}</div>`
                             : '';
                         const groupBadge = q.ASKED_BY_GROUP_NAME
-                            ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-2">${q.ASKED_BY_GROUP_NAME}</span>`
+                            ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-2">${escHtml(q.ASKED_BY_GROUP_NAME)}</span>`
                             : '';
 
                         qaWrap.innerHTML += `

@@ -408,6 +408,10 @@ public class HomeMyCalendarService
             WHERE E.EMPCD = :EMPCD
               AND E.STATUS = 'ENROLLED'
               AND S.STATUS != 'CANCELLED'
+              -- lớp đã huỷ / còn nháp / đang mở đăng ký không hiện; giữ lớp đã xong để còn lịch sử (rà soát 09/12/2026)
+              AND C.STATUS NOT IN ('CANCELLED','DRAFT','OPEN_FOR_REGISTRATION')
+              -- lớp ONLINE: buổi chỉ là video xem lúc nào cũng được (giờ 0000-2359) -> không đưa lên lịch (R23)
+              AND NVL(C.DELIVERY_MODE,'OFFLINE') <> 'ONLINE'
               AND (S.GROUP_ID IS NULL OR S.GROUP_ID = E.GROUP_ID)
               AND TRUNC(S.SESSION_DATE) BETWEEN :D_FROM AND :D_TO";
 

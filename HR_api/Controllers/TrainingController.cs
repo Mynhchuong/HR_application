@@ -93,6 +93,40 @@ public class TrainingController : ControllerBase
         return Ok(new { success = true, data = new { cls, sessions, teachers, groups, materials, myEnrollment } });
     }
 
+    // GET /apiHR/Training/class/{id}/register-info?empcd= — trang Đăng ký lớp (link từ Bản tin) cho NV CHƯA là HV.
+    // Trước đây trang này gọi class/{id}/detail, endpoint đó trả 403 với người chưa là HV/GV/HR -> trang báo
+    // "Lỗi kết nối", không ai tự đăng ký được (rà soát 09/12/2026). Chỉ trả thông tin tối thiểu (không lộ tài liệu,
+    // buổi học, danh sách HV) và chỉ cho lớp đăng ký tự do; người đã có đăng ký thì luôn xem được trạng thái của mình.
+    [HttpGet("class/{id}/register-info")]
+    public async Task<IActionResult> RegisterInfo(int id, [FromQuery] string empcd)
+    {
+        if (string.IsNullOrWhiteSpace(empcd))
+            return Ok(new { success = false, message = "empcd required" });
+        var cls = await _class.GetDetailAsync(id, empcd);
+        if (cls == null) return Ok(new { success = false, message = "Không tìm thấy lớp học" });
+        var my = await _enroll.GetOneAsync(id, empcd);
+        if (my == null && cls.REGISTRATION_MODE != "OPEN")
+            return Ok(new { success = false, message = "Lớp học này không mở đăng ký tự do" });
+        // Số chỗ đã giữ — cùng cách đếm với lúc đăng ký (đã vào lớp + đang chờ duyệt)
+        var db = HttpContext.RequestServices.GetRequiredService<HR_api.Data.OracleService>();
+        cls.ENROLLMENT_COUNT = (await db.ExecuteQueryAsync(
+            "SELECT COUNT(*) N FROM HRMS.HR_TRAINING_ENROLLMENT WHERE CLASS_ID = :CID AND STATUS IN ('ENROLLED','PENDING_APPROVAL')",
+            r => Convert.ToInt32(r["N"]), new Oracle.ManagedDataAccess.Client.OracleParameter("CID", id))).FirstOrDefault();
+        return Ok(new
+        {
+            success = true,
+            data = new
+            {
+                cls = new
+                {
+                    cls.ID, cls.CLASS_NAME, cls.COURSE_TITLE, cls.STATUS, cls.REGISTRATION_MODE,
+                    cls.REGISTRATION_DEADLINE, cls.MAX_STUDENTS, cls.ENROLLMENT_COUNT, cls.START_DATE, cls.END_DATE
+                },
+                myEnrollment = my == null ? null : new { my.STATUS }
+            }
+        });
+    }
+
     // POST /apiHR/Training/class/{id}/register — OPEN mode, NV tự đăng ký
     [HttpPost("class/{id}/register")]
     public async Task<IActionResult> Register(int id, [FromBody] SelfRegisterRequest req)
@@ -255,7 +289,16 @@ public class TrainingController : ControllerBase
     [HttpGet("class/{classId}/tests")]
     public async Task<IActionResult> GetClassTests(int classId, [FromQuery] string? empcd)
     {
+        // Trước đây không kiểm quyền và trả cả đề NHÁP — trang lớp của HV hiện đề nháp kèm nút "Làm bài ngay"
+        // (rà soát 09/12/2026). GV / HR trong phạm vi thấy đủ; HV chỉ thấy đề đã công bố.
+        if (string.IsNullOrWhiteSpace(empcd))
+            return Ok(new { success = false, message = "empcd required" });
+        bool staff = await _auth.IsTeacherAsync(empcd, classId)
+                     || (await _auth.IsHrOrAdminAsync(empcd) && await _auth.CanAccessClassAsync(empcd, classId));
+        if (!staff && !await _auth.IsStudentAsync(empcd, classId))
+            return StatusCode(403, new { success = false, message = "Bạn không thuộc lớp học này" });
         var data = await _test.ListAsync(classId, null, null, null, empcd);
+        if (!staff) data = data.Where(t => t.STATUS != "DRAFT").ToList();
         return Ok(new { success = true, data });
     }
 
@@ -278,6 +321,18 @@ public class TrainingController : ControllerBase
         }
 
         var (view, err) = await _attempt.GetForStudentAsync(id, empcd);
+
+        // HV (không phải GV của đề / HR) không được xem câu hỏi đề NHÁP hoặc chưa tới giờ mở mà chưa có lượt thi
+        // (trước đây gọi thẳng endpoint là ra đủ câu hỏi + lựa chọn, rà soát 09/12/2026). Đã có lượt thi thì
+        // vẫn xem lại được kể cả khi đề đã đóng.
+        if (view?.TEST != null && view.ATTEMPT == null
+            && !await _auth.IsTeacherOfTestAsync(empcd, id) && !await _auth.IsHrOrAdminAsync(empcd))
+        {
+            bool notOpen = view.TEST.STATUS == "DRAFT"
+                        || (view.TEST.AVAILABLE_FROM.HasValue && view.TEST.AVAILABLE_FROM.Value > DateTime.Now);
+            if (notOpen)
+                return Ok(new { success = false, message = "Bài kiểm tra chưa mở" });
+        }
         return Ok(new { success = view != null, message = err, data = view });
     }
 

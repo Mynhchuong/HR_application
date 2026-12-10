@@ -92,6 +92,27 @@ public class TrainingAdminController : BaseController
         return Json(result ?? new TrainingAuditResponse { success = false, message = "Lỗi kết nối API" });
     }
 
+    // Cài đặt bài thi (10/12/2026): đảo thứ tự câu hỏi / đáp án — 1 công tắc cho mọi bài, chỉ HR/Admin
+    public class ShuffleSettingBody { public bool SHUFFLE_QUESTIONS { get; set; } = true; public bool SHUFFLE_OPTIONS { get; set; } = true; }
+
+    [HttpGet]
+    [Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> GetShuffleSetting()
+    {
+        var res = await _training.GetFromApiAsync<object>("TrainingAdmin/setting/shuffle", $"login_user={Uri.EscapeDataString(CurrentUser?.EmpCd ?? "")}");
+        return res == null ? Json(new { success = false, message = "Lỗi kết nối API" }) : Json(res);
+    }
+
+    [HttpPost]
+    [Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> SaveShuffleSetting([FromBody] ShuffleSettingBody b)
+    {
+        var response = await _training.PostToApiAsync("TrainingAdmin/setting/shuffle",
+            new { b.SHUFFLE_QUESTIONS, b.SHUFFLE_OPTIONS, LOGIN_USER = CurrentUser?.EmpCd ?? "" });
+        if (response == null) return Json(new { success = false, message = "Lỗi kết nối API" });
+        return Content(await response.Content.ReadAsStringAsync(), "application/json");
+    }
+
     // GET /TrainingAdmin/ClassAssign/{id}
     public IActionResult ClassAssign(int id)
     {
@@ -891,6 +912,7 @@ public class TrainingAdminController : BaseController
         var errors = new List<string>();
         var failedEmpcds = new List<string>();
         int newInserted = 0, upgraded = 0, skippedExisted = 0, skippedDropped = 0;
+        var enrolledOk = new HashSet<string>(StringComparer.OrdinalIgnoreCase);   // mã đã qua bước ghi danh (lô thành công)
         for (int i = 0; i < allEmpcds.Count; i += BATCH_SIZE)
         {
             var batch = allEmpcds.Skip(i).Take(BATCH_SIZE).ToList();
@@ -913,7 +935,10 @@ public class TrainingAdminController : BaseController
             skippedDropped += (int?)d?["SKIPPED_DROPPED"] ?? 0;
             if (d?["FAILED_EMPCDS"] is Newtonsoft.Json.Linq.JArray fails)
                 failedEmpcds.AddRange(fails.Select(t => t.ToString()));
+            foreach (var e in batch) enrolledOk.Add(e);
         }
+        // Mã không tồn tại / không thêm được thì khỏi gán nhóm (trước gán cả -> danh sách lỗi lặp lại — R20)
+        foreach (var e in failedEmpcds) enrolledOk.Remove(e);
         if (failedEmpcds.Count > 0)
             errors.Add($"{failedEmpcds.Count} mã không tồn tại/không thêm được: {string.Join(", ", failedEmpcds)}");
 
@@ -949,7 +974,9 @@ public class TrainingAdminController : BaseController
                 }
             }
 
-            var bucketEmpcds = bucket.Select(kv => kv.Key).ToList();
+            // Chỉ gán nhóm cho mã đã ghi danh xong (lô bị dừng giữa chừng thì phần sau để lần nhập lại)
+            var bucketEmpcds = bucket.Select(kv => kv.Key).Where(enrolledOk.Contains).ToList();
+            if (bucketEmpcds.Count == 0) continue;
             for (int i = 0; i < bucketEmpcds.Count; i += BATCH_SIZE)
             {
                 var batch = bucketEmpcds.Skip(i).Take(BATCH_SIZE).ToList();
@@ -1162,6 +1189,15 @@ public class TrainingAdminController : BaseController
         if (response == null) return Json(new { success = false, message = "Lỗi kết nối API" });
         var json = await response.Content.ReadAsStringAsync();
         return Content(json, "application/json");
+    }
+
+    // GET /TrainingAdmin/GetFinalizePrecheck — đếm trước HV sẽ rớt oan (điểm danh chưa xác nhận, chưa có nhóm)
+    [HttpGet]
+    public async Task<IActionResult> GetFinalizePrecheck(int classId)
+    {
+        var res = await _training.GetFromApiAsync<object>($"TrainingAdmin/class/{classId}/finalize-precheck",
+            $"login_user={Uri.EscapeDataString(CurrentUser?.EmpCd ?? "")}");
+        return res == null ? Json(new { success = false }) : Json(res);
     }
 
     // POST /TrainingAdmin/FinalizeClass — chốt kết quả lớp: compute attendance/điểm + cấp chứng chỉ (§7)

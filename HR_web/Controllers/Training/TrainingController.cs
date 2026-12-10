@@ -272,6 +272,16 @@ public class TrainingController : BaseController
     }
 
     [HttpGet]
+    // Trang Đăng ký lớp — thông tin tối thiểu, mở cho NV chưa là học viên (rà soát 09/12/2026)
+    [HttpGet]
+    public async Task<IActionResult> GetClassRegisterInfo(int classId)
+    {
+        var empcd = CurrentUser?.EmpCd ?? "";
+        var res = await _training.GetFromApiAsync<JObject>($"Training/class/{classId}/register-info", $"empcd={Uri.EscapeDataString(empcd)}");
+        return res == null ? Json(new { success = false, message = "Không tải được thông tin lớp học, vui lòng thử lại" }) : Json(res);
+    }
+
+    [HttpGet]
     public async Task<IActionResult> GetClassDetail(int classId)
     {
         var empcd = CurrentUser?.EmpCd ?? "";
@@ -318,7 +328,6 @@ public class TrainingController : BaseController
     }
 
     [HttpPost]
-    [HttpGet]
     public async Task<IActionResult> SessionCheckIn([FromBody] CheckInRequest req)
     {
         req.EMPCD = CurrentUser?.EmpCd ?? "";
@@ -406,7 +415,6 @@ public class TrainingController : BaseController
     }
 
     [HttpPost]
-    [HttpGet]
     public async Task<IActionResult> SubmitReview([FromBody] SubmitReviewRequest req)
     {
         req.EMPCD = CurrentUser?.EmpCd ?? "";

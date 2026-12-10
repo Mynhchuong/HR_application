@@ -195,7 +195,7 @@ public class TrainingTestService
             if (status != "DRAFT")
                 throw new InvalidOperationException($"Test đang {status}, chỉ sửa được ở DRAFT");
 
-            await _db.ExecuteNonQueryAsync(@"
+            int n = await _db.ExecuteNonQueryAsync(@"
                 UPDATE HRMS.HR_TRAINING_TEST
                    SET TITLE            = :TT,
                        DESCRIPTION      = :DS,
@@ -205,7 +205,12 @@ public class TrainingTestService
                        PASS_SCORE       = :PS,
                        MAX_ATTEMPTS     = :MA,
                        UPDT_ID          = :USR
-                 WHERE ID = :ID",
+                 WHERE ID = :ID
+                   -- đúng lớp / khoá đã kiểm quyền — chặn tráo ID sang đề lớp khác (rà soát 09/12/2026)
+                   AND NVL(CLASS_ID, -1)           = NVL(:CID, -1)
+                   AND NVL(TEMPLATE_COURSE_ID, -1) = NVL(:TPC, -1)",
+                new OracleParameter("CID", (object?)req.CLASS_ID ?? DBNull.Value),
+                new OracleParameter("TPC", (object?)req.TEMPLATE_COURSE_ID ?? DBNull.Value),
                 new OracleParameter("TT",  req.TITLE),
                 new OracleParameter("DS",  (object?)req.DESCRIPTION ?? DBNull.Value),
                 new OracleParameter("DUR", req.DURATION_MINUTES),
@@ -215,6 +220,7 @@ public class TrainingTestService
                 new OracleParameter("MA",  maxAttempts),
                 new OracleParameter("USR", req.LOGIN_USER),
                 new OracleParameter("ID",  req.ID.Value));
+            if (n == 0) throw new InvalidOperationException("Không tìm thấy bài kiểm tra trong lớp học này");
             return req.ID.Value;
         }
     }
@@ -593,6 +599,22 @@ public class TrainingTestService
     }
 
     // Lấy tất cả CLASS_ID của khóa học trừ classId hiện tại
+    // Khoá học của 1 đề (đề của lớp -> COURSE_ID của lớp; đề mẫu -> TEMPLATE_COURSE_ID) và của 1 lớp — dùng kiểm copy đề cùng khoá
+    public async Task<int?> GetTestCourseIdAsync(int testId)
+        => (await _db.ExecuteQueryAsync(@"
+            SELECT NVL(CL.COURSE_ID, T.TEMPLATE_COURSE_ID) CID
+              FROM HRMS.HR_TRAINING_TEST T
+              LEFT JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = T.CLASS_ID
+             WHERE T.ID = :ID",
+            r => r["CID"] is DBNull ? (int?)null : Convert.ToInt32(r["CID"]),
+            new OracleParameter("ID", testId))).FirstOrDefault();
+
+    public async Task<int?> GetClassCourseIdAsync(int classId)
+        => (await _db.ExecuteQueryAsync(
+            "SELECT COURSE_ID FROM HRMS.HR_TRAINING_CLASS WHERE ID = :ID",
+            r => r["COURSE_ID"] is DBNull ? (int?)null : Convert.ToInt32(r["COURSE_ID"]),
+            new OracleParameter("ID", classId))).FirstOrDefault();
+
     public async Task<List<int>> GetOtherClassIdsInCourseAsync(int classId)
     {
         var courseId = (await _db.ExecuteQueryAsync(
@@ -603,7 +625,8 @@ public class TrainingTestService
         if (courseId == null) return new List<int>();
 
         return await _db.ExecuteQueryAsync(
-            "SELECT ID FROM HRMS.HR_TRAINING_CLASS WHERE COURSE_ID = :CID AND ID <> :ID AND STATUS != 'CANCELLED'",
+            // Bỏ lớp đã huỷ / đã xong — copy đề vào lớp đã kết thúc không có tác dụng (rà soát 09/12/2026)
+            "SELECT ID FROM HRMS.HR_TRAINING_CLASS WHERE COURSE_ID = :CID AND ID <> :ID AND STATUS NOT IN ('CANCELLED','COMPLETED','CLOSED')",
             r => Convert.ToInt32(r["ID"]),
             new OracleParameter("CID", courseId.Value),
             new OracleParameter("ID", classId));

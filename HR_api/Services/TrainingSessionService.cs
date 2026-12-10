@@ -156,7 +156,7 @@ public class TrainingSessionService
             //   (lớp còn nháp thì buổi không thể "đã diễn ra").
             // - Lớp đã công bố: chỉ sửa được buổi UPCOMING như cũ.
             var cur = (await _db.ExecuteQueryAsync(@"
-                SELECT S.STATUS, S.GROUP_ID, C.STATUS AS CLASS_STATUS
+                SELECT S.STATUS, S.GROUP_ID, S.SESSION_DATE, C.STATUS AS CLASS_STATUS
                   FROM HRMS.HR_TRAINING_SESSION S
                   JOIN HRMS.HR_TRAINING_CLASS C ON C.ID = S.CLASS_ID
                  WHERE S.ID = :ID",
@@ -164,6 +164,7 @@ public class TrainingSessionService
                 {
                     STATUS       = r["STATUS"]?.ToString() ?? "",
                     GROUP_ID     = r["GROUP_ID"] is DBNull ? (int?)null : Convert.ToInt32(r["GROUP_ID"]),
+                    SESSION_DATE = Convert.ToDateTime(r["SESSION_DATE"]),
                     CLASS_STATUS = r["CLASS_STATUS"]?.ToString() ?? "",
                 },
                 new OracleParameter("ID", req.ID.Value))).FirstOrDefault()
@@ -174,6 +175,9 @@ public class TrainingSessionService
                 throw new InvalidOperationException("Buổi đã hủy — hãy tạo buổi mới thay vì sửa");
             if (!classDraft && cur.STATUS != "UPCOMING")
                 throw new InvalidOperationException($"Session đang {cur.STATUS}, chỉ sửa được khi UPCOMING");
+
+            if (cur.SESSION_DATE.Date != req.SESSION_DATE.Date)
+                await EnsureDateInClassRangeAsync(req.CLASS_ID, req.SESSION_DATE);
 
             // §5b.6 — đổi GROUP_ID khi buổi đã có điểm danh làm attendance cũ sai lệch report.
             // Chặn: HR nên hủy buổi này và tạo buổi mới cho nhóm kia.
@@ -191,7 +195,7 @@ public class TrainingSessionService
             try
             {
                 // DECODE(:RS,1,...): lớp nháp → reset buổi về UPCOMING (gỡ buổi lỡ ONGOING/COMPLETED)
-                await _db.ExecuteNonQueryAsync(@"
+                int n = await _db.ExecuteNonQueryAsync(@"
                     UPDATE HRMS.HR_TRAINING_SESSION
                        SET SESSION_NO   = :SN,
                            SESSION_DATE = :DT,
@@ -202,7 +206,9 @@ public class TrainingSessionService
                            GROUP_ID     = :GID,
                            STATUS       = DECODE(:RS, 1, 'UPCOMING', STATUS),
                            UPDT_ID      = :USR
-                     WHERE ID = :ID",
+                     WHERE ID = :ID
+                       AND CLASS_ID = :CID   -- đúng lớp đã kiểm quyền — chặn tráo ID sang buổi lớp khác (rà soát 09/12/2026)",
+                    new OracleParameter("CID", req.CLASS_ID),
                     new OracleParameter("SN",  req.SESSION_NO),
                     new OracleParameter("DT",  req.SESSION_DATE.Date),
                     new OracleParameter("ST",  req.START_TIME),
@@ -213,6 +219,7 @@ public class TrainingSessionService
                     new OracleParameter("RS",  classDraft ? 1 : 0),
                     new OracleParameter("USR", req.LOGIN_USER),
                     new OracleParameter("ID",  req.ID.Value));
+                if (n == 0) throw new InvalidOperationException("Không tìm thấy buổi học trong lớp này");
             }
             catch (OracleException ex) when (ex.Number == 1)   // đổi số buổi / nhóm va unique
             {
@@ -256,6 +263,25 @@ public class TrainingSessionService
         return result;
     }
 
+    // Ngày buổi học phải nằm trong khoảng khai giảng – kết thúc của lớp. Thêm buổi mới đã kiểm từ 09/2026;
+    // sửa / đổi lịch thì chưa -> buổi dời ra sau ngày kết thúc kẹt UPCOMING mãi (rà soát 09/12/2026).
+    private async Task EnsureDateInClassRangeAsync(int classId, DateTime date)
+    {
+        var cls = (await _db.ExecuteQueryAsync(
+            "SELECT START_DATE, END_DATE FROM HRMS.HR_TRAINING_CLASS WHERE ID = :CID",
+            r => new
+            {
+                START_DATE = r["START_DATE"] is DBNull ? (DateTime?)null : Convert.ToDateTime(r["START_DATE"]),
+                END_DATE   = r["END_DATE"] is DBNull ? (DateTime?)null : Convert.ToDateTime(r["END_DATE"]),
+            },
+            new OracleParameter("CID", classId))).FirstOrDefault();
+        if (cls == null) return;
+        if (cls.START_DATE.HasValue && date.Date < cls.START_DATE.Value.Date)
+            throw new InvalidOperationException($"Ngày buổi học không được trước ngày khai giảng ({cls.START_DATE.Value:dd/MM/yyyy})");
+        if (cls.END_DATE.HasValue && date.Date > cls.END_DATE.Value.Date)
+            throw new InvalidOperationException($"Ngày buổi học không được sau ngày kết thúc lớp ({cls.END_DATE.Value:dd/MM/yyyy}) — sửa ngày kết thúc lớp trước nếu cần dời buổi");
+    }
+
     public async Task RescheduleAsync(RescheduleSessionRequest req)
     {
         var session = await GetDetailAsync(req.ID)
@@ -264,6 +290,8 @@ public class TrainingSessionService
             throw new InvalidOperationException($"Chỉ reschedule được khi UPCOMING, hiện {session.STATUS}");
         if (req.NEW_START_TIME?.Length != 4 || req.NEW_END_TIME?.Length != 4)
             throw new InvalidOperationException("START_TIME/END_TIME phải HHMM");
+
+        await EnsureDateInClassRangeAsync(session.CLASS_ID, req.NEW_DATE);
 
         var oldDate = session.SESSION_DATE.ToString("dd/MM/yyyy");
         await _db.ExecuteNonQueryAsync(@"
@@ -396,7 +424,10 @@ public class TrainingSessionService
             LINE_NAME         = r["LINE_NAME"] as string,
             WORK_NAME         = r["WORK_NAME"] as string,
             CHECKIN_TIME      = r["CHECKIN_TIME"] as DateTime?,
-            STATUS            = r["STATUS"]?.ToString() ?? "ABSENT",
+            // DBNull.ToString() = "" (không phải null) nên "?? ABSENT" cũ không bao giờ chạy -> web nhận "" rồi
+            // mặc định PRESENT, "Lưu tất cả" ghi Có mặt + đã xác nhận cho cả người vắng (rà soát 09/12/2026).
+            // Trả null = "chưa điểm danh"; KHÔNG đổi thành ABSENT (lưu đầu buổi sẽ khoá vắng người tới muộn).
+            STATUS            = r["STATUS"] is DBNull ? null : r["STATUS"].ToString(),
             TEACHER_CONFIRMED = r["TEACHER_CONFIRMED"] is DBNull ? 0 : Convert.ToInt32(r["TEACHER_CONFIRMED"]),
             CONFIRMED_BY      = r["CONFIRMED_BY"] as string,
             CONFIRMED_DT      = r["CONFIRMED_DT"] as DateTime?,
@@ -454,21 +485,29 @@ public class TrainingSessionService
 
         var status = now > startAt.AddMinutes(15) ? "LATE" : "PRESENT";
 
-        // MERGE upsert — check-in lần 2 update CHECKIN_TIME chỉ nếu chưa TEACHER_CONFIRMED
-        await _db.ExecuteNonQueryAsync(@"
-            MERGE INTO HRMS.HR_TRAINING_ATTENDANCE T
-            USING (SELECT :SID AS SID, :EMP AS EMP FROM DUAL) S
-               ON (T.SESSION_ID = S.SID AND T.EMPCD = S.EMP)
-            WHEN MATCHED THEN
-              UPDATE SET CHECKIN_TIME = :NOW, STATUS = :ST
-              WHERE T.TEACHER_CONFIRMED = 0
-            WHEN NOT MATCHED THEN
-              INSERT (SESSION_ID, EMPCD, CHECKIN_TIME, STATUS, TEACHER_CONFIRMED)
-              VALUES (S.SID, S.EMP, :NOW, :ST, 0)",
-            new OracleParameter("SID", req.SESSION_ID),
-            new OracleParameter("EMP", req.EMPCD),
-            new OracleParameter("NOW", now),
-            new OracleParameter("ST",  status));
+        // MERGE upsert. Điểm danh lần 2 GIỮ NGUYÊN giờ + trạng thái lần đầu (HR chốt 10/12/2026 — trước đây lần
+        // sau ghi đè, có-mặt thành đi-muộn). Dòng có sẵn mà chưa có giờ check-in (GV chưa xác nhận) thì mới ghi.
+        try
+        {
+            await _db.ExecuteNonQueryAsync(@"
+                MERGE INTO HRMS.HR_TRAINING_ATTENDANCE T
+                USING (SELECT :SID AS SID, :EMP AS EMP FROM DUAL) S
+                   ON (T.SESSION_ID = S.SID AND T.EMPCD = S.EMP)
+                WHEN MATCHED THEN
+                  UPDATE SET CHECKIN_TIME = :NOW, STATUS = :ST
+                  WHERE T.TEACHER_CONFIRMED = 0 AND T.CHECKIN_TIME IS NULL
+                WHEN NOT MATCHED THEN
+                  INSERT (SESSION_ID, EMPCD, CHECKIN_TIME, STATUS, TEACHER_CONFIRMED)
+                  VALUES (S.SID, S.EMP, :NOW, :ST, 0)",
+                new OracleParameter("SID", req.SESSION_ID),
+                new OracleParameter("EMP", req.EMPCD),
+                new OracleParameter("NOW", now),
+                new OracleParameter("ST",  status));
+        }
+        catch (OracleException ex) when (ex.Number == 1)
+        {
+            // 2 lần bấm cùng lúc: cả 2 cùng NOT MATCHED, lần sau đụng khoá chính -> lần trước đã ghi, coi như thành công
+        }
         return (true, null);
     }
 

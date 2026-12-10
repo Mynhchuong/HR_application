@@ -5,85 +5,58 @@
     var testId = ViewBag.TestId;
 }
 
-<div class="container py-5" style="max-width: 900px;" id="quiz-root">
-    <!-- Loading Spinner -->
-    <div class="text-center py-5" id="quiz-loading">
-        <div class="spinner-border text-primary" style="width: 3rem; height: 3rem;" role="status">
-            <span class="visually-hidden">Loading...</span>
-        </div>
-        <p class="mt-3 text-muted">Đang thiết lập phòng thi trực tuyến của bạn...</p>
-    </div>
+@section Styles {
+    <link href="~/assets/css/training-k.css" rel="stylesheet" asp-append-version="true" />
+}
 
-    <!-- Main Quiz Interface (Initially Hidden) -->
+@* Phòng thi kiểu app Hàn (training-k.css, 10/12/2026): thanh dính trên cùng có đồng hồ + tiến độ "Đã làm x/N",
+   đáp án đã chọn tô màu rõ, nút đáp án cao >= 52px, nộp bài báo trước các câu chưa làm. *@
+<div class="tk-page tk-detail tk-quiz" id="quiz-root">
+    <div class="tk-loading" id="quiz-loading"><span class="tk-spin"></span>Đang mở phòng thi...</div>
+
     <div id="quiz-interface" class="d-none">
-        <!-- Floating Header -->
-        <div class="row sticky-top bg-white py-3 border-bottom mb-4 shadow-sm" style="z-index: 1000; top: 0; border-radius: 0 0 16px 16px;">
-            <div class="col-12 d-flex justify-content-between align-items-center px-4 flex-wrap gap-2 quiz-header-row">
-                <div class="min-w-0 quiz-title-wrap">
-                    <h5 class="fw-bold mb-0 text-dark text-truncate" id="test-title" style="max-width: 500px;">Đang tải...</h5>
-                    <span class="text-muted small">Mã nhân viên: <strong>@empCd</strong></span>
+        <div class="tk-quiz-bar">
+            <div class="d-flex align-items-center gap-2">
+                <div class="flex-grow-1" style="min-width:0">
+                    <div class="tk-row-title tk-clamp2" id="test-title">Đang tải...</div>
+                    <div class="tk-faint">Mã NV: <b>@empCd</b> · Đã làm <b id="quiz-progress-text">0/0</b> câu</div>
                 </div>
-                <div class="text-end">
-                    <div class="card border-0 px-3 py-2 text-white bg-success fw-bold d-flex align-items-center gap-1 flex-row" id="timer-card" style="border-radius: 12px; font-size: 1.2rem;">
-                        <i class="bi bi-hourglass-split"></i>
-                        <span id="timer-text">--:--</span>
-                    </div>
-                </div>
+                <div class="tk-timer" id="timer-card"><i class="bi bi-hourglass-split"></i><span id="timer-text">--:--</span></div>
             </div>
+            <div class="tk-progress mt-2"><i id="quiz-progress-bar" style="width:0%"></i></div>
         </div>
 
-        <!-- anti-cheat alert -->
-        <div class="alert alert-warning border-0 shadow-sm mb-4 d-flex align-items-center gap-2" style="border-radius: 12px;" id="anticheat-alert">
-            <i class="bi bi-exclamation-triangle text-warning"></i>
-            <span class="small"><strong>Lưu ý bảo mật:</strong> Không được chuyển tab hoặc rời khỏi trình duyệt trong khi làm bài. Số lần rời màn hình quá mức cho phép sẽ khiến bài thi tự động nộp. (Cảnh báo: <strong id="warn-count">0/3</strong>)</span>
+        <div class="tk-banner is-orange" id="anticheat-alert">
+            <i class="bi bi-exclamation-triangle-fill"></i>
+            <span>Không thoát ra ngoài ứng dụng khi đang làm bài. Rời màn hình quá 3 lần bài sẽ tự nộp. Đã rời: <b id="warn-count">0/3</b></span>
         </div>
 
-        <!-- Questions List -->
-        <div id="questions-container">
-            <!-- JS dynamic question list -->
-        </div>
+        <div id="questions-container" class="tk-list"></div>
 
-        <!-- Submit Button -->
-        <div class="text-center mt-5 mb-5">
-            <button onclick="submitQuizConfirm()" class="btn btn-primary btn-lg px-5 py-3 rounded-pill fw-bold shadow">
-                <i class="bi bi-send align-middle me-1"></i>
-                Nộp bài thi ngay
-            </button>
-        </div>
+        <button onclick="submitQuizConfirm()" class="tk-btn is-primary is-lg is-block mt-2 mb-4">
+            <i class="bi bi-send"></i>Nộp bài
+        </button>
     </div>
 </div>
 
 <style>
-    .question-card {
-        border-radius: 16px;
-        border: 1px solid rgba(0,0,0,0.08);
-        transition: all 0.2s;
-    }
-    .question-card:hover {
-        border-color: #0d6efd;
-    }
-    .option-item {
-        border-radius: 10px;
-        transition: all 0.2s;
-        border: 1px solid #dee2e6;
-    }
-    .option-item:hover {
-        background-color: #f8f9fa;
-        border-color: #ced4da;
-    }
-    .option-input:checked + .option-label {
-        color: #0d6efd;
-        font-weight: bold;
-    }
-    .option-input:checked ~ .option-item {
-        border-color: #0d6efd;
-        background-color: #e7f1ff;
-    }
-    @@media (max-width: 575.98px) {
-        .quiz-header-row { padding-left: 1rem !important; padding-right: 1rem !important; }
-        .quiz-title-wrap #test-title { max-width: 100% !important; font-size: 1rem; }
-        #timer-card { font-size: 1rem !important; padding: .4rem .6rem !important; }
-    }
+    .tk-quiz { padding-top: 0; }
+    /* Thanh dính trên cùng: tên bài + đồng hồ + tiến độ */
+    .tk-quiz-bar { position: sticky; top: 0; z-index: 20; background: #fff; border-radius: 0 0 20px 20px; padding: 12px 16px; margin: 0 -4px; box-shadow: 0 6px 16px -12px rgba(0,0,0,.25); }
+    .tk-timer { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; background: var(--tk-green-soft); color: var(--tk-green); font-weight: 800; font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+    .tk-timer.is-danger { background: var(--tk-red-soft); color: var(--tk-red); }
+    /* Câu hỏi */
+    .question-card { background: #fff !important; border-radius: var(--tk-radius) !important; padding: 16px !important; margin: 0 !important; scroll-margin-top: 110px; }
+    .question-card.is-missing { box-shadow: 0 0 0 2px var(--tk-red) inset !important; }
+    .question-card h6 { font-size: 1.02rem !important; line-height: 1.5; }
+    .question-card .badge { background: var(--tk-accent-soft) !important; color: var(--tk-accent) !important; }
+    /* Đáp án: cả ô là vùng bấm, đã chọn -> viền + nền màu nhấn (trước đây selector ~ không khớp nên không đổi màu) */
+    .option-item { min-height: 52px; border-radius: 14px !important; border: 1.5px solid #e5e8eb !important; background: #fff; font-size: 1rem; }
+    .option-item:hover { background: #fafbfc; }
+    .option-item:has(.option-input:checked) { border-color: var(--tk-accent) !important; background: var(--tk-accent-soft) !important; }
+    .option-item:has(.option-input:checked) .option-label { color: var(--tk-text) !important; font-weight: 700; }
+    .option-input { width: 22px !important; height: 22px !important; flex-shrink: 0; }
+    .question-card textarea { min-height: 120px; }
 </style>
 
 @section Scripts {
@@ -92,16 +65,24 @@
             startTest: '@Url.Action("StartTest", "Training")',
             saveTestAnswer: '@Url.Action("SaveTestAnswer", "Training")',
             submitTest: '@Url.Action("SubmitTest", "Training")',
-            trainingIndex: '@Url.Action("MyClasses", "Training")'
+            trainingIndex: '@Url.Action("MyClasses", "Training")',
+            testResult: '@Url.Action("TestResult", "Training", new { id = testId })'
         };
         const empCd = '@empCd';
         const testId = @testId;
         
+        // Nội dung GV/HR nhập (câu hỏi, đáp án, tên...) phải escape trước khi chèn innerHTML — "a < b" hay
+        // "<Ctrl>+S" từng hiện sai / mất chữ, và chặn chèn mã vào trang học viên (rà soát 09/12/2026)
+        function escHtml(str) {
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         let attempt = null;
         let questions = [];
         let timeRemainingSeconds = 0;
         let timerInterval = null;
         let isSubmitted = false;
+        let submitting = false;          // đang chờ lưu xong để nộp — chặn hết giờ + bấm Nộp cùng lúc
         
         // Anti-cheat variables
         let tabSwitchCount = 0;
@@ -110,11 +91,18 @@
         document.addEventListener('DOMContentLoaded', function () {
             startAttempt();
 
-            // Anti-cheat setup
-            window.addEventListener('blur', handleTabLeave);
-            window.addEventListener('visibilitychange', function() {
+            // Anti-cheat (HR chốt 10/12/2026): rời màn hình 3 lần thì tự nộp; chỉ tính khi app/tab bị ẨN thật sự > 2 giây rồi quay lại. Trước đây đếm cả 'blur' lẫn
+            // 'visibilitychange' -> rời 1 lần tính 2, rời lần 2 là tự nộp; kéo thanh thông báo / cuộc gọi đến
+            // trên điện thoại cũng bị tính (rà soát 09/12/2026). Lúc ẩn thì lưu ngay phần tự luận đang gõ.
+            let hiddenAt = 0;
+            document.addEventListener('visibilitychange', function() {
                 if (document.hidden) {
-                    handleTabLeave();
+                    hiddenAt = Date.now();
+                    flushSaves();
+                } else if (hiddenAt) {
+                    const away = Date.now() - hiddenAt;
+                    hiddenAt = 0;
+                    if (away > 2000) handleTabLeave();
                 }
             });
 
@@ -158,6 +146,14 @@
                 timeRemainingSeconds = Math.max(0, Math.floor(
                     res.data.SECONDS_REMAINING ?? res.data.secondsRemaining ?? 0));
 
+                // Mở lại bài ĐÃ NỘP (hết lượt / hết hạn, server trả lại lượt cũ) -> báo đã nộp, KHÔNG gọi nộp lần nữa
+                // (trước đây tự gọi nộp -> server báo lỗi "Attempt đã SUBMITTED" — rà soát 09/12/2026, D24)
+                const attStatus = attempt && (attempt.STATUS || attempt.status);
+                if (attStatus && attStatus !== 'IN_PROGRESS') {
+                    isSubmitted = true;
+                    showAlreadySubmitted();
+                    return;
+                }
                 if (timeRemainingSeconds <= 0) {
                     submitQuiz(true);
                     return;
@@ -169,8 +165,25 @@
                 document.getElementById('quiz-interface').classList.remove('d-none');
 
                 renderQuestions(res.data.answers || res.data.ANSWERS || res.data.savedAnswers || []);
+                updateProgress();
+                // Mọi thay đổi đáp án (chọn / gõ) cập nhật "Đã làm x/N" và bỏ viền đỏ câu vừa làm
+                document.getElementById('questions-container').addEventListener('input', updateProgress);
+                document.getElementById('questions-container').addEventListener('change', updateProgress);
                 startTimer();
             });
+        }
+
+        // Thẻ "Bài thi đã được nộp" + nút Xem kết quả
+        function showAlreadySubmitted() {
+            document.getElementById('quiz-root').innerHTML = `
+                <div class="card border-0 shadow-lg text-center p-4 p-md-5 mx-auto mt-5" style="border-radius: 24px; max-width: 600px;">
+                    <h4 class="fw-bold text-dark mb-2">Bài thi đã được nộp</h4>
+                    <p class="text-muted mb-4">Bài làm của bạn đã được hệ thống ghi nhận trước đó.</p>
+                    <div class="d-grid gap-2">
+                        <a href="${window.TRAINING_URLS.testResult}" class="btn btn-primary py-3 rounded-3 fw-bold">Xem kết quả</a>
+                        <a href="${window.TRAINING_URLS.trainingIndex}" class="btn btn-outline-secondary py-3 rounded-3 fw-bold">Trở lại Cổng Đào Tạo</a>
+                    </div>
+                </div>`;
         }
 
         // 2. Render danh sách câu hỏi
@@ -194,7 +207,7 @@
                             <div class="form-check p-0 mb-2">
                                 <label class="d-flex align-items-center gap-3 p-3 option-item border" style="cursor: pointer;">
                                     <input type="radio" name="q_${q.ID}" value="${opt.ID}" class="form-check-input option-input m-0" onchange="saveAnswer(${q.ID})" ${isChecked}>
-                                    <span class="text-dark option-label">${opt.OPTION_TEXT}</span>
+                                    <span class="text-dark option-label">${escHtml(opt.OPTION_TEXT)}</span>
                                 </label>
                             </div>
                         `;
@@ -206,7 +219,7 @@
                             <div class="form-check p-0 mb-2">
                                 <label class="d-flex align-items-center gap-3 p-3 option-item border" style="cursor: pointer;">
                                     <input type="checkbox" name="q_${q.ID}" value="${opt.ID}" class="form-check-input option-input m-0" onchange="saveAnswer(${q.ID})" ${isChecked}>
-                                    <span class="text-dark option-label">${opt.OPTION_TEXT}</span>
+                                    <span class="text-dark option-label">${escHtml(opt.OPTION_TEXT)}</span>
                                 </label>
                             </div>
                         `;
@@ -214,7 +227,7 @@
                 } else if (q.QUESTION_TYPE === 'TEXT') {
                     const textVal = saved.ANSWER_TEXT || '';
                     inputHtml += `
-                        <textarea name="q_${q.ID}" class="form-control py-3 px-4" placeholder="Nhập câu trả lời tự luận của bạn..." rows="5" style="border-radius: 12px;" onchange="saveAnswer(${q.ID})">${textVal}</textarea>
+                        <textarea name="q_${q.ID}" class="form-control py-3 px-4" placeholder="Nhập câu trả lời tự luận của bạn..." rows="5" style="border-radius: 12px;" oninput="queueTextSave(${q.ID})" onchange="saveAnswer(${q.ID})">${escHtml(textVal)}</textarea>
                     `;
                 }
 
@@ -222,7 +235,7 @@
                     <div class="card border-0 shadow-sm p-4 mb-4 question-card" id="card_q_${q.ID}">
                         <div class="d-flex align-items-start gap-2 mb-3">
                             <span class="badge bg-primary rounded px-2.5 py-1.5 fw-bold">Câu ${idx + 1}</span>
-                            <h6 class="fw-bold mb-0 text-dark pt-1 lh-base">${q.QUESTION_TEXT}</h6>
+                            <h6 class="fw-bold mb-0 text-dark pt-1 lh-base">${escHtml(q.QUESTION_TEXT)}</h6>
                             <span class="small text-muted ms-auto">${q.POINTS} điểm</span>
                         </div>
                         <div class="question-body">
@@ -233,8 +246,27 @@
             });
         }
 
-        // 3. Tự động lưu đáp án
+        // 3. Tự động lưu đáp án — tự luận lưu trong lúc gõ (dừng gõ 0,8s), không đợi rời ô; mọi lượt lưu được
+        // theo dõi để nộp bài CHỜ lưu xong (trước đây lưu và nộp chạy song song, nộp xong thì lưu bị từ chối
+        // -> mất phần tự luận đang gõ khi hết giờ). Lưu lỗi: thử lại 1 lần rồi báo (rà soát 09/12/2026).
+        const textTimers = {};
+        const inflightSaves = new Set();
+        const failedSaves = new Set();   // câu lưu hỏng cả 2 lần — gửi lại khi nộp (flushSaves)
+        function queueTextSave(questionId) {
+            clearTimeout(textTimers[questionId]);
+            textTimers[questionId] = setTimeout(() => { delete textTimers[questionId]; saveAnswer(questionId); }, 800);
+        }
+        // Lưu ngay mọi ô tự luận đang chờ + gửi lại các câu từng lưu hỏng + đợi các lượt lưu đang chạy xong
+        function flushSaves() {
+            Object.keys(textTimers).forEach(id => { clearTimeout(textTimers[id]); delete textTimers[id]; saveAnswer(Number(id)); });
+            Array.from(failedSaves).forEach(id => saveAnswer(id));
+            return Promise.allSettled(Array.from(inflightSaves));
+        }
+
         function saveAnswer(questionId) {
+            if (!attempt || isSubmitted) return Promise.resolve();
+            clearTimeout(textTimers[questionId]);
+            delete textTimers[questionId];
             const inputs = document.getElementsByName(`q_${questionId}`);
             let answerOptionIds = '';
             let answerText = '';
@@ -250,23 +282,28 @@
                 answerText = inputs[0].value.trim();
             }
 
-            fetch(window.TRAINING_URLS.saveTestAnswer, {
+            const body = JSON.stringify({
+                ATTEMPT_ID: attempt.ID,
+                QUESTION_ID: questionId,
+                ANSWER_OPTION_IDS: answerOptionIds || null,
+                ANSWER_TEXT: answerText || null,
+                EMPCD: empCd
+            });
+            const send = () => fetch(window.TRAINING_URLS.saveTestAnswer, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ATTEMPT_ID: attempt.ID,
-                    QUESTION_ID: questionId,
-                    ANSWER_OPTION_IDS: answerOptionIds || null,
-                    ANSWER_TEXT: answerText || null,
-                    EMPCD: empCd
+                body
+            }).then(r => r.json()).then(res => { if (!res.success) throw new Error(res.message || 'save failed'); failedSaves.delete(questionId); });
+
+            const p = send()
+                .catch(() => new Promise(r => setTimeout(r, 1500)).then(send))
+                .catch(() => {
+                    failedSaves.add(questionId);
+                    if (!isSubmitted && !submitting) window.showToast(`Chưa lưu được câu ${questions.findIndex(x => x.ID === questionId) + 1} — kiểm tra mạng, hệ thống sẽ thử lại khi bạn nộp bài.`, 'error');
                 })
-            })
-            .then(r => r.json())
-            .then(res => {
-                if (res.success) {
-                    console.log('Saved answer for q_' + questionId);
-                }
-            });
+                .finally(() => inflightSaves.delete(p));
+            inflightSaves.add(p);
+            return p;
         }
 
         // 4. Đồng hồ đếm ngược
@@ -280,13 +317,14 @@
                 if (timeRemainingSeconds <= 0) {
                     clearInterval(timerInterval);
                     tText.textContent = "HẾT GIỜ";
+                    // Khoá đề — hết giờ thì không sửa đáp án nữa (kể cả trong lúc chờ nộp lại khi mạng lỗi)
+                    document.querySelectorAll('#quiz-root input, #quiz-root textarea').forEach(el => { el.disabled = true; });
                     submitQuiz(true);
                     return;
                 }
 
                 if (timeRemainingSeconds < 120) {
-                    tCard.classList.remove('bg-success');
-                    tCard.classList.add('bg-danger');
+                    tCard.classList.add('is-danger');
                 }
 
                 const m = Math.floor(timeRemainingSeconds / 60);
@@ -311,8 +349,36 @@
         }
 
         // 6. Xác nhận nộp bài
+        // Câu đã trả lời: trắc nghiệm có ô được chọn / tự luận có chữ
+        function isAnswered(q) {
+            const inputs = Array.from(document.getElementsByName(`q_${q.ID}`));
+            return q.QUESTION_TYPE === 'TEXT' ? inputs.some(i => i.value.trim() !== '') : inputs.some(i => i.checked);
+        }
+        function updateProgress() {
+            const done = questions.filter(isAnswered).length;
+            document.getElementById('quiz-progress-text').textContent = `${done}/${questions.length}`;
+            document.getElementById('quiz-progress-bar').style.width = (questions.length ? Math.round(done / questions.length * 100) : 0) + '%';
+            questions.forEach(q => { if (isAnswered(q)) document.getElementById(`card_q_${q.ID}`)?.classList.remove('is-missing'); });
+        }
+
+        // Nộp bài: còn câu chưa làm thì nói rõ câu nào (tô viền đỏ + nút "Làm tiếp" cuộn tới câu đầu tiên)
         function submitQuizConfirm() {
-            window.showConfirm('Bạn đã chắc chắn muốn nộp bài thi này?', () => {
+            const missing = questions.map((q, i) => ({ q, n: i + 1 })).filter(x => !isAnswered(x.q));
+            document.querySelectorAll('.question-card.is-missing').forEach(el => el.classList.remove('is-missing'));
+            missing.forEach(x => document.getElementById(`card_q_${x.q.ID}`)?.classList.add('is-missing'));
+            if (missing.length) {
+                const list = missing.length > 12 ? missing.slice(0, 12).map(x => x.n).join(', ') + ', …' : missing.map(x => x.n).join(', ');
+                window.showConfirm(`Bạn còn ${missing.length} câu CHƯA LÀM: câu ${list}\n\nVẫn nộp bài? Câu chưa làm sẽ không được điểm.`, () => submitQuiz(false), {
+                    title: 'Còn câu chưa làm', okText: 'Vẫn nộp bài', okClass: 'btn-danger', cancelText: 'Làm tiếp',
+                    icon: 'warning', iconColor: '#c2410c', iconBg: '#fff3e8'
+                });
+                // "Làm tiếp" (Hủy) -> cuộn tới câu chưa làm đầu tiên
+                const first = document.getElementById(`card_q_${missing[0].q.ID}`);
+                const cancelBtn = document.getElementById('globalConfirmCancel');
+                if (first && cancelBtn) cancelBtn.addEventListener('click', () => setTimeout(() => first.scrollIntoView({ behavior: 'smooth', block: 'start' }), 300), { once: true });
+                return;
+            }
+            window.showConfirm('Bạn đã làm hết các câu. Nộp bài thi?', () => {
                 submitQuiz(false);
             }, {
                 title: 'Xác nhận Nộp bài',
@@ -325,9 +391,20 @@
         }
 
         // 7. Thực hiện nộp bài
-        function submitQuiz(force = false) {
-            isSubmitted = true;
+        async function submitQuiz(force = false) {
+            if (isSubmitted || submitting) return;
+            submitting = true;
             clearInterval(timerInterval);
+            await flushSaves();          // chờ lưu hết đáp án (kể cả tự luận đang gõ, câu từng lưu hỏng) rồi mới nộp
+            // Tự bấm Nộp mà còn câu chưa lưu được (mạng yếu) -> không nộp, để NV kiểm tra mạng rồi nộp lại.
+            // Hết giờ / tự nộp (force) thì vẫn nộp phần đã lưu.
+            if (failedSaves.size && !force) {
+                submitting = false;
+                if (timeRemainingSeconds > 0) startTimer();
+                window.showToast(`Còn ${failedSaves.size} câu chưa lưu được do mạng — kiểm tra kết nối rồi bấm Nộp bài lại.`, 'error');
+                return;
+            }
+            isSubmitted = true;
 
             fetch(window.TRAINING_URLS.submitTest, {
                 method: 'POST',
@@ -379,15 +456,28 @@
                             </div>
                         </div>
                     `;
+                } else if (/^Attempt đã /.test(res.message || '')) {
+                    // Bài đã được nộp trước đó (hệ thống tự nộp khi hết giờ / nộp ở máy khác) — không để NV kẹt ở đề
+                    showAlreadySubmitted();
                 } else {
                     window.showToast(res.message || 'Lỗi nộp bài thi.', 'error');
                     isSubmitted = false;
+                    submitting = false;
+                    resumeAfterSubmitFail(force, false);   // máy chủ từ chối (vd đã nộp) -> không tự thử lại vô hạn
                 }
             })
             .catch(err => {
                 window.showToast('Lỗi kết nối: ' + err.message, 'error');
                 isSubmitted = false;
+                submitting = false;
+                resumeAfterSubmitFail(force, true);
             });
+        }
+
+        // Nộp hỏng: còn giờ thì chạy lại đồng hồ (trước đây đứng im); hết giờ / tự nộp mà lỗi MẠNG thì tự thử lại sau 5 giây
+        function resumeAfterSubmitFail(force, networkError) {
+            if (force && networkError) setTimeout(() => submitQuiz(true), 5000);
+            else if (timeRemainingSeconds > 0) startTimer();
         }
     </script>
 }

@@ -5,129 +5,142 @@
     var classId = ViewBag.ClassId;
 }
 
-<div class="container-fluid py-4">
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+
+@* Kiểu trang quản lý giống "Theo dõi Tăng ca" (10/12/2026): 4 thẻ số liệu (bấm = chuyển mục) -> card đầu gradient
+   + thông tin lớp -> thanh 4 mục Buổi học / Bài thi / Tài liệu / Hỏi đáp -> bảng (máy tính) hoặc thẻ dọc (điện thoại).
+   Thay bố cục cũ 2 cột (buổi học phân trang 5, bài thi phân trang 3, nút nhỏ 24px). *@
+<div class="container-fluid py-4" id="cm-root">
+    <div class="row mb-2">
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-tab="sessions" onclick="switchTab('sessions')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-success">Buổi đã dạy</p><h5 class="font-weight-bolder mb-0" id="stat-sessions">-</h5><div class="tc-stat-sub" id="stat-sessions-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-success text-white shadow-success ms-auto"><i class="bi bi-calendar-check fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-tab="tests" onclick="switchTab('tests')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-warning">Bài thi</p><h5 class="font-weight-bolder mb-0" id="stat-tests">-</h5><div class="tc-stat-sub" id="stat-tests-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-warning text-white shadow-warning ms-auto"><i class="bi bi-pencil-square fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-tab="materials" onclick="switchTab('materials')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-info">Tài liệu</p><h5 class="font-weight-bolder mb-0" id="stat-materials">-</h5><div class="tc-stat-sub" id="stat-materials-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-info text-white shadow-info ms-auto"><i class="bi bi-folder2-open fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-tab="qa" onclick="switchTab('qa')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-danger">Câu hỏi chờ</p><h5 class="font-weight-bolder mb-0" id="stat-qa">-</h5><div class="tc-stat-sub" id="stat-qa-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-danger text-white shadow-danger ms-auto"><i class="bi bi-chat-dots fs-4"></i></div></div></div></div></div>
+        </div>
+    </div>
+
     <div class="card my-4">
-    @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
-    {
-        Title = "Quản lý Lớp học",
-        Icon = "bi-kanban",
-        Gradient = "success",
-        BackUrl = Url.Action("MyClasses", "TrainingTeach"),
-    })
-    <div class="card-body">
+        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
+        {
+            Title = "Quản lý lớp học",
+            Icon = "bi-kanban",
+            Gradient = "success",
+            BackUrl = Url.Action("MyClasses", "TrainingTeach"),
+        })
 
-    <!-- Header Card -->
-    <div class="row mb-4">
-        <div class="col-12" id="class-header-container">
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                <div class="placeholder-glow">
-                    <span class="placeholder col-6 mb-2"></span>
-                    <span class="placeholder col-4 mb-3 d-block"></span>
-                    <span class="placeholder col-2"></span>
-                </div>
-            </div>
+        <div class="px-3 px-md-4 pt-3" id="class-header-container">
+            <div class="placeholder-glow"><span class="placeholder col-6 mb-2"></span><span class="placeholder col-4 d-block"></span></div>
         </div>
-    </div>
 
-    <!-- Layout Grid -->
-    <div class="row">
-        <!-- Left: Sessions & Tests (tách riêng thành 2 tab) -->
-        <div class="col-12 col-lg-7 mb-4">
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                <ul class="nav nav-tabs mb-4" id="manageTabs" role="tablist">
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link active" id="sessions-tab-btn" data-bs-toggle="tab" data-bs-target="#sessions-pane" type="button" role="tab" aria-controls="sessions-pane" aria-selected="true">
-                            <i class="bi bi-check2-square text-success me-1"></i>
-                            Điểm danh & Buổi học
-                        </button>
-                    </li>
-                    <li class="nav-item" role="presentation">
-                        <button class="nav-link" id="tests-tab-btn" data-bs-toggle="tab" data-bs-target="#tests-pane" type="button" role="tab" aria-controls="tests-pane" aria-selected="false">
-                            <i class="bi bi-star-fill text-warning me-1"></i>
-                            Bài kiểm tra & Đánh giá
-                        </button>
-                    </li>
-                </ul>
-
-                <div class="tab-content">
-                    <!-- Sessions Timeline -->
-                    <div class="tab-pane fade show active" id="sessions-pane" role="tabpanel" aria-labelledby="sessions-tab-btn">
-                        <div class="timeline-container" id="sessions-list">
-                            <div class="text-center py-4">
-                                <div class="spinner-border text-success" role="status"></div>
-                            </div>
-                        </div>
-                        <div id="sessions-pagination" class="d-flex justify-content-center gap-2 mt-3"></div>
-                    </div>
-
-                    <!-- Tests Section -->
-                    <div class="tab-pane fade" id="tests-pane" role="tabpanel" aria-labelledby="tests-tab-btn">
-                        <div class="d-flex justify-content-end align-items-center mb-3 gap-2 flex-wrap">
-                            <button type="button" onclick="openCopyTestModal()" class="btn btn-sm btn-outline-info fw-bold rounded-2">
-                                <i class="bi bi-files me-1"></i>Chọn / Copy đề thi từ lớp khác cùng khóa
-                            </button>
-                            <a href="@Url.Action("TestCreate", "TrainingTeach", new { id = classId })" class="btn btn-sm btn-outline-warning fw-bold rounded-2">
-                                + Tạo bài thi mới
-                            </a>
-                        </div>
-                        <!-- Chú thích trạng thái -->
-                        <div class="d-flex flex-wrap gap-2 mb-3 align-items-center" style="font-size:0.78rem;">
-                            <span class="badge bg-secondary">Nháp</span><span class="text-muted">– Học viên chưa làm được</span>
-                            <span class="ms-2 badge bg-success">Đang mở</span><span class="text-muted">– Học viên đang làm được</span>
-                            <span class="ms-2 badge bg-danger">Đã khóa</span><span class="text-muted">– Đã kết thúc</span>
-                        </div>
-                        <div id="tests-list">
-                            <div class="text-center py-4">
-                                <div class="spinner-border text-warning" role="status"></div>
-                            </div>
-                        </div>
-                        <!-- Phân trang -->
-                        <div id="tests-pagination" class="d-flex justify-content-center gap-2 mt-3"></div>
-                    </div>
-                </div>
+        <div class="px-3 px-md-4 pt-3">
+            <div class="tc-seg" id="cmTabs">
+                <button type="button" class="active" data-tab="sessions" onclick="switchTab('sessions')"><i class="bi bi-calendar-check"></i><span>Buổi học</span></button>
+                <button type="button" data-tab="tests" onclick="switchTab('tests')"><i class="bi bi-pencil-square"></i><span>Bài thi</span></button>
+                <button type="button" data-tab="materials" onclick="switchTab('materials')"><i class="bi bi-folder2-open"></i><span>Tài liệu</span></button>
+                <button type="button" data-tab="qa" onclick="switchTab('qa')"><i class="bi bi-chat-dots"></i><span>Hỏi đáp</span><span class="tc-n is-alert d-none" id="tab-qa-n"></span></button>
             </div>
         </div>
 
-        <!-- Right: Materials & Q&A -->
-        <div class="col-12 col-lg-5 mb-4">
-            <!-- Materials Section -->
-            <div class="card border-0 shadow-sm p-4 mb-4" style="border-radius: 16px;">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
-                        <i class="bi bi-folder2-open text-primary"></i>
-                        Tài liệu học tập
-                    </h5>
-                    <a href="@Url.Action("UploadMaterial", "TrainingTeach", new { id = classId })" class="btn btn-sm btn-outline-success fw-bold rounded-2">
-                        Tải lên tài liệu
-                    </a>
-                </div>
-                <div id="materials-list">
-                    <div class="text-center py-4">
-                        <div class="spinner-border text-success" role="status"></div>
+        <!-- ── Buổi học ── -->
+        <div class="cm-pane" id="pane-sessions">
+            <div class="px-3 px-md-4 pt-3">
+                <div class="row g-2 align-items-center">
+                    <div class="col-12 col-md-5">
+                        <select id="sessFilter" class="form-select tc-input" onchange="renderSessions()">
+                            <option value="open">Sắp dạy &amp; đang dạy</option>
+                            <option value="done">Đã dạy / đã huỷ</option>
+                            <option value="">Tất cả buổi</option>
+                            <option value="other" id="sessOptOther" hidden>Buổi của nhóm khác (dạy thay — chỉ xem)</option>
+                        </select>
                     </div>
                 </div>
             </div>
-
-            <!-- QA Section -->
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                <div class="d-flex justify-content-between align-items-center mb-4">
-                    <h5 class="fw-bold mb-0 d-flex align-items-center gap-2 text-dark">
-                        <i class="bi bi-chat-dots text-info"></i>
-                        Hỏi đáp học viên
-                    </h5>
-                    <a href="@Url.Action("QA", "TrainingTeach", new { id = classId })" class="btn btn-sm btn-outline-info fw-bold rounded-2">
-                        Xem chi tiết Q&A
-                    </a>
+            <div class="card-body px-0 pt-3 pb-2">
+                <div class="table-responsive p-0 px-md-4 tc-table-wrap">
+                    <table class="table align-items-center mb-0 w-100 tc-table">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Buổi</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Ngày / giờ</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Phòng</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Trạng thái</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-end pe-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="sessions-tbody"><tr><td colspan="5" class="tc-empty"><span class="spinner-border spinner-border-sm text-success me-2"></span>Đang tải...</td></tr></tbody>
+                    </table>
                 </div>
-                <div id="qa-list">
-                    <div class="text-center py-4">
-                        <div class="spinner-border text-info" role="status"></div>
-                    </div>
-                </div>
+                <div class="tc-card-list" id="sessions-cards"></div>
             </div>
         </div>
-    </div>
-    </div>
+
+        <!-- ── Bài thi ── -->
+        <div class="cm-pane d-none" id="pane-tests">
+            <div class="px-3 px-md-4 pt-3 d-flex flex-wrap gap-2 justify-content-md-end">
+                <button type="button" onclick="openCopyTestModal()" class="btn btn-outline-info mb-0 flex-fill flex-md-grow-0"><i class="bi bi-files me-1"></i>Copy đề từ lớp khác</button>
+                <a href="@Url.Action("TestCreate", "TrainingTeach", new { id = classId })" class="btn btn-success mb-0 flex-fill flex-md-grow-0"><i class="bi bi-plus-lg me-1"></i>Tạo bài thi mới</a>
+            </div>
+            <div class="card-body px-0 pt-3 pb-2">
+                <div class="table-responsive p-0 px-md-4 tc-table-wrap">
+                    <table class="table align-items-center mb-0 w-100 tc-table">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Bài thi</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Số câu</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Lượt làm</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Thời gian làm bài</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Trạng thái</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-end pe-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="tests-tbody"><tr><td colspan="6" class="tc-empty"><span class="spinner-border spinner-border-sm text-warning me-2"></span>Đang tải...</td></tr></tbody>
+                    </table>
+                </div>
+                <div class="tc-card-list" id="tests-cards"></div>
+            </div>
+        </div>
+
+        <!-- ── Tài liệu ── -->
+        <div class="cm-pane d-none" id="pane-materials">
+            <div class="px-3 px-md-4 pt-3 d-flex justify-content-md-end">
+                <a href="@Url.Action("UploadMaterial", "TrainingTeach", new { id = classId })" class="btn btn-success mb-0 flex-fill flex-md-grow-0"><i class="bi bi-upload me-1"></i>Tải lên tài liệu</a>
+            </div>
+            <div class="card-body px-0 pt-3 pb-2">
+                <div class="table-responsive p-0 px-md-4 tc-table-wrap">
+                    <table class="table align-items-center mb-0 w-100 tc-table">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Tài liệu</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Loại</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Bắt buộc</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-end pe-3"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="materials-tbody"></tbody>
+                    </table>
+                </div>
+                <div class="tc-card-list" id="materials-cards"></div>
+            </div>
+        </div>
+
+        <!-- ── Hỏi đáp ── -->
+        <div class="cm-pane d-none" id="pane-qa">
+            <div class="px-3 px-md-4 pt-3 d-flex justify-content-md-end">
+                <a href="@Url.Action("QA", "TrainingTeach", new { id = classId })" class="btn btn-success mb-0 flex-fill flex-md-grow-0"><i class="bi bi-reply me-1"></i>Mở trang trả lời câu hỏi</a>
+            </div>
+            <div class="card-body px-3 px-md-4 pt-3 pb-3" id="qa-list">
+                <div class="tc-empty"><span class="spinner-border spinner-border-sm text-success me-2"></span>Đang tải...</div>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -164,34 +177,11 @@
 </div>
 
 <style>
-    .timeline-container {
-        position: relative;
-        padding-left: 24px;
-        border-left: 2px solid #dee2e6;
-    }
-    .timeline-item {
-        position: relative;
-        padding-bottom: 24px;
-    }
-    .timeline-item:last-child { padding-bottom: 0; }
-    .timeline-badge {
-        position: absolute;
-        left: -35px;
-        top: 4px;
-        width: 20px;
-        height: 20px;
-        border-radius: 50%;
-        background-color: #dee2e6;
-        border: 4px solid #fff;
-    }
-    .timeline-badge.completed { background-color: #198754; }
-    .timeline-badge.ongoing   { background-color: #0d6efd; }
-    .timeline-badge.upcoming  { background-color: #adb5bd; }
-    .test-action-btn { font-size: 0.75rem; padding: 3px 9px; border-radius: 6px; }
-    @@media (max-width: 767.98px) {
-        #manageTabs .nav-link { font-size: .78rem; padding: .5rem .65rem; }
-        #manageTabs .nav-link i { font-size: .85rem !important; }
-    }
+    .qa-item { border: 1px solid #e9ecef; border-radius: 14px; padding: 12px 14px; }
+    .qa-item + .qa-item { margin-top: 10px; }
+    .qa-item.is-pending { border-color: #fecaca; background: #fff7f7; }
+    .qa-q { color: #1e293b; white-space: pre-line; }
+    .qa-a { color: #475569; font-size: .9rem; margin-top: 6px; padding-left: 10px; border-left: 3px solid #86efac; white-space: pre-line; }
 </style>
 
 @section Scripts {
@@ -216,18 +206,33 @@
     const classId = @classId;
     let classData  = null;
     let allTests   = [];
-    const TESTS_PER_PAGE = 3;
 
     function esc(s) {
         if (s == null) return '';
         return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     }
-    let testsPage  = 1;
-    let allSessions = [];
-    const SESSIONS_PER_PAGE = 5;
-    let sessionsPage = 1;
+    const fmtTime = t => {
+        if (!t) return '';
+        const s2 = String(t).replace(':', '').padStart(4, '0');
+        return s2.slice(0, 2) + ':' + s2.slice(2, 4);
+    };
+    const fmtDate = d => d ? new Date(d).toLocaleDateString('vi-VN') : '–';
+    const fmtDT = d => d ? new Date(d).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric' }) : '–';
+    const isToday = d => d && new Date(d).toDateString() === new Date().toDateString();
+
+    // Chuyển mục (thanh 4 mục + 4 thẻ số liệu). Ghi vào #hash để đi điểm danh / chấm bài rồi bấm quay lại
+    // vẫn đứng đúng mục cũ.
+    const TABS = ['sessions', 'tests', 'materials', 'qa'];
+    function switchTab(name) {
+        if (!TABS.includes(name)) name = 'sessions';
+        document.querySelectorAll('#cmTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+        document.querySelectorAll('.tc-stat').forEach(c => c.classList.toggle('is-active', c.dataset.tab === name));
+        TABS.forEach(t => document.getElementById('pane-' + t).classList.toggle('d-none', t !== name));
+        history.replaceState(null, '', '#' + name);
+    }
 
     document.addEventListener('DOMContentLoaded', function () {
+        switchTab(location.hash.replace('#', ''));
         // loadTestsList() đọc classData.cls.FINAL_TEST_ID để hiện badge "Bài thi cuối khóa" —
         // phải chờ loadClassDetail() gán xong classData, nếu không sẽ race (tests list load
         // xong trước → classData vẫn null → badge không hiện dù DB đã set đúng).
@@ -243,7 +248,7 @@
             .then(r => r.json())
             .then(res => {
                 if (!res.success) {
-                    document.querySelector('.container-fluid').innerHTML =
+                    document.getElementById('cm-root').innerHTML =
                         `<div class="alert alert-warning p-4 text-center">${res.message || 'Lỗi tải lớp học.'}</div>`;
                     return;
                 }
@@ -266,28 +271,16 @@
             if (t.GROUP_NAME && !agg.GROUPS.includes(t.GROUP_NAME)) agg.GROUPS.push(t.GROUP_NAME);
         });
         const teachers = [...tMap.values()].map(t =>
-            `<span class="vni-font">${t.NAME}</span> (${t.PRI ? 'Chính' : 'Trợ giảng'}${t.GROUPS.length ? ' – ' + t.GROUPS.join(', ') : ''})`).join(', ');
+            `<span class="vni-font">${esc(t.NAME)}</span> (${t.PRI ? 'Chính' : 'Trợ giảng'}${t.GROUPS.length ? ' – ' + esc(t.GROUPS.join(', ')) : ''})`).join(', ');
+        const myGroups = getMyGroupIds()
+            ? ` · <span class="badge bg-info-subtle text-info-emphasis">Bạn dạy: ${esc((classData.teachers || []).filter(t => t.EMPCD === empCd).map(t => t.GROUP_NAME).join(', '))}</span>` : '';
         hWrap.innerHTML = `
-            <div class="card border-0 shadow-sm p-4" style="border-radius:16px;">
-                <div class="row align-items-center">
-                    <div class="col-12 col-md-8">
-                        <span class="badge bg-success px-3 py-2 rounded-pill mb-2">Giảng dạy</span>
-                        <h3 class="fw-bold text-dark mb-1">${cls.COURSE_TITLE}</h3>
-                        <h6 class="text-muted mb-0">Lớp: ${cls.CLASS_NAME} | Giáo viên: <strong>${teachers || 'Chưa có'}</strong></h6>
-                    </div>
-                    <div class="col-12 col-md-4 text-md-end mt-3 mt-md-0">
-                        <div class="card bg-light border-0 p-3 d-inline-block text-start" style="border-radius:12px;min-width:200px;">
-                            <div class="d-flex justify-content-between small text-muted mb-1">
-                                <span>Tổng số buổi:</span>
-                                <span class="fw-bold text-dark">${getMySessions().length}</span>
-                            </div>
-                            <div class="d-flex justify-content-between small text-muted">
-                                <span>Tổng học viên:</span>
-                                <span class="fw-bold text-dark">${classData.enrollments?.length || 0} học viên</span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <div class="tc-course" style="font-size:1.1rem;max-width:none">${esc(cls.COURSE_TITLE)}</div>
+            <div class="tc-card-meta mt-1">
+                <span><i class="bi bi-people me-1"></i>${esc(cls.CLASS_NAME)}${myGroups}</span>
+                <span><i class="bi bi-calendar3 me-1"></i>${fmtDate(cls.START_DATE)} – ${fmtDate(cls.END_DATE)}</span>
+                <span><i class="bi bi-person-check me-1"></i>${classData.enrollments?.length || 0} học viên</span>
+                <span><i class="bi bi-person-badge me-1"></i>GV: ${teachers || 'Chưa có'}</span>
             </div>`;
     }
 
@@ -310,10 +303,90 @@
         });
     }
 
+    function sessionState(s) {
+        if (s.STATUS === 'COMPLETED') return { key: 'done', badge: 'bg-secondary-subtle text-secondary-emphasis', label: 'Đã dạy' };
+        if (s.STATUS === 'CANCELLED') return { key: 'done', badge: 'bg-danger-subtle text-danger-emphasis', label: 'Đã huỷ' };
+        if (s.STATUS === 'ONGOING') {
+            // Hệ thống chỉ tự chuyển ONGOING -> COMPLETED sau khi hết giờ 30 phút (tránh chốt vắng
+            // nhầm khi lớp trễ giờ) — ghi rõ "chờ chốt" + GIỜ KHOÁ CỤ THỂ thay vì im im không ai biết.
+            if (isPastSessionEndTime(s)) {
+                const lockDt = getAutoLockTime(s);
+                return { key: 'open', badge: 'bg-warning-subtle text-warning-emphasis', label: 'Chờ chốt điểm danh',
+                         note: lockDt ? `Tự khoá điểm danh lúc ${lockDt.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}` : '' };
+            }
+            return { key: 'open', badge: 'bg-success', label: 'Đang dạy' };
+        }
+        return { key: 'open', badge: 'bg-info-subtle text-info-emphasis', label: 'Sắp dạy' };
+    }
+
+    // Buổi học: bảng (máy tính) / thẻ (điện thoại). Mặc định chỉ hiện buổi sắp dạy + đang dạy để lớp
+    // nhiều buổi không phải lật trang tìm buổi hôm nay; buổi hôm nay tô xanh.
+    // Buổi riêng của nhóm KHÁC (GV chỉ phụ trách 1 số nhóm) — xem được, lưu điểm danh cần HR gán thêm nhóm (HR chốt 10/12/2026)
+    function getOtherGroupSessions() {
+        const myGroupIds = getMyGroupIds();
+        if (!myGroupIds) return [];
+        return (classData.sessions || []).filter(s => s.GROUP_ID && !myGroupIds.includes(s.GROUP_ID))
+            .sort((a, b) => new Date(a.SESSION_DATE) - new Date(b.SESSION_DATE));
+    }
+
     function renderSessions() {
-        allSessions  = getMySessions();
-        sessionsPage = 1;
-        renderSessionsPage();
+        const all = getMySessions();
+        const others = getOtherGroupSessions();
+        document.getElementById('sessOptOther').hidden = others.length === 0;
+        const done = all.filter(s => s.STATUS === 'COMPLETED').length;
+        document.getElementById('stat-sessions').textContent = `${done}/${all.length}`;
+        const todayN = all.filter(s => isToday(s.SESSION_DATE) && s.STATUS !== 'CANCELLED').length;
+        document.getElementById('stat-sessions-sub').textContent = todayN ? `Hôm nay có ${todayN} buổi` : 'buổi';
+
+        const f = document.getElementById('sessFilter').value;
+        const list = f === 'other' ? others : all.filter(s => !f || sessionState(s).key === f);
+        if (f === 'done') list.reverse();   // đã dạy: mới nhất lên trên
+        const tbody = document.getElementById('sessions-tbody');
+        const cards = document.getElementById('sessions-cards');
+        if (list.length === 0) {
+            const msg = all.length === 0 ? 'Lớp chưa có lịch học.' : (f === 'open' ? 'Đã dạy xong tất cả các buổi.' : 'Không có buổi nào.');
+            tbody.innerHTML = `<tr><td colspan="5" class="tc-empty"><i class="bi bi-calendar-x"></i>${msg}</td></tr>`;
+            cards.innerHTML = `<div class="tc-empty"><i class="bi bi-calendar-x"></i>${msg}</div>`;
+            return;
+        }
+        const rows = [], cardHtml = [];
+        list.forEach(s => {
+            const st = sessionState(s);
+            const today = isToday(s.SESSION_DATE) && s.STATUS !== 'CANCELLED';
+            const url = window.TRAINING_URLS.sessionAttendance.replace('__ID__', s.ID);
+            const grp = s.GROUP_NAME ? `<span class="badge bg-info-subtle text-info-emphasis ms-1">${esc(s.GROUP_NAME)}</span>` : '';
+            const note = st.note ? `<div class="small text-warning fw-bold mt-1"><i class="bi bi-lock me-1"></i>${st.note}</div>` : '';
+            const when = `${today ? '<b class="text-success">Hôm nay</b>' : fmtDate(s.SESSION_DATE)} · ${fmtTime(s.START_TIME)}–${fmtTime(s.END_TIME)}`;
+            const btn = s.STATUS === 'CANCELLED' ? ''
+                : f === 'other'
+                    ? `<a href="${url}" class="btn btn-outline-secondary mb-0"><i class="bi bi-eye me-1"></i>Xem (nhóm khác)</a>`
+                : st.key === 'open'
+                    ? `<a href="${url}" class="btn btn-success mb-0 fw-bold"><i class="bi bi-check2-square me-1"></i>Điểm danh</a>`
+                    : `<a href="${url}" class="btn btn-outline-secondary mb-0"><i class="bi bi-eye me-1"></i>Xem điểm danh</a>`;
+            rows.push(`
+                <tr class="${today ? 'is-today' : ''}">
+                    <td class="px-2"><div class="tc-course">Buổi ${s.SESSION_NO}: ${esc(s.TOPIC || 'Chủ đề')}${grp}</div></td>
+                    <td class="px-2 text-sm text-nowrap">${when}${note}</td>
+                    <td class="px-2 text-sm text-secondary" style="white-space:normal">${esc(s.LOCATION || '–')}</td>
+                    <td class="text-center"><span class="badge ${st.badge}">${st.label}</span></td>
+                    <td class="text-end pe-3">${btn}</td>
+                </tr>`);
+            cardHtml.push(`
+                <div class="tc-card ${today ? 'is-today' : ''}">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="tc-course" style="min-width:0">Buổi ${s.SESSION_NO}: ${esc(s.TOPIC || 'Chủ đề')}${grp}</div>
+                        <span class="badge ${st.badge} flex-shrink-0">${st.label}</span>
+                    </div>
+                    <div class="tc-card-meta">
+                        <span><i class="bi bi-clock me-1"></i>${when}</span>
+                        <span><i class="bi bi-geo-alt me-1"></i>${esc(s.LOCATION || '–')}</span>
+                    </div>
+                    ${note}
+                    ${btn ? btn.replace('mb-0', 'w-100') : ''}
+                </div>`);
+        });
+        tbody.innerHTML = rows.join('');
+        cards.innerHTML = cardHtml.join('');
     }
 
     // Buổi ONGOING nhưng SYSDATE đã qua END_TIME (còn trong buffer 30' chờ job tự chuyển COMPLETED)
@@ -335,102 +408,46 @@
         return new Date(endDt.getTime() + 30 * 60000);
     }
 
-    function renderSessionsPage() {
-        const wrap   = document.getElementById('sessions-list');
-        const pagDiv = document.getElementById('sessions-pagination');
-
-        if (allSessions.length === 0) {
-            wrap.innerHTML   = '<p class="text-muted small">Chưa sắp xếp lịch học.</p>';
-            pagDiv.innerHTML = '';
-            return;
-        }
-
-        const totalPages = Math.ceil(allSessions.length / SESSIONS_PER_PAGE);
-        const start      = (sessionsPage - 1) * SESSIONS_PER_PAGE;
-        const pageItems  = allSessions.slice(start, start + SESSIONS_PER_PAGE);
-
-        wrap.innerHTML = '';
-        pageItems.forEach(s => {
-            let bc = 'upcoming', sl = 'Chưa dạy';
-            let lockNote = '';
-            if (s.STATUS === 'COMPLETED') { bc = 'completed'; sl = 'Đã kết thúc'; }
-            else if (s.STATUS === 'ONGOING') {
-                bc = 'ongoing';
-                // Hệ thống chỉ tự chuyển ONGOING -> COMPLETED sau khi hết giờ 30 phút (tránh chốt vắng
-                // nhầm khi lớp trễ giờ) — ghi rõ "chờ chốt" + GIỜ KHOÁ CỤ THỂ thay vì im im không ai biết.
-                if (isPastSessionEndTime(s)) {
-                    sl = 'Chờ chốt điểm danh';
-                    const lockDt = getAutoLockTime(s);
-                    if (lockDt) lockNote = `<div class="small text-warning fw-bold mt-1"><i class="bi bi-lock-clock me-1"></i>Hệ thống sẽ tự khóa điểm danh lúc ${lockDt.toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit'})}</div>`;
-                } else {
-                    sl = 'Đang diễn ra';
-                }
-            }
-            const sDate = s.SESSION_DATE ? new Date(s.SESSION_DATE).toLocaleDateString('vi-VN') : '';
-            const fmtTime = t => {
-                if (!t) return '';
-                const s2 = String(t).replace(':', '').padStart(4, '0');
-                return s2.slice(0, 2) + ':' + s2.slice(2, 4);
-            };
-            const groupBadge = s.GROUP_NAME
-                ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-2">${s.GROUP_NAME}</span>`
-                : '';
-            wrap.innerHTML += `
-                <div class="timeline-item">
-                    <div class="timeline-badge ${bc}"></div>
-                    <div class="card border bg-white p-3 shadow-sm rounded-3">
-                        <div class="d-flex justify-content-between align-items-start mb-2">
-                            <div>
-                                <h6 class="fw-bold mb-0 text-dark">Buổi ${s.SESSION_NO}: ${s.TOPIC || 'Chủ đề'}${groupBadge}</h6>
-                                <span class="small text-muted">${sDate} | ${fmtTime(s.START_TIME)} - ${fmtTime(s.END_TIME)}</span>
-                                ${lockNote}
-                            </div>
-                            <span class="badge bg-light text-dark border">${sl}</span>
-                        </div>
-                        <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
-                            <span class="small text-muted"><i class="bi bi-geo-alt"></i> Phòng: ${s.LOCATION || 'N/A'}</span>
-                            <a href="${window.TRAINING_URLS.sessionAttendance.replace('__ID__', s.ID)}" class="btn btn-sm btn-success px-3 rounded-2 fw-bold">
-                                Điểm danh buổi
-                            </a>
-                        </div>
-                    </div>
-                </div>`;
-        });
-
-        pagDiv.innerHTML = '';
-        if (totalPages > 1) {
-            for (let i = 1; i <= totalPages; i++) {
-                const btn = document.createElement('button');
-                btn.className   = `btn btn-sm ${i === sessionsPage ? 'btn-success' : 'btn-outline-secondary'}`;
-                btn.textContent = i;
-                btn.onclick     = () => { sessionsPage = i; renderSessionsPage(); };
-                pagDiv.appendChild(btn);
-            }
-        }
-    }
+    const FILE_ICON = { PDF: 'bi-file-earmark-pdf text-danger', XLS: 'bi-file-earmark-spreadsheet text-success', XLSX: 'bi-file-earmark-spreadsheet text-success',
+                        DOC: 'bi-file-earmark-text text-primary', DOCX: 'bi-file-earmark-text text-primary', MP4: 'bi-camera-video text-warning', IMG: 'bi-file-earmark-image text-info' };
 
     function renderMaterials() {
-        const mList = document.getElementById('materials-list');
         const list  = classData.materials || [];
-        if (list.length === 0) { mList.innerHTML = '<p class="text-muted small">Chưa đăng tải tài liệu học tập nào.</p>'; return; }
-        mList.innerHTML = '';
+        document.getElementById('stat-materials').textContent = list.length;
+        const req = list.filter(m => m.IS_REQUIRED === 1).length;
+        document.getElementById('stat-materials-sub').textContent = req ? `${req} bắt buộc` : 'tài liệu';
+        const tbody = document.getElementById('materials-tbody');
+        const cards = document.getElementById('materials-cards');
+        if (list.length === 0) {
+            const msg = 'Chưa có tài liệu. Bấm "Tải lên tài liệu" để thêm.';
+            tbody.innerHTML = `<tr><td colspan="4" class="tc-empty"><i class="bi bi-folder2-open"></i>${msg}</td></tr>`;
+            cards.innerHTML = `<div class="tc-empty"><i class="bi bi-folder2-open"></i>${msg}</div>`;
+            return;
+        }
+        const rows = [], cardHtml = [];
         list.forEach(m => {
-            mList.innerHTML += `
-                <div class="card border p-3 mb-2 rounded-3 shadow-sm d-flex justify-content-between align-items-center flex-row">
-                    <div class="min-w-0 flex-fill">
-                        <h6 class="fw-bold mb-0 text-dark text-truncate" title="${m.TITLE}">${m.TITLE}</h6>
-                        <span class="small text-muted">${m.FILE_TYPE} | ${m.IS_REQUIRED === 1 ? 'Bắt buộc' : 'Tùy chọn'}</span>
+            const ic = FILE_ICON[m.FILE_TYPE] || 'bi-file-earmark text-secondary';
+            const req = m.IS_REQUIRED === 1 ? '<span class="badge bg-danger-subtle text-danger-emphasis">Bắt buộc</span>' : '<span class="text-secondary text-sm">Tuỳ chọn</span>';
+            const dl  = `<a href="${esc(m.FILE_URL)}" download="${esc(m.FILE_NAME || m.TITLE || 'tailieu')}" class="btn btn-outline-primary mb-0"><i class="bi bi-download me-1"></i>Tải về</a>`;
+            const del = `<button type="button" onclick="deleteMaterial(${m.ID})" class="btn btn-outline-danger mb-0"><i class="bi bi-trash me-1"></i>Xoá</button>`;
+            rows.push(`
+                <tr>
+                    <td class="px-2"><div class="d-flex align-items-center gap-2"><i class="bi ${ic} fs-4"></i><div class="tc-course">${esc(m.TITLE)}</div></div></td>
+                    <td class="text-center text-sm">${esc(m.FILE_TYPE)}</td>
+                    <td class="text-center">${req}</td>
+                    <td class="text-end pe-3"><div class="tc-act">${dl}${del}</div></td>
+                </tr>`);
+            cardHtml.push(`
+                <div class="tc-card">
+                    <div class="d-flex align-items-start gap-2">
+                        <i class="bi ${ic} fs-3"></i>
+                        <div style="min-width:0"><div class="tc-course">${esc(m.TITLE)}</div><div class="tc-card-meta"><span>${esc(m.FILE_TYPE)}</span>${req}</div></div>
                     </div>
-                    <div class="d-flex gap-1 ms-2">
-                        <a href="${m.FILE_URL}" download="${m.FILE_NAME || m.TITLE || 'tailieu'}" class="btn btn-xs btn-outline-primary rounded-circle p-1 d-flex align-items-center">
-                            <i class="bi bi-download" style="font-size:1rem;"></i>
-                        </a>
-                        <button onclick="deleteMaterial(${m.ID})" class="btn btn-xs btn-outline-danger rounded-circle p-1 d-flex align-items-center">
-                            <i class="bi bi-trash" style="font-size:1rem;"></i>
-                        </button>
-                    </div>
-                </div>`;
+                    <div class="tc-btn-grid">${dl}${del}</div>
+                </div>`);
         });
+        tbody.innerHTML = rows.join('');
+        cards.innerHTML = cardHtml.join('');
     }
 
     function deleteMaterial(id) {
@@ -451,134 +468,111 @@
             .then(r => r.json())
             .then(res => {
                 if (!res.success) {
-                    document.getElementById('tests-list').innerHTML = '<p class="text-danger small">Lỗi tải danh sách bài test.</p>';
+                    document.getElementById('tests-tbody').innerHTML = '<tr><td colspan="6" class="tc-empty text-danger">Lỗi tải danh sách bài thi.</td></tr>';
+                    document.getElementById('tests-cards').innerHTML = '<div class="tc-empty text-danger">Lỗi tải danh sách bài thi.</div>';
                     return;
                 }
                 allTests  = res.data || [];
-                testsPage = 1;
-                renderTestsPage();
+                renderTests();
             });
     }
 
-    function renderTestsPage() {
-        const wrap   = document.getElementById('tests-list');
-        const pagDiv = document.getElementById('tests-pagination');
+    // Bài thi: mỗi bài 1 nút CHÍNH theo trạng thái (Nháp -> Xuất bản; Đang mở/Đã khoá -> Xem điểm) + các nút
+    // phụ. Máy tính: nút phụ gom vào menu "Thêm"; điện thoại: lưới 2 cột nút cao 44px.
+    function testActions(t) {
+        const isDraft = t.STATUS === 'DRAFT';
+        const isOpen  = t.STATUS === 'PUBLISHED' || t.STATUS === 'OPEN';
+        const isFinal = classData && classData.cls && (t.ID == classData.cls.FINAL_TEST_ID || t.ID == classData.cls.finalTestId);
+        const U = window.TRAINING_URLS;
+        const a = [];   // {label, icon, href|on, cls, danger}
+        if (isDraft) {
+            a.push({ main: true, label: 'Xuất bản', icon: 'bi-send', on: `publishTest(${t.ID})`, cls: 'btn-warning' });
+            a.push({ label: 'Sửa đề', icon: 'bi-pencil-square', href: U.testEdit.replace('__ID__', t.ID) });
+        } else {
+            a.push({ main: true, label: 'Xem điểm & câu sai', icon: 'bi-clipboard-data', href: U.testReport.replace('__ID__', t.ID), cls: 'btn-success' });
+            a.push({ label: 'Chấm tự luận', icon: 'bi-clipboard-check', href: U.testGrade.replace('__ID__', t.ID) });
+        }
+        if (isOpen) a.push({ label: 'Sửa thời gian', icon: 'bi-calendar-event', on: `editTestSchedule(${t.ID}, '${t.AVAILABLE_FROM || ''}', '${t.AVAILABLE_TO || ''}')` });
+        a.push({ label: 'Xem thử đề', icon: 'bi-eye', href: U.testPreview.replace('__ID__', t.ID) });
+        if (!isFinal) a.push({ label: 'Đặt cuối khoá', icon: 'bi-award', on: `setFinalTest(${t.ID})` });
+        if (isOpen)  a.push({ label: 'Dừng bài thi', icon: 'bi-stop-circle', on: `closeTest(${t.ID})`, danger: true });
+        if (isDraft) a.push({ label: 'Xoá bài nháp', icon: 'bi-trash', on: `deleteTest(${t.ID})`, danger: true });
+        return a;
+    }
+    function actBtn(x, extra) {
+        const cls = x.cls || (x.danger ? 'btn-outline-danger' : 'btn-outline-secondary');
+        const inner = `<i class="bi ${x.icon} me-1"></i>${x.label}`;
+        return x.href ? `<a href="${x.href}" class="btn ${cls} ${extra || ''}">${inner}</a>`
+                      : `<button type="button" onclick="${x.on}" class="btn ${cls} ${extra || ''}">${inner}</button>`;
+    }
+    function actMenuItem(x) {
+        const inner = `<i class="bi ${x.icon} me-2"></i>${x.label}`;
+        const cls = `dropdown-item ${x.danger ? 'text-danger' : ''}`;
+        return `<li>${x.href ? `<a class="${cls}" href="${x.href}">${inner}</a>` : `<button type="button" class="${cls}" onclick="${x.on}">${inner}</button>`}</li>`;
+    }
 
+    function renderTests() {
+        const statusMap = {
+            DRAFT:     { label: 'Nháp – HV chưa thấy', cls: 'bg-light text-dark border' },
+            PUBLISHED: { label: 'Đang mở',  cls: 'bg-success' },
+            OPEN:      { label: 'Đang mở',  cls: 'bg-success' },
+            CLOSED:    { label: 'Đã khoá',  cls: 'bg-secondary' },
+        };
+        const draftN = allTests.filter(t => t.STATUS === 'DRAFT').length;
+        const openN  = allTests.filter(t => t.STATUS === 'PUBLISHED' || t.STATUS === 'OPEN').length;
+        document.getElementById('stat-tests').textContent = allTests.length;
+        document.getElementById('stat-tests-sub').textContent = [openN ? `${openN} đang mở` : '', draftN ? `${draftN} nháp` : ''].filter(Boolean).join(' · ') || 'bài';
+
+        const tbody = document.getElementById('tests-tbody');
+        const cards = document.getElementById('tests-cards');
         if (allTests.length === 0) {
-            wrap.innerHTML   = '<div class="text-center py-3 text-muted small">Lớp học chưa tạo bài kiểm tra nào.</div>';
-            pagDiv.innerHTML = '';
+            const msg = 'Lớp chưa có bài thi. Bấm "Tạo bài thi mới" hoặc copy đề từ lớp khác.';
+            tbody.innerHTML = `<tr><td colspan="6" class="tc-empty"><i class="bi bi-pencil-square"></i>${msg}</td></tr>`;
+            cards.innerHTML = `<div class="tc-empty"><i class="bi bi-pencil-square"></i>${msg}</div>`;
             return;
         }
-
-        const totalPages = Math.ceil(allTests.length / TESTS_PER_PAGE);
-        const start      = (testsPage - 1) * TESTS_PER_PAGE;
-        const pageItems  = allTests.slice(start, start + TESTS_PER_PAGE);
-
-        wrap.innerHTML = '';
-        pageItems.forEach(t => {
-            const statusMap = {
-                DRAFT:     { label: 'Nháp',     cls: 'secondary' },
-                PUBLISHED: { label: 'Đang mở',  cls: 'success'   },
-                CLOSED:    { label: 'Đã khóa',  cls: 'danger'    },
-            };
-            const st       = statusMap[t.STATUS] || { label: t.STATUS, cls: 'secondary' };
-            const isDraft  = t.STATUS === 'DRAFT';
-            const canGrade = t.STATUS !== 'DRAFT';
-            const qCount   = t.QUESTION_COUNT || 0;
-            const aCount   = t.ATTEMPT_COUNT  || 0;
-
-            const publishBtn = isDraft ? `
-                <button onclick="publishTest(${t.ID})" class="btn btn-sm btn-warning test-action-btn fw-bold">
-                    <i class="bi bi-send" style="font-size:.85rem;vertical-align:middle;"></i> Xuất bản
-                </button>` : '';
-
-            // Bài đã xuất bản (PUBLISHED/OPEN) — cho sửa lại ngày mở/đóng nếu chọn nhầm hoặc cần gia hạn.
-            const editScheduleBtn = (t.STATUS === 'PUBLISHED' || t.STATUS === 'OPEN') ? `
-                <button onclick="editTestSchedule(${t.ID}, '${t.AVAILABLE_FROM || ''}', '${t.AVAILABLE_TO || ''}')" class="btn btn-sm btn-outline-warning test-action-btn fw-bold" title="Sửa ngày mở/đóng bài">
-                    <i class="bi bi-calendar-event" style="font-size:.85rem;vertical-align:middle;"></i> Sửa thời gian
-                </button>` : '';
-
-            const editBtn    = isDraft ? `
-                <a href="${window.TRAINING_URLS.testEdit.replace('__ID__', t.ID)}" class="btn btn-sm btn-outline-secondary test-action-btn fw-bold" title="Sửa đề thi (điểm sàn, lượt thi, câu hỏi, đáp án...)">
-                    <i class="bi bi-pencil-square" style="font-size:.85rem;vertical-align:middle;"></i> Sửa
-                </a>` : '';
-
-            // Lỡ xuất bản nhầm bài hoặc đề bị lỗi — dừng ngay để học viên không làm/nộp thêm được
-            // nữa (không sửa/xóa được vì đã publish, nhưng ít nhất chặn thiệt hại thêm).
-            const closeTestBtn = (t.STATUS === 'PUBLISHED' || t.STATUS === 'OPEN') ? `
-                <button onclick="closeTest(${t.ID})" class="btn btn-sm btn-outline-danger test-action-btn fw-bold" title="Dừng bài thi (lỡ publish nhầm hoặc đề bị lỗi)">
-                    <i class="bi bi-stop-circle" style="font-size:.85rem;vertical-align:middle;"></i> Dừng bài
-                </button>` : '';
-
-            const deleteBtn  = isDraft ? `
-                <button onclick="deleteTest(${t.ID})" class="btn btn-sm btn-outline-danger test-action-btn" title="Xóa bài nháp">
-                    <i class="bi bi-trash" style="font-size:.85rem;vertical-align:middle;"></i>
-                </button>` : '';
-
-            const previewBtn = `
-                <a href="${window.TRAINING_URLS.testPreview.replace('__ID__', t.ID)}" class="btn btn-sm btn-outline-info test-action-btn" title="Xem thử đề thi">
-                    <i class="bi bi-eye" style="font-size:.85rem;vertical-align:middle;"></i>
-                </a>`;
-
-            const gradeBtn   = canGrade ? `
-                <a href="${window.TRAINING_URLS.testGrade.replace('__ID__', t.ID)}" class="btn btn-sm btn-outline-warning test-action-btn fw-bold">
-                    <i class="bi bi-clipboard-check" style="font-size:.85rem;vertical-align:middle;"></i> Chấm tự luận
-                </a>` : '';
-
-            // Xem điểm tất cả học viên + chi tiết ai sai câu nào (khác gradeBtn ở trên vốn chỉ để
-            // chấm tay các câu tự luận) — hiện khi bài đã publish trở đi, đã có người làm.
-            const reportBtn  = canGrade ? `
-                <a href="${window.TRAINING_URLS.testReport.replace('__ID__', t.ID)}" class="btn btn-sm btn-outline-primary test-action-btn fw-bold">
-                    <i class="bi bi-clipboard-data" style="font-size:.85rem;vertical-align:middle;"></i> Xem điểm &amp; câu sai
-                </a>` : '';
-
-            const draftNote  = isDraft ? `
-                <div class="alert alert-warning border-0 py-1 px-2 mb-2 rounded-2" style="font-size:.78rem;">
-                    <i class="bi bi-info-circle" style="font-size:.9rem;vertical-align:middle;"></i>
-                    Học viên <strong>chưa</strong> làm được. Nhấn <strong>Xuất bản</strong> để mở.
-                </div>` : '';
-
-            const isFinalTest = classData && classData.cls && (t.ID == classData.cls.FINAL_TEST_ID || t.ID == classData.cls.finalTestId);
-            const finalTestBadge = isFinalTest ? `
-                <span class="badge bg-danger text-white ms-2 d-inline-flex align-items-center gap-1" style="font-size:0.75rem;">
-                    <i class="bi bi-award" style="font-size:.9rem;"></i> Bài thi cuối khóa
-                </span>` : '';
-
-            const setFinalBtn = (!isFinalTest) ? `
-                <button onclick="setFinalTest(${t.ID})" class="btn btn-sm btn-outline-danger test-action-btn fw-bold py-1 px-2.5 rounded-2 d-inline-flex align-items-center gap-1" style="font-size:0.78rem;" title="Đặt làm bài thi cuối khóa">
-                    <i class="bi bi-award" style="font-size:1rem;"></i> Đặt làm Bài thi cuối khóa
-                </button>` : '';
-
-            wrap.innerHTML += `
-                <div class="card border p-3 mb-3 rounded-3 shadow-sm ${isFinalTest ? 'border-danger-subtle bg-danger-faint' : ''}">
-                    <div class="d-flex justify-content-between align-items-start mb-1">
-                        <h6 class="fw-bold mb-0 text-dark d-flex align-items-center">${t.TITLE} ${finalTestBadge}</h6>
-                        <span class="badge bg-${st.cls} ms-2">${st.label}</span>
-                    </div>
-                    <p class="text-muted small mb-2">
-                        ${t.DURATION_MINUTES} phút&nbsp;|&nbsp;Điểm sàn: ${t.PASS_SCORE ?? '—'}&nbsp;|&nbsp;${qCount} câu hỏi&nbsp;|&nbsp;${aCount} lượt làm
-                    </p>
-                    ${draftNote}
-                    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2 mt-2">
-                        <div class="d-flex flex-wrap gap-1">
-                            ${publishBtn}${editScheduleBtn}${editBtn}${closeTestBtn}${reportBtn}${gradeBtn}${previewBtn}${deleteBtn}
+        const rows = [], cardHtml = [];
+        allTests.forEach(t => {
+            const st = statusMap[t.STATUS] || { label: t.STATUS, cls: 'bg-secondary' };
+            const isFinal = classData && classData.cls && (t.ID == classData.cls.FINAL_TEST_ID || t.ID == classData.cls.finalTestId);
+            const finalBadge = isFinal ? `<span class="badge bg-danger ms-1"><i class="bi bi-award me-1"></i>Cuối khoá</span>` : '';
+            const meta = `${t.DURATION_MINUTES || '–'} phút · Điểm đạt: ${t.PASS_SCORE ?? '<span class="text-danger">chưa đặt</span>'}`;
+            const window_ = (t.AVAILABLE_FROM || t.AVAILABLE_TO) ? `${t.AVAILABLE_FROM ? fmtDT(t.AVAILABLE_FROM) : 'Từ lúc xuất bản'}<br><span class="text-secondary">→ ${t.AVAILABLE_TO ? fmtDT(t.AVAILABLE_TO) : 'không giới hạn'}</span>` : '<span class="text-secondary">Chưa mở</span>';
+            const acts = testActions(t);
+            const main = acts.find(x => x.main), rest = acts.filter(x => !x.main);
+            rows.push(`
+                <tr>
+                    <td class="px-2"><div class="tc-course">${esc(t.TITLE)}${finalBadge}</div><div class="tc-class">${meta}</div></td>
+                    <td class="text-center fw-bold">${t.QUESTION_COUNT || 0}</td>
+                    <td class="text-center fw-bold text-success">${t.ATTEMPT_COUNT || 0}</td>
+                    <td class="px-2 text-sm text-nowrap">${window_}</td>
+                    <td class="text-center"><span class="badge ${st.cls}">${st.label}</span></td>
+                    <td class="text-end pe-3">
+                        <div class="tc-act">
+                            ${actBtn(main, 'mb-0')}
+                            <div class="dropdown">
+                                <button type="button" class="btn btn-outline-secondary mb-0" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false">Thêm <i class="bi bi-chevron-down"></i></button>
+                                <ul class="dropdown-menu dropdown-menu-end shadow">${rest.map(actMenuItem).join('')}</ul>
+                            </div>
                         </div>
-                        ${setFinalBtn}
+                    </td>
+                </tr>`);
+            cardHtml.push(`
+                <div class="tc-card">
+                    <div class="d-flex justify-content-between align-items-start gap-2">
+                        <div class="tc-course" style="min-width:0">${esc(t.TITLE)}${finalBadge}</div>
+                        <span class="badge ${st.cls} flex-shrink-0">${st.label}</span>
                     </div>
-                </div>`;
+                    <div class="tc-card-meta">
+                        <span>${t.QUESTION_COUNT || 0} câu</span><span>${t.ATTEMPT_COUNT || 0} lượt làm</span><span>${meta}</span>
+                    </div>
+                    ${t.AVAILABLE_TO ? `<div class="tc-card-meta"><span><i class="bi bi-alarm me-1"></i>Hạn: ${fmtDT(t.AVAILABLE_TO)}</span></div>` : ''}
+                    ${actBtn(main, 'w-100 fw-bold')}
+                    <div class="tc-btn-grid">${rest.map(x => actBtn(x)).join('')}</div>
+                </div>`);
         });
-
-        /* Pagination buttons */
-        pagDiv.innerHTML = '';
-        if (totalPages > 1) {
-            for (let i = 1; i <= totalPages; i++) {
-                const btn = document.createElement('button');
-                btn.className   = `btn btn-sm ${i === testsPage ? 'btn-warning' : 'btn-outline-secondary'}`;
-                btn.textContent = i;
-                btn.onclick     = () => { testsPage = i; renderTestsPage(); };
-                pagDiv.appendChild(btn);
-            }
-        }
+        tbody.innerHTML = rows.join('');
+        cards.innerHTML = cardHtml.join('');
     }
 
     let _publishTestId = null;
@@ -689,19 +683,32 @@
 
     /* ── Q&A ── */
     function loadQAList() {
+        const qaWrap = document.getElementById('qa-list');
         fetch(`${window.TRAINING_URLS.getQAList}?classId=${classId}&empcd=${empCd}`)
             .then(r => r.json())
             .then(res => {
-                const qaWrap = document.getElementById('qa-list');
-                if (!res.success) { qaWrap.innerHTML = '<p class="text-danger small">Lỗi tải Q&A.</p>'; return; }
-                const list = res.data || [];
-                const pendingCount = list.filter(q => !q.ANSWER_TEXT).length;
-                if (list.length === 0) { qaWrap.innerHTML = '<p class="text-muted small">Không có câu hỏi thảo luận nào.</p>'; return; }
-                qaWrap.innerHTML = `
-                    <div class="alert alert-info border-0 p-3 mb-0 rounded-3">
-                        Đang có <strong>${pendingCount}</strong> câu hỏi chờ bạn trả lời.
-                    </div>`;
-            });
+                if (!res.success) { qaWrap.innerHTML = '<div class="tc-empty text-danger">Lỗi tải hỏi đáp.</div>'; return; }
+                // Câu chưa trả lời lên trước, rồi mới nhất trước
+                const list = (res.data || []).slice().sort((a, b) => (!!a.ANSWER_TEXT - !!b.ANSWER_TEXT) || (new Date(b.ASKED_DT) - new Date(a.ASKED_DT)));
+                const pending = list.filter(q => !q.ANSWER_TEXT).length;
+                document.getElementById('stat-qa').textContent = pending;
+                document.getElementById('stat-qa-sub').textContent = `/ ${list.length} câu hỏi`;
+                const n = document.getElementById('tab-qa-n');
+                n.textContent = pending; n.classList.toggle('d-none', pending === 0);
+                if (list.length === 0) { qaWrap.innerHTML = '<div class="tc-empty"><i class="bi bi-chat-dots"></i>Chưa có học viên nào đặt câu hỏi.</div>'; return; }
+                const SHOW = 6;
+                qaWrap.innerHTML = list.slice(0, SHOW).map(q => `
+                    <div class="qa-item ${q.ANSWER_TEXT ? '' : 'is-pending'}">
+                        <div class="d-flex justify-content-between gap-2 flex-wrap text-sm">
+                            <span class="fw-bold"><span class="vni-font">${esc(q.ASKED_BY_NAME || q.ASKED_BY)}</span>${q.ASKED_BY_GROUP_NAME ? ` <span class="badge bg-info-subtle text-info-emphasis">${esc(q.ASKED_BY_GROUP_NAME)}</span>` : ''}</span>
+                            <span class="text-secondary">${fmtDate(q.ASKED_DT)} · ${q.ANSWER_TEXT ? '<span class="text-success fw-bold">Đã trả lời</span>' : '<span class="text-danger fw-bold">Chờ trả lời</span>'}</span>
+                        </div>
+                        <div class="qa-q mt-1">${esc(q.QUESTION_TEXT)}</div>
+                        ${q.ANSWER_TEXT ? `<div class="qa-a">${esc(q.ANSWER_TEXT)}</div>` : ''}
+                    </div>`).join('')
+                    + (list.length > SHOW ? `<div class="text-center text-secondary text-sm mt-3">Còn ${list.length - SHOW} câu hỏi khác — mở trang trả lời để xem hết.</div>` : '');
+            })
+            .catch(() => { qaWrap.innerHTML = '<div class="tc-empty text-danger">Lỗi kết nối.</div>'; });
     }
 
     function setFinalTest(testId) {

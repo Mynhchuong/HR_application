@@ -5,60 +5,69 @@
     var testId = ViewBag.TestId;
 }
 
-<div class="container-fluid py-4">
-    <div class="card my-4">
-    @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
-    {
-        Title = "Chấm điểm Tự luận",
-        Icon = "bi-clipboard-check",
-        Gradient = "warning",
-        BackUrl = Url.Action("MyClasses", "TrainingTeach"),
-    })
-    <div class="card-body">
+@{
+    var backUrl = ViewBag.ClassId != null
+        ? Url.Action("ClassManage", "TrainingTeach", new { id = (int)ViewBag.ClassId }) + "#tests"
+        : Url.Action("MyClasses", "TrainingTeach");
+}
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
 
-    <!-- Header -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
-                    <div>
-                        <h3 class="fw-bold mb-1 text-dark" id="test-title">Đang tải tên bài kiểm tra...</h3>
-                        <p class="text-muted mb-0">Chấm điểm các câu trả lời tự luận viết tay từ học viên để hoàn tất kết quả bài thi.</p>
-                    </div>
-                    <div class="bg-light px-4 py-3 text-center rounded-3" style="min-width: 150px;">
-                        <span class="small text-muted d-block">Bài thi chưa chấm</span>
-                        <span class="fs-2 fw-bold text-warning" id="pending-count">0</span>
-                    </div>
+@* Kiểu trang quản lý OT (10/12/2026). Sửa lỗi: trước đây lưu 1 câu là tải lại cả trang -> mất điểm đã gõ ở các
+   câu khác; giờ lưu xong chỉ gỡ đúng câu đó. Thêm ảnh NV, nút điểm nhanh 0 / ½ / tối đa, tìm theo tên / mã. *@
+<div class="container-fluid py-4">
+    <div class="row mb-2">
+        <div class="col-6 col-xl-4 mb-3">
+            <div class="card stats-card"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-warning">Bài chờ chấm</p><h5 class="font-weight-bolder mb-0" id="stat-attempts">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-warning text-white shadow-warning ms-auto"><i class="bi bi-inboxes fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-4 mb-3">
+            <div class="card stats-card"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-danger">Câu tự luận chờ</p><h5 class="font-weight-bolder mb-0" id="stat-essays">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-danger text-white shadow-danger ms-auto"><i class="bi bi-pencil fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-12 col-xl-4 mb-3">
+            <div class="card stats-card"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-success">Đã chấm (lần này)</p><h5 class="font-weight-bolder mb-0" id="stat-done">0</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-success text-white shadow-success ms-auto"><i class="bi bi-check2-all fs-4"></i></div></div></div></div></div>
+        </div>
+    </div>
+
+    <div class="card my-4">
+        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
+        {
+            Title = "Chấm tự luận",
+            Icon = "bi-clipboard-check",
+            Gradient = "warning",
+            BackUrl = backUrl,
+        })
+        <div class="px-3 px-md-4 pt-3">
+            <div class="tc-course" style="font-size:1.05rem;max-width:none" id="test-title">Đang tải...</div>
+            <div class="tc-class">Chấm xong mọi câu tự luận của 1 bài thì điểm bài đó mới được tính.</div>
+            <div class="row g-2 mt-1">
+                <div class="col-12 col-md-6">
+                    <input type="search" id="search-input" class="form-control tc-input" placeholder="Tìm tên hoặc mã học viên..." oninput="renderAttempts()" />
                 </div>
             </div>
         </div>
-    </div>
-
-    <!-- Student Attempt List with Essays -->
-    <div class="row">
-        <div class="col-12" id="attempts-container">
-            <div class="text-center py-5">
-                <div class="spinner-border text-warning" role="status"><span class="visually-hidden">Loading...</span></div>
-                <p class="mt-2 text-muted">Đang tải danh sách bài thi cần chấm tự luận...</p>
-            </div>
+        <div class="card-body px-3 px-md-4 pt-3" id="attempts-container">
+            <div class="tc-empty"><span class="spinner-border spinner-border-sm text-warning me-2"></span>Đang tải bài cần chấm...</div>
         </div>
-    </div>
-    </div>
     </div>
 </div>
 
 <style>
-    .attempt-card {
-        border-radius: 16px;
-        border: 1px solid rgba(0,0,0,0.06);
-        background-color: #fff;
-        transition: all 0.2s;
-    }
-    .essay-card {
-        border-radius: 12px;
-        background-color: #f8f9fa;
-        border: 1px solid #e9ecef;
-    }</style>
+    .gr-attempt { border: 1px solid #e9ecef; border-radius: 16px; padding: 14px; }
+    .gr-attempt + .gr-attempt { margin-top: 14px; }
+    .gr-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid #f0f2f5; }
+    .gr-mc { text-align: right; font-size: .82rem; color: #67748e; margin-left: auto; }
+    .gr-mc b { display: block; font-size: 1.05rem; color: #1e293b; }
+    .gr-essay { background: #f8f9fa; border-radius: 12px; padding: 12px; margin-top: 12px; }
+    .gr-q { font-weight: 700; color: #1e293b; white-space: pre-line; }
+    .gr-max { font-size: .78rem; font-weight: 700; color: #67748e; background: #e9ecef; border-radius: 999px; padding: 2px 9px; white-space: nowrap; }
+    .gr-ans { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px 12px; margin-top: 8px; white-space: pre-wrap; color: #1e293b; min-height: 56px; }
+    .gr-ans.is-empty { color: #94a3b8; font-style: italic; }
+    .gr-quick { display: flex; gap: 6px; }
+    .gr-quick .btn { min-height: 44px; margin: 0; flex: 1; padding: 0 8px; text-transform: none; }
+    .gr-save { min-height: 44px; margin: 0; white-space: nowrap; text-transform: none; }
+    .gr-essay.is-saved { background: #eefaf2; }
+</style>
 
 @section Scripts {
     <script>
@@ -70,172 +79,156 @@
         const testId = @testId;
 
         let gradingData = [];
+        let doneCount = 0;
 
         function escHtml(str) {
-            return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
         }
+        const pick = (o, a, b) => o[a] ?? o[b];
 
-        document.addEventListener('DOMContentLoaded', function () {
-            loadGradingData();
-        });
+        document.addEventListener('DOMContentLoaded', loadGradingData);
+
+        function showBox(html) { document.getElementById('attempts-container').innerHTML = html; }
 
         function loadGradingData() {
             fetch(`${window.TRAINING_URLS.getPendingGrade}?id=${testId}&empcd=${empCd}`)
                 .then(r => r.json())
                 .then(res => {
-                    if (!res) {
-                        document.getElementById('attempts-container').innerHTML = `<div class="alert alert-danger text-center">Bạn không có quyền truy cập hoặc lỗi kết nối máy chủ!</div>`;
-                        return;
-                    }
-                    if (res.status === 403 || res.statusCode === 403) {
-                        document.getElementById('attempts-container').innerHTML = `<div class="alert alert-danger text-center">${res.message || 'Bạn không có quyền chấm bài kiểm tra này!'}</div>`;
-                        return;
-                    }
-                    if (!res.success) {
-                        document.getElementById('attempts-container').innerHTML = `<div class="alert alert-warning text-center">${res.message || 'Lỗi tải bài thi cần chấm.'}</div>`;
-                        return;
-                    }
+                    if (!res) { showBox('<div class="tc-empty text-danger">Bạn không có quyền truy cập hoặc lỗi kết nối máy chủ.</div>'); return; }
+                    if (res.status === 403 || res.statusCode === 403) { showBox(`<div class="tc-empty text-danger">${escHtml(res.message || 'Bạn không có quyền chấm bài kiểm tra này.')}</div>`); return; }
+                    if (!res.success) { showBox(`<div class="tc-empty text-danger">${escHtml(res.message || 'Lỗi tải bài thi cần chấm.')}</div>`); return; }
 
-                    gradingData = res.data || [];
-                    document.getElementById('pending-count').textContent = gradingData.length;
-
-                    const firstItem = gradingData[0] || {};
-                    const firstAtt = firstItem.attempt || firstItem.ATTEMPT;
-                    if (firstAtt) {
-                        document.getElementById('test-title').textContent = "Bài thi: " + (firstAtt.TEST_TITLE || firstAtt.testTitle || "Đánh giá đào tạo");
-                    } else {
-                        document.getElementById('test-title').textContent = "Chưa có bài thi cần chấm tự luận";
-                    }
-
+                    gradingData = (res.data || []).filter(it => pick(it, 'attempt', 'ATTEMPT'));
+                    const firstAtt = gradingData[0] && pick(gradingData[0], 'attempt', 'ATTEMPT');
+                    document.getElementById('test-title').textContent = firstAtt
+                        ? (firstAtt.TEST_TITLE || firstAtt.testTitle || 'Bài thi')
+                        : 'Không còn bài nào chờ chấm';
                     renderAttempts();
-                });
+                })
+                .catch(() => showBox('<div class="tc-empty text-danger">Lỗi kết nối — thử tải lại trang.</div>'));
+        }
+
+        function updateStats() {
+            document.getElementById('stat-attempts').textContent = gradingData.length;
+            document.getElementById('stat-essays').textContent = gradingData.reduce((n, it) => n + (pick(it, 'essays', 'ESSAYS') || []).length, 0);
+            document.getElementById('stat-done').textContent = doneCount;
         }
 
         function renderAttempts() {
-            const container = document.getElementById('attempts-container');
-            
+            updateStats();
             if (gradingData.length === 0) {
-                container.innerHTML = `
-                    <div class="card border-0 shadow-sm text-center py-5" style="border-radius: 16px;">
-                        <i class="bi bi-check-circle-fill text-success" style="font-size: 5rem;"></i>
-                        <h5 class="fw-bold text-dark mt-3">Tất cả bài thi đã được chấm điểm hoàn chỉnh!</h5>
-                        <p class="text-muted small">Không còn bài làm tự luận nào đang chờ giảng viên chấm điểm.</p>
-                        <div class="mt-2">
-                             <a href="@(ViewBag.ClassId != null ? Url.Action("ClassManage", "TrainingTeach", new { id = (int)ViewBag.ClassId }) : Url.Action("MyClasses", "TrainingTeach"))" class="btn btn-outline-success rounded-3 fw-bold px-4">Quay về quản lý</a>
-                        </div>
-                    </div>
-                `;
+                showBox(`
+                    <div class="tc-empty">
+                        <i class="bi bi-check-circle-fill text-success" style="font-size:3rem"></i>
+                        <div class="fw-bold text-dark mt-2">Đã chấm xong tất cả bài tự luận</div>
+                        <a href="@Html.Raw(backUrl)" class="btn btn-success mt-3 mb-0">Quay về quản lý lớp</a>
+                    </div>`);
                 return;
             }
-
-            container.innerHTML = '';
-            gradingData.forEach((item, idx) => {
-                const att = item.attempt || item.ATTEMPT;
-                if (!att) return;
-
-                const submitDtStr = att.SUBMIT_DT || att.submitDt;
-                const submitDate = submitDtStr ? new Date(submitDtStr).toLocaleString('vi-VN') : 'N/A';
-                
-                let essaysHtml = '';
-                const essaysList = item.essays || item.ESSAYS || [];
-                essaysList.forEach(es => {
-                    const ansId = es.ANSWER_ID || es.answerId;
-                    const qText = es.QUESTION_TEXT || es.questionText;
-                    const qPoints = es.QUESTION_POINTS || es.questionPoints || 0;
-                    const aText = es.ANSWER_TEXT || es.answerText;
-                    
-                    const pointsId = `points_${ansId}`;
-                    const commentId = `comment_${ansId}`;
-                    
-                    essaysHtml += `
-                        <div class="essay-card p-4 mb-3 position-relative">
-                            <div class="d-flex justify-content-between mb-3 border-bottom pb-2">
-                                <h6 class="fw-bold text-primary mb-0"><i class="bi bi-question-circle-fill me-1"></i>Câu hỏi: ${escHtml(qText)}</h6>
-                                <span class="badge bg-secondary-subtle text-secondary-emphasis px-2 py-1 small">Điểm tối đa: ${qPoints}đ</span>
-                            </div>
-                            
-                            <div class="mb-3">
-                                <label class="small fw-bold text-muted mb-1 d-block">Câu trả lời của học viên:</label>
-                                <div class="bg-white p-3 border rounded text-dark small" style="white-space: pre-wrap; min-height: 80px;">${aText ? escHtml(aText) : 'Không có câu trả lời.'}</div>
-                            </div>
-                            
-                            <div class="row g-3">
-                                <div class="col-12 col-md-3">
-                                    <label class="form-label small fw-bold text-muted">Điểm cho học viên (0 - ${qPoints})</label>
-                                    <input type="number" id="${pointsId}" class="form-control" placeholder="Điểm..." min="0" max="${qPoints}" step="0.5" style="border-radius: 8px;" />
-                                </div>
-                                <div class="col-12 col-md-7">
-                                    <label class="form-label small fw-bold text-muted">Nhận xét của giáo viên (tuỳ chọn)</label>
-                                    <input type="text" id="${commentId}" class="form-control" placeholder="Nhập nhận xét..." style="border-radius: 8px;" />
-                                </div>
-                                <div class="col-12 col-md-2 text-end pt-md-4">
-                                    <button onclick="submitGrade(${ansId}, ${qPoints})" class="btn btn-warning w-100 py-2 rounded-3 fw-bold d-inline-flex align-items-center justify-content-center gap-1">
-                                        <i class="bi bi-save" style="font-size: 1.1rem;"></i>
-                                        Lưu điểm
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    `;
-                });
-
-                const empCdVal = att.EMPCD || att.empcd || '';
-                const empNameVal = att.EMP_NAME || att.empName || 'N/A';
-                const attemptNoVal = att.ATTEMPT_NO || att.attemptNo || 1;
-                const scoreVal = att.SCORE || att.score || 0;
-
-                container.innerHTML += `
-                    <div class="card border-0 shadow-sm p-4 mb-4 attempt-card">
-                        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 bg-light p-3 rounded-3">
-                            <div>
-                                <h6 class="fw-bold text-dark mb-0"><i class="bi bi-person-fill me-1"></i>Học viên: <span class="vni-font" style="text-transform:uppercase;">${empNameVal}</span> (${empCdVal})</h6>
-                                <span class="small text-muted">Nộp bài ngày: ${submitDate} | Số lần thi: Lượt ${attemptNoVal}</span>
-                            </div>
-                            <div class="text-md-end">
-                                <span class="small text-muted d-block">Trắc nghiệm đạt:</span>
-                                <span class="fw-bold text-dark">${scoreVal} điểm</span>
-                            </div>
-                        </div>
-                        
-                        <div class="essays-wrapper mt-3">
-                            ${essaysHtml}
-                        </div>
-                    </div>
-                `;
+            const q = document.getElementById('search-input').value.toLowerCase().trim();
+            const list = gradingData.filter(it => {
+                const att = pick(it, 'attempt', 'ATTEMPT');
+                return !q || String(att.EMPCD || att.empcd || '').toLowerCase().includes(q) || String(att.EMP_NAME || att.empName || '').toLowerCase().includes(q);
             });
+            if (list.length === 0) { showBox('<div class="tc-empty">Không tìm thấy học viên phù hợp.</div>'); return; }
+
+            showBox(list.map(item => {
+                const att = pick(item, 'attempt', 'ATTEMPT');
+                const code = att.EMPCD || att.empcd || '';
+                const name = att.EMP_NAME || att.empName || '';
+                const submitted = (att.SUBMIT_DT || att.submitDt) ? new Date(att.SUBMIT_DT || att.submitDt).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '–';
+                const photo = window.HrEmpPhoto ? window.HrEmpPhoto.avatarHtml(code, name, 'ep-av--md') : '';
+                const essays = (pick(item, 'essays', 'ESSAYS') || []).map(es => {
+                    const ansId = pick(es, 'ANSWER_ID', 'answerId');
+                    const max = Number(pick(es, 'QUESTION_POINTS', 'questionPoints') || 0);
+                    const ans = pick(es, 'ANSWER_TEXT', 'answerText');
+                    const half = Math.round(max) / 2;   // nửa điểm, làm tròn tới 0.5
+                    return `
+                        <div class="gr-essay" id="essay_${ansId}">
+                            <div class="d-flex justify-content-between align-items-start gap-2">
+                                <div class="gr-q">${escHtml(pick(es, 'QUESTION_TEXT', 'questionText'))}</div>
+                                <span class="gr-max">Tối đa ${max}đ</span>
+                            </div>
+                            <div class="gr-ans ${ans ? '' : 'is-empty'}">${ans ? escHtml(ans) : '(Học viên bỏ trống)'}</div>
+                            <div class="row g-2 mt-1 align-items-end">
+                                <div class="col-12 col-md-5">
+                                    <label class="form-label text-sm fw-bold mb-1">Điểm (0 – ${max})</label>
+                                    <div class="d-flex gap-2">
+                                        <input type="number" id="points_${ansId}" class="form-control tc-input" style="max-width:110px" min="0" max="${max}" step="0.5" inputmode="decimal" placeholder="Điểm" />
+                                        <div class="gr-quick flex-fill">
+                                            <button type="button" class="btn btn-outline-secondary" onclick="setPts(${ansId}, 0)">0</button>
+                                            <button type="button" class="btn btn-outline-secondary" onclick="setPts(${ansId}, ${half})">${half}</button>
+                                            <button type="button" class="btn btn-outline-success" onclick="setPts(${ansId}, ${max})">${max}</button>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-12 col-md-5">
+                                    <label class="form-label text-sm fw-bold mb-1">Nhận xét (không bắt buộc)</label>
+                                    <input type="text" id="comment_${ansId}" class="form-control tc-input" placeholder="Nhận xét cho học viên..." />
+                                </div>
+                                <div class="col-12 col-md-2">
+                                    <button type="button" id="save_${ansId}" onclick="submitGrade(${ansId}, ${max})" class="btn btn-warning w-100 gr-save fw-bold"><i class="bi bi-save me-1"></i>Lưu điểm</button>
+                                </div>
+                            </div>
+                        </div>`;
+                }).join('');
+                return `
+                    <div class="gr-attempt" id="attempt_${att.ID || att.id || code}">
+                        <div class="gr-head">
+                            <div class="tc-who">${photo}
+                                <div style="min-width:0"><div class="tc-who-name vni-font">${escHtml(name)}</div>
+                                <div class="tc-who-sub">${escHtml(code)} · Nộp ${submitted} · Lượt ${att.ATTEMPT_NO || att.attemptNo || 1}</div></div>
+                            </div>
+                            <div class="gr-mc">Điểm trắc nghiệm<b>${att.SCORE ?? att.score ?? 0}</b></div>
+                        </div>
+                        ${essays}
+                    </div>`;
+            }).join(''));
         }
 
-        window.submitGrade = function(answerId, maxPoints) {
-            const ptsInput = document.getElementById(`points_${answerId}`);
-            const commentInput = document.getElementById(`comment_${answerId}`);
-            
-            const pointsVal = parseFloat(ptsInput.value);
-            const comment = commentInput.value.trim();
+        window.setPts = function (ansId, v) { document.getElementById(`points_${ansId}`).value = v; };
 
+        // Lưu 1 câu: KHÔNG tải lại cả trang (sẽ xoá điểm đang gõ ở câu khác) — chỉ gỡ đúng câu vừa lưu khỏi dữ liệu.
+        window.submitGrade = function (answerId, maxPoints) {
+            const ptsInput = document.getElementById(`points_${answerId}`);
+            const comment = document.getElementById(`comment_${answerId}`).value.trim();
+            const pointsVal = parseFloat(ptsInput.value);
             if (isNaN(pointsVal) || pointsVal < 0 || pointsVal > maxPoints) {
-                window.showToast(`Điểm số không hợp lệ! Vui lòng nhập điểm từ 0 đến ${maxPoints}`, 'warning');
+                window.showToast(`Nhập điểm từ 0 đến ${maxPoints}.`, 'warning');
+                ptsInput.focus();
                 return;
             }
-
+            const btn = document.getElementById(`save_${answerId}`);
+            btn.disabled = true;
             fetch(window.TRAINING_URLS.grade, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    ANSWER_ID: answerId,
-                    POINTS_AWARDED: pointsVal,
-                    GRADER_COMMENT: comment || null
-                })
+                body: JSON.stringify({ ANSWER_ID: answerId, POINTS_AWARDED: pointsVal, GRADER_COMMENT: comment || null })
             })
             .then(r => r.json())
             .then(res => {
-                if (res.success) {
-                    window.showToast('Lưu điểm thành công!', 'success');
-                    loadGradingData();
-                } else {
-                    window.showToast(res.message || 'Lỗi chấm điểm.', 'error');
-                }
+                if (!res.success) { btn.disabled = false; window.showToast(res.message || 'Lỗi chấm điểm.', 'error'); return; }
+                doneCount++;
+                gradingData.forEach(it => {
+                    const key = it.essays ? 'essays' : 'ESSAYS';
+                    it[key] = (it[key] || []).filter(es => pick(es, 'ANSWER_ID', 'answerId') !== answerId);
+                });
+                const finished = gradingData.filter(it => (pick(it, 'essays', 'ESSAYS') || []).length === 0).length;
+                gradingData = gradingData.filter(it => (pick(it, 'essays', 'ESSAYS') || []).length > 0);
+                // Hiệu ứng "đã lưu" ngắn rồi gỡ câu đó khỏi màn hình; bài nào chấm hết câu thì gỡ cả bài.
+                const el = document.getElementById(`essay_${answerId}`);
+                if (el) el.classList.add('is-saved');
+                window.showToast(finished ? 'Đã lưu — bài này đã chấm xong.' : 'Đã lưu điểm.', 'success');
+                setTimeout(() => {
+                    if (!el) return;
+                    const card = el.closest('.gr-attempt');
+                    el.remove();
+                    if (card && !card.querySelector('.gr-essay')) card.remove();
+                    updateStats();
+                    if (gradingData.length === 0) renderAttempts();
+                }, 500);
             })
-            .catch(err => window.showToast('Lỗi kết nối: ' + err.message, 'error'));
+            .catch(err => { btn.disabled = false; window.showToast('Lỗi kết nối: ' + err.message, 'error'); });
         };
     </script>
 }

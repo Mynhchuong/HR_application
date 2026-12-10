@@ -103,6 +103,10 @@ public class TrainingMaterialService
         var okTypes = new[] { "PDF", "DOCX", "MP4", "IMG", "LINK" };
         if (!okTypes.Contains(req.FILE_TYPE))
             throw new InvalidOperationException("FILE_TYPE phải PDF|DOCX|MP4|IMG|LINK");
+        // FILE_URL đi thẳng vào href ở trang học viên — chỉ nhận đường dẫn nội bộ (/HR_Web/File/...) hoặc http(s).
+        // Trước đây nhận cả 'javascript:...' -> học viên bấm tài liệu là chạy mã (rà soát 09/12/2026).
+        if (!IsSafeUrl(req.FILE_URL))
+            throw new InvalidOperationException("Đường dẫn tài liệu không hợp lệ — chỉ nhận file đã tải lên hoặc link http/https");
 
         if (req.ID == null)
         {
@@ -135,7 +139,7 @@ public class TrainingMaterialService
         }
         else
         {
-            await _db.ExecuteNonQueryAsync(@"
+            int n = await _db.ExecuteNonQueryAsync(@"
                 UPDATE HRMS.HR_TRAINING_MATERIAL
                    SET TITLE         = :TT,
                        FILE_NAME     = :FN,
@@ -144,7 +148,16 @@ public class TrainingMaterialService
                        IS_REQUIRED   = :REQ,
                        DISPLAY_ORDER = :ORD,
                        UPDT_ID       = :USR
-                 WHERE ID = :ID",
+                 WHERE ID = :ID
+                   -- Sửa đúng tài liệu của lớp/khoá/buổi đã được kiểm quyền — chặn tráo ID sang tài liệu lớp khác
+                   AND MATERIAL_LEVEL = :LV
+                   AND NVL(COURSE_ID, -1)  = NVL(:COID, -1)
+                   AND NVL(CLASS_ID, -1)   = NVL(:CLID, -1)
+                   AND NVL(SESSION_ID, -1) = NVL(:SEID, -1)",
+                new OracleParameter("LV",   req.MATERIAL_LEVEL),
+                new OracleParameter("COID", (object?)req.COURSE_ID  ?? DBNull.Value),
+                new OracleParameter("CLID", (object?)req.CLASS_ID   ?? DBNull.Value),
+                new OracleParameter("SEID", (object?)req.SESSION_ID ?? DBNull.Value),
                 new OracleParameter("TT",  req.TITLE),
                 new OracleParameter("FN",  req.FILE_NAME),
                 new OracleParameter("FT",  req.FILE_TYPE),
@@ -153,20 +166,35 @@ public class TrainingMaterialService
                 new OracleParameter("ORD", req.DISPLAY_ORDER),
                 new OracleParameter("USR", req.LOGIN_USER),
                 new OracleParameter("ID",  req.ID.Value));
+            if (n == 0) throw new InvalidOperationException("Không tìm thấy tài liệu trong lớp học này");
             return req.ID.Value;
         }
     }
 
+    private static bool IsSafeUrl(string? url)
+    {
+        if (string.IsNullOrWhiteSpace(url)) return true;
+        url = url.Trim();
+        if (url.StartsWith("/") && !url.StartsWith("//") && !url.StartsWith("/\\")) return true;
+        return Uri.TryCreate(url, UriKind.Absolute, out var u) && (u.Scheme == Uri.UriSchemeHttp || u.Scheme == Uri.UriSchemeHttps);
+    }
+
     public async Task DeleteAsync(DeleteMaterialRequest req)
     {
-        // Xoá luôn view rows để không orphan (nếu cần audit thì đổi thành soft delete sau).
-        await _db.ExecuteNonQueryAsync(
+        // Xoá luôn view rows + tiến độ xem video (FK_TRVP_MATERIAL — trước đây video đã có người xem thì
+        // xoá lỗi 500, rà soát 09/12/2026) để không orphan. 1 transaction: lỗi thì giữ nguyên cả 3.
+        await using var scope = await _db.BeginTransactionAsync();
+        await _db.ExecuteNonQueryAsync(scope,
+            "DELETE FROM HRMS.HR_TRAINING_VIDEO_PROGRESS WHERE MATERIAL_ID = :ID",
+            new OracleParameter("ID", req.ID));
+        await _db.ExecuteNonQueryAsync(scope,
             "DELETE FROM HRMS.HR_TRAINING_MATERIAL_VIEW WHERE MATERIAL_ID = :ID",
             new OracleParameter("ID", req.ID));
-        var rows = await _db.ExecuteNonQueryAsync(
+        var rows = await _db.ExecuteNonQueryAsync(scope,
             "DELETE FROM HRMS.HR_TRAINING_MATERIAL WHERE ID = :ID",
             new OracleParameter("ID", req.ID));
         if (rows == 0) throw new InvalidOperationException("Không tìm thấy material");
+        await scope.CommitAsync();
     }
 
     // Track view — insert first-time only. PK (MATERIAL_ID, EMPCD) → dupe ignored.

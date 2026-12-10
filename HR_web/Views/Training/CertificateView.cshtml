@@ -4,15 +4,14 @@
     var classId = ViewBag.ClassId;
 }
 
-<div class="container-fluid py-4 no-print">
-    <div class="card my-4">
-        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
-        {
-            Title = "Chứng chỉ đào tạo",
-            Icon = "bi-patch-check",
-            Gradient = "primary",
-            BackUrl = Url.Action("MyClasses", "Training"),
-        })
+@section Styles {
+    <link href="~/assets/css/training-k.css" rel="stylesheet" asp-append-version="true" />
+}
+
+<div class="tk-page tk-detail no-print" style="padding-bottom:0">
+    <div class="tk-head">
+        <a class="tk-back" href="@Url.Action("MyClasses", "Training")" aria-label="Quay lại"><i class="bi bi-arrow-left"></i></a>
+        <div class="tk-head-text"><div class="tk-h1">Chứng chỉ đào tạo</div></div>
     </div>
 </div>
 
@@ -27,9 +26,11 @@
 
     <div id="certCard" class="d-none">
         <div class="cert-actions no-print mb-3 text-center">
-            <button onclick="window.print()" class="btn btn-primary fw-bold px-4 shadow-sm">
+            <button onclick="window.print()" class="btn btn-primary fw-bold px-4 shadow-sm cert-print-btn">
                 <i class="bi bi-printer me-1"></i> In / Lưu PDF
             </button>
+            @* Trong app (WebView) chưa có chức năng in -> ẩn nút, hướng dẫn chụp màn hình để lưu *@
+            <div class="cert-app-note text-muted small">Chụp màn hình để lưu chứng chỉ về máy. Muốn in, mở trang này trên máy tính.</div>
         </div>
 
         <div class="cert-frame">
@@ -76,6 +77,9 @@
 </div>
 
 <style>
+    .cert-app-note { display: none; }
+    html.native-ui .cert-print-btn { display: none !important; }
+    html.native-ui .cert-app-note { display: block; }
     @@media print {
         .no-print { display: none !important; }
         body { background: #fff !important; }
@@ -186,6 +190,7 @@
 @section Scripts {
     <script>
         const CLASS_ID = @classId;
+        const CERT_EMPCD = @Html.Raw(System.Text.Json.JsonSerializer.Serialize((string?)ViewBag.EmpCd ?? ""));
         const getCertUrl = '@Url.Action("GetCertificateDetail", "Training")';
 
         document.addEventListener('DOMContentLoaded', loadCertificate);
@@ -197,7 +202,9 @@
 
         async function loadCertificate() {
             try {
-                const res = await fetch(`${getCertUrl}?classId=${CLASS_ID}`);
+                // Truyền NV cần xem (HR mở từ Quản lý chứng chỉ) — trước đây không truyền nên luôn ra chứng chỉ của
+                // người đang đăng nhập. API vẫn ép NV thường về chính mình / phạm vi (rà soát 09/12/2026).
+                const res = await fetch(`${getCertUrl}?classId=${CLASS_ID}&empcd=${encodeURIComponent(CERT_EMPCD)}`);
                 const json = await res.json();
                 const item = json && json.success && Array.isArray(json.data) ? json.data[0] : null;
 

@@ -121,6 +121,15 @@ public static class TrainingScopeHelper
                              LEFT JOIN HRMS.HR_TRAINING_SESSION S ON S.ID = E.SESSION_ID
                              LEFT JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = NVL(E.CLASS_ID, S.CLASS_ID)
                              JOIN HRMS.HR_TRAINING_COURSE CO ON CO.ID = NVL(E.COURSE_ID, CL.COURSE_ID) WHERE E.ID = :ID",
+            // Câu hỏi Q&A / câu trả lời bài thi — HR/CSR/Lean trả lời, chấm thay GV trong phạm vi role (HR chốt 10/12/2026)
+            "QUESTION" => @"SELECT NVL(CO.CREATED_ROLE,'HR') AS R FROM HRMS.HR_TRAINING_QUESTION E
+                             JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = E.CLASS_ID
+                             JOIN HRMS.HR_TRAINING_COURSE CO ON CO.ID = CL.COURSE_ID WHERE E.ID = :ID",
+            "ANSWER"  => @"SELECT NVL(CO.CREATED_ROLE,'HR') AS R FROM HRMS.HR_TRAINING_TEST_ANSWER E
+                             JOIN HRMS.HR_TRAINING_TEST_ATTEMPT A ON A.ID = E.ATTEMPT_ID
+                             JOIN HRMS.HR_TRAINING_TEST T ON T.ID = A.TEST_ID
+                             JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = T.CLASS_ID
+                             JOIN HRMS.HR_TRAINING_COURSE CO ON CO.ID = CL.COURSE_ID WHERE E.ID = :ID",
             _ => throw new ArgumentException("kind không hợp lệ: " + kind)
         };
         var rows = await db.ExecuteQueryAsync(sql, r => r["R"]?.ToString() ?? RoleHr, new OracleParameter("ID", id));

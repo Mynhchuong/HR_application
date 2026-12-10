@@ -106,6 +106,10 @@ public class TrainingNotificationService
             r => r["STATUS"]?.ToString() ?? "",
             new OracleParameter("CID", classId))).FirstOrDefault();
         if (classStatus is "DRAFT" or "OPEN_FOR_REGISTRATION") return;
+        // Nhắc buổi học chỉ cho lớp đang chạy. KHÔNG chặn chung CANCELLED cho mọi loại — thông báo "buổi bị huỷ"
+        // của lớp vừa huỷ vẫn phải gửi được (rà soát 09/12/2026).
+        if (templateKey is "TRAINING_SESSION_TODAY" or "TRAINING_SESSION_SOON"
+            && classStatus is "COMPLETED" or "CLOSED" or "CANCELLED") return;
 
         var empcds = await _db.ExecuteQueryAsync(@"
             SELECT EMPCD FROM HRMS.HR_TRAINING_ENROLLMENT

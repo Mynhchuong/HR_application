@@ -2,13 +2,20 @@
     ViewData["Title"] = "Lịch sử thao tác đào tạo";
 }
 
-<div class="container-fluid py-4">
-    <div class="d-flex justify-content-between align-items-center mb-4">
-        <div>
-            <a href="@Url.Action("Index", "TrainingAdmin")" class="text-decoration-none small">← Quay lại</a>
-            <h4 class="mb-0 mt-1"><i class="bi bi-clock-history me-1"></i> Lịch sử thao tác đào tạo</h4>
-            <p class="text-muted small mb-0">Nhật ký các hành động "force" nhạy cảm — phục hồi học viên đã rời lớp, xóa học viên đã hoàn thành/đã cấp chứng chỉ.</p>
-        </div>
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+@* Trang HR Đào tạo — tông hồng HR dùng chung (.tr-hr trong training-t.css, 10/12/2026) *@
+<div class="container-fluid py-4 tr-hr">
+    <div class="card my-4">
+        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
+        {
+            Title = "Lịch sử thao tác đào tạo",
+            Icon = "bi-clock-history",
+            Gradient = "primary",
+            BackUrl = Url.Action("Index", "TrainingAdmin"),
+        })
+        <div class="px-3 px-md-4 pt-3 pb-3 text-sm text-secondary">Nhật ký các hành động "force" nhạy cảm — phục hồi học viên đã rời lớp, xóa học viên đã hoàn thành / đã cấp chứng chỉ.</div>
     </div>
 
     <div class="card border-0 shadow-sm p-3 mb-3" style="border-radius: 12px;">
@@ -18,6 +25,7 @@
                 <select id="fAction" class="form-select form-select-sm">
                     <option value="">Tất cả</option>
                     <option value="RECOVER_ENROLLMENT">Phục hồi học viên</option>
+                    <option value="ASSIGN_GROUP">Gán / đổi nhóm</option>
                     <option value="FORCE_REMOVE_COMPLETED">Xóa học viên đã hoàn thành</option>
                 </select>
             </div>
@@ -74,7 +82,8 @@
 const AUDIT_URL = '@Url.Action("GetAudit")';
 const ACTION_LABEL = {
     RECOVER_ENROLLMENT: 'Phục hồi học viên (DROPPED → ENROLLED)',
-    FORCE_REMOVE_COMPLETED: 'Xóa học viên đã hoàn thành'
+    FORCE_REMOVE_COMPLETED: 'Xóa học viên đã hoàn thành',
+    ASSIGN_GROUP: 'Gán / đổi nhóm học viên'
 };
 let page = 1;
 
@@ -86,6 +95,10 @@ function describe(item) {
     try { payload = JSON.parse(item.PAYLOAD || '{}'); } catch (e) {}
     if (item.ACTION === 'RECOVER_ENROLLMENT') return `NV ${escHtml(payload.empcd || '')}`;
     if (item.ACTION === 'FORCE_REMOVE_COMPLETED') return `NV ${escHtml(payload.empcd || '')}${payload.wasCertified ? ' <span class="badge bg-warning text-dark ms-1">Đã có chứng chỉ</span>' : ''}`;
+    if (item.ACTION === 'ASSIGN_GROUP') {
+        const list = payload.empcds || [];
+        return `${payload.group_id ? 'Vào nhóm #' + escHtml(payload.group_id) : 'Bỏ khỏi nhóm'} · ${list.length} NV: ${escHtml(list.slice(0, 8).join(', '))}${list.length > 8 ? ', …' : ''}`;
+    }
     return escHtml(item.PAYLOAD || '');
 }
 

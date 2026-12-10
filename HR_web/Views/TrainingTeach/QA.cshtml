@@ -5,39 +5,52 @@
     var classId = ViewBag.ClassId;
 }
 
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+
+@* Kiểu trang quản lý OT (10/12/2026): 3 thẻ số liệu (bấm = lọc) + card đầu gradient + tìm + danh sách câu hỏi.
+   Sửa: trả lời 1 câu không tải lại cả danh sách (mất chữ đang gõ ở câu khác); nút Sửa không còn vỡ khi câu trả
+   lời có dấu nháy (trước nhét nguyên văn vào onclick); sửa câu trả lời ngay tại chỗ thay cho hộp prompt. *@
 <div class="container-fluid py-4">
-    <div class="mb-3">
-        <a href="@Url.Action("ClassManage", "TrainingTeach", new { id = classId })" class="btn btn-sm btn-outline-secondary rounded-3 d-inline-flex align-items-center gap-1 fw-bold">
-            <i class="bi bi-arrow-left" style="font-size: 1.1rem;"></i>
-            Quay về quản lý lớp học
-        </a>
+    <div class="row mb-2">
+        <div class="col-6 col-xl-4 mb-3"><div class="card stats-card tc-stat" data-f="pending" onclick="setFilter('pending')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-danger">Chờ trả lời</p><h5 class="font-weight-bolder mb-0" id="st-pending">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-danger text-white shadow-danger ms-auto"><i class="bi bi-hourglass-split fs-4"></i></div></div></div></div></div></div>
+        <div class="col-6 col-xl-4 mb-3"><div class="card stats-card tc-stat" data-f="answered" onclick="setFilter('answered')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-success">Đã trả lời</p><h5 class="font-weight-bolder mb-0" id="st-answered">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-success text-white shadow-success ms-auto"><i class="bi bi-check2-circle fs-4"></i></div></div></div></div></div></div>
+        <div class="col-12 col-xl-4 mb-3"><div class="card stats-card tc-stat" data-f="" onclick="setFilter('')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-info">Tổng câu hỏi</p><h5 class="font-weight-bolder mb-0" id="st-total">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-info text-white shadow-info ms-auto"><i class="bi bi-chat-dots fs-4"></i></div></div></div></div></div></div>
     </div>
-    <!-- Breadcrumbs -->
-    <nav aria-label="breadcrumb" class="mb-4">
-        <ol class="breadcrumb">
-            <li class="breadcrumb-item"><a href="@Url.Action("MyClasses", "TrainingTeach")" class="text-decoration-none">Giảng dạy</a></li>
-            <li class="breadcrumb-item"><a href="@Url.Action("ClassManage", "TrainingTeach", new { id = classId })" class="text-decoration-none">Quản lý lớp học</a></li>
-            <li class="breadcrumb-item active" aria-current="page">Hỏi đáp học viên</li>
-        </ol>
-    </nav>
 
-    <div class="row">
-        <div class="col-12 col-lg-8 mx-auto">
-            @await Html.PartialAsync("_QaHeroCard", new QaHeroCardVM
-            {
-                Title = "Trả Lời Hỏi Đáp Q&A",
-                Subtitle = "Xem danh sách các câu hỏi từ học viên lớp học và phản hồi trực tiếp cho họ.",
-            })
-
-            <!-- Q&A List Container -->
-            <div id="qa-list">
-                <div class="text-center py-4">
-                    <div class="spinner-border text-success" role="status"></div>
-                </div>
+    <div class="card my-4">
+        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
+        {
+            Title = "Hỏi đáp học viên",
+            Icon = "bi-chat-dots",
+            Gradient = "success",
+            BackUrl = Url.Action("ClassManage", "TrainingTeach", new { id = classId }) + "#qa",
+        })
+        <div class="px-3 px-md-4 pt-3">
+            <div class="row g-2">
+                <div class="col-12 col-md-6"><input type="search" id="qa-search" class="form-control tc-input" placeholder="Tìm theo tên học viên hoặc nội dung..." oninput="renderList()" /></div>
             </div>
+        </div>
+        <div class="card-body px-3 px-md-4 pt-3" id="qa-list">
+            <div class="tc-empty"><span class="spinner-border spinner-border-sm text-success me-2"></span>Đang tải...</div>
         </div>
     </div>
 </div>
+
+<style>
+    .qa-item { border: 1px solid #e9ecef; border-radius: 16px; padding: 14px; }
+    .qa-item + .qa-item { margin-top: 12px; }
+    .qa-item.is-pending { border-color: #fecaca; }
+    .qa-q { color: #1e293b; white-space: pre-line; margin-top: 10px; font-size: .98rem; }
+    .qa-ans { background: #f0fdf4; border-left: 3px solid #22c55e; border-radius: 10px; padding: 10px 12px; margin-top: 10px; }
+    .qa-ans-text { color: #1e293b; white-space: pre-line; }
+    .qa-form { margin-top: 10px; }
+    .qa-form textarea { min-height: 80px; }
+    .qa-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; flex-wrap: wrap; }
+    .qa-actions .btn { min-height: 44px; margin: 0; text-transform: none; }
+    @@media (max-width: 575.98px) { .qa-actions .btn { flex: 1; } }
+</style>
 
 @section Scripts {
     <script>
@@ -48,102 +61,118 @@
         };
         const empCd = '@empCd';
         const classId = @classId;
+        let allQ = [];
+        let filter = 'pending';     // mặc định mở mục "Chờ trả lời" — việc giáo viên cần làm
+        const editing = new Set();  // câu đang mở ô sửa câu trả lời
 
-        document.addEventListener('DOMContentLoaded', function () {
-            loadQAList();
-        });
+        function escHtml(str) {
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        const fmt = d => d ? new Date(d).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+
+        document.addEventListener('DOMContentLoaded', loadQAList);
 
         function loadQAList() {
             const qaWrap = document.getElementById('qa-list');
             fetch(`${window.TRAINING_URLS.getQAList}?classId=${classId}&empcd=${empCd}`)
                 .then(r => r.json())
                 .then(res => {
-                    if (!res.success) {
-                        qaWrap.innerHTML = `<div class="alert alert-warning">${res.message || 'Lỗi tải Q&A.'}</div>`;
-                        return;
-                    }
-
-                    const list = res.data || [];
-                    if (list.length === 0) {
-                        qaWrap.innerHTML = `
-                            <div class="card border-0 shadow-sm p-5 text-center text-muted" style="border-radius: 16px;">
-                                <i class="bi bi-chat-dots text-muted" style="font-size: 4rem;"></i>
-                                <h6 class="fw-bold mt-2">Chưa có câu hỏi nào từ học viên</h6>
-                                <p class="text-muted small mb-0">Các câu hỏi thảo luận trong lớp sẽ xuất hiện tại đây.</p>
-                            </div>
-                        `;
-                        return;
-                    }
-
-                    qaWrap.innerHTML = '';
-                    list.forEach(q => {
-                        const isAnswered = !!q.ANSWER_TEXT;
-                        
-                        let answerFormOrBlock = '';
-                        if (isAnswered) {
-                            answerFormOrBlock = `
-                                <div class="bg-light border-start border-success border-3 p-3 mt-3 rounded-2" style="margin-left: 20px;">
-                                    <div class="d-flex justify-content-between align-items-center mb-1">
-                                        <span class="fw-bold small text-success"><i class="bi bi-person-badge me-1"></i>Bạn trả lời:</span>
-                                        <span class="text-muted small">${new Date(q.ANSWERED_DT).toLocaleDateString('vi-VN')}</span>
-                                    </div>
-                                    <p class="mb-2 text-dark small">${escHtml(q.ANSWER_TEXT)}</p>
-                                    <div class="text-end">
-                                        <button onclick="editAnswer(${q.ID}, '${escapeJs(q.ANSWER_TEXT)}')" class="btn btn-xs btn-outline-success me-1">Sửa</button>
-                                        <button onclick="deleteQuestion(${q.ID})" class="btn btn-xs btn-outline-danger">Xóa câu hỏi</button>
-                                    </div>
-                                </div>
-                            `;
-                        } else {
-                            answerFormOrBlock = `
-                                <div class="bg-light p-3 mt-3 rounded-2 border" style="margin-left: 20px;">
-                                    <label class="form-label small fw-bold text-muted mb-1">Trả lời câu hỏi:</label>
-                                    <textarea id="answer_${q.ID}" class="form-control mb-2" rows="2" placeholder="Nhập câu trả lời..." style="border-radius: 8px;"></textarea>
-                                    <div class="text-end">
-                                        <button onclick="submitAnswer(${q.ID})" class="btn btn-sm btn-success px-3 rounded-2 fw-bold">Gửi phản hồi</button>
-                                        <button onclick="deleteQuestion(${q.ID})" class="btn btn-sm btn-outline-danger px-3 rounded-2 fw-bold ms-1">Xóa</button>
-                                    </div>
-                                </div>
-                            `;
-                        }
-
-                        const orgParts = [q.ASKED_BY_DEPT_NAME, q.ASKED_BY_LINE_NAME, q.ASKED_BY_WORK_NAME].filter(Boolean);
-                        const orgLine = orgParts.length
-                            ? `<div class="small text-muted"><i class="bi bi-diagram-3 me-1"></i>${orgParts.join(' / ')}</div>`
-                            : '';
-                        const groupBadge = q.ASKED_BY_GROUP_NAME
-                            ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-2">${q.ASKED_BY_GROUP_NAME}</span>`
-                            : '';
-
-                        qaWrap.innerHTML += `
-                            <div class="card border-0 shadow-sm p-4 mb-3" style="border-radius: 12px; background: #fff;">
-                                <div class="d-flex justify-content-between align-items-start mb-2">
-                                    <div>
-                                        <span class="fw-bold text-dark"><i class="bi bi-person-fill me-1"></i>Học viên: <span class="vni-font">${q.ASKED_BY_NAME || q.ASKED_BY}</span>${groupBadge}</span>
-                                        ${orgLine}
-                                    </div>
-                                    <span class="text-muted small">${new Date(q.ASKED_DT).toLocaleDateString('vi-VN')}</span>
-                                </div>
-                                <p class="mb-0 text-secondary">${escHtml(q.QUESTION_TEXT)}</p>
-                                ${answerFormOrBlock}
-                            </div>
-                        `;
-                    });
+                    if (!res.success) { qaWrap.innerHTML = `<div class="tc-empty text-danger">${escHtml(res.message || 'Lỗi tải hỏi đáp.')}</div>`; return; }
+                    allQ = res.data || [];
+                    // Không còn câu chờ thì mở "Tất cả" cho khỏi trống trơn
+                    if (filter === 'pending' && !allQ.some(q => !q.ANSWER_TEXT)) filter = '';
+                    renderList();
                 })
-                .catch(err => {
-                    qaWrap.innerHTML = `<div class="alert alert-danger">Lỗi kết nối: ${err.message}</div>`;
-                });
+                .catch(err => { qaWrap.innerHTML = `<div class="tc-empty text-danger">Lỗi kết nối: ${escHtml(err.message)}</div>`; });
         }
 
-        function submitAnswer(id) {
-            const txtArea = document.getElementById(`answer_${id}`);
-            const text = txtArea.value.trim();
+        window.setFilter = function (f) { filter = f; renderList(); };
 
-            if (!text) {
-                window.showToast('Vui lòng nhập nội dung câu trả lời!', 'warning');
+        function updateStats() {
+            const pending = allQ.filter(q => !q.ANSWER_TEXT).length;
+            document.getElementById('st-pending').textContent = pending;
+            document.getElementById('st-answered').textContent = allQ.length - pending;
+            document.getElementById('st-total').textContent = allQ.length;
+            document.querySelectorAll('.tc-stat').forEach(el => el.classList.toggle('is-active', el.dataset.f === filter));
+        }
+
+        // Giữ chữ đang gõ dở khi vẽ lại danh sách (lọc / tìm / gửi câu khác)
+        function draftsSnapshot() {
+            const d = {};
+            document.querySelectorAll('#qa-list textarea[data-qid]').forEach(t => { if (t.value) d[t.dataset.qid] = t.value; });
+            return d;
+        }
+
+        function renderList() {
+            updateStats();
+            const drafts = draftsSnapshot();
+            const kw = document.getElementById('qa-search').value.toLowerCase().trim();
+            const list = allQ
+                .filter(q => filter === 'pending' ? !q.ANSWER_TEXT : filter === 'answered' ? !!q.ANSWER_TEXT : true)
+                .filter(q => !kw || String(q.ASKED_BY_NAME || '').toLowerCase().includes(kw) || String(q.ASKED_BY || '').includes(kw)
+                                 || String(q.QUESTION_TEXT || '').toLowerCase().includes(kw) || String(q.ANSWER_TEXT || '').toLowerCase().includes(kw))
+                .sort((a, b) => (!!a.ANSWER_TEXT - !!b.ANSWER_TEXT) || (new Date(b.ASKED_DT) - new Date(a.ASKED_DT)));
+            const qaWrap = document.getElementById('qa-list');
+            if (list.length === 0) {
+                const msg = allQ.length === 0 ? 'Chưa có câu hỏi nào từ học viên.' : filter === 'pending' ? 'Không còn câu nào chờ trả lời.' : 'Không có câu hỏi phù hợp.';
+                qaWrap.innerHTML = `<div class="tc-empty"><i class="bi bi-chat-dots"></i>${msg}</div>`;
                 return;
             }
+            qaWrap.innerHTML = list.map(q => {
+                const photo = window.HrEmpPhoto ? window.HrEmpPhoto.avatarHtml(q.ASKED_BY, q.ASKED_BY_NAME, 'ep-av--md') : '';
+                const org = [q.ASKED_BY_DEPT_NAME, q.ASKED_BY_LINE_NAME, q.ASKED_BY_WORK_NAME].filter(Boolean).map(escHtml).join(' / ');
+                const grp = q.ASKED_BY_GROUP_NAME ? ` · <span class="badge bg-info-subtle text-info-emphasis">${escHtml(q.ASKED_BY_GROUP_NAME)}</span>` : '';
+                const isEdit = editing.has(q.ID);
+                const form = (val, label) => `
+                    <div class="qa-form">
+                        <textarea data-qid="${q.ID}" id="answer_${q.ID}" class="form-control tc-input" placeholder="Nhập câu trả lời...">${escHtml(drafts[q.ID] ?? val ?? '')}</textarea>
+                        <div class="qa-actions">
+                            ${isEdit ? `<button type="button" class="btn btn-outline-secondary" onclick="toggleEdit(${q.ID}, false)">Huỷ</button>`
+                                     : `<button type="button" class="btn btn-outline-danger" onclick="deleteQuestion(${q.ID})"><i class="bi bi-trash me-1"></i>Xoá câu hỏi</button>`}
+                            <button type="button" class="btn btn-success fw-bold" id="send_${q.ID}" onclick="submitAnswer(${q.ID})"><i class="bi bi-send me-1"></i>${label}</button>
+                        </div>
+                    </div>`;
+                const body = !q.ANSWER_TEXT
+                    ? form('', 'Gửi trả lời')
+                    : isEdit
+                        ? form(q.ANSWER_TEXT, 'Lưu sửa')
+                        : `<div class="qa-ans">
+                               <div class="d-flex justify-content-between text-sm mb-1"><span class="fw-bold text-success"><i class="bi bi-reply me-1"></i>Đã trả lời</span><span class="text-secondary">${fmt(q.ANSWERED_DT)}</span></div>
+                               <div class="qa-ans-text">${escHtml(q.ANSWER_TEXT)}</div>
+                           </div>
+                           <div class="qa-actions">
+                               <button type="button" class="btn btn-outline-danger" onclick="deleteQuestion(${q.ID})"><i class="bi bi-trash me-1"></i>Xoá</button>
+                               <button type="button" class="btn btn-outline-success" onclick="toggleEdit(${q.ID}, true)"><i class="bi bi-pencil me-1"></i>Sửa trả lời</button>
+                           </div>`;
+                return `
+                    <div class="qa-item ${q.ANSWER_TEXT ? '' : 'is-pending'}">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="tc-who">${photo}
+                                <div style="min-width:0">
+                                    <div class="tc-who-name vni-font">${escHtml(q.ASKED_BY_NAME || q.ASKED_BY)}</div>
+                                    <div class="tc-who-sub">${escHtml(q.ASKED_BY)}${grp}${org ? ' · ' + org : ''}</div>
+                                </div>
+                            </div>
+                            <span class="text-sm text-secondary flex-shrink-0">${fmt(q.ASKED_DT)}</span>
+                        </div>
+                        <div class="qa-q">${escHtml(q.QUESTION_TEXT)}</div>
+                        ${body}
+                    </div>`;
+            }).join('');
+        }
 
+        window.toggleEdit = function (id, on) {
+            if (on) editing.add(id); else editing.delete(id);
+            renderList();
+            if (on) { const t = document.getElementById(`answer_${id}`); if (t) { t.value = (allQ.find(x => x.ID === id) || {}).ANSWER_TEXT || ''; t.focus(); } }
+        };
+
+        // Gửi / sửa câu trả lời: cập nhật đúng câu đó trong dữ liệu rồi vẽ lại (giữ chữ đang gõ ở câu khác)
+        window.submitAnswer = function (id) {
+            const text = document.getElementById(`answer_${id}`).value.trim();
+            if (!text) { window.showToast('Nhập nội dung câu trả lời.', 'warning'); return; }
+            const btn = document.getElementById(`send_${id}`);
+            btn.disabled = true;
             fetch(window.TRAINING_URLS.qaAnswer, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -151,39 +180,20 @@
             })
             .then(r => r.json())
             .then(res => {
-                if (res.success) {
-                    window.showToast('Đã gửi trả lời thành công!', 'success');
-                    loadQAList();
-                } else {
-                    window.showToast(res.message || 'Lỗi gửi câu trả lời.', 'error');
-                }
+                if (!res.success) { btn.disabled = false; window.showToast(res.message || 'Lỗi gửi câu trả lời.', 'error'); return; }
+                const q = allQ.find(x => x.ID === id);
+                const wasEdit = editing.has(id);
+                if (q) { q.ANSWER_TEXT = text; q.ANSWERED_DT = new Date().toISOString(); }
+                editing.delete(id);
+                document.getElementById(`answer_${id}`).value = '';   // không giữ làm nháp
+                window.showToast(wasEdit ? 'Đã sửa câu trả lời.' : 'Đã gửi trả lời — học viên sẽ thấy trong lớp.', 'success');
+                renderList();
             })
-            .catch(err => window.showToast('Lỗi: ' + err.message, 'error'));
-        }
+            .catch(err => { btn.disabled = false; window.showToast('Lỗi kết nối: ' + err.message, 'error'); });
+        };
 
-        function editAnswer(id, oldText) {
-            window.showPrompt('Chỉnh sửa câu trả lời của bạn:', (newText) => {
-                if (!newText.trim()) return;
-                
-                fetch(window.TRAINING_URLS.qaAnswer, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ ID: id, ANSWER_TEXT: newText.trim() })
-                })
-                .then(r => r.json())
-                .then(res => {
-                    if (res.success) {
-                        window.showToast('Cập nhật trả lời thành công!', 'success');
-                        loadQAList();
-                    } else {
-                        window.showToast(res.message || 'Lỗi cập nhật.', 'error');
-                    }
-                });
-            }, oldText);
-        }
-
-        function deleteQuestion(id) {
-            window.showConfirm('Bạn chắc chắn muốn xóa câu hỏi này không?', () => {
+        window.deleteQuestion = function (id) {
+            window.showConfirm('Xoá câu hỏi này? Học viên sẽ không thấy câu hỏi nữa.', () => {
                 fetch(window.TRAINING_URLS.qaDelete, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -191,23 +201,12 @@
                 })
                 .then(r => r.json())
                 .then(res => {
-                    if (res.success) {
-                        window.showToast('Đã xóa câu hỏi!', 'success');
-                        loadQAList();
-                    } else {
-                        window.showToast(res.message || 'Lỗi xóa câu hỏi.', 'error');
-                    }
+                    if (!res.success) { window.showToast(res.message || 'Lỗi xoá câu hỏi.', 'error'); return; }
+                    allQ = allQ.filter(x => x.ID !== id);
+                    window.showToast('Đã xoá câu hỏi.', 'success');
+                    renderList();
                 });
-            });
-        }
-
-        function escapeJs(str) {
-            if (!str) return '';
-            return str.replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n');
-        }
-
-        function escHtml(str) {
-            return String(str == null ? '' : str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        }
+            }, { title: 'Xoá câu hỏi', okText: 'Xoá', okClass: 'btn-danger' });
+        };
     </script>
 }

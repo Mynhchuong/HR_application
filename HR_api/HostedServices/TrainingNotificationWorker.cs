@@ -48,12 +48,14 @@ public class TrainingNotificationWorker : BackgroundService
         if (!config.GetValue<bool>("Training:NotificationsEnabled", defaultValue: false))
             return;
 
-        // Recover stuck CLAIMED rows (>5 phút) — worker crash / timeout
+        // Recover stuck CLAIMED rows (>15 phút) — worker crash / timeout. Trước là 5 phút: 1 lượt gửi chậm (FCM treo)
+        // hoặc IIS chạy chồng 2 instance lúc recycle -> dòng đang gửi bị trả về rồi gửi TRÙNG (rà soát 09/12/2026, D26).
+        // Kèm: mỗi dòng gia hạn CLAIMED_DT + kiểm lại quyền ngay trước khi gửi (xem vòng lặp bên dưới).
         await db.ExecuteNonQueryAsync(@"
             UPDATE HRMS.HR_TRAINING_NOTI_QUEUE
                SET STATUS = 'PENDING', CLAIMED_BY = NULL, CLAIMED_DT = NULL
              WHERE STATUS = 'CLAIMED'
-               AND CLAIMED_DT < SYSDATE - (5/1440)");
+               AND CLAIMED_DT < SYSDATE - (15/1440)");
 
         // Claim 50 rows PENDING due for retry
         var claimed = await db.ExecuteNonQueryAsync(@"
@@ -91,6 +93,12 @@ public class TrainingNotificationWorker : BackgroundService
         foreach (var row in rows)
         {
             if (stop.IsCancellationRequested) return;
+            // Còn là của worker này không? (gia hạn CLAIMED_DT luôn) — 0 dòng = đã bị thu hồi + worker khác nhận -> bỏ qua
+            var stillMine = await db.ExecuteNonQueryAsync(@"
+                UPDATE HRMS.HR_TRAINING_NOTI_QUEUE SET CLAIMED_DT = SYSDATE
+                 WHERE ID = :ID AND CLAIMED_BY = :W AND STATUS = 'CLAIMED'",
+                new OracleParameter("ID", row.ID), new OracleParameter("W", _workerId));
+            if (stillMine == 0) continue;
             try
             {
                 var placeholders = ParsePlaceholders(row.PLACEHOLDERS);
@@ -174,6 +182,7 @@ public class TrainingNotificationWorker : BackgroundService
         "TRAINING_SESSION_SOON"       => "TRAINING_MY_CLASSES",
         "TRAINING_SESSION_RESCHEDULED"=> classId.HasValue ? $"TRAINING_CLASS/{classId}" : "TRAINING_MY_CLASSES",
         "TRAINING_SESSION_CANCELLED"  => classId.HasValue ? $"TRAINING_CLASS/{classId}" : "TRAINING_MY_CLASSES",
+        "TRAINING_CLASS_CANCELLED"    => "TRAINING_MY_CLASSES",   // lớp đã huỷ — mở trang lớp của tôi
         "TRAINING_ABSENT"             => classId.HasValue ? $"TRAINING_CLASS/{classId}" : "TRAINING_MY_CLASSES",
         "TRAINING_TEST_OPEN"          => "TRAINING_MY_CLASSES",
         "TRAINING_TEST_GRADED"        => "TRAINING_MY_CLASSES",

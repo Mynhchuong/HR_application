@@ -469,21 +469,64 @@ public class TrainingEnrollmentService
             if (ok == 0) throw new InvalidOperationException("Group không thuộc Class này");
         }
 
-        int updated = 0;
-        foreach (var empcd in req.EMPCDS.Distinct())
+        var empcds = req.EMPCDS.Where(e => !string.IsNullOrWhiteSpace(e)).Distinct().ToList();
+
+        // Sức chứa nhóm (MAX_STUDENTS) — AutoSplit có kiểm, gán tay thì chưa (rà soát 09/12/2026, R18).
+        // Đếm người đang ở nhóm + người MỚI vào (bỏ qua ai đã ở sẵn nhóm này).
+        if (req.GROUP_ID.HasValue)
         {
-            // §16: cấm reassign DROPPED
+            var cap = (await _db.ExecuteQueryAsync(@"
+                SELECT G.MAX_STUDENTS,
+                       (SELECT COUNT(*) FROM HRMS.HR_TRAINING_ENROLLMENT E
+                         WHERE E.GROUP_ID = G.ID AND E.STATUS IN ('ENROLLED','PENDING_APPROVAL')) CUR
+                  FROM HRMS.HR_TRAINING_CLASS_GROUP G WHERE G.ID = :GID",
+                r => new
+                {
+                    MAX = r["MAX_STUDENTS"] is DBNull ? (int?)null : Convert.ToInt32(r["MAX_STUDENTS"]),
+                    CUR = Convert.ToInt32(r["CUR"]),
+                }, new OracleParameter("GID", req.GROUP_ID.Value))).First();
+            if (cap.MAX.HasValue)
+            {
+                var already = (await _db.ExecuteQueryAsync(
+                    $"SELECT EMPCD FROM HRMS.HR_TRAINING_ENROLLMENT WHERE CLASS_ID = :CID AND GROUP_ID = :GID",
+                    r => r["EMPCD"]?.ToString() ?? "",
+                    new OracleParameter("CID", req.CLASS_ID), new OracleParameter("GID", req.GROUP_ID.Value))).ToHashSet();
+                var incoming = empcds.Count(e => !already.Contains(e));
+                if (cap.CUR + incoming > cap.MAX.Value)
+                    throw new InvalidOperationException(
+                        $"Nhóm chỉ nhận tối đa {cap.MAX} học viên (đang có {cap.CUR}, thêm {incoming}) — tăng giới hạn nhóm hoặc gán bớt.");
+            }
+        }
+
+        int updated = 0;
+        foreach (var empcd in empcds)
+        {
+            // Chỉ đổi nhóm HV đang học / chờ duyệt — HV đã chốt (COMPLETED/FAILED), bị từ chối, bị loại thì giữ nguyên
+            // nhóm lúc chốt (trước đây chỉ cấm DROPPED — R18)
             var rows = await _db.ExecuteNonQueryAsync(@"
                 UPDATE HRMS.HR_TRAINING_ENROLLMENT
                    SET GROUP_ID = :GID, UPDT_ID = :USR
                  WHERE CLASS_ID = :CID
                    AND EMPCD = :EMP
-                   AND STATUS <> 'DROPPED'",
+                   AND STATUS IN ('ENROLLED', 'PENDING_APPROVAL')",
                 new OracleParameter("GID", (object?)req.GROUP_ID ?? DBNull.Value),
                 new OracleParameter("USR", req.LOGIN_USER),
                 new OracleParameter("CID", req.CLASS_ID),
                 new OracleParameter("EMP", empcd));
             updated += rows;
+        }
+
+        // Lịch sử thao tác (rules §5b.2) — PAYLOAD tối đa 2000 ký tự nên chỉ ghi 150 mã đầu
+        if (updated > 0)
+        {
+            var payload = System.Text.Json.JsonSerializer.Serialize(new { group_id = req.GROUP_ID, empcds = empcds.Take(150) });
+            await _db.ExecuteNonQueryAsync(@"
+                INSERT INTO HRMS.HR_TRAINING_AUDIT (ACTION, CLASS_ID, AFFECTED_COUNT, PAYLOAD, ACTOR_EMPCD)
+                VALUES ('ASSIGN_GROUP', :CID, :N, :PL, :USR)",
+                new OracleParameter("CID", req.CLASS_ID),
+                new OracleParameter("N",   updated),
+                new OracleParameter("PL",  payload.Length > 2000 ? payload[..2000] : payload),
+                new OracleParameter("USR", req.LOGIN_USER));
         }
         return updated;
     }
@@ -511,6 +554,7 @@ public class TrainingEnrollmentService
                      WHERE RV.CLASS_ID = E.CLASS_ID AND RV.EMPCD = E.EMPCD) AS REVIEW_CNT,
                    (SELECT COUNT(*) FROM HRMS.HR_TRAINING_SESSION S
                      WHERE S.CLASS_ID = E.CLASS_ID
+                       AND S.STATUS != 'CANCELLED'   -- buổi huỷ không tính (khớp chốt lớp — R14)
                        AND (S.GROUP_ID IS NULL OR S.GROUP_ID = E.GROUP_ID)) AS TOTAL_SESSIONS,
                    -- Lớp ONLINE không điểm danh — buổi đã hoàn thành tính theo đã xem hết
                    -- video bắt buộc của buổi đó thay vì HR_TRAINING_ATTENDANCE.
@@ -532,7 +576,7 @@ public class TrainingEnrollmentService
                    ELSE
                        (SELECT COUNT(*) FROM HRMS.HR_TRAINING_ATTENDANCE A
                          WHERE A.EMPCD = E.EMPCD
-                           AND A.STATUS IN ('PRESENT', 'LATE')
+                           AND A.STATUS IN ('PRESENT', 'LATE', 'EXCUSED')   -- vắng có phép tính như đã học (khớp chốt lớp — R14)
                            AND A.TEACHER_CONFIRMED = 1
                            AND A.SESSION_ID IN (
                                SELECT S.ID FROM HRMS.HR_TRAINING_SESSION S

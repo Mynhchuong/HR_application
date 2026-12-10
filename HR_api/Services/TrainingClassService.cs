@@ -100,6 +100,7 @@ public class TrainingClassService
                 SELECT
                     (SELECT COUNT(*) FROM HRMS.HR_TRAINING_SESSION S
                       WHERE S.CLASS_ID = E.CLASS_ID
+                        AND S.STATUS != 'CANCELLED'   -- buổi huỷ không tính (khớp chốt lớp — R14)
                         AND (S.GROUP_ID IS NULL OR S.GROUP_ID = E.GROUP_ID)) AS TOTAL_SESSIONS,
                     -- Lớp ONLINE không điểm danh — tính đã hoàn thành theo đã xem hết video bắt buộc.
                     (CASE WHEN :DMODE = 'ONLINE' THEN
@@ -120,7 +121,7 @@ public class TrainingClassService
                     ELSE
                         (SELECT COUNT(*) FROM HRMS.HR_TRAINING_ATTENDANCE A
                           WHERE A.EMPCD = E.EMPCD
-                            AND A.STATUS IN ('PRESENT', 'LATE')
+                            AND A.STATUS IN ('PRESENT', 'LATE', 'EXCUSED')   -- vắng có phép tính như đã học (khớp chốt lớp — R14)
                             AND A.TEACHER_CONFIRMED = 1
                             AND A.SESSION_ID IN (
                                 SELECT S.ID FROM HRMS.HR_TRAINING_SESSION S
@@ -470,11 +471,52 @@ public class TrainingClassService
             throw new InvalidOperationException($"Class đang {current}, không cancel được");
         await SetStatusAsync(classId, "CANCELLED", actor);
 
+        // Huỷ lớp thì huỷ luôn các buổi chưa học — trước đây buổi vẫn UPCOMING: vẫn nhắc học viên, vẫn hiện
+        // trên lịch Home / lịch tổ (rà soát 09/12/2026). Giữ buổi COMPLETED cho báo cáo. Cập nhật thẳng bằng SQL,
+        // không qua TrainingSessionService.CancelAsync (tránh vòng Express huỷ buổi -> huỷ lớp, và tránh mỗi buổi
+        // 1 thông báo — học viên chỉ nhận 1 thông báo "lớp bị huỷ" bên dưới).
+        await _db.ExecuteNonQueryAsync(@"
+            UPDATE HRMS.HR_TRAINING_SESSION
+               SET STATUS = 'CANCELLED', UPDT_ID = :USR, UPDT_DT = SYSDATE
+             WHERE CLASS_ID = :CID AND STATUS IN ('UPCOMING','ONGOING')",
+            new OracleParameter("USR", actor),
+            new OracleParameter("CID", classId));
+
+        // Báo học viên lớp bị huỷ (user 10/12/2026). Chỉ báo người ĐÃ biết có lớp: lớp đã lên lịch / đang học ->
+        // học viên ENROLLED; lớp đang mở đăng ký -> cả người đã đăng ký đang chờ duyệt. Lớp nháp chưa ai được
+        // báo nên không gửi. Chưa tạo mẫu TRAINING_CLASS_CANCELLED (Scripts/add_training_class_cancelled_template.sql)
+        // thì bỏ qua — tránh gửi thông báo tiêu đề là mã mẫu.
+        if (current is "SCHEDULED" or "IN_PROGRESS" or "OPEN_FOR_REGISTRATION" && await TemplateActiveAsync("TRAINING_CLASS_CANCELLED"))
+        {
+            var info = (await _db.ExecuteQueryAsync(
+                "SELECT CLASS_NAME, START_DATE FROM HRMS.HR_TRAINING_CLASS WHERE ID = :CID",
+                r => new { NAME = r["CLASS_NAME"]?.ToString() ?? "", START = r["START_DATE"] is DBNull ? (DateTime?)null : Convert.ToDateTime(r["START_DATE"]) },
+                new OracleParameter("CID", classId))).FirstOrDefault();
+            var targets = await _db.ExecuteQueryAsync(@"
+                SELECT EMPCD FROM HRMS.HR_TRAINING_ENROLLMENT
+                 WHERE CLASS_ID = :CID
+                   AND (STATUS = 'ENROLLED' OR (:OPEN = 1 AND STATUS = 'PENDING_APPROVAL'))",
+                r => r["EMPCD"]?.ToString() ?? "",
+                new OracleParameter("CID", classId),
+                new OracleParameter("OPEN", current == "OPEN_FOR_REGISTRATION" ? 1 : 0));
+            await _noti.EnqueueBulkAsync("TRAINING_CLASS_CANCELLED", targets.Where(e => e != ""),
+                new Dictionary<string, string>
+                {
+                    ["className"] = info?.NAME ?? "",
+                    ["startDate"] = info?.START?.ToString("dd/MM/yyyy") ?? "chưa xếp lịch",
+                }, classId: classId);
+        }
+
         // Lớp hủy rồi → gỡ quảng cáo khỏi Bulletin (nếu có), tránh nhân viên đăng ký vào lớp đã hủy.
         // GetFieldAsync<int> trả 0 khi NULL (Convert.ChangeType không hỗ trợ Nullable<T> đích).
         var bulletinId = await GetFieldAsync<int>(classId, "BULLETIN_ID");
         if (bulletinId > 0) await _bulletin.UnpublishAsync(bulletinId, actor);
     }
+
+    private async Task<bool> TemplateActiveAsync(string key)
+        => (await _db.ExecuteQueryAsync(
+            "SELECT COUNT(*) N FROM HRMS.HR_NOTI_TEMPLATES WHERE TEMPLATE_KEY = :K AND IS_ACTIVE = 1",
+            r => Convert.ToInt32(r["N"]), new OracleParameter("K", key))).FirstOrDefault() > 0;
 
     // COMPLETED → CLOSED (chốt report cuối, không sửa nữa)
     public async Task CloseAsync(int classId, string actor)
@@ -510,20 +552,19 @@ public class TrainingClassService
         if (current != "CANCELLED")
             throw new InvalidOperationException($"Chỉ xóa vĩnh viễn được khi Lớp đã Hủy — hiện đang {current}. Bấm 'Hủy Lớp' trước.");
 
-        // Gỡ BULLETIN liên kết nếu có
         var bulletinId = await GetFieldAsync<int>(classId, "BULLETIN_ID");
-        if (bulletinId > 0)
-        {
-            try { await _bulletin.UnpublishAsync(bulletinId, actor); } catch {}
-        }
+
+        // Toàn bộ xoá chạy trong 1 transaction — trước đây lỗi FK giữa chừng (RETAKE_GRANT, lớp con CLONED_FROM...)
+        // để lại lớp đã mất bài làm / câu hỏi nhưng vẫn còn đó (rà soát 09/12/2026).
+        await using var scope = await _db.BeginTransactionAsync();
 
         // Gỡ FK FINAL_TEST_ID trước khi xóa TEST — nếu không sẽ dính ORA-02292 (FK_TRCL_FINAL_TEST)
         // bất cứ khi nào Class có gán bài thi cuối khóa.
-        await _db.ExecuteNonQueryAsync("UPDATE HRMS.HR_TRAINING_CLASS SET FINAL_TEST_ID = NULL WHERE ID = :ID",
+        await _db.ExecuteNonQueryAsync(scope, "UPDATE HRMS.HR_TRAINING_CLASS SET FINAL_TEST_ID = NULL WHERE ID = :ID",
             new OracleParameter("ID", classId));
 
         // Xóa dữ liệu liên quan theo thứ tự ngược lại (tránh dính FK constraint)
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_TEST_ANSWER
             WHERE ATTEMPT_ID IN (
                 SELECT TA.ID FROM HRMS.HR_TRAINING_TEST_ATTEMPT TA
@@ -531,13 +572,13 @@ public class TrainingClassService
                 WHERE TT.CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_TEST_ATTEMPT 
             WHERE TEST_ID IN (
                 SELECT ID FROM HRMS.HR_TRAINING_TEST WHERE CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_TEST_OPTION 
             WHERE QUESTION_ID IN (
                 SELECT TQ.ID FROM HRMS.HR_TRAINING_TEST_QUESTION TQ
@@ -545,17 +586,24 @@ public class TrainingClassService
                 WHERE TT.CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_TEST_QUESTION 
             WHERE TEST_ID IN (
                 SELECT ID FROM HRMS.HR_TRAINING_TEST WHERE CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        // Lượt thi lại HR cấp (FK_TRRG_TEST) — thiếu trong cascade cũ
+        await _db.ExecuteNonQueryAsync(scope, @"
+            DELETE FROM HRMS.HR_TRAINING_RETAKE_GRANT
+            WHERE TEST_ID IN (
+                SELECT ID FROM HRMS.HR_TRAINING_TEST WHERE CLASS_ID = :CID
+            )", new OracleParameter("CID", classId));
+
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_TEST WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_ATTENDANCE
             WHERE SESSION_ID IN (
                 SELECT ID FROM HRMS.HR_TRAINING_SESSION WHERE CLASS_ID = :CID
@@ -563,7 +611,7 @@ public class TrainingClassService
 
         // Video/tài liệu gắn riêng theo buổi (đào tạo online, MATERIAL_LEVEL='SESSION') — phải dọn
         // trước khi xóa HR_TRAINING_SESSION, nếu không dính FK_TRM_SESSION (ORA-02292).
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_VIDEO_PROGRESS
             WHERE MATERIAL_ID IN (
                 SELECT M.ID FROM HRMS.HR_TRAINING_MATERIAL M
@@ -571,7 +619,7 @@ public class TrainingClassService
                  WHERE S.CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_MATERIAL_VIEW
             WHERE MATERIAL_ID IN (
                 SELECT M.ID FROM HRMS.HR_TRAINING_MATERIAL M
@@ -579,63 +627,82 @@ public class TrainingClassService
                  WHERE S.CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_MATERIAL
             WHERE SESSION_ID IN (
                 SELECT ID FROM HRMS.HR_TRAINING_SESSION WHERE CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_SESSION WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_CLASS_TEACHER WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_ENROLLMENT WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_CLASS_GROUP WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
+            DELETE FROM HRMS.HR_TRAINING_VIDEO_PROGRESS
+            WHERE MATERIAL_ID IN (
+                SELECT ID FROM HRMS.HR_TRAINING_MATERIAL WHERE CLASS_ID = :CID
+            )", new OracleParameter("CID", classId));
+
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_MATERIAL_VIEW 
             WHERE MATERIAL_ID IN (
                 SELECT ID FROM HRMS.HR_TRAINING_MATERIAL WHERE CLASS_ID = :CID
             )", new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_MATERIAL WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_REVIEW_TEACHER WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_REVIEW WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
         // Q&A (HR_TRAINING_QUESTION) — thiếu sẵn trong cascade cũ, dính FK_TRQ_CLASS nếu lớp có
         // câu hỏi (kể cả đã IS_DELETED=1, hàng vẫn còn trong bảng nên vẫn phải dọn).
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_QUESTION WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_NOTI_QUEUE WHERE RELATED_CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_AUDIT WHERE CLASS_ID = :CID",
             new OracleParameter("CID", classId));
 
-        await _db.ExecuteNonQueryAsync(@"
+        // Lớp nhân bản từ lớp này (FK_TRCL_CLONE_FROM) — chỉ gỡ liên kết, giữ lớp con
+        await _db.ExecuteNonQueryAsync(scope, @"
+            UPDATE HRMS.HR_TRAINING_CLASS SET CLONED_FROM_CLASS_ID = NULL WHERE CLONED_FROM_CLASS_ID = :CID",
+            new OracleParameter("CID", classId));
+
+        await _db.ExecuteNonQueryAsync(scope, @"
             DELETE FROM HRMS.HR_TRAINING_CLASS WHERE ID = :CID",
             new OracleParameter("CID", classId));
+
+        await scope.CommitAsync();
+
+        // Gỡ BULLETIN liên kết sau khi xoá xong (xoá lỗi thì bản tin vẫn giữ)
+        if (bulletinId > 0)
+        {
+            try { await _bulletin.UnpublishAsync(bulletinId, actor); } catch {}
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -686,35 +753,47 @@ public class TrainingClassService
             if (ok == 0) throw new InvalidOperationException("Group không thuộc Class này");
         }
 
-        // Nếu IS_PRIMARY=1 → clear PRIMARY của GV khác (Class chỉ 1 primary teacher)
-        if (req.IS_PRIMARY == 1)
+        // Xoá rồi chèn lại trong 1 transaction — trước đây lỗi giữa chừng (vd DB còn PK cũ CLASS_ID+EMPCD
+        // chưa chạy alter_teacher_multi_group.sql -> ORA-00001 ở nhóm thứ 2) làm GV mất phân công (rà soát 09/12/2026).
+        await using var scope = await _db.BeginTransactionAsync();
+        try
         {
-            await _db.ExecuteNonQueryAsync(@"
-                UPDATE HRMS.HR_TRAINING_CLASS_TEACHER
-                   SET IS_PRIMARY = 0
-                 WHERE CLASS_ID = :CID AND IS_PRIMARY = 1 AND EMPCD <> :EMP",
+            // Nếu IS_PRIMARY=1 → clear PRIMARY của GV khác (Class chỉ 1 primary teacher)
+            if (req.IS_PRIMARY == 1)
+            {
+                await _db.ExecuteNonQueryAsync(scope, @"
+                    UPDATE HRMS.HR_TRAINING_CLASS_TEACHER
+                       SET IS_PRIMARY = 0
+                     WHERE CLASS_ID = :CID AND IS_PRIMARY = 1 AND EMPCD <> :EMP",
+                    new OracleParameter("CID", req.CLASS_ID),
+                    new OracleParameter("EMP", req.EMPCD));
+            }
+
+            await _db.ExecuteNonQueryAsync(scope, @"
+                DELETE FROM HRMS.HR_TRAINING_CLASS_TEACHER
+                 WHERE CLASS_ID = :CID AND EMPCD = :EMP",
                 new OracleParameter("CID", req.CLASS_ID),
                 new OracleParameter("EMP", req.EMPCD));
+
+            // IS_PRIMARY đồng nhất trên mọi row của GV (unique: CLASS_ID + EMPCD + GROUP_ID)
+            var insertGids = groupIds.Count == 0 ? new List<int?> { null } : groupIds.Select(g => (int?)g).ToList();
+            foreach (var gid in insertGids)
+            {
+                await _db.ExecuteNonQueryAsync(scope, @"
+                    INSERT INTO HRMS.HR_TRAINING_CLASS_TEACHER (CLASS_ID, EMPCD, IS_PRIMARY, GROUP_ID, INST_ID)
+                    VALUES (:CID, :EMP, :PRI, :GID, :USR)",
+                    new OracleParameter("CID", req.CLASS_ID),
+                    new OracleParameter("EMP", req.EMPCD),
+                    new OracleParameter("PRI", req.IS_PRIMARY),
+                    new OracleParameter("GID", (object?)gid ?? DBNull.Value),
+                    new OracleParameter("USR", req.LOGIN_USER));
+            }
+            await scope.CommitAsync();
         }
-
-        await _db.ExecuteNonQueryAsync(@"
-            DELETE FROM HRMS.HR_TRAINING_CLASS_TEACHER
-             WHERE CLASS_ID = :CID AND EMPCD = :EMP",
-            new OracleParameter("CID", req.CLASS_ID),
-            new OracleParameter("EMP", req.EMPCD));
-
-        // IS_PRIMARY đồng nhất trên mọi row của GV (unique: CLASS_ID + EMPCD + GROUP_ID)
-        var insertGids = groupIds.Count == 0 ? new List<int?> { null } : groupIds.Select(g => (int?)g).ToList();
-        foreach (var gid in insertGids)
+        catch (OracleException ex) when (ex.Number == 1 && groupIds.Count > 1)
         {
-            await _db.ExecuteNonQueryAsync(@"
-                INSERT INTO HRMS.HR_TRAINING_CLASS_TEACHER (CLASS_ID, EMPCD, IS_PRIMARY, GROUP_ID, INST_ID)
-                VALUES (:CID, :EMP, :PRI, :GID, :USR)",
-                new OracleParameter("CID", req.CLASS_ID),
-                new OracleParameter("EMP", req.EMPCD),
-                new OracleParameter("PRI", req.IS_PRIMARY),
-                new OracleParameter("GID", (object?)gid ?? DBNull.Value),
-                new OracleParameter("USR", req.LOGIN_USER));
+            throw new InvalidOperationException(
+                "Không gán được giáo viên cho nhiều nhóm: CSDL chưa cập nhật (cần chạy HR_api/Scripts/alter_teacher_multi_group.sql). Phân công cũ được giữ nguyên.");
         }
     }
 
@@ -1337,6 +1416,10 @@ public class TrainingClassService
             throw;
         }
 
+        // Lớp Học nhanh tạo thẳng ở SCHEDULED (không qua "Lên lịch học") nên trước đây HV không nhận thông báo
+        // "được xếp lớp" (rà soát 09/12/2026, R19). Gửi như nút Lên lịch — có chống trùng theo hàng đợi.
+        await ReEnqueueAssignedNotiAsync(newClassId);
+
         return newClassId;
     }
 
@@ -1415,21 +1498,25 @@ public class TrainingClassService
         }
         else
         {
+            int n;
             try
             {
-                await _db.ExecuteNonQueryAsync(@"
+                n = await _db.ExecuteNonQueryAsync(@"
                     UPDATE HRMS.HR_TRAINING_CLASS_GROUP
                        SET GROUP_NAME = :NAME, MAX_STUDENTS = :MAX, UPDT_ID = :USR
-                     WHERE ID = :ID",
+                     WHERE ID = :ID
+                       AND CLASS_ID = :CID   -- đúng lớp đã kiểm quyền — chặn tráo ID sang nhóm lớp khác (rà soát 09/12/2026)",
                     new OracleParameter("NAME", req.GROUP_NAME),
                     new OracleParameter("MAX",  (object?)req.MAX_STUDENTS ?? DBNull.Value),
                     new OracleParameter("USR",  req.LOGIN_USER),
-                    new OracleParameter("ID",   req.ID.Value));
+                    new OracleParameter("ID",   req.ID.Value),
+                    new OracleParameter("CID",  req.CLASS_ID));
             }
             catch (OracleException ex) when (ex.Number == 1)   // ORA-00001 unique
             {
                 throw new InvalidOperationException($"Nhóm '{req.GROUP_NAME}' đã tồn tại trong lớp này");
             }
+            if (n == 0) throw new InvalidOperationException("Không tìm thấy nhóm trong lớp này");
             return req.ID.Value;
         }
     }
@@ -1449,6 +1536,18 @@ public class TrainingClassService
             r => Convert.ToInt32(r["CNT"]), new OracleParameter("ID", req.ID));
         if (sc.FirstOrDefault() > 0)
             throw new InvalidOperationException("Còn session gán vào nhóm — cần chuyển GROUP_ID=NULL hoặc xoá session trước");
+
+        // Chặn nếu còn GV phụ trách nhóm (FK CLASS_TEACHER.GROUP_ID) — trước đây lỗi FK trả 500 chung chung.
+        // Không tự chuyển GV sang GROUP_ID NULL: trùng unique (CLASS_ID, EMPCD, GROUP_ID) nếu GV đã có dòng
+        // "cả lớp", hoặc vô tình nâng GV lên dạy cả lớp (rà soát 09/12/2026).
+        var teachers = await _db.ExecuteQueryAsync(@"
+            SELECT NVL(EC.CNAME, T.EMPCD) NM
+              FROM HRMS.HR_TRAINING_CLASS_TEACHER T
+              LEFT JOIN HRMS.ECM100 EC ON EC.EMPCD = T.EMPCD
+             WHERE T.GROUP_ID = :ID",
+            r => r["NM"]?.ToString() ?? "", new OracleParameter("ID", req.ID));
+        if (teachers.Count > 0)
+            throw new InvalidOperationException($"Còn {teachers.Count} giáo viên phụ trách nhóm này ({string.Join(", ", teachers.Take(3))}{(teachers.Count > 3 ? ", …" : "")}) — gỡ nhóm khỏi giáo viên trước khi xoá");
 
         await _db.ExecuteNonQueryAsync(
             "DELETE FROM HRMS.HR_TRAINING_CLASS_GROUP WHERE ID = :ID",
@@ -1598,6 +1697,15 @@ public class TrainingClassService
         if (ok == 0)
             throw new InvalidOperationException(
                 "FINAL_TEST_ID không hợp lệ — test phải thuộc đúng Class này và không phải test mẫu (template).");
+
+        // HR chốt 10/12/2026: bài cuối khoá BẮT BUỘC có điểm đạt — thiếu thì lúc chốt lớp không biết ai đạt
+        var pass = (await _db.ExecuteQueryAsync(
+            "SELECT PASS_SCORE FROM HRMS.HR_TRAINING_TEST WHERE ID = :TID",
+            r => r["PASS_SCORE"] is DBNull ? (decimal?)null : Convert.ToDecimal(r["PASS_SCORE"]),
+            new OracleParameter("TID", testId.Value))).FirstOrDefault();
+        if (pass is null or <= 0)
+            throw new InvalidOperationException(
+                "Bài này chưa có điểm đạt — sửa đề, nhập điểm đạt (lớn hơn 0) rồi mới đặt làm bài cuối khoá.");
     }
 
     private async Task SetStatusAsync(int classId, string status, string actor)

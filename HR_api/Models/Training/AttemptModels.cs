@@ -53,6 +53,21 @@ public class MyResultView
     // Câu tự luận của chính học viên: đề + bài làm + điểm/nhận xét GV (POINTS_AWARDED null = chưa chấm).
     // TEXT không có đáp án mẫu nên không vi phạm rule "không hiển đáp án đúng" §6.5.
     public List<EssayItem> ESSAYS { get; set; } = new();
+    // Mọi lượt đã làm (mới nhất trước) — HR chốt 10/12/2026: hiện lượt TỐT NHẤT ở trên (khớp chứng chỉ) + lịch sử lượt
+    public List<AttemptBrief> HISTORY { get; set; } = new();
+}
+
+public class AttemptBrief
+{
+    public int      ID { get; set; }
+    public int      ATTEMPT_NO { get; set; }
+    public string   STATUS { get; set; } = "";
+    public DateTime? SUBMIT_DT { get; set; }
+    public decimal? SCORE { get; set; }
+    public decimal? MAX_SCORE { get; set; }
+    public int      IS_GRADED { get; set; }
+    public int?     IS_PASS { get; set; }
+    public bool     IS_BEST { get; set; }
 }
 
 // ═══════════════════════════════════════════════════════════════

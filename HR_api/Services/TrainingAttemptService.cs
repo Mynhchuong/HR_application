@@ -47,7 +47,15 @@ public class TrainingAttemptService
 
         if (test == null) return (null, "Không tìm thấy test");
         if (test.TPL == 1) return (null, "Template test không dùng để làm bài (§16)");
-        if (test.ST is not ("PUBLISHED" or "OPEN"))
+        // HR chốt 10/12/2026: có lượt thi lại HR cấp (PENDING) thì làm được cả khi bài ĐÃ KHOÁ và lớp đã chốt
+        // (học viên đang FAILED) — hạn = lúc bắt đầu + thời lượng; làm xong HR bấm "Chốt kết quả" lại.
+        bool hasPendingGrant = (await _db.ExecuteQueryAsync(
+            "SELECT COUNT(*) N FROM HRMS.HR_TRAINING_RETAKE_GRANT WHERE TEST_ID = :TID AND EMPCD = :EMP AND STATUS = 'PENDING'",
+            r => Convert.ToInt32(r["N"]),
+            new OracleParameter("TID", req.TEST_ID),
+            new OracleParameter("EMP", req.EMPCD))).First() > 0;
+        bool closedButGranted = test.ST == "CLOSED" && hasPendingGrant;
+        if (test.ST is not ("PUBLISHED" or "OPEN") && !closedButGranted)
             return (null, $"Test đang {test.ST}, chưa mở làm bài");
         // Giờ DB làm nguồn duy nhất — giờ máy app có thể lệch vài phút so với SYSDATE
         // mà deadline/auto-submit đều so bằng SYSDATE.
@@ -58,11 +66,13 @@ public class TrainingAttemptService
         int? myGroupId = null;
         if (test.CLASS_ID.HasValue)
         {
+            // FAILED (lớp đã chốt, rớt) vẫn được thi khi HR đã cấp lượt thi lại
             var enroll = (await _db.ExecuteQueryAsync(
-                "SELECT GROUP_ID FROM HRMS.HR_TRAINING_ENROLLMENT WHERE CLASS_ID = :CID AND EMPCD = :EMP AND STATUS = 'ENROLLED'",
+                "SELECT GROUP_ID FROM HRMS.HR_TRAINING_ENROLLMENT WHERE CLASS_ID = :CID AND EMPCD = :EMP AND (STATUS = 'ENROLLED' OR (STATUS = 'FAILED' AND :GRANTED = 1))",
                 r => new { GROUP_ID = r["GROUP_ID"] is DBNull ? (int?)null : Convert.ToInt32(r["GROUP_ID"]) },
                 new OracleParameter("CID", test.CLASS_ID.Value),
-                new OracleParameter("EMP", req.EMPCD))).FirstOrDefault();
+                new OracleParameter("EMP", req.EMPCD),
+                new OracleParameter("GRANTED", hasPendingGrant ? 1 : 0))).FirstOrDefault();
             if (enroll == null) return (null, "Bạn không thuộc lớp này");
             myGroupId = enroll.GROUP_ID;
         }
@@ -96,7 +106,7 @@ public class TrainingAttemptService
         // đã dùng hết số lượt cấu hình mà vẫn muốn cho thêm 1 lượt ngoại lệ.
         bool windowClosed = test.AT.HasValue && now > test.AT.Value;
         bool withinConfiguredAttempts = nextAttemptNo <= test.MAX_ATT;
-        bool needsGrant = windowClosed || (existing != null && !withinConfiguredAttempts);
+        bool needsGrant = windowClosed || closedButGranted || (existing != null && !withinConfiguredAttempts);
         bool usedGrant = false;
 
         if (needsGrant)
@@ -308,7 +318,7 @@ public class TrainingAttemptService
     }
 
     // Core finalize: chấm auto các câu SINGLE/MULTI/YESNO/DROPDOWN, compute SCORE, MAX_SCORE, IS_PASS.
-    // ESSAY (TEXT) → IS_GRADED=0, chờ teacher. Nếu không có ESSAY → IS_GRADED=1 luôn.
+    // ESSAY (TEXT) có viết → IS_GRADED=0, chờ teacher; ESSAY bỏ trống → 0 điểm luôn. Không còn ESSAY chờ → IS_GRADED=1.
     private async Task FinalizeAttemptAsync(int attemptId, string status)
     {
         // Load questions + correct options + student answers
@@ -345,14 +355,16 @@ public class TrainingAttemptService
         }
 
         var answers = await _db.ExecuteQueryAsync(@"
-            SELECT ID, QUESTION_ID, ANSWER_OPTION_IDS
+            SELECT ID, QUESTION_ID, ANSWER_OPTION_IDS,
+                   NVL(LENGTH(TRIM(DBMS_LOB.SUBSTR(ANSWER_TEXT, 4000, 1))), 0) AS TXT_LEN
               FROM HRMS.HR_TRAINING_TEST_ANSWER
              WHERE ATTEMPT_ID = :AID",
             r => new
             {
-                ID   = Convert.ToInt32(r["ID"]),
-                QID  = Convert.ToInt32(r["QUESTION_ID"]),
-                OPTS = r["ANSWER_OPTION_IDS"] as string,
+                ID      = Convert.ToInt32(r["ID"]),
+                QID     = Convert.ToInt32(r["QUESTION_ID"]),
+                OPTS    = r["ANSWER_OPTION_IDS"] as string,
+                TXT_LEN = Convert.ToInt32(r["TXT_LEN"]),
             }, new OracleParameter("AID", attemptId));
         var answerByQ = answers.ToDictionary(a => a.QID);
 
@@ -365,8 +377,26 @@ public class TrainingAttemptService
             maxScore += q.POINTS;
             if (q.TYPE == "TEXT")
             {
-                hasEssay = true;
-                continue;   // teacher chấm sau
+                // HR chốt 10/12/2026: câu tự luận BỎ TRỐNG = 0 điểm, chấm luôn lúc nộp (trước đây bài treo
+                // "chờ chấm" mãi vì GV không có gì để chấm). Có viết chữ thì vẫn chờ GV chấm như cũ.
+                if (answerByQ.TryGetValue(q.ID, out var ta) && ta.TXT_LEN > 0)
+                {
+                    hasEssay = true;
+                    continue;   // teacher chấm sau
+                }
+                await _db.ExecuteNonQueryAsync(@"
+                    MERGE INTO HRMS.HR_TRAINING_TEST_ANSWER T
+                    USING (SELECT :AID AS AID, :QID AS QID FROM DUAL) S
+                       ON (T.ATTEMPT_ID = S.AID AND T.QUESTION_ID = S.QID)
+                    WHEN MATCHED THEN
+                      UPDATE SET POINTS_AWARDED = 0, GRADER_COMMENT = :CM, GRADED_BY = 'SYSTEM', GRADED_DT = SYSDATE
+                    WHEN NOT MATCHED THEN
+                      INSERT (ATTEMPT_ID, QUESTION_ID, POINTS_AWARDED, GRADER_COMMENT, GRADED_BY, GRADED_DT)
+                      VALUES (S.AID, S.QID, 0, :CM, 'SYSTEM', SYSDATE)",
+                    new OracleParameter("AID", attemptId),
+                    new OracleParameter("QID", q.ID),
+                    new OracleParameter("CM",  "Bỏ trống — tự chấm 0 điểm"));
+                continue;
             }
             if (!answerByQ.TryGetValue(q.ID, out var ans) || string.IsNullOrEmpty(ans.OPTS))
                 continue;   // không trả lời
@@ -431,14 +461,15 @@ public class TrainingAttemptService
     // ═══════════════════════════════════════════════════════════════
 
     // Teacher chấm 1 câu ESSAY. Nếu tất cả ESSAY đã chấm xong → IS_GRADED=1 + compute SCORE + IS_PASS.
-    public async Task<(bool ok, string? error)> GradeAnswerAsync(GradeAnswerRequest req)
+    // hrOverride = HR/CSR/Lean đã được controller kiểm phạm vi role -> bỏ qua kiểm "là GV đúng nhóm" (HR chốt 10/12/2026)
+    public async Task<(bool ok, string? error)> GradeAnswerAsync(GradeAnswerRequest req, bool hrOverride = false)
     {
         // Verify teacher của Class có test này — PHẢI lọc theo GROUP_ID giống GetPendingGradeAsync:
         // GV chỉ phụ trách 1 nhóm (row CLASS_TEACHER có GROUP_ID) thì không được chấm bài học viên
         // nhóm khác, dù biết/đoán được ANSWER_ID (trước đây chỉ check EMPCD trùng, không check nhóm
         // — audit 2026-10-07, có thể làm sai điểm/đậu-rớt của học viên ngoài nhóm mình phụ trách).
         // GV có row GROUP_ID NULL (dạy cả lớp) thì vẫn qua được mọi nhóm.
-        var ok = (await _db.ExecuteQueryAsync(@"
+        var ok = hrOverride ? 1 : (await _db.ExecuteQueryAsync(@"
             SELECT COUNT(*) CNT
               FROM HRMS.HR_TRAINING_CLASS_TEACHER T
               JOIN HRMS.HR_TRAINING_TEST TS ON TS.CLASS_ID = T.CLASS_ID
@@ -452,6 +483,15 @@ public class TrainingAttemptService
             new OracleParameter("AID", req.ANSWER_ID),
             new OracleParameter("EMP", req.LOGIN_USER))).First();
         if (ok == 0) return (false, "Bạn không phải teacher của lớp có test này");
+
+        // Điểm phải trong 0..điểm tối đa của câu (trước đây nhập 50 cho câu 2 điểm vẫn lưu — rà soát 09/12/2026)
+        var maxPts = (await _db.ExecuteQueryAsync(@"
+            SELECT Q.POINTS FROM HRMS.HR_TRAINING_TEST_ANSWER AN
+              JOIN HRMS.HR_TRAINING_TEST_QUESTION Q ON Q.ID = AN.QUESTION_ID
+             WHERE AN.ID = :ID",
+            r => Convert.ToDecimal(r["POINTS"]), new OracleParameter("ID", req.ANSWER_ID))).FirstOrDefault();
+        if (req.POINTS_AWARDED < 0 || req.POINTS_AWARDED > maxPts)
+            return (false, $"Điểm phải từ 0 đến {maxPts:0.##}");
 
         // Update answer
         var rows = await _db.ExecuteNonQueryAsync(@"
@@ -593,6 +633,13 @@ public class TrainingAttemptService
         // Questions + options (strip IS_CORRECT)
         var qs = await new TrainingTestService(_db).GetQuestionsAsync(testId, forStudent: true);
 
+        // Đảo câu / đáp án theo lượt thi (công tắc chung HR đặt, mặc định bật) — chỉ khi đã có lượt thi
+        if (attempt != null)
+        {
+            var (shQ, shO, _) = await Helpers.TrainingShuffle.GetAsync(_db);
+            Helpers.TrainingShuffle.Apply(qs, attempt.ID, shQ, shO);
+        }
+
         var answers = new List<AttemptAnswerModel>();
         if (attempt != null)
         {
@@ -631,7 +678,34 @@ public class TrainingAttemptService
     // My result — sau khi submit (§6.5): điểm + PASS/FAIL, KHÔNG show đáp án đúng
     public async Task<MyResultView?> GetMyResultAsync(int testId, string empcd)
     {
-        var att = await GetAttemptByTestEmpAsync(testId, empcd);
+        // Lượt hiển thị = lượt TỐT NHẤT đã chấm xong (điểm cao nhất, bằng điểm thì lượt sớm hơn) — khớp cách
+        // chốt lớp / chứng chỉ (HR chốt 10/12/2026; trước hiện lượt mới nhất, có khi thấp hơn điểm chứng chỉ).
+        // Chưa có lượt nào chấm xong thì lấy lượt mới nhất như cũ.
+        var history = await _db.ExecuteQueryAsync(@"
+            SELECT ID, ATTEMPT_NO, STATUS, SUBMIT_DT, SCORE, MAX_SCORE, IS_GRADED, IS_PASS
+              FROM HRMS.HR_TRAINING_TEST_ATTEMPT
+             WHERE TEST_ID = :TID AND EMPCD = :EMP
+             ORDER BY ATTEMPT_NO DESC",
+            r => new AttemptBrief
+            {
+                ID         = Convert.ToInt32(r["ID"]),
+                ATTEMPT_NO = Convert.ToInt32(r["ATTEMPT_NO"]),
+                STATUS     = r["STATUS"]?.ToString() ?? "",
+                SUBMIT_DT  = r["SUBMIT_DT"] as DateTime?,
+                SCORE      = r["SCORE"] is DBNull ? null : Convert.ToDecimal(r["SCORE"]),
+                MAX_SCORE  = r["MAX_SCORE"] is DBNull ? null : Convert.ToDecimal(r["MAX_SCORE"]),
+                IS_GRADED  = r["IS_GRADED"] is DBNull ? 0 : Convert.ToInt32(r["IS_GRADED"]),
+                IS_PASS    = r["IS_PASS"] is DBNull ? null : Convert.ToInt32(r["IS_PASS"]),
+            },
+            new OracleParameter("TID", testId),
+            new OracleParameter("EMP", empcd));
+        if (history.Count == 0) return null;
+        var best = history
+            .Where(h => h.STATUS is "SUBMITTED" or "AUTO_SUBMITTED" && h.IS_GRADED == 1)
+            .OrderByDescending(h => h.SCORE ?? 0).ThenBy(h => h.ATTEMPT_NO)
+            .FirstOrDefault();
+        if (best != null) best.IS_BEST = true;
+        var att = await GetAttemptByIdAsync((best ?? history[0]).ID);
         if (att == null) return null;
 
         var test = (await _db.ExecuteQueryAsync(
@@ -651,7 +725,8 @@ public class TrainingAttemptService
             ? await GetEssayItemsAsync(att.ID)
             : new List<EssayItem>();
 
-        return new MyResultView { ATTEMPT = att, PASS_FAIL = passFail, ESSAYS = essays, CLASS_ID = test?.CLASS_ID };
+        return new MyResultView { ATTEMPT = att, PASS_FAIL = passFail, ESSAYS = essays, CLASS_ID = test?.CLASS_ID,
+                                  HISTORY = history.Count > 1 ? history : new List<AttemptBrief>() };
     }
 
     // ═══════════════════════════════════════════════════════════════

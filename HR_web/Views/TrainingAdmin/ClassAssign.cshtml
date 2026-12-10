@@ -5,202 +5,188 @@
     var empCd = ViewBag.EmpCd as string;
 }
 
-<div class="container-fluid py-4">
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+@* 10/12/2026 — kiểu trang OT, tông hồng HR (.tr-hr). 4 thẻ số liệu (bấm = chuyển mục, thẻ nào có việc phải làm thì
+   báo đỏ) -> card đầu: tên lớp + nút đi nhanh -> khung "Bước tiếp theo" (nút vòng đời lớp + gợi ý theo trạng thái)
+   -> 3 mục Buổi học / Giảng viên / Học viên & nhóm (nhớ mục qua #hash). Giữ nguyên mọi id + hàm JS cũ. *@
+<div class="container-fluid py-4 tr-hr">
+    <div class="row mb-2">
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card tc-stat" data-tab="students" onclick="showSubTab('students')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-primary">Học viên</p><h5 class="font-weight-bolder mb-0" id="st-students">-</h5><div class="tc-stat-sub" id="st-students-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-primary text-white shadow-primary ms-auto"><i class="bi bi-people fs-4"></i></div></div></div></div></div></div>
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card tc-stat" data-tab="sessions" onclick="showSubTab('sessions')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-success">Buổi đã học</p><h5 class="font-weight-bolder mb-0" id="st-sessions">-</h5><div class="tc-stat-sub" id="st-sessions-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-success text-white shadow-success ms-auto"><i class="bi bi-calendar-check fs-4"></i></div></div></div></div></div></div>
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card tc-stat" data-tab="teachers" onclick="showSubTab('teachers')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-info">Giảng viên</p><h5 class="font-weight-bolder mb-0" id="st-teachers">-</h5><div class="tc-stat-sub" id="st-teachers-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-info text-white shadow-info ms-auto"><i class="bi bi-person-badge fs-4"></i></div></div></div></div></div></div>
+        <div class="col-6 col-xl-3 mb-3"><div class="card stats-card tc-stat" data-tab="students" onclick="showSubTab('students', 'groups')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-warning">Tổ / nhóm</p><h5 class="font-weight-bolder mb-0" id="st-groups">-</h5><div class="tc-stat-sub" id="st-groups-sub">&nbsp;</div></div><div class="col-4 text-end"><div class="icon bg-gradient-warning text-white shadow-warning ms-auto"><i class="bi bi-diagram-3 fs-4"></i></div></div></div></div></div></div>
+    </div>
+
     <div class="card my-4">
         @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
         {
-            Title = "Quản trị Lớp học",
+            Title = "Quản trị lớp học",
             Icon = "bi-mortarboard",
             Gradient = "primary",
             BackUrl = Url.Action("Index", "TrainingAdmin"),
         })
-    <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center border-bottom pb-3 mb-3 flex-wrap gap-2">
-            <h4 class="fw-bold mb-0 text-primary" id="detail-class-name">Chi tiết Lớp: --</h4>
-            <div>
-                <a href="@Url.Action("ClassEdit", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-warning fw-bold me-1">
-                    <i class="bi bi-gear align-middle me-1"></i>Cấu hình & Bài thi cuối khóa
-                </a>
-                <a href="@Url.Action("ClassReport", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-primary fw-bold me-1">
-                    <i class="bi bi-bar-chart align-middle me-1"></i>Báo cáo lớp
-                </a>
-                <a href="@Url.Action("AttendanceReport", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-success fw-bold">
-                    <i class="bi bi-check2-square align-middle me-1"></i>Điểm danh tổng hợp
-                </a>
+
+        <!-- Tên lớp + đi nhanh -->
+        <div class="px-3 px-md-4 pt-3">
+            <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+                <div style="min-width:0">
+                    <div class="d-flex align-items-center gap-2 flex-wrap">
+                        <h5 class="fw-bold mb-0 ca-title" id="detail-class-name">Đang tải...</h5>
+                        <span id="detail-class-status-badge" class="badge">--</span>
+                    </div>
+                    <div class="tc-card-meta mt-1" id="detail-class-meta"></div>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="@Url.Action("ClassEdit", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-gear me-1"></i>Cấu hình & bài cuối khoá</a>
+                    <a href="@Url.Action("ClassReport", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-bar-chart me-1"></i>Báo cáo lớp</a>
+                    <a href="@Url.Action("AttendanceReport", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-check2-square me-1"></i>Điểm danh tổng hợp</a>
+                    @* HR/CSR/Lean chấm tự luận + trả lời hỏi đáp thay GV (HR chốt 10/12/2026) — dùng chung trang quản lý lớp của GV *@
+                    <a href="@Url.Action("ClassManage", "TrainingTeach", new { id = classId })#tests" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-clipboard-check me-1"></i>Bài thi · Chấm bài · Hỏi đáp</a>
+                </div>
             </div>
         </div>
 
-        <div id="class-lifecycle-actions" class="mb-4 d-flex gap-2 flex-wrap bg-light p-3 rounded-3 align-items-center">
-            <span class="small fw-bold text-muted me-2">Trạng thái: <span id="detail-class-status-badge">--</span></span>
-            <span class="text-muted small me-3">|</span>
-            <div id="class-lifecycle-buttons" class="d-flex gap-2"></div>
-            <div id="class-bulletin-link" class="ms-auto"></div>
+        <!-- Bước tiếp theo: nút vòng đời lớp (renderLifecycle) + gợi ý theo trạng thái -->
+        <div class="px-3 px-md-4 pt-3">
+            <div id="class-lifecycle-actions" class="ca-next">
+                <div class="ca-next-text">
+                    <div class="ca-next-k"><i class="bi bi-signpost-split me-1"></i>Bước tiếp theo</div>
+                    <div id="ca-next-hint" class="text-sm">&nbsp;</div>
+                </div>
+                <div id="class-lifecycle-buttons" class="d-flex gap-2 flex-wrap align-items-center"></div>
+                <div id="class-bulletin-link"></div>
+            </div>
         </div>
 
-        <!-- Sub-tabs for Class Administration -->
-        <ul class="nav nav-tabs mb-4 border-bottom" id="classAdminSubtabs">
-            <li class="nav-item">
-                <a class="nav-link active fw-bold border-0" id="subtab-sessions" data-bs-toggle="tab" href="#subpanel-sessions">Buổi học</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link fw-bold border-0" id="subtab-teachers" data-bs-toggle="tab" href="#subpanel-teachers">Giảng viên giảng dạy</a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link fw-bold border-0" id="subtab-students" data-bs-toggle="tab" href="#subpanel-students">Học viên & Tổ nhóm</a>
-            </li>
-        </ul>
+        <!-- 3 mục -->
+        <div class="px-3 px-md-4 pt-3">
+            <div class="tc-seg" id="caTabs" style="max-width:640px">
+                <button type="button" class="active" data-tab="sessions" onclick="showSubTab('sessions')"><i class="bi bi-calendar-week"></i><span>Buổi học</span><span class="tc-n" id="tab-n-sessions"></span></button>
+                <button type="button" data-tab="teachers" onclick="showSubTab('teachers')"><i class="bi bi-person-badge"></i><span>Giảng viên</span><span class="tc-n" id="tab-n-teachers"></span></button>
+                <button type="button" data-tab="students" onclick="showSubTab('students')"><i class="bi bi-people"></i><span>Học viên &amp; nhóm</span><span class="tc-n" id="tab-n-students"></span></button>
+            </div>
+        </div>
 
-        <div class="tab-content">
-            <!-- Sessions Subpanel -->
-            <div class="tab-pane fade show active" id="subpanel-sessions">
-                <div class="row">
-                    <!-- Sessions list -->
-                    <div class="col-12 mb-4">
-                        <div class="card bg-light border-0 p-3" style="border-radius: 12px;">
-                            <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
-                                <h6 class="fw-bold text-dark mb-0">Lịch các buổi học</h6>
-                                <div class="d-flex gap-2">
-                                    <a href="@Url.Action("SessionImportTemplate", "TrainingAdmin")" class="btn btn-sm btn-outline-secondary rounded-pill px-3 shadow-sm" download>Tải file mẫu</a>
-                                    <button onclick="document.getElementById('session-import-file').click()" class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-sm">Nhập từ Excel</button>
-                                    <input type="file" id="session-import-file" accept=".xlsx,.xls" class="d-none" onchange="submitSessionImport(this.files[0])" />
-                                    <button onclick="openCreateSessionModal()" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm">Sắp lịch buổi học</button>
-                                </div>
-                            </div>
-                            <div id="session-import-progress" class="text-muted small mb-2 d-none">Đang nhập file...</div>
-                            <div class="table-responsive">
-                                <table class="table table-sm align-middle text-nowrap bg-white rounded-3 shadow-sm">
-                                    <thead>
-                                        <tr>
-                                            <th class="ps-3" data-mobile="primary" data-mobile-slot="code" data-mobile-label="Buổi">Buổi</th>
-                                            <th data-mobile="primary" data-mobile-slot="name" data-mobile-label="Ngày">Ngày</th>
-                                            <th data-mobile="primary" data-mobile-label="Thời gian">Thời gian</th>
-                                            <th data-mobile="detail" data-mobile-label="Nhóm">Nhóm</th>
-                                            <th data-mobile="detail" data-mobile-label="Phòng">Phòng</th>
-                                            <th data-mobile="detail" data-mobile-label="Chủ đề">Chủ đề</th>
-                                            <th id="th-session-video" class="d-none" data-mobile="detail" data-mobile-label="Video">Video bài học</th>
-                                            <th class="pe-3 text-end" data-mobile="detail" data-mobile-label="Thao tác">Thao tác</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="sub-sessions-list">
-                                        <!-- Dynamic -->
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
+        <div class="card-body px-3 px-md-4 pt-3">
+            <!-- ── Buổi học ── -->
+            <div class="ca-pane" id="subpanel-sessions">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <span class="text-sm text-secondary">Sửa / xoá được buổi chưa diễn ra. Buổi đã qua: bấm <i class="bi bi-check2-square"></i> để bổ sung điểm danh.</span>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a href="@Url.Action("SessionImportTemplate", "TrainingAdmin")" class="btn btn-sm btn-outline-secondary mb-0" download><i class="bi bi-download me-1"></i>Tải file mẫu</a>
+                        <button onclick="document.getElementById('session-import-file').click()" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-file-earmark-excel me-1"></i>Nhập từ Excel</button>
+                        <input type="file" id="session-import-file" accept=".xlsx,.xls" class="d-none" onchange="submitSessionImport(this.files[0])" />
+                        <button onclick="openCreateSessionModal()" class="btn btn-sm btn-primary mb-0"><i class="bi bi-plus-lg me-1"></i>Sắp lịch buổi học</button>
                     </div>
-
+                </div>
+                <div id="session-import-progress" class="text-muted small mb-2 d-none">Đang nhập file...</div>
+                <div class="table-responsive">
+                    <table class="table table-hover align-items-center mb-0 tc-table ca-table">
+                        <thead class="bg-light">
+                            <tr>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2" data-mobile="primary" data-mobile-slot="code" data-mobile-label="Buổi">Buổi</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Ngày">Ngày</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="primary" data-mobile-label="Thời gian">Giờ</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="detail" data-mobile-label="Nhóm">Nhóm</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="detail" data-mobile-label="Phòng">Phòng</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="detail" data-mobile-label="Chủ đề">Chủ đề</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 d-none" id="th-session-video" data-mobile="detail" data-mobile-label="Video">Video bài học</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 pe-3 text-end" data-mobile="detail" data-mobile-label="Thao tác"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="sub-sessions-list"></tbody>
+                    </table>
                 </div>
             </div>
 
-            <!-- Teachers Subpanel -->
-            <div class="tab-pane fade" id="subpanel-teachers">
-                <div class="row">
-                    <div class="col-12 col-lg-8 mb-4">
-                        <div class="card bg-light border-0 p-3" style="border-radius: 12px;">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-bold text-dark mb-0">Giảng viên giảng dạy</h6>
-                                <button onclick="openAssignTeacherModal()" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm">Gán giáo viên</button>
-                            </div>
-                            <div id="sub-teachers-list">
-                                <!-- Dynamic -->
-                            </div>
-                        </div>
-                    </div>
+            <!-- ── Giảng viên ── -->
+            <div class="ca-pane d-none" id="subpanel-teachers">
+                <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                    <span class="text-sm text-secondary">GV không gán nhóm = dạy cả lớp. Gán nhóm thì GV chỉ điểm danh / chấm bài nhóm đó.</span>
+                    <button onclick="openAssignTeacherModal()" class="btn btn-sm btn-primary mb-0"><i class="bi bi-person-plus me-1"></i>Gán giáo viên</button>
                 </div>
+                <div id="sub-teachers-list"></div>
             </div>
 
-            <!-- Students & Groups Subpanel -->
-            <div class="tab-pane fade" id="subpanel-students">
-                <div class="row">
-                    <!-- Students List -->
-                    <div class="col-12 col-lg-8 mb-4">
-                        <div class="card bg-light border-0 p-3" style="border-radius: 12px;">
-                            <div class="d-flex justify-content-between align-items-center mb-3">
-                                <h6 class="fw-bold text-dark mb-0">Danh sách học viên trong lớp</h6>
-                                <div class="d-flex gap-2 flex-wrap">
-                                    <a href="@Url.Action("StudentImportTemplate", "TrainingAdmin")" class="btn btn-sm btn-outline-secondary rounded-pill px-3 shadow-sm" download>Tải mẫu</a>
-                                    <button onclick="document.getElementById('student-import-file').click()" class="btn btn-sm btn-outline-primary rounded-pill px-3 shadow-sm">Nhập từ Excel</button>
-                                    <input type="file" id="student-import-file" accept=".xlsx,.xls" class="d-none" onchange="submitStudentImport(this.files[0])" />
-                                    <a href="#" onclick="exportStudents(); return false;" class="btn btn-sm btn-outline-success rounded-pill px-3 shadow-sm">Xuất Excel</a>
-                                    <button onclick="openAssignStudentModal()" class="btn btn-sm btn-primary rounded-pill px-3 shadow-sm">Thêm học viên</button>
-                                </div>
-                            </div>
-                            <div class="filter-bar mb-2 d-flex gap-2 flex-wrap">
-                                <input type="text" id="student-filter-empcd" class="form-control form-control-sm" style="max-width:260px;" placeholder="Lọc theo mã nhân viên..." oninput="onStudentFilterChange()" />
-                                <select id="student-filter-group" class="form-select form-select-sm" style="max-width:200px;" onchange="onStudentFilterChange()">
-                                    <option value="">-- Tất cả nhóm --</option>
+            <!-- ── Học viên & nhóm ── -->
+            <div class="ca-pane d-none" id="subpanel-students">
+                <div class="row g-4">
+                    <div class="col-12">
+                        <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                            <div class="filter-bar d-flex gap-2 flex-wrap flex-grow-1">
+                                <input type="text" id="student-filter-empcd" class="form-control" style="max-width:240px;" placeholder="Lọc theo mã nhân viên..." oninput="onStudentFilterChange()" />
+                                <select id="student-filter-group" class="form-select" style="max-width:220px;" onchange="onStudentFilterChange()">
+                                    <option value="">Tất cả nhóm</option>
                                 </select>
                             </div>
-                            <div class="table-responsive">
-                                <table class="table table-sm align-middle text-nowrap bg-white rounded-3 shadow-sm">
-                                    <thead>
-                                        <tr>
-                                            <th class="ps-3" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Mã NV / Họ và tên">Mã NV / Họ và tên</th>
-                                            <th data-mobile="detail" data-mobile-label="Bộ phận/Chuyền/Line">Bộ phận/Chuyền/Line</th>
-                                            <th data-mobile="primary" data-mobile-label="Tổ/Nhóm">Tổ/Nhóm</th>
-                                            <th data-mobile="primary" data-mobile-label="Trạng thái">Trạng thái</th>
-                                            <th class="pe-3 text-end" data-mobile="detail" data-mobile-label="Thao tác">Thao tác</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="sub-students-list">
-                                        <!-- Dynamic -->
-                                    </tbody>
-                                </table>
+                            <div class="d-flex gap-2 flex-wrap">
+                                <a href="@Url.Action("StudentImportTemplate", "TrainingAdmin")" class="btn btn-sm btn-outline-secondary mb-0" download><i class="bi bi-download me-1"></i>Tải mẫu</a>
+                                <button onclick="document.getElementById('student-import-file').click()" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-file-earmark-excel me-1"></i>Nhập Excel</button>
+                                <input type="file" id="student-import-file" accept=".xlsx,.xls" class="d-none" onchange="submitStudentImport(this.files[0])" />
+                                <a href="#" onclick="exportStudents(); return false;" class="btn btn-sm btn-outline-success mb-0"><i class="bi bi-box-arrow-up me-1"></i>Xuất Excel</a>
+                                <button onclick="openAssignStudentModal()" class="btn btn-sm btn-primary mb-0"><i class="bi bi-person-plus me-1"></i>Thêm học viên</button>
                             </div>
-                            <div class="d-flex justify-content-between align-items-center mt-2">
-                                <span class="small text-muted" id="student-list-summary"></span>
-                                <nav>
-                                    <ul class="pagination pagination-sm mb-0" id="student-pagination"></ul>
-                                </nav>
-                            </div>
+                        </div>
+                        <div class="table-responsive">
+                            <table class="table table-hover align-items-center mb-0 tc-table ca-table">
+                                <thead class="bg-light">
+                                    <tr>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Mã NV / Họ và tên">Học viên</th>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="detail" data-mobile-label="Bộ phận/Chuyền/Line">Bộ phận / chuyền / tổ</th>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="primary" data-mobile-label="Tổ/Nhóm">Nhóm</th>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="primary" data-mobile-label="Trạng thái">Trạng thái</th>
+                                        <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 pe-3 text-end" data-mobile="detail" data-mobile-label="Thao tác"></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="sub-students-list"></tbody>
+                            </table>
+                        </div>
+                        <div class="d-flex justify-content-between align-items-center mt-3">
+                            <span class="text-sm text-secondary" id="student-list-summary"></span>
+                            <nav><ul class="pagination pagination-sm mb-0" id="student-pagination"></ul></nav>
                         </div>
                     </div>
 
-                    <!-- Groups Split Control -->
-                    <div class="col-12 col-lg-4 mb-4">
-                        <div class="card bg-light border-0 p-3" style="border-radius: 12px;">
-                            <h6 class="fw-bold text-dark mb-3">Phân chia Tổ/Nhóm học tập</h6>
-                            
-                            <!-- Auto split form — chia đều học viên (ENROLLED, chưa gán nhóm) vào TẤT CẢ
-                                 nhóm đã tạo bên dưới (round-robin theo EMPCD). Cần tạo nhóm trước.
-                                 Đang ẩn theo yêu cầu — chưa cần dùng, giữ lại code để bật lại sau. -->
-                            <div class="mb-3 bg-white p-3 rounded shadow-sm border d-none">
-                                <label class="form-label small fw-bold text-muted d-block">Chia đều học viên chưa gán vào các nhóm hiện có</label>
-                                <button onclick="autoSplitGroupSubmit()" class="btn btn-primary fw-bold shadow-sm w-100">Chia tự động (round-robin)</button>
-                                <div class="form-text">Cần tạo nhóm trước ở khung bên dưới — học viên chưa gán nhóm sẽ được chia đều vào toàn bộ nhóm đã tạo.</div>
+                    <div class="col-12" id="groups-panel">
+                      <div class="row g-3">
+                      <div class="col-12 col-lg-6">
+                        <div class="ca-side">
+                            <div class="d-flex justify-content-between align-items-center mb-2">
+                                <span class="fw-bold">Tổ / nhóm học tập</span>
+                                <button onclick="openCreateGroupModal()" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-plus-lg me-1"></i>Tạo nhóm</button>
                             </div>
-
-                            <!-- Bulk manual assign — nhập nhiều mã thẻ 1 lần vào 1 nhóm cụ thể -->
-                            <div class="mb-4 bg-white p-3 rounded shadow-sm border">
-                                <label class="form-label small fw-bold text-muted">Gán nhiều học viên vào 1 nhóm (nhập tay)</label>
-                                <select id="bulk-assign-group" class="form-select form-select-sm mb-2" style="border-radius: 6px;">
-                                    <option value="">-- Chọn nhóm --</option>
-                                </select>
-                                <div class="d-flex gap-2 mb-2">
-                                    <button type="button" onclick="fillBulkAssignAll(false)" class="btn btn-outline-secondary btn-sm flex-fill">Chọn tất cả HV</button>
-                                    <button type="button" onclick="fillBulkAssignAll(true)" class="btn btn-outline-secondary btn-sm flex-fill">HV chưa có nhóm</button>
-                                </div>
-                                <textarea id="bulk-assign-empcd" class="form-control form-control-sm mb-2" rows="3" placeholder="Nhập nhiều mã thẻ, cách nhau bởi dấu phẩy, khoảng trắng hoặc xuống dòng"></textarea>
-                                <button onclick="submitBulkAssignGroup()" class="btn btn-outline-primary btn-sm fw-bold w-100">Gán vào nhóm</button>
-                            </div>
-
-                            <!-- Group list -->
-                            <div class="bg-white p-3 rounded shadow-sm border">
-                                <div class="d-flex justify-content-between align-items-center mb-3">
-                                    <span class="fw-bold text-muted small">Danh sách nhóm hiện tại</span>
-                                    <button onclick="openCreateGroupModal()" class="btn btn-sm btn-outline-primary rounded-pill px-2">Tạo nhóm</button>
-                                </div>
-                                <div id="sub-groups-list">
-                                    <!-- Dynamic -->
-                                </div>
-                            </div>
+                            <div id="sub-groups-list"></div>
                         </div>
+                      </div>
+
+                        <!-- Auto split form — chia đều học viên (ENROLLED, chưa gán nhóm) vào TẤT CẢ nhóm đã tạo
+                             (round-robin theo EMPCD). Đang ẩn theo yêu cầu — giữ code để bật lại sau. -->
+                        <div class="d-none">
+                            <button onclick="autoSplitGroupSubmit()" class="btn btn-primary fw-bold w-100">Chia tự động (round-robin)</button>
+                        </div>
+
+                        <!-- Gán nhiều mã thẻ 1 lần vào 1 nhóm -->
+                      <div class="col-12 col-lg-6">
+                        <div class="ca-side">
+                            <div class="fw-bold mb-2">Gán nhiều học viên vào 1 nhóm</div>
+                            <select id="bulk-assign-group" class="form-select mb-2">
+                                <option value="">-- Chọn nhóm --</option>
+                            </select>
+                            <div class="d-flex gap-2 mb-2">
+                                <button type="button" onclick="fillBulkAssignAll(false)" class="btn btn-outline-secondary btn-sm flex-fill mb-0">Chọn tất cả HV</button>
+                                <button type="button" onclick="fillBulkAssignAll(true)" class="btn btn-outline-secondary btn-sm flex-fill mb-0">HV chưa có nhóm</button>
+                            </div>
+                            <textarea id="bulk-assign-empcd" class="form-control mb-2" rows="3" placeholder="Nhập nhiều mã thẻ, cách nhau bởi dấu phẩy, khoảng trắng hoặc xuống dòng"></textarea>
+                            <button onclick="submitBulkAssignGroup()" class="btn btn-primary btn-sm w-100 mb-0">Gán vào nhóm</button>
+                        </div>
+                      </div>
+                      </div>
                     </div>
                 </div>
             </div>
         </div>
-    </div>
-    </div>
     </div>
 </div>
 
@@ -224,7 +210,7 @@
 <!-- ==================== MODALS ==================== -->
 
 <!-- CREATE SESSION MODAL -->
-<div class="modal fade" id="createSessionModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade tr-hr" id="createSessionModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg training-modal-card">
             <div class="modal-header border-bottom-0 p-4 pb-0">
@@ -276,7 +262,7 @@
 </div>
 
 <!-- SESSION VIDEO MODAL (đào tạo online) -->
-<div class="modal fade" id="sessionVideoModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade tr-hr" id="sessionVideoModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg training-modal-card">
             <div class="modal-header border-bottom-0 p-4 pb-0">
@@ -302,7 +288,7 @@
 </div>
 
 <!-- ASSIGN TEACHER MODAL -->
-<div class="modal fade" id="assignTeacherModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade tr-hr" id="assignTeacherModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg training-modal-card">
             <div class="modal-header border-bottom-0 p-4 pb-0">
@@ -332,7 +318,7 @@
 </div>
 
 <!-- ASSIGN STUDENT MODAL -->
-<div class="modal fade" id="assignStudentModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade tr-hr" id="assignStudentModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg training-modal-card">
             <div class="modal-header border-bottom-0 p-4 pb-0">
@@ -359,7 +345,7 @@
 </div>
 
 <!-- CLONE CLASS MODAL (§15b Cách 2 — Sao chép sang đợt mới) -->
-<div class="modal fade" id="cloneClassModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade tr-hr" id="cloneClassModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg training-modal-card">
             <div class="modal-header border-bottom-0 p-4 pb-0">
@@ -390,7 +376,7 @@
 </div>
 
 <!-- CREATE GROUP MODAL -->
-<div class="modal fade" id="createGroupModal" tabindex="-1" aria-hidden="true">
+<div class="modal fade tr-hr" id="createGroupModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg training-modal-card">
             <div class="modal-header border-bottom-0 p-4 pb-0">
@@ -419,6 +405,19 @@
 
 <style>
     .training-modal-card { border-radius: 20px; }
+    .ca-title { color: var(--th-ink); }
+    .ca-next { display: flex; align-items: center; gap: 12px 16px; flex-wrap: wrap; background: var(--th-soft); border: 1px solid var(--th-soft-2); border-radius: 14px; padding: 12px 16px; }
+    .ca-next-text { flex: 1 1 260px; min-width: 0; }
+    .ca-next-k { font-size: .78rem; font-weight: 800; color: var(--th-deep); text-transform: uppercase; letter-spacing: .03em; }
+    .ca-next .btn { margin: 0; }
+    .ca-side { border: 1px solid #f1e4ea; border-radius: 14px; padding: 14px; background: #fff; }
+    .ca-group { border: 1px solid #eee3e8; border-radius: 12px; padding: 10px 12px; display: flex; align-items: center; gap: 10px; }
+    .ca-group + .ca-group { margin-top: 8px; }
+    .ca-act { display: inline-flex; gap: 6px; justify-content: flex-end; }
+    .ca-act .btn { margin: 0; padding: .3rem .6rem; }
+    .tr-hr .tc-table td { padding-top: .6rem; padding-bottom: .6rem; }
+    .ca-table td { white-space: normal; }
+    .ca-table td:first-child { white-space: nowrap; }
 </style>
 
 @section Scripts {
@@ -433,6 +432,7 @@
             deleteClass: '@Url.Action("DeleteClass", "TrainingAdmin")',
             closeClass: '@Url.Action("CloseClass", "TrainingAdmin")',
             finalizeClass: '@Url.Action("FinalizeClass", "TrainingAdmin")',
+            finalizePrecheck: '@Url.Action("GetFinalizePrecheck", "TrainingAdmin")',
             saveSession: '@Url.Action("SaveSession", "TrainingAdmin")',
             cancelSession: '@Url.Action("CancelSession", "TrainingAdmin")',
             sessionImport: '@Url.Action("SessionImport", "TrainingAdmin")',
@@ -458,6 +458,10 @@
         };
 
         const selectedClassId = @classId;
+        function escHtml(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        const empPhoto = (code, name) => window.HrEmpPhoto ? window.HrEmpPhoto.avatarHtml(code, name, 'ep-av--sm') : '';
         const empCd = '@empCd';
         let selectedClassData = null;
 
@@ -485,6 +489,7 @@
             modalGroup = new bootstrap.Modal(document.getElementById('createGroupModal'));
             modalSessionVideo = new bootstrap.Modal(document.getElementById('sessionVideoModal'));
 
+            showSubTab(location.hash.replace('#', '') || 'sessions');
             loadClassDetailAdmin();
             MobileTableHelper.init('sub-sessions-list');
             MobileTableHelper.init('sub-students-list');
@@ -504,14 +509,67 @@
                     renderLifecycle();
                     renderSubSessions();
                     renderSubTeachers();
+                    renderSubGroups();      // trước renderSubStudents: dựng ô lọc nhóm (có "Chưa có nhóm")
                     renderSubStudents();
-                    renderSubGroups();
+                    updateCaStats();
                 });
+        }
+
+        // ── 3 mục Buổi học / Giảng viên / Học viên & nhóm — nhớ mục qua #hash (đi điểm danh rồi quay lại đúng chỗ) ──
+        const CA_TABS = ['sessions', 'teachers', 'students'];
+        function showSubTab(name, anchor) {
+            if (!CA_TABS.includes(name)) name = 'sessions';
+            document.querySelectorAll('#caTabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+            document.querySelectorAll('.tc-stat').forEach(c => c.classList.toggle('is-active', c.dataset.tab === name && !anchor));
+            CA_TABS.forEach(t => document.getElementById('subpanel-' + t).classList.toggle('d-none', t !== name));
+            history.replaceState(null, '', '#' + name);
+            if (anchor === 'groups') document.getElementById('groups-panel')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // 4 thẻ số liệu + số trên thanh mục; thẻ nào có việc phải làm thì dòng phụ chữ đỏ
+        function updateCaStats() {
+            const d = selectedClassData || {};
+            const enr = d.enrollments || [], ses = (d.sessions || []).filter(x => x.STATUS !== 'CANCELLED');
+            const teachers = new Set((d.teachers || []).map(t => t.EMPCD)), groups = d.groups || [];
+            const active = enr.filter(e => e.STATUS === 'ENROLLED');
+            const pending = enr.filter(e => e.STATUS === 'PENDING_APPROVAL').length;
+            const noGroup = groups.length ? active.filter(e => !e.GROUP_ID).length : 0;
+            const sub = (id, text, warn) => { const el = document.getElementById(id); el.textContent = text; el.classList.toggle('text-danger', !!warn); el.classList.toggle('fw-bold', !!warn); };
+            document.getElementById('st-students').textContent = enr.filter(e => !['REJECTED', 'DROPPED'].includes(e.STATUS)).length;
+            sub('st-students-sub', pending ? `${pending} chờ duyệt` : `${active.length} đang học`, pending > 0);
+            document.getElementById('st-sessions').textContent = `${ses.filter(x => x.STATUS === 'COMPLETED').length}/${ses.length}`;
+            sub('st-sessions-sub', ses.length ? 'buổi' : 'Chưa sắp lịch', ses.length === 0);
+            document.getElementById('st-teachers').textContent = teachers.size;
+            sub('st-teachers-sub', teachers.size ? 'giảng viên' : 'Chưa gán giảng viên', teachers.size === 0);
+            document.getElementById('st-groups').textContent = groups.length;
+            sub('st-groups-sub', noGroup ? `${noGroup} HV chưa có nhóm` : (groups.length ? 'nhóm' : 'Không chia nhóm'), noGroup > 0);
+            const n = (id, v) => { const el = document.getElementById(id); el.textContent = v || ''; el.classList.toggle('d-none', !v); };
+            n('tab-n-sessions', ses.length); n('tab-n-teachers', teachers.size); n('tab-n-students', active.length + pending);
         }
 
         function renderLifecycle() {
             const cls = selectedClassData.cls;
-            document.getElementById('detail-class-name').innerText = `Quản trị Lớp: ${cls.CLASS_NAME}`;
+            document.getElementById('detail-class-name').innerText = cls.CLASS_NAME || '';
+            const fmtD = v => v ? new Date(v).toLocaleDateString('vi-VN') : '–';
+            document.getElementById('detail-class-meta').innerHTML = [
+                cls.COURSE_TITLE ? `<span><i class="bi bi-book me-1"></i>${escHtml(cls.COURSE_TITLE)}</span>` : '',
+                `<span><i class="bi bi-calendar3 me-1"></i>${fmtD(cls.START_DATE)} – ${fmtD(cls.END_DATE)}</span>`,
+                `<span><i class="bi bi-${cls.DELIVERY_MODE === 'ONLINE' ? 'camera-video' : 'building'} me-1"></i>${cls.DELIVERY_MODE === 'ONLINE' ? 'Online' : 'Tại lớp'} · ${cls.REGISTRATION_MODE === 'OPEN' ? 'Đăng ký tự do' : 'Chỉ định'}</span>`
+            ].join('');
+            // Gợi ý việc cần làm tiếp theo theo trạng thái lớp — HR khỏi phải nhớ quy trình
+            const enrolledN = (selectedClassData.enrollments || []).filter(e => e.STATUS === 'ENROLLED').length;
+            const hints = {
+                DRAFT: cls.REGISTRATION_MODE === 'OPEN'
+                    ? 'Sắp lịch buổi học, gán giảng viên, rồi bấm "Mở đăng ký tự do" để đăng bản tin.'
+                    : `Thêm học viên (${enrolledN}), sắp lịch buổi học, gán giảng viên — xong bấm "Lên lịch học" để báo học viên.`,
+                OPEN_FOR_REGISTRATION: 'Đang nhận đăng ký — duyệt học viên ở mục Học viên, đủ người thì bấm "Chốt DS & Lên lịch học".',
+                SCHEDULED: 'Đã báo học viên. Lớp tự chuyển "Đang học" khi tới buổi đầu.',
+                IN_PROGRESS: 'Lớp đang học. Theo dõi điểm danh, bài thi; có thể nhắc học viên đánh giá.',
+                COMPLETED: 'Đã học xong — kiểm điểm danh, chấm bài tự luận rồi bấm "Chốt kết quả & cấp chứng chỉ".',
+                CLOSED: 'Lớp đã đóng & lưu trữ.',
+                CANCELLED: 'Lớp đã huỷ.'
+            };
+            document.getElementById('ca-next-hint').textContent = hints[cls.STATUS] || '';
             const badge = document.getElementById('detail-class-status-badge');
 
             // Bản tin quảng cáo tự tạo khi bấm "Mở Đăng ký tự do" — link nhanh sang Bulletin để xem/sửa.
@@ -532,7 +590,7 @@
                 'CANCELLED': 'Đã hủy'
             };
             badge.innerText = statusLabelsMap[cls.STATUS] || cls.STATUS;
-            badge.className = 'badge ' + (
+            badge.className = 'badge ms-1 ' + (
                 cls.STATUS === 'DRAFT' ? 'bg-secondary' :
                 cls.STATUS === 'OPEN_FOR_REGISTRATION' ? 'bg-info text-dark' :
                 cls.STATUS === 'SCHEDULED' ? 'bg-primary' :
@@ -717,24 +775,22 @@
             list.forEach(s => {
                 const dateStr = s.SESSION_DATE ? new Date(s.SESSION_DATE).toLocaleDateString('vi-VN') : '';
                 const canEdit = s.STATUS === 'UPCOMING' || (clsDraft && s.STATUS !== 'CANCELLED');
-                let actions = `<span class="badge bg-secondary-subtle text-secondary-emphasis">${s.STATUS === 'CANCELLED' ? 'Đã hủy' : (s.STATUS === 'COMPLETED' ? 'Đã xong' : s.STATUS === 'ONGOING' ? 'Đang diễn ra' : '')}</span>`;
+                const stMap = { CANCELLED: ['bg-danger-subtle text-danger-emphasis', 'Đã hủy'], COMPLETED: ['bg-secondary-subtle text-secondary-emphasis', 'Đã xong'], ONGOING: ['bg-success', 'Đang diễn ra'], UPCOMING: ['bg-info-subtle text-info-emphasis', 'Sắp tới'] };
+                const stB = stMap[s.STATUS] || ['bg-light text-dark', s.STATUS];
+                let actions = `<span class="badge ${stB[0]}">${stB[1]}</span>`;
                 if (canEdit) {
-                    actions = `
-                        <button onclick="openEditSessionModal(${s.ID})" class="btn btn-xs btn-outline-primary rounded-circle p-1 d-flex align-items-center justify-content-center d-inline-flex" title="Sửa buổi học">
-                            <i class="bi bi-pencil" style="font-size:1rem;"></i>
-                        </button>
-                        <button onclick="cancelSession(${s.ID}, ${s.SESSION_NO})" class="btn btn-xs btn-outline-danger rounded-circle p-1 d-flex align-items-center justify-content-center d-inline-flex ms-1" title="Xóa buổi học">
-                            <i class="bi bi-trash" style="font-size:1rem;"></i>
-                        </button>`;
+                    actions += `
+                        <span class="ca-act ms-2">
+                        <button onclick="openEditSessionModal(${s.ID})" class="btn btn-sm btn-outline-primary" title="Sửa buổi học"><i class="bi bi-pencil me-1"></i>Sửa</button>
+                        <button onclick="cancelSession(${s.ID}, ${s.SESSION_NO})" class="btn btn-sm btn-outline-danger" title="Xóa buổi học"><i class="bi bi-trash"></i></button>
+                        </span>`;
                 } else if (s.STATUS === 'ONGOING' || s.STATUS === 'COMPLETED') {
                     // Bổ sung/sửa điểm danh khi giảng viên quên xác nhận (yêu cầu HR/CSR 2026-09-22) —
                     // HR/CSR/Admin đã được BE cho phép sửa điểm danh y hệt giảng viên (TrainingAuthHelper.
                     // IsHrOrAdminAsync), chỉ thiếu lối vào ở trang quản lý lớp — trỏ thẳng qua trang sửa
                     // điểm danh sẵn có của giảng viên. Sau khi sửa xong, bấm "Chốt kết quả" lại bình
                     // thường (FinalizeClassAsync đã tự re-check học viên FAILED, không cần thêm gì).
-                    actions += ` <a href="${window.TRAINING_URLS.sessionAttendanceTemplate.replace('__ID__', s.ID)}" class="btn btn-xs btn-outline-success rounded-circle p-1 d-flex align-items-center justify-content-center d-inline-flex ms-1" title="Bổ sung / sửa điểm danh">
-                            <i class="bi bi-check2-square" style="font-size:1rem;"></i>
-                        </a>`;
+                    actions += ` <a href="${window.TRAINING_URLS.sessionAttendanceTemplate.replace('__ID__', s.ID)}" class="btn btn-sm btn-outline-success mb-0 ms-2" title="Bổ sung / sửa điểm danh"><i class="bi bi-check2-square me-1"></i>Điểm danh</a>`;
                 }
 
                 const groupLabel = s.GROUP_NAME
@@ -749,20 +805,20 @@
 
                 tbody.innerHTML += `
                     <tr>
-                        <td class="ps-3 fw-bold text-dark">Buổi ${s.SESSION_NO}</td>
-                        <td>${dateStr}</td>
-                        <td>${fmtTime(s.START_TIME)} - ${fmtTime(s.END_TIME)}</td>
+                        <td class="px-2 fw-bold text-dark">Buổi ${s.SESSION_NO}</td>
+                        <td class="text-nowrap">${dateStr}</td>
+                        <td class="text-nowrap">${fmtTime(s.START_TIME)}–${fmtTime(s.END_TIME)}</td>
                         <td>${groupLabel}</td>
                         <td>${s.LOCATION || 'N/A'}</td>
-                        <td class="text-truncate" style="max-width: 180px;" title="${s.TOPIC || ''}">${s.TOPIC || '-'}</td>
+                        <td style="min-width: 180px;">${escHtml(s.TOPIC || '-')}</td>
                         ${videoCell}
-                        <td class="pe-3 text-end">${actions}</td>
+                        <td class="pe-3 text-end text-nowrap">${actions}</td>
                     </tr>
                 `;
             });
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="${isOnline ? 8 : 7}" class="text-center py-3 text-muted small">Lớp học chưa được lên lịch buổi học nào.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="${isOnline ? 8 : 7}" class="tc-empty"><i class="bi bi-calendar-plus"></i>Chưa có buổi học — bấm "Sắp lịch buổi học" hoặc nhập từ Excel.</td></tr>`;
             }
             MobileTableHelper.refresh('sub-sessions-list');
 
@@ -1120,7 +1176,7 @@
             const groups = selectedClassData.groups || [];
 
             if (list.length === 0) {
-                wrap.innerHTML = `<p class="text-muted small text-center py-3">Chưa gán giảng viên nào.</p>`;
+                wrap.innerHTML = `<div class="tc-empty"><i class="bi bi-person-badge"></i>Chưa gán giảng viên — bấm "Gán giáo viên".</div>`;
                 return;
             }
 
@@ -1150,9 +1206,11 @@
                     </span>`;
                 return `
                 <tr>
-                    <td class="ps-3">
-                        <span class="fw-bold vni-font text-dark" style="text-transform:uppercase;">${t.EMP_NAME || t.EMPCD}</span>
-                        <span class="small text-muted d-block">${t.EMPCD}</span>
+                    <td class="px-2">
+                        <div class="tc-who">${empPhoto(t.EMPCD, t.EMP_NAME)}<div style="min-width:0">
+                            <div class="tc-who-name vni-font">${escHtml(t.EMP_NAME || t.EMPCD)}</div>
+                            <div class="tc-who-sub">${escHtml(t.EMPCD)}</div>
+                        </div></div>
                     </td>
                     <td>${t.IS_PRIMARY === 1
                         ? '<span class="badge bg-primary">GV chính</span>'
@@ -1161,22 +1219,20 @@
                         <div class="d-flex align-items-center gap-1 flex-wrap">${badges} ${addCtl}</div>
                     </td>
                     <td class="pe-3 text-end">
-                        <button onclick="removeTeacher('${t.EMPCD}')" class="btn btn-xs btn-outline-danger rounded-circle p-1 d-inline-flex align-items-center justify-content-center" title="Gỡ giáo viên">
-                            <i class="bi bi-trash" style="font-size:1rem;"></i>
-                        </button>
+                        <button onclick="removeTeacher('${t.EMPCD}')" class="btn btn-sm btn-outline-danger mb-0" title="Gỡ giáo viên"><i class="bi bi-person-dash me-1"></i>Gỡ</button>
                     </td>
                 </tr>`;
             }).join('');
 
             wrap.innerHTML = `
-                <div class="table-responsive" style="max-height: 320px; overflow-y: auto;">
-                    <table class="table table-sm align-middle text-nowrap bg-white rounded-3 shadow-sm mb-0">
-                        <thead>
+                <div class="table-responsive">
+                    <table class="table table-hover align-items-center mb-0 text-nowrap tc-table">
+                        <thead class="bg-light">
                             <tr>
-                                <th class="ps-3" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Giáo viên">Giáo viên</th>
-                                <th data-mobile="primary" data-mobile-label="Vai trò">Vai trò</th>
-                                <th data-mobile="detail" data-mobile-label="Nhóm phụ trách">Nhóm phụ trách</th>
-                                <th class="pe-3 text-end" data-mobile="detail" data-mobile-label="Thao tác">Thao tác</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Giáo viên">Giáo viên</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="primary" data-mobile-label="Vai trò">Vai trò</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9" data-mobile="detail" data-mobile-label="Nhóm phụ trách">Nhóm phụ trách</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 pe-3 text-end" data-mobile="detail" data-mobile-label="Thao tác"></th>
                             </tr>
                         </thead>
                         <tbody id="sub-teachers-tbody">${rows}</tbody>
@@ -1322,7 +1378,8 @@
             const full = selectedClassData.enrollments || [];
             let list = full;
             if (studentFilterText) list = list.filter(s => (s.EMPCD || '').toUpperCase().includes(studentFilterText));
-            if (studentGroupFilter) list = list.filter(s => String(s.GROUP_ID || '') === studentGroupFilter);
+            if (studentGroupFilter === '__none') list = list.filter(s => !s.GROUP_ID && s.STATUS === 'ENROLLED');   // chốt lớp chặn khi còn HV chưa nhóm
+            else if (studentGroupFilter) list = list.filter(s => String(s.GROUP_ID || '') === studentGroupFilter);
 
             const totalPages = Math.max(1, Math.ceil(list.length / STUDENTS_PER_PAGE));
             if (studentsPage > totalPages) studentsPage = totalPages;
@@ -1332,7 +1389,7 @@
             tbody.innerHTML = '';
 
             pageList.forEach(s => {
-                const groupName = s.GROUP_NAME || '<span class="text-muted italic small">Chưa gán</span>';
+                const groupName = s.GROUP_NAME ? escHtml(s.GROUP_NAME) : (s.STATUS === 'ENROLLED' && (selectedClassData.groups || []).length ? '<span class="text-danger fw-bold text-sm">Chưa có nhóm</span>' : '<span class="text-muted text-sm">–</span>');
                 const deptLineWork = [s.DEPT_NAME, s.LINE_NAME, s.WORK_NAME].filter(Boolean).join(' / ') || '<span class="text-muted small">-</span>';
 
                 let stBadge = s.STATUS;
@@ -1362,14 +1419,16 @@
 
                 tbody.innerHTML += `
                     <tr>
-                        <td class="ps-3">
-                            <div class="fw-bold text-dark small">${s.EMPCD}</div>
-                            <div class="fw-bold vni-font" style="text-transform:uppercase;">${s.EMP_NAME || 'Nhân viên mới'}</div>
+                        <td class="px-2">
+                            <div class="tc-who">${empPhoto(s.EMPCD, s.EMP_NAME)}<div style="min-width:0">
+                                <div class="tc-who-name vni-font">${escHtml(s.EMP_NAME || 'Nhân viên mới')}</div>
+                                <div class="tc-who-sub">${escHtml(s.EMPCD)}</div>
+                            </div></div>
                         </td>
                         <td class="small text-muted">${deptLineWork}</td>
                         <td>${groupName}</td>
                         <td>${stBadge}</td>
-                        <td class="pe-3 text-end">
+                        <td class="pe-3 text-end text-nowrap">
                             ${actionBtn}
                             <button onclick="removeStudent('${s.EMPCD}', '${s.EMP_NAME || s.EMPCD}', ${s.STATUS === 'COMPLETED' ? 'true' : 'false'})" class="btn btn-xs btn-outline-danger fw-bold ms-1" title="${s.STATUS === 'COMPLETED' ? 'Xóa khỏi lớp (đã hoàn thành — sẽ rút luôn chứng chỉ nếu có)' : 'Xóa khỏi lớp'}"><i class="bi bi-person-dash" style="font-size:1rem;"></i></button>
                         </td>
@@ -1378,7 +1437,7 @@
             });
 
             if (list.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="5" class="text-center py-3 text-muted small">${studentFilterText ? 'Không tìm thấy mã NV phù hợp.' : 'Chưa có học viên nào tham gia.'}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" class="tc-empty">${(studentFilterText || studentGroupFilter) ? 'Không có học viên phù hợp bộ lọc.' : 'Chưa có học viên — bấm "Thêm học viên" hoặc nhập Excel.'}</td></tr>`;
             }
 
             document.getElementById('student-list-summary').textContent =
@@ -1560,27 +1619,24 @@
             const wrap = document.getElementById('sub-groups-list');
             const list = selectedClassData.groups || [];
 
-            // Lưới flex-wrap (mỗi thẻ ~220px) + cuộn dọc — 20+ nhóm không kéo dài trang
-            const cards = list.map(g => `
-                <div class="card bg-light border p-2 px-3 rounded shadow-sm d-flex justify-content-between align-items-center flex-row" style="flex: 1 1 220px; min-width: 200px; max-width: 320px;">
-                    <div class="me-2" style="min-width: 0;">
-                        <span class="fw-bold text-dark d-block text-truncate" title="${g.GROUP_NAME}">${g.GROUP_NAME}</span>
-                        <span class="small text-muted">Giới hạn: ${g.MAX_STUDENTS || 'Không'}</span>
+            // Danh sách nhóm dạng dòng, cuộn dọc khi nhiều nhóm
+            const cards = list.map(g => {
+                const full = g.MAX_STUDENTS && (g.ENROLLMENT_COUNT || 0) >= g.MAX_STUDENTS;
+                return `
+                <div class="ca-group">
+                    <div class="flex-grow-1" style="min-width:0">
+                        <div class="fw-bold text-dark text-truncate" title="${escHtml(g.GROUP_NAME)}">${escHtml(g.GROUP_NAME)}</div>
+                        <div class="text-sm ${full ? 'text-danger fw-bold' : 'text-secondary'}">${g.ENROLLMENT_COUNT || 0}${g.MAX_STUDENTS ? ' / ' + g.MAX_STUDENTS : ''} học viên${full ? ' · đã đầy' : ''}</div>
                     </div>
-                    <div class="d-flex align-items-center gap-2 flex-shrink-0">
-                        <span class="badge bg-secondary rounded-pill px-2">${g.ENROLLMENT_COUNT || 0} HV</span>
-                        <button onclick="openEditGroupModal(${g.ID})" class="btn btn-xs btn-outline-primary rounded-circle p-1 d-flex align-items-center justify-content-center" title="Sửa tên nhóm">
-                            <i class="bi bi-pencil" style="font-size:1rem;"></i>
-                        </button>
-                        <button onclick="deleteGroup(${g.ID}, '${(g.GROUP_NAME || '').replace(/'/g, "\\'")}')" class="btn btn-xs btn-outline-danger rounded-circle p-1 d-flex align-items-center justify-content-center" title="Xóa nhóm">
-                            <i class="bi bi-trash" style="font-size:1rem;"></i>
-                        </button>
-                    </div>
-                </div>`).join('');
+                    <button onclick="showGroupStudents(${g.ID})" class="btn btn-sm btn-outline-secondary mb-0" title="Xem học viên nhóm này"><i class="bi bi-eye"></i></button>
+                    <button onclick="openEditGroupModal(${g.ID})" class="btn btn-sm btn-outline-primary mb-0" title="Sửa nhóm"><i class="bi bi-pencil"></i></button>
+                    <button onclick="deleteGroup(${g.ID}, '${(g.GROUP_NAME || '').replace(/'/g, "\\'")}')" class="btn btn-sm btn-outline-danger mb-0" title="Xóa nhóm"><i class="bi bi-trash"></i></button>
+                </div>`;
+            }).join('');
 
             wrap.innerHTML = list.length === 0
-                ? `<p class="text-muted small text-center py-3">Chưa tạo tổ nhóm học tập nào.</p>`
-                : `<div class="d-flex flex-wrap gap-2" style="max-height: 340px; overflow-y: auto;">${cards}</div>`;
+                ? `<div class="tc-empty py-3"><i class="bi bi-diagram-3"></i>Lớp không chia nhóm. Cần chia thì bấm "Tạo nhóm".</div>`
+                : `<div style="max-height: 360px; overflow-y: auto;">${cards}</div>`;
 
             // Populate dropdown chọn nhóm cho form "Gán nhiều học viên vào 1 nhóm"
             const bulkSelect = document.getElementById('bulk-assign-group');
@@ -1595,10 +1651,18 @@
             const filterSelect = document.getElementById('student-filter-group');
             if (filterSelect) {
                 const curVal = filterSelect.value;
-                filterSelect.innerHTML = '<option value="">-- Tất cả nhóm --</option>' +
-                    list.map(g => `<option value="${g.ID}">${g.GROUP_NAME}</option>`).join('');
-                if (list.some(g => String(g.ID) === curVal)) filterSelect.value = curVal;
+                filterSelect.innerHTML = '<option value="">Tất cả nhóm</option>' +
+                    (list.length ? '<option value="__none">⚠ Chưa có nhóm</option>' : '') +
+                    list.map(g => `<option value="${g.ID}">${escHtml(g.GROUP_NAME)}</option>`).join('');
+                if (curVal === '__none' && list.length) filterSelect.value = '__none';
+                else if (list.some(g => String(g.ID) === curVal)) filterSelect.value = curVal;
             }
+        }
+
+        // Bấm 👁 ở nhóm -> lọc bảng học viên theo nhóm đó
+        function showGroupStudents(id) {
+            document.getElementById('student-filter-group').value = String(id);
+            onStudentFilterChange();
         }
 
         function deleteGroup(id, name) {
@@ -1854,13 +1918,37 @@
             });
         }
 
-        function finalizeClass(id, noFinalTest) {
+        // Trước khi chốt: hỏi máy chủ những gì sẽ làm học viên rớt oan (rà soát 09/12/2026) — lỗi mạng thì vẫn
+        // cho chốt như cũ, chỉ không có cảnh báo thêm.
+        async function finalizeClass(id, noFinalTest) {
+            let pre = null;
+            try { const r = await (await fetch(`${window.TRAINING_URLS.finalizePrecheck}?classId=${id}`)).json(); if (r && r.success) pre = r.data; } catch { }
+            // HR chốt 10/12/2026: thiếu nhóm / bài cuối khoá thiếu điểm đạt -> CHẶN (server cũng chặn), chỉ báo việc cần làm
+            const blocks = [];
+            if (pre && pre.FINAL_TEST_NO_PASS)
+                blocks.push('• Bài thi cuối khoá CHƯA có điểm đạt — vào "Cấu hình & Bài thi cuối khóa" (hoặc nhờ giáo viên sửa đề) nhập điểm đạt.');
+            if (pre && pre.NO_GROUP_COUNT > 0)
+                blocks.push(`• ${pre.NO_GROUP_COUNT} học viên CHƯA XẾP NHÓM:\n${(pre.NO_GROUP || []).map(x => '   – ' + x.EMPCD).join('\n')}${pre.NO_GROUP_COUNT > 10 ? '\n   – …' : ''}\n  → vào tab "Học viên & Tổ nhóm" gán nhóm.`);
+            if (blocks.length) {
+                window.showConfirm('Chưa chốt được lớp này:\n\n' + blocks.join('\n\n'), () => {}, {
+                    title: 'Cần xử lý trước khi chốt', okText: 'Đã hiểu', okClass: 'btn-primary', icon: 'block', iconColor: '#dc2626', iconBg: '#fee2e2'
+                });
+                return;
+            }
+            const warns = [];
+            if (pre && pre.UNCONFIRMED_ROWS > 0)
+                warns.push(`⚠️ Còn ${pre.UNCONFIRMED_ROWS} lượt điểm danh của ${pre.UNCONFIRMED_STUDENTS} học viên GIÁO VIÊN CHƯA XÁC NHẬN — chốt bây giờ các buổi đó bị tính VẮNG. Nhờ giáo viên vào Điểm danh bấm Lưu trước.`);
+            finalizeClassConfirm(id, noFinalTest, warns);
+        }
+
+        function finalizeClassConfirm(id, noFinalTest, warns) {
             // Lớp STANDARD chưa gán bài thi cuối khóa (FINAL_TEST_ID) → chốt xong chứng chỉ sẽ
             // KHÔNG có điểm cuối kỳ và không thể bổ sung sau (trừ khi quay lại gán rồi chốt lại).
             // Cảnh báo rõ để HR gán bài thi trước nếu lớp thật ra có thi (§ fix 2026-08-25).
             const baseMsg = 'Chốt kết quả sẽ tính điểm danh, điểm thi và cấp chứng chỉ cho toàn bộ học viên của lớp. Hãy đảm bảo giáo viên đã chấm xong các bài tự luận trước khi chốt. Tiếp tục?';
             const warnMsg = '⚠️ Lớp này CHƯA gán bài thi cuối khóa (Final Test). Nếu lớp có thi, hãy vào Sửa lớp gán bài thi TRƯỚC khi chốt — nếu không, chứng chỉ sẽ không có điểm cuối kỳ.\n\n' + baseMsg;
-            window.showConfirm(noFinalTest ? warnMsg : baseMsg, () => {
+            const msg = (warns && warns.length ? warns.join('\n\n') + '\n\n' : '') + (noFinalTest ? warnMsg : baseMsg);
+            window.showConfirm(msg, () => {
                 setLifecycleLoading('Đang chốt kết quả & cấp chứng chỉ cho cả lớp...');
                 fetch(window.TRAINING_URLS.finalizeClass, {
                     method: 'POST',

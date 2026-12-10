@@ -5,7 +5,11 @@
     var empCd = ViewBag.EmpCd as string;
 }
 
-<div class="container-fluid py-4">
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+@* Trang HR Đào tạo — tông hồng HR dùng chung (.tr-hr trong training-t.css, 10/12/2026) *@
+<div class="container-fluid py-4 tr-hr">
     <div class="card my-4">
         @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
         {
@@ -14,68 +18,30 @@
             Gradient = "primary",
             BackUrl = Url.Action("ClassAssign", "TrainingAdmin", new { id = classId }),
         })
-        <div class="card-body">
-            <!-- Navigation Sub-tabs for Reports -->
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="card border-0 shadow-sm" style="border-radius: 12px;">
-                        <div class="card-body p-2">
-                            <ul class="nav nav-tabs nav-justified border-0" id="reportTabs" role="tablist">
-                                <li class="nav-item">
-                                    <button onclick="switchTab('class')" class="nav-link active py-3 fw-bold border-0 d-flex align-items-center justify-content-center gap-2" id="tab-overview">
-                                        <i class="bi bi-graph-up text-primary"></i>
-                                        Tổng quan Lớp học
-                                    </button>
-                                </li>
-                                <li class="nav-item">
-                                    <button onclick="switchTab('test')" class="nav-link py-3 fw-bold border-0 d-flex align-items-center justify-content-center gap-2" id="tab-test">
-                                        <i class="bi bi-question-circle text-warning"></i>
-                                        Báo cáo Bài thi
-                                    </button>
-                                </li>
-                                <li class="nav-item">
-                                    <button onclick="switchTab('satisfaction')" class="nav-link py-3 fw-bold border-0 d-flex align-items-center justify-content-center gap-2" id="tab-satisfaction">
-                                        <i class="bi bi-emoji-smile text-success"></i>
-                                        Khảo sát học viên
-                                    </button>
-                                </li>
-                            </ul>
-                        </div>
-                    </div>
-                </div>
+        @* 10/12/2026 — thanh 3 mục kiểu OT (giữ id + switchTab cũ), nhớ mục qua #hash; khung con phẳng (CSS .rp-flat) *@
+        <div class="px-3 px-md-4 pt-3">
+            <div class="tc-seg" id="reportTabs" style="max-width:640px">
+                <button onclick="switchTab('class')" class="active" id="tab-overview"><i class="bi bi-graph-up"></i><span>Tổng quan lớp</span></button>
+                <button onclick="switchTab('test')" id="tab-test"><i class="bi bi-pencil-square"></i><span>Bài thi</span></button>
+                <button onclick="switchTab('satisfaction')" id="tab-satisfaction"><i class="bi bi-emoji-smile"></i><span>Khảo sát học viên</span></button>
             </div>
-
-            <!-- Report Body Container -->
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;" id="report-card">
-                <div id="reportContent" class="py-5 text-center">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="mt-2 text-muted mb-0">Đang tải dữ liệu báo cáo...</p>
-                </div>
+        </div>
+        <div class="card-body px-3 px-md-4 pt-3 rp-flat" id="report-card">
+            <div id="reportContent">
+                <div class="tc-empty"><span class="spinner-border spinner-border-sm text-primary me-2"></span>Đang tải dữ liệu báo cáo...</div>
             </div>
         </div>
     </div>
 </div>
 
 <style>
-    .kpi-box {
-        border: 1px solid rgba(0, 0, 0, 0.05);
-        border-radius: 12px;
-        padding: 1.25rem;
-        background: #f8fafc;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.02);
-    }
-    .kpi-box .val {
-        font-size: 1.8rem;
-        font-weight: 700;
-        color: #0d6efd;
-    }
-    .kpi-box .lbl {
-        font-size: .8rem;
-        color: #6c757d;
-        text-transform: uppercase;
-        letter-spacing: .5px;
-        font-weight: 600;
-    }
+    /* Ô số liệu — trắng, viền nhạt, số to (đồng bộ thẻ số liệu kiểu OT) */
+    .kpi-box { border: 1px solid #f1e4ea; border-radius: 14px; padding: 14px 16px; background: #fff; height: 100%; }
+    .kpi-box .val { font-size: 1.6rem; font-weight: 800; color: var(--th-ink); line-height: 1.2; }
+    .kpi-box .lbl { font-size: .78rem; color: #8a7a82; text-transform: uppercase; letter-spacing: .02em; font-weight: 700; margin-top: 2px; }
+    /* Các khung con do JS vẽ (card shadow-sm) -> phẳng, viền nhạt */
+    .rp-flat .card { box-shadow: none !important; border: 1px solid #f1e4ea !important; border-radius: 14px !important; }
+    .rp-flat .table thead th { font-size: .7rem; text-transform: uppercase; color: #9a7083; font-weight: 800; background: #fcf5f8; border-bottom: 1px solid var(--th-soft-2); }
     .top-wrong-item {
         border: 1px solid #f1dade;
         border-left: 4px solid #dc3545;
@@ -154,7 +120,9 @@
         const WRONG_STUDENTS_CAP = 20;
 
         document.addEventListener('DOMContentLoaded', () => {
-            switchTab('class');
+            // Mở lại đúng mục đang xem (VD cấp thi lại xong tải lại trang)
+            const h = location.hash.replace('#', '');
+            switchTab(['class', 'test', 'satisfaction'].includes(h) ? h : 'class');
             MobileTableHelper.init('groupBreakdownTbody');
             MobileTableHelper.init('testScoresTbody');
             MobileTableHelper.init('teacherAggTbody');
@@ -178,12 +146,8 @@
             else if (tab === 'test') document.getElementById('tab-test').classList.add('active');
             else if (tab === 'satisfaction') document.getElementById('tab-satisfaction').classList.add('active');
 
-            document.getElementById('reportContent').innerHTML = `
-                <div class="text-center py-5">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="mt-2 text-muted mb-0">Đang tải...</p>
-                </div>
-            `;
+            document.getElementById('reportContent').innerHTML = `<div class="tc-empty"><span class="spinner-border spinner-border-sm text-primary me-2"></span>Đang tải...</div>`;
+            history.replaceState(null, '', '#' + tab);
 
             if (tab === 'class') loadClassReport();
             else if (tab === 'test') loadTestSelection();
@@ -747,7 +711,8 @@
 
         function grantRetake(testId, empcd) {
             // Hộp nhập lý do cũng là bước xác nhận (trước: prompt rồi showConfirm — 2 hộp liên tiếp)
-            window.showPrompt(`Cấp thêm 1 lượt thi cho học viên (${empcd})?\nLý do (không bắt buộc — bận, lỗi kỹ thuật lúc thi, thi rớt...):`, reason => {
+            // HR chốt 10/12/2026: học viên làm được cả khi bài đã khoá / lớp đã chốt (hạn = lúc bắt đầu + thời lượng)
+            window.showPrompt(`Cấp thêm 1 lượt thi cho học viên (${empcd})?\nLàm được cả khi bài đã khoá; lớp đã chốt thì làm xong nhớ bấm "Chốt kết quả" lại.\nLý do (không bắt buộc — bận, lỗi kỹ thuật lúc thi, thi rớt...):`, reason => {
                 fetch(window.TRAINING_URLS.grantRetake, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },

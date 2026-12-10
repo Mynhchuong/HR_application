@@ -4,122 +4,53 @@
     var empCd = ViewBag.EmpCd as string;
 }
 
-<div class="container-fluid py-4">
-    @await Html.PartialAsync("_TrainingHeroBanner", new TrainingHeroBannerVM
-    {
-        Title = "Cổng Đào Tạo Cá Nhân",
-        Subtitle = "Theo dõi lịch học, tài liệu, thảo luận Q&A và tham gia các bài thi đánh giá của bạn.",
-        Gradient = "primary",
-        IllustrationImg = "~/assets/img/illustrations/hocsinh.png",
-    })
+@section Styles {
+    <link href="~/assets/css/training-k.css" rel="stylesheet" asp-append-version="true" />
+}
 
-    <!-- Navigation Tabs -->
-    <div class="row mb-4">
-        <div class="col-12">
-            <div class="card border-0 shadow-sm" style="border-radius: 12px;">
-                <div class="card-body p-2">
-                    <ul class="nav nav-tabs nav-justified border-0" id="studentTabs" role="tablist">
-                        <li class="nav-item">
-                            <button onclick="switchTab('classes')" class="nav-link active py-3 fw-bold border-0 d-flex align-items-center justify-content-center gap-2" id="tab-classes">
-                                <i class="bi bi-book"></i>
-                                Lớp học của tôi
-                            </button>
-                        </li>
-                        <li class="nav-item">
-                            <button onclick="switchTab('certs')" class="nav-link py-3 fw-bold border-0 d-flex align-items-center justify-content-center gap-2" id="tab-certs">
-                                <i class="bi bi-patch-check"></i>
-                                Chứng chỉ của tôi
-                            </button>
-                        </li>
-                    </ul>
-                </div>
-            </div>
+@* Giao diện kiểu app Hàn đồng bộ Trang chủ (10/12/2026): thẻ tóm tắt -> nút gạt Lớp học / Chứng chỉ -> danh sách thẻ.
+   Lớp đang học xếp trước lớp đã xong; chứng chỉ hiện dạng thẻ (không còn bảng — bảng trên điện thoại bị vỡ font VNI). *@
+<div class="tk-page">
+    <div class="tk-head tk-hide-m">
+        <div class="tk-head-text">
+            <h1>Đào tạo của tôi</h1>
+            <p>Lịch học, tài liệu, bài thi và chứng chỉ của bạn.</p>
         </div>
     </div>
 
-    <!-- Tab 1: Lớp học -->
+    <div class="tk-card">
+        <div class="tk-stats">
+            <div class="tk-stat is-blue"><b id="st-active">–</b><span>Đang học</span></div>
+            <div class="tk-stat is-green"><b id="st-done">–</b><span>Hoàn thành</span></div>
+            <div class="tk-stat"><b id="st-certs">–</b><span>Chứng chỉ</span></div>
+        </div>
+    </div>
+
+    <div class="tk-seg" id="studentTabs" role="tablist">
+        <button type="button" class="active" id="tab-classes" onclick="switchTab('classes')"><i class="bi bi-book"></i>Lớp học</button>
+        <button type="button" id="tab-certs" onclick="switchTab('certs')"><i class="bi bi-patch-check"></i>Chứng chỉ</button>
+    </div>
+
     <div id="panel-classes" class="tab-panel">
-        <div class="row mb-4 align-items-center">
-            <div class="col-12">
-                <h4 class="fw-bold text-dark mb-0">Lớp học đang tham gia</h4>
-            </div>
-        </div>
-        <div class="row" id="my-classes-container">
-            <div class="col-12 text-center py-5">
-                <div class="spinner-border text-primary" role="status"></div>
-                <p class="mt-2 text-muted">Đang tải danh sách lớp học...</p>
-            </div>
+        <div class="tk-grid" id="my-classes-container">
+            <div class="tk-loading" style="grid-column:1/-1"><span class="tk-spin"></span>Đang tải lớp học...</div>
         </div>
     </div>
 
-    <!-- Tab 2: Chứng chỉ -->
     <div id="panel-certs" class="tab-panel d-none">
-        <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-            <h4 class="fw-bold text-dark mb-4">Danh sách chứng chỉ đào tạo đã đạt</h4>
-            
-            <div class="table-responsive bg-light p-2 rounded-3">
-                <table class="table table-hover align-middle mb-0 bg-white rounded shadow-sm text-nowrap">
-                    <thead>
-                        <tr class="text-muted small">
-                            <th class="ps-3" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Tên khóa học">Tên khóa học</th>
-                            <th data-mobile="primary" data-mobile-label="Lớp học">Lớp học</th>
-                            <th data-mobile="detail" data-mobile-label="Ngày cấp">Ngày cấp</th>
-                            <th data-mobile="primary" data-mobile-label="Điểm thi cuối kỳ">Điểm thi cuối kỳ</th>
-                            <th data-mobile="primary" data-mobile-label="Chuyên cần">Chuyên cần</th>
-                            <th class="pe-3 text-end" data-mobile="primary" data-mobile-label="Thao tác">Thao tác</th>
-                        </tr>
-                    </thead>
-                    <tbody id="my-certs-tbody">
-                        <tr>
-                            <td colspan="6" class="text-center text-muted py-5">
-                                <div class="spinner-border text-primary spinner-border-sm" role="status"></div>
-                                <span class="ms-2">Đang tải...</span>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+        <div class="tk-grid" id="my-certs-list">
+            <div class="tk-loading" style="grid-column:1/-1"><span class="tk-spin"></span>Đang tải chứng chỉ...</div>
         </div>
     </div>
 </div>
 
-<style>
-    .class-card {
-        border-radius: 16px;
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-        border: 1px solid rgba(0,0,0,0.06);
-    }
-    .class-card:hover {
-        transform: translateY(-5px);
-        box-shadow: 0 12px 24px rgba(0, 0, 0, 0.08) !important;
-    }
-    .progress-bar-custom {
-        height: 6px;
-        border-radius: 3px;
-        background-color: #e9ecef;
-    }
-    .badge-express {
-        background-color: #ffe8cc;
-        color: #fd7e14;
-    }
-    .badge-standard {
-        background-color: #e3faf2;
-        color: #0ca678;
-    }
-    /* Tên khóa học / lớp học có thể rất dài — cho phép xuống 2 hàng thay vì tràn ngang 1 hàng */
-    .cert-wrap-cell {
-        white-space: normal !important;
-        max-width: 220px;
-        line-height: 1.3;
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-    }
-</style>
-
 @section Scripts {
     <script>
+        // Escape tên khoá / lớp / nhóm / GV do HR nhập trước khi chèn innerHTML (rà soát 09/12/2026)
+        function escHtml(str) {
+            return String(str == null ? '' : str).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+
         window.TRAINING_URLS = {
             getMyClasses: '@Url.Action("GetMyClasses", "Training")',
             classDetailTemplate: '@Url.Action("ClassDetail", "Training", new { id = "__ID__" })',
@@ -131,184 +62,136 @@
 
         document.addEventListener('DOMContentLoaded', function () {
             loadMyClasses();
-            MobileTableHelper.init('my-certs-tbody');
+            loadMyCertificates();   // lấy luôn để có số chứng chỉ ở thẻ tóm tắt
         });
 
         function switchTab(tab) {
-            document.querySelectorAll('#studentTabs button').forEach(btn => btn.classList.remove('active'));
-            document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('d-none'));
+            ['classes', 'certs'].forEach(t => {
+                document.getElementById('tab-' + t).classList.toggle('active', t === tab);
+                document.getElementById('panel-' + t).classList.toggle('d-none', t !== tab);
+            });
+        }
 
-            if (tab === 'classes') {
-                document.getElementById('tab-classes').classList.add('active');
-                document.getElementById('panel-classes').classList.remove('d-none');
-                loadMyClasses();
-            } else if (tab === 'certs') {
-                document.getElementById('tab-certs').classList.add('active');
-                document.getElementById('panel-certs').classList.remove('d-none');
-                loadMyCertificates();
-            }
+        function errorBox(msg, retryFn) {
+            return `<div class="tk-card tk-empty" style="grid-column:1/-1">
+                        <i class="bi bi-wifi-off tk-empty-ic"></i>
+                        <b>Không tải được dữ liệu</b>
+                        <p>${escHtml(msg || 'Kiểm tra kết nối mạng rồi thử lại.')}</p>
+                        <button type="button" class="tk-btn is-soft" onclick="${retryFn}()"><i class="bi bi-arrow-clockwise"></i>Thử lại</button>
+                    </div>`;
+        }
+
+        // Trạng thái hiển thị của 1 lớp với học viên
+        function classState(item) {
+            if (item.STATUS === 'COMPLETED') return { text: 'Hoàn thành', cls: 'is-green', order: 2 };
+            if (item.STATUS === 'FAILED')    return { text: 'Không đạt',  cls: 'is-red',   order: 3 };
+            if (item.CLASS_STATUS === 'SCHEDULED') return { text: 'Sắp học', cls: 'is-violet', order: 1 };
+            return { text: 'Đang học', cls: 'is-blue', order: 0 };
         }
 
         function loadMyClasses() {
             const container = document.getElementById('my-classes-container');
-            container.innerHTML = `
-                <div class="col-12 text-center py-5">
-                    <div class="spinner-border text-primary" role="status"></div>
-                    <p class="mt-2 text-muted">Đang tải...</p>
-                </div>
-            `;
-            
+            container.innerHTML = `<div class="tk-loading" style="grid-column:1/-1"><span class="tk-spin"></span>Đang tải lớp học...</div>`;
+
             fetch(`${window.TRAINING_URLS.getMyClasses}?empcd=${empCd}`)
                 .then(r => r.json())
                 .then(res => {
-                    if (!res || !res.success) {
-                        container.innerHTML = `<div class="col-12"><div class="alert alert-warning">${(res && res.message) || 'Lỗi kết nối máy chủ.'}</div></div>`;
-                        return;
-                    }
+                    if (!res || !res.success) { container.innerHTML = errorBox(res && res.message, 'loadMyClasses'); return; }
 
-                    const list = res.data || [];
+                    const list = (res.data || []).slice().sort((a, b) => classState(a).order - classState(b).order);
+                    document.getElementById('st-active').textContent = list.filter(x => classState(x).order <= 1).length;
+                    document.getElementById('st-done').textContent   = list.filter(x => x.STATUS === 'COMPLETED').length;
+
                     if (list.length === 0) {
                         container.innerHTML = `
-                            <div class="col-12 text-center py-5">
-                                <i class="bi bi-book text-muted" style="font-size: 5rem;"></i>
-                                <h5 class="fw-bold mt-3">Bạn chưa tham gia lớp học nào</h5>
-                                <p class="text-muted small">Hãy bấm nút "Đăng ký lớp học mới" ở góc trên để tìm các lớp học mở tự do.</p>
-                            </div>
-                        `;
+                            <div class="tk-card tk-empty" style="grid-column:1/-1">
+                                <i class="bi bi-book tk-empty-ic"></i>
+                                <b>Bạn chưa có lớp học nào</b>
+                                <p>Khi HR xếp bạn vào lớp hoặc bạn đăng ký lớp từ Bản tin, lớp sẽ hiện ở đây.</p>
+                            </div>`;
                         return;
                     }
 
-                    container.innerHTML = '';
-                    list.forEach(item => {
-                        const isCompleted = item.STATUS === 'COMPLETED';
-                        const isFailed = item.STATUS === 'FAILED';
-                        const pct = item.TOTAL_SESSIONS > 0 ? Math.round((item.COMPLETED_SESSIONS / item.TOTAL_SESSIONS) * 100) : 0;
-                        
-                        let statusBadge = `<span class="badge bg-primary rounded-pill px-3 py-2">Đang học</span>`;
-                        if (isCompleted) statusBadge = `<span class="badge bg-success rounded-pill px-3 py-2">Hoàn thành</span>`;
-                        else if (isFailed) statusBadge = `<span class="badge bg-danger rounded-pill px-3 py-2">Không đạt</span>`;
-                        
-                        let groupText = item.GROUP_NAME ? `<span class="badge bg-secondary ms-1">${item.GROUP_NAME}</span>` : '';
-
-                        const modeBadge = item.CLASS_MODE === 'EXPRESS'
-                             ? `<span class="badge badge-express px-2 py-1 small">Học nhanh</span>`
-                             : `<span class="badge badge-standard px-2 py-1 small">Tiêu chuẩn</span>`;
-                        const deliveryBadge = item.DELIVERY_MODE === 'ONLINE'
-                             ? `<span class="badge bg-info-subtle text-info-emphasis border border-info-subtle px-2 py-1 small ms-1"><i class="bi bi-camera-video-fill me-1"></i>Online</span>`
-                             : '';
-
-                        // Nhắc đánh giá lớp — chỉ khi lớp đang dạy (IN_PROGRESS), lớp bắt buộc
-                        // đánh giá, và học viên chưa nộp.
+                    container.innerHTML = list.map(item => {
+                        const st = classState(item);
+                        const total = item.TOTAL_SESSIONS || 0, done = item.COMPLETED_SESSIONS || 0;
+                        const pct = total > 0 ? Math.round(done / total * 100) : 0;
+                        const finished = item.STATUS === 'COMPLETED' || item.STATUS === 'FAILED';
+                        const chips = [
+                            `<span class="tk-chip ${st.cls}">${st.text}</span>`,
+                            item.CLASS_MODE === 'EXPRESS' ? `<span class="tk-chip is-orange">Học nhanh</span>` : '',
+                            item.DELIVERY_MODE === 'ONLINE' ? `<span class="tk-chip is-violet"><i class="bi bi-camera-video-fill"></i>Online</span>` : '',
+                        ].join('');
+                        // Nhắc đánh giá — chỉ khi lớp đang dạy, lớp bắt buộc đánh giá, học viên chưa nộp
                         const needsReview = item.CLASS_STATUS === 'IN_PROGRESS' && item.REQUIRE_POST_REVIEW && !item.HAS_REVIEWED;
-                        const reviewBanner = needsReview ? `
-                            <a href="${window.TRAINING_URLS.reviewTemplate.replace('__ID__', item.CLASS_ID)}"
-                               class="d-flex align-items-center gap-2 mb-3 p-2 rounded-3 text-decoration-none"
-                               style="background:#fff7ed;border:1px solid #fdba74;">
-                                <i class="bi bi-star-fill" style="color:#ea580c;"></i>
-                                <span class="small fw-bold" style="color:#9a3412;">Đừng quên đánh giá lớp học này nhé!</span>
-                            </a>` : '';
-
-                        container.innerHTML += `
-                            <div class="col-12 col-md-6 col-lg-4 mb-4">
-                                <div class="card h-100 border-0 shadow-sm class-card">
-                                    <div class="card-body p-4 d-flex flex-column">
-                                        <div class="d-flex justify-content-between align-items-start mb-3">
-                                            <div>${modeBadge}${deliveryBadge}</div>
-                                            ${statusBadge}
-                                        </div>
-                                        <h5 class="fw-bold mb-1 text-dark text-truncate-2">${item.COURSE_TITLE}</h5>
-                                        <p class="text-muted small mb-3">Lớp: ${item.CLASS_NAME} ${groupText}</p>
-                                        ${reviewBanner}
-                                        <div class="mt-auto">
-                                            <!-- Giáo viên -->
-                                            <div class="d-flex align-items-center gap-2 mb-3">
-                                                <i class="bi bi-person text-muted" style="font-size: 1.2rem;"></i>
-                                                <span class="small text-muted">GV: <span class="vni-font font-semibold">${item.PRIMARY_TEACHER_NAME || 'Chưa phân công'}</span></span>
-                                            </div>
-
-                                            <!-- Tiến độ -->
-                                            <div class="mb-3">
-                                                <div class="d-flex justify-content-between small text-muted mb-1">
-                                                    <span>Tiến độ học tập</span>
-                                                    <span>${item.COMPLETED_SESSIONS}/${item.TOTAL_SESSIONS} buổi (${pct}%)</span>
-                                                </div>
-                                                <div class="progress progress-bar-custom">
-                                                    <div class="progress-bar" role="progressbar" style="width: ${pct}%"></div>
-                                                </div>
-                                            </div>
-
-                                            <div class="d-grid">
-                                                <a href="${window.TRAINING_URLS.classDetailTemplate.replace('__ID__', item.CLASS_ID)}" class="btn btn-outline-primary py-2 rounded-3 fw-bold d-flex align-items-center justify-content-center gap-1">
-                                                    <i class="bi bi-box-arrow-in-right" style="font-size: 1.2rem;"></i>
-                                                    Vào lớp học
-                                                </a>
-                                            </div>
-                                        </div>
-                                    </div>
+                        const review = needsReview
+                            ? `<a class="tk-banner is-orange mt-3" href="${window.TRAINING_URLS.reviewTemplate.replace('__ID__', item.CLASS_ID)}">
+                                   <i class="bi bi-star-fill"></i><span><b>Đánh giá lớp học</b> — bấm để gửi đánh giá của bạn.</span></a>` : '';
+                        const url = window.TRAINING_URLS.classDetailTemplate.replace('__ID__', item.CLASS_ID);
+                        return `
+                            <div class="tk-card">
+                                <div class="tk-chips mb-2">${chips}</div>
+                                <h2 class="tk-title tk-clamp2">${escHtml(item.COURSE_TITLE)}</h2>
+                                <div class="tk-meta mt-1">
+                                    <span><i class="bi bi-people"></i>${escHtml(item.CLASS_NAME)}${item.GROUP_NAME ? ' · ' + escHtml(item.GROUP_NAME) : ''}</span>
+                                    <span><i class="bi bi-person-badge"></i>GV: ${item.PRIMARY_TEACHER_NAME ? `<span class="vni-font">${escHtml(item.PRIMARY_TEACHER_NAME)}</span>` : 'Chưa phân công'}</span>
                                 </div>
-                            </div>
-                        `;
-                    });
+                                <div class="mt-3">
+                                    <div class="tk-progress-label"><span>Tiến độ</span><b>${done}/${total} buổi</b></div>
+                                    <div class="tk-progress ${finished ? 'is-green' : ''}"><i style="width:${pct}%"></i></div>
+                                </div>
+                                ${review}
+                                <a href="${url}" class="tk-btn ${finished ? '' : 'is-primary'} is-block mt-3">
+                                    ${finished ? 'Xem lại lớp học' : 'Vào lớp học'} <i class="bi bi-chevron-right"></i>
+                                </a>
+                            </div>`;
+                    }).join('');
                 })
-                .catch(err => {
-                    container.innerHTML = `<div class="col-12"><div class="alert alert-danger">Lỗi kết nối hệ thống: ${err.message}</div></div>`;
-                });
+                .catch(() => { container.innerHTML = errorBox('', 'loadMyClasses'); });
         }
 
         function loadMyCertificates() {
-            const tbody = document.getElementById('my-certs-tbody');
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="5" class="text-center text-muted py-5">
-                        <div class="spinner-border text-primary spinner-border-sm" role="status"></div>
-                        <span class="ms-2">Đang tải danh sách chứng chỉ...</span>
-                    </td>
-                </tr>
-            `;
+            const box = document.getElementById('my-certs-list');
+            box.innerHTML = `<div class="tk-loading" style="grid-column:1/-1"><span class="tk-spin"></span>Đang tải chứng chỉ...</div>`;
 
             fetch(`${window.TRAINING_URLS.getCertificateList}?empcd=${empCd}`)
                 .then(r => r.json())
                 .then(res => {
-                    if (!res.success || !res.data) {
-                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Bạn chưa có chứng chỉ nào.</td></tr>';
-                        return;
-                    }
-
-                    const list = res.data;
+                    if (!res || !res.success) { box.innerHTML = errorBox(res && res.message, 'loadMyCertificates'); return; }
+                    const list = res.data || [];
+                    document.getElementById('st-certs').textContent = list.length;
                     if (list.length === 0) {
-                        tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted py-4">Bạn chưa có chứng chỉ nào.</td></tr>';
+                        box.innerHTML = `
+                            <div class="tk-card tk-empty" style="grid-column:1/-1">
+                                <i class="bi bi-patch-check tk-empty-ic"></i>
+                                <b>Chưa có chứng chỉ</b>
+                                <p>Hoàn thành lớp học (đủ chuyên cần và đạt bài thi) để nhận chứng chỉ.</p>
+                            </div>`;
                         return;
                     }
-
-                    tbody.innerHTML = '';
-                    list.forEach(c => {
-                        const dateStr = c.COMPLETION_DATE ? new Date(c.COMPLETION_DATE).toLocaleDateString('vi-VN') : '-';
-                        const scoreStr = c.FINAL_SCORE !== null ? `${c.FINAL_SCORE}${c.MAX_SCORE != null ? ' / ' + c.MAX_SCORE : ''}` : '-';
-                        const attendStr = c.ATTENDANCE_PERCENT !== null ? `${c.ATTENDANCE_PERCENT.toFixed(1)}%` : '-';
+                    box.innerHTML = list.map(c => {
+                        const dateStr = c.COMPLETION_DATE ? new Date(c.COMPLETION_DATE).toLocaleDateString('vi-VN') : '–';
+                        const score = c.FINAL_SCORE != null ? `${c.FINAL_SCORE}${c.MAX_SCORE != null ? ' / ' + c.MAX_SCORE : ''}` : '–';
+                        const attend = c.ATTENDANCE_PERCENT != null ? `${Number(c.ATTENDANCE_PERCENT).toFixed(0)}%` : '–';
                         const viewUrl = window.TRAINING_URLS.certificateViewTemplate.replace('__ID__', c.CLASS_ID);
-
-                        tbody.innerHTML += `
-                            <tr>
-                                <td class="ps-3"><div class="fw-bold text-dark cert-wrap-cell" title="${c.COURSE_TITLE}">${c.COURSE_TITLE}</div></td>
-                                <td><div class="cert-wrap-cell" title="${c.CLASS_NAME}">${c.CLASS_NAME}</div></td>
-                                <td>${dateStr}</td>
-                                <td><strong class="text-success">${scoreStr}</strong></td>
-                                <td><strong class="text-primary">${attendStr}</strong></td>
-                                <td class="pe-3 text-end">
-                                    <a href="${viewUrl}" class="btn btn-sm btn-primary fw-bold rounded-3">
-                                        <i class="bi bi-patch-check me-1"></i>Xem chứng chỉ
-                                    </a>
-                                </td>
-                            </tr>
-                        `;
-                    });
+                        return `
+                            <a class="tk-card" href="${viewUrl}">
+                                <div class="d-flex gap-3 align-items-start">
+                                    <div class="tk-icon is-green"><i class="bi bi-patch-check-fill"></i></div>
+                                    <div class="flex-grow-1" style="min-width:0">
+                                        <div class="tk-row-title tk-clamp2">${escHtml(c.COURSE_TITLE)}</div>
+                                        <div class="tk-row-sub">${escHtml(c.CLASS_NAME)} · Cấp ngày ${dateStr}</div>
+                                        <div class="tk-chips mt-2">
+                                            <span class="tk-chip is-green">Điểm thi: ${score}</span>
+                                            <span class="tk-chip is-blue">Chuyên cần: ${attend}</span>
+                                        </div>
+                                    </div>
+                                    <i class="bi bi-chevron-right text-muted mt-2"></i>
+                                </div>
+                            </a>`;
+                    }).join('');
                 })
-                .catch(() => {
-                    tbody.innerHTML = '<tr><td colspan="6" class="text-center text-danger py-4">Lỗi kết nối hệ thống. Vui lòng thử lại sau.</td></tr>';
-                })
-                .finally(() => {
-                    MobileTableHelper.refresh('my-certs-tbody');
-                });
+                .catch(() => { box.innerHTML = errorBox('', 'loadMyCertificates'); });
         }
     </script>
 }

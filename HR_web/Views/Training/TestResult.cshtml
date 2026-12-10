@@ -5,19 +5,22 @@
     var testId = ViewBag.TestId;
 }
 
-<div class="container-fluid py-4">
-    <div class="card my-4">
-        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
-        {
-            Title = "Kết quả bài thi",
-            Icon = "bi-clipboard-check",
-            Gradient = "primary",
-        })
-        <div class="card-body">
+@section Styles {
+    <link href="~/assets/css/training-k.css" rel="stylesheet" asp-append-version="true" />
+}
+
+@* Giao diện học viên kiểu app Hàn (training-k.css, 10/12/2026) *@
+<div class="tk-page tk-detail">
+    <div>
+        <div class="tk-head">
+            <a class="tk-back" href="@Url.Action("MyClasses", "Training")" id="training-back-btn" aria-label="Quay lại"><i class="bi bi-arrow-left"></i></a>
+            <div class="tk-head-text"><div class="tk-h1">Kết quả bài thi</div></div>
+        </div>
+        <div>
             <div class="row">
                 <div class="col-12 col-md-8 col-lg-6 mx-auto">
                     <div id="result-card">
-                        <div class="text-center p-5">
+                        <div class="text-center p-3 p-md-5">
                             <div class="spinner-border text-primary" role="status"></div>
                             <p class="mt-2 text-muted mb-0">Đang tải kết quả bài thi của bạn...</p>
                         </div>
@@ -63,6 +66,9 @@
 
                     const data = res.data || {};
                     const att = data.att || data.ATTEMPT || data.attempt || {}; // Handle property names
+                    // Quay lại -> trang lớp (mở từ thông báo đẩy thì history.back() không về đâu cả)
+                    const backCls = data.CLASS_ID || data.classId;
+                    if (backCls) document.getElementById('training-back-btn').href = window.TRAINING_URLS.getClassDetail.replace('__ID__', backCls);
                     const passFailStr = data.pass_FAIL || data.PASS_FAIL || data.passFail || data.pass_fail || '';
                     const passFail = passFailStr.toUpperCase();
 
@@ -132,8 +138,33 @@
                             </div>`;
                     }
 
+                    // Thi nhiều lần: kết quả trên là lượt TỐT NHẤT (khớp chứng chỉ), dưới là lịch sử các lượt (HR chốt 10/12/2026)
+                    const history = data.HISTORY || data.history || [];
+                    const attNo = att.ATTEMPT_NO || att.attemptNo;
+                    const histHtml = history.length > 1 ? `
+                        <div class="text-start mb-4">
+                            <h6 class="fw-bold text-dark mb-2">Các lượt đã thi (${history.length})</h6>
+                            ${history.map(h => {
+                                const st = h.STATUS === 'IN_PROGRESS' ? '<span class="tk-chip">Đang làm</span>'
+                                    : h.IS_GRADED !== 1 ? '<span class="tk-chip is-orange">Chờ chấm</span>'
+                                    : h.IS_PASS === 1 ? '<span class="tk-chip is-green">Đạt</span>'
+                                    : h.IS_PASS === 0 ? '<span class="tk-chip is-red">Không đạt</span>' : '';
+                                const sc = h.IS_GRADED === 1 && h.SCORE != null ? `${h.SCORE}${h.MAX_SCORE != null ? ' / ' + h.MAX_SCORE : ''}` : '–';
+                                const when = h.SUBMIT_DT ? new Date(h.SUBMIT_DT).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+                                return `<div class="tk-row">
+                                    <div class="tk-row-main">
+                                        <div class="tk-row-title">Lượt ${h.ATTEMPT_NO}${h.IS_BEST ? ' <span class="tk-chip is-blue ms-1">Tốt nhất</span>' : ''}</div>
+                                        <div class="tk-row-sub">${when}</div>
+                                    </div>
+                                    <div class="text-end"><b>${sc}</b><div class="mt-1">${st}</div></div>
+                                </div>`;
+                            }).join('')}
+                        </div>` : '';
+                    const bestNote = history.length > 1 && attNo
+                        ? `<div class="tk-banner mb-3 text-start"><i class="bi bi-trophy"></i><span>Đang hiện <b>lượt ${attNo}</b> — lượt điểm cao nhất, dùng để xét chứng chỉ.</span></div>` : '';
+
                     wrap.innerHTML = `
-                        <div class="text-center p-5">
+                        <div class="text-center p-3 p-md-5">
                             <div class="mb-4">
                                 <div class="rounded-circle ${iconBg} d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
                                     <i class="bi ${icon} ${iconColor}" style="font-size: 3.5rem;"></i>
@@ -142,6 +173,7 @@
 
                             <h4 class="fw-bold text-dark mb-1">Kết quả bài kiểm tra</h4>
                             <h3 class="fw-bold ${statusClass} mt-2 mb-4">${statusLabel}</h3>
+                            ${bestNote}
 
                             <div class="card border-0 p-4 mb-4" style="border-radius: 16px; background-color: #f8f9fa;">
                                 <div class="d-flex justify-content-between align-items-center mb-3 border-bottom pb-2">
@@ -163,6 +195,7 @@
                             </div>
 
                             ${essayHtml}
+                            ${histHtml}
 
                             <p class="small text-muted mb-0">Theo quy chế bảo mật đào tạo của công ty, đáp án đúng của các câu hỏi sẽ không được hiển thị.</p>
                         </div>

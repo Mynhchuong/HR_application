@@ -90,7 +90,8 @@ public class TrainingQAService
         return OracleService.ConvertToInt(idParam.Value);
     }
 
-    public async Task AnswerAsync(AnswerQuestionRequest req)
+    // hrOverride = HR/CSR/Lean đã được controller kiểm phạm vi role -> bỏ qua kiểm "là GV của lớp"
+    public async Task AnswerAsync(AnswerQuestionRequest req, bool hrOverride = false)
     {
         if (string.IsNullOrWhiteSpace(req.ANSWER_TEXT))
             throw new InvalidOperationException("Nội dung câu trả lời không được để trống");
@@ -98,7 +99,7 @@ public class TrainingQAService
             throw new InvalidOperationException("Câu trả lời tối đa 2000 ký tự");
 
         // Verify user là teacher của Class (từ HR_TRAINING_CLASS_TEACHER)
-        var okTeacher = (await _db.ExecuteQueryAsync(@"
+        var okTeacher = hrOverride ? 1 : (await _db.ExecuteQueryAsync(@"
             SELECT COUNT(*) CNT
               FROM HRMS.HR_TRAINING_CLASS_TEACHER T
               JOIN HRMS.HR_TRAINING_QUESTION Q ON Q.CLASS_ID = T.CLASS_ID

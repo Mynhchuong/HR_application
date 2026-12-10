@@ -223,7 +223,6 @@ public class TrainingTeachController : BaseController
     }
 
     [HttpPost]
-    [HttpGet]
     public async Task<IActionResult> ConfirmAttendance([FromBody] ConfirmAttendanceRequest req)
     {
         var apiReq = new
@@ -241,7 +240,6 @@ public class TrainingTeachController : BaseController
     }
 
     [HttpPost]
-    [HttpGet]
     public async Task<IActionResult> ConfirmAttendanceBatch([FromBody] ConfirmAttendanceBatchRequest req)
     {
         var loginUser = CurrentUser?.EmpCd ?? "";
@@ -395,7 +393,7 @@ public class TrainingTeachController : BaseController
     [HttpGet]
     public async Task<IActionResult> GetCourseTests(int classId)
     {
-        var data = await _training.GetCourseTestsAsync(classId);
+        var data = await _training.GetCourseTestsAsync(classId, CurrentUser?.EmpCd ?? "");
         return Json(new { success = data != null, data });
     }
 

@@ -32,7 +32,7 @@ public class AttendanceModel
     public string? LINE_NAME { get; set; }
     public string? WORK_NAME { get; set; }
     public DateTime? CHECKIN_TIME { get; set; }
-    public string STATUS { get; set; } = "ABSENT";
+    public string? STATUS { get; set; }   // null = chưa có dòng điểm danh (chưa check-in / GV chưa chọn)
     public int    TEACHER_CONFIRMED { get; set; }
     public string? CONFIRMED_BY { get; set; }
     public DateTime? CONFIRMED_DT { get; set; }

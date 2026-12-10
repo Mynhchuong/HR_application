@@ -1,5 +1,6 @@
 using HR_api.Data;
 using HR_api.Helpers;
+using HR_api.Models.Training;
 using HR_api.Services;
 using Oracle.ManagedDataAccess.Client;
 
@@ -65,7 +66,7 @@ public class TrainingLifecycleService : BackgroundService
         await test.AutoSubmitExpiredAsync();
         await SessionRemindersAsync(db, noti, stop);
         await TeacherConfirmRemindersAsync(db, noti, stop);
-        await AutoOpenRecurringAsync(db, noti, stop);
+        await AutoOpenRecurringAsync(db, noti, sp.GetRequiredService<TrainingClassService>(), stop);
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -279,7 +280,11 @@ public class TrainingLifecycleService : BackgroundService
                   FROM HRMS.HR_TRAINING_SESSION S
                   JOIN HRMS.HR_TRAINING_CLASS   CL ON CL.ID = S.CLASS_ID
                  WHERE S.SESSION_DATE = TRUNC(SYSDATE)
-                   AND S.STATUS IN ('UPCOMING','ONGOING')",
+                   AND S.STATUS IN ('UPCOMING','ONGOING')
+                   -- chỉ lớp đang chạy — lớp đã huỷ / nháp / đã xong không nhắc (rà soát 09/12/2026)
+                   AND CL.STATUS IN ('SCHEDULED','IN_PROGRESS')
+                   -- lớp ONLINE (buổi = video, giờ 0000-2359) không nhắc học lúc 00:00 (R23)
+                   AND NVL(CL.DELIVERY_MODE,'OFFLINE') <> 'ONLINE'",
                 r => new
                 {
                     ID         = Convert.ToInt32(r["ID"]),
@@ -313,6 +318,8 @@ public class TrainingLifecycleService : BackgroundService
               FROM HRMS.HR_TRAINING_SESSION S
               JOIN HRMS.HR_TRAINING_CLASS   CL ON CL.ID = S.CLASS_ID
              WHERE S.STATUS = 'UPCOMING'
+               AND CL.STATUS IN ('SCHEDULED','IN_PROGRESS')   -- lớp huỷ / nháp không nhắc
+               AND NVL(CL.DELIVERY_MODE,'OFFLINE') <> 'ONLINE'  -- online: không có giờ học, khỏi nhắc lúc 23:00 hôm trước (R23)
                AND TO_DATE(TO_CHAR(S.SESSION_DATE,'YYYYMMDD') || S.START_TIME, 'YYYYMMDDHH24MI')
                    BETWEEN SYSDATE + (55/1440) AND SYSDATE + (65/1440)",
             r => new
@@ -429,7 +436,7 @@ public class TrainingLifecycleService : BackgroundService
     // ═══════════════════════════════════════════════════════════════
 
     private async Task AutoOpenRecurringAsync(
-        OracleService db, TrainingNotificationService noti, CancellationToken stop)
+        OracleService db, TrainingNotificationService noti, TrainingClassService classSvc, CancellationToken stop)
     {
         // Chạy từ 6h sáng trở đi. Idempotent qua NOT EXISTS trong query — chỉ tạo Class 1 lần / tháng
         // cho mỗi Course. Server down lúc 6h vẫn catch up khi lên lại (trước 23:59 hôm đó).
@@ -446,6 +453,14 @@ public class TrainingLifecycleService : BackgroundService
                    SELECT 1 FROM HRMS.HR_TRAINING_CLASS CL
                     WHERE CL.COURSE_ID = C.ID
                       AND TRUNC(CL.START_DATE,'MM') = TRUNC(SYSDATE,'MM')
+               )
+               -- Chống trùng theo THÁNG TẠO: START_DATE = hôm nay + 3 nên mở ngày 28–31 thì START_DATE
+               -- rơi sang tháng sau, điều kiện trên luôn đúng -> mỗi phút 1 lớp DRAFT mới (rà soát 09/12/2026).
+               AND NOT EXISTS (
+                   SELECT 1 FROM HRMS.HR_TRAINING_CLASS CL
+                    WHERE CL.COURSE_ID = C.ID
+                      AND CL.INST_ID = 'SYSTEM'
+                      AND TRUNC(CL.INST_DT,'MM') = TRUNC(SYSDATE,'MM')
                )",
             r => new
             {
@@ -460,35 +475,60 @@ public class TrainingLifecycleService : BackgroundService
             if (stop.IsCancellationRequested) return;
 
             // Tạo Class DRAFT — HR duyệt DS + Publish sau
-            var startDate = DateTime.Today.AddDays(3);   // buffer 3 ngày HR duyệt DS
+            var startDate = now.Date.AddDays(3);   // buffer 3 ngày HR duyệt DS (theo ngày DB, như điều kiện SYSDATE)
             var className = $"{Truncate(c.TITLE, 40)} K{now:MM/yyyy}";
 
-            var idParam = new OracleParameter("NEW_ID", OracleDbType.Int32)
+            // HR chốt 10/12/2026: khoá THƯỜNG có lịch buổi mẫu -> tạo lớp y như HR bấm "Tạo lớp từ mẫu khoá"
+            // (copy buổi theo DAY_OFFSET, END_DATE = buổi cuối, copy đề mẫu). INST_ID = 'SYSTEM' giữ nguyên
+            // nên điều kiện chống trùng theo tháng ở trên vẫn đúng. Không có mẫu / khoá Học nhanh -> lớp trống như cũ.
+            int newClassId;
+            var hasTemplate = c.MODE != "EXPRESS" && (await db.ExecuteQueryAsync(
+                "SELECT COUNT(*) N FROM HRMS.HR_TR_COURSE_SES_TMPL WHERE COURSE_ID = :CID",
+                r => Convert.ToInt32(r["N"]), new OracleParameter("CID", c.ID))).First() > 0;
+            if (hasTemplate)
             {
-                Direction = System.Data.ParameterDirection.Output
-            };
-            await db.ExecuteNonQueryAsync(@"
-                INSERT INTO HRMS.HR_TRAINING_CLASS
-                    (COURSE_ID, CLASS_NAME, STATUS, REGISTRATION_MODE,
-                     START_DATE, MIN_ATTENDANCE_PERCENT,
-                     CLONED_FROM_TYPE, IS_EXPRESS, INST_ID)
-                VALUES
-                    (:COID, :NAME, 'DRAFT', 'ASSIGNED',
-                     :SD, :MIN,
-                     'COURSE_TEMPLATE', :EXP, 'SYSTEM')
-                RETURNING ID INTO :NEW_ID",
-                new OracleParameter("COID", c.ID),
-                new OracleParameter("NAME", className),
-                new OracleParameter("SD",   startDate),
-                new OracleParameter("MIN",  c.MIN_ATT),
-                new OracleParameter("EXP",  c.MODE == "EXPRESS" ? 1 : 0),
-                idParam);
-            var newClassId = Convert.ToInt32(idParam.Value);
-            _log.LogInformation("Auto-opened Class {Id} '{Name}' từ Course {CID}", newClassId, className, c.ID);
+                newClassId = await classSvc.CloneFromCourseAsync(new CloneFromCourseRequest
+                {
+                    COURSE_ID = c.ID, CLASS_NAME = className, START_DATE = startDate, LOGIN_USER = "SYSTEM",
+                });
+            }
+            else
+            {
+                var idParam = new OracleParameter("NEW_ID", OracleDbType.Int32)
+                {
+                    Direction = System.Data.ParameterDirection.Output
+                };
+                await db.ExecuteNonQueryAsync(@"
+                    INSERT INTO HRMS.HR_TRAINING_CLASS
+                        (COURSE_ID, CLASS_NAME, STATUS, REGISTRATION_MODE,
+                         START_DATE, END_DATE, MIN_ATTENDANCE_PERCENT,
+                         CLONED_FROM_TYPE, IS_EXPRESS, INST_ID)
+                    VALUES
+                        (:COID, :NAME, 'DRAFT', 'ASSIGNED',
+                         :SD, :SD, :MIN,
+                         'COURSE_TEMPLATE', :EXP, 'SYSTEM')
+                    RETURNING ID INTO :NEW_ID",
+                    new OracleParameter("COID", c.ID),
+                    new OracleParameter("NAME", className),
+                    new OracleParameter("SD",   startDate),
+                    new OracleParameter("MIN",  c.MIN_ATT),
+                    new OracleParameter("EXP",  c.MODE == "EXPRESS" ? 1 : 0),
+                    idParam);
+                // Output param là OracleDecimal — Convert.ToInt32 ném InvalidCast SAU khi đã INSERT, HR không bao giờ nhận noti
+                newClassId = OracleService.ConvertToInt(idParam.Value);
+            }
+            _log.LogInformation("Auto-opened Class {Id} '{Name}' từ Course {CID} (mẫu buổi: {T})", newClassId, className, c.ID, hasTemplate);
 
-            // Noti tất cả HR/Admin đang active (HR_USERS.IS_ACTIVE=1 + ECM100.RETDAT chưa retire)
-            // HR/Admin = role chính HR(5)/Admin(6) HOẶC role dept HR — xem Helpers/DeptRoleHelper.cs.
-            var hrRoleEmpcdSql = await HR_api.Helpers.DeptRoleHelper.EmpcdInRolesSqlAsync(db, "HR", "Admin");
+            // Báo cho ĐÚNG bộ phận tạo khoá (HR chốt 10/12/2026): khoá của CSR -> CSR, của Lean -> Lean, của HR -> HR/Admin.
+            // Cột CREATED_ROLE chưa có (chưa chạy script role tạo) thì coi như khoá HR như trước.
+            var ownerRole = TrainingScopeHelper.RoleHr;
+            if (await TrainingScopeHelper.IsAvailableAsync(db))
+                ownerRole = (await db.ExecuteQueryAsync(
+                    "SELECT NVL(CREATED_ROLE,'HR') R FROM HRMS.HR_TRAINING_COURSE WHERE ID = :ID",
+                    r => r["R"]?.ToString() ?? TrainingScopeHelper.RoleHr, new OracleParameter("ID", c.ID))).FirstOrDefault()
+                    ?? TrainingScopeHelper.RoleHr;
+            var roles = ownerRole == TrainingScopeHelper.RoleHr ? new[] { "HR", "Admin" } : new[] { ownerRole };
+            var hrRoleEmpcdSql = await HR_api.Helpers.DeptRoleHelper.EmpcdInRolesSqlAsync(db, roles);
             var hrs = await db.ExecuteQueryAsync($@"
                 SELECT U.EMPCD FROM HRMS.HR_USERS U
                   LEFT JOIN HRMS.ECM100 EC ON EC.EMPCD = U.EMPCD

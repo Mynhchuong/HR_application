@@ -5,83 +5,37 @@
     var sessionId = ViewBag.SessionId;
 }
 
-<div class="container-fluid py-4">
-    <div class="card my-4">
-        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
-        {
-            Title = "Điểm danh Buổi học",
-            Icon = "bi-qr-code-scan",
-            Gradient = "primary",
-        })
-        <div class="card-body">
-            <div class="row">
-                <div class="col-12 col-md-8 col-lg-6 mx-auto">
-                    <div class="card border overflow-hidden" style="border-radius: 16px;">
-                        <div class="card-header border-0 bg-gradient-primary text-white p-4 text-center position-relative overflow-hidden">
-                            <i class="bi bi-qr-code-scan position-absolute opacity-25 end-0 bottom-0 d-none d-sm-block" style="font-size: 6rem; transform: translate(20%, 20%); z-index: 0;"></i>
-                            <div class="position-relative" style="z-index: 1;">
-                                <h3 class="fw-bold mb-1" id="session-title">Đang tải buổi học...</h3>
-                                <p class="mb-0 opacity-75" id="class-title">Đang tải tên lớp học...</p>
-                            </div>
-                        </div>
+@section Styles {
+    <link href="~/assets/css/training-k.css" rel="stylesheet" asp-append-version="true" />
+}
 
-                        <div class="card-body p-4">
-                            <div class="row mb-4">
-                                <div class="col-12">
-                                    <h5 class="fw-bold mb-3 text-dark">Thông tin buổi học</h5>
-
-                                    <div class="list-group list-group-flush">
-                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-3">
-                                            <span class="text-muted d-flex align-items-center gap-2">
-                                                <i class="bi bi-calendar-event text-primary"></i>
-                                                Ngày học
-                                            </span>
-                                            <span class="fw-bold text-dark" id="session-date">-</span>
-                                        </div>
-                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-3">
-                                            <span class="text-muted d-flex align-items-center gap-2">
-                                                <i class="bi bi-clock-history text-primary"></i>
-                                                Thời gian
-                                            </span>
-                                            <span class="fw-bold text-dark" id="session-time">-</span>
-                                        </div>
-                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-3">
-                                            <span class="text-muted d-flex align-items-center gap-2">
-                                                <i class="bi bi-geo-alt text-primary"></i>
-                                                Địa điểm / Phòng học
-                                            </span>
-                                            <span class="fw-bold text-dark" id="session-location">-</span>
-                                        </div>
-                                        <div class="list-group-item d-flex justify-content-between align-items-center px-0 py-3">
-                                            <span class="text-muted d-flex align-items-center gap-2">
-                                                <i class="bi bi-info-circle text-primary"></i>
-                                                Trạng thái buổi học
-                                            </span>
-                                            <span class="badge bg-light text-dark border px-3 py-2 rounded-pill" id="session-status">-</span>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <!-- Attendance Checkin Status Card -->
-                            <div class="card border p-4 mb-3 text-center" style="border-radius: 16px; background-color: #f8f9fa;">
-                                <h6 class="text-muted small fw-bold uppercase mb-2">Trạng thái điểm danh của bạn</h6>
-                                <h3 class="fw-bold mb-3" id="attendance-status">Đang tải...</h3>
-
-                                <div id="checkin-action-area" class="d-none">
-                                    <button onclick="performCheckIn()" class="btn btn-primary w-100 py-3 rounded-3 fw-bold d-flex align-items-center justify-content-center gap-2 shadow-sm">
-                                        <i class="bi bi-check-circle"></i>
-                                        Bấm điểm danh
-                                    </button>
-                                    <p class="small text-muted mt-2 mb-0">Hệ thống sẽ ghi nhận thời gian điểm danh của bạn.</p>
-                                </div>
-                                <p class="small text-warning mt-2 mb-0 fw-bold d-none" id="checkin-info-msg"></p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+@* Giao diện học viên kiểu app Hàn (10/12/2026): việc chính (điểm danh) lên đầu — trước đây nút "Bấm điểm danh"
+   nằm dưới màn hình đầu, phải cuộn mới thấy; giờ hiện "08:00" thay "0800", bỏ "Lớp học ID: 12". *@
+<div class="tk-page tk-detail">
+    <div class="tk-head">
+        <a class="tk-back" href="@Url.Action("MyClasses", "Training")" id="training-back-btn" aria-label="Quay lại"><i class="bi bi-arrow-left"></i></a>
+        <div class="tk-head-text">
+            <div class="tk-h1 tk-clamp2" id="session-title" style="font-size:1.2rem">Đang tải buổi học...</div>
+            <p class="mb-0" id="class-title"></p>
         </div>
+    </div>
+
+    <div class="tk-card text-center">
+        <div class="tk-faint mb-1">Điểm danh của bạn</div>
+        <div class="tk-title mb-3" id="attendance-status" style="font-size:1.35rem">Đang tải...</div>
+        <div id="checkin-action-area" class="d-none">
+            <button onclick="performCheckIn()" class="tk-btn is-primary is-lg is-block"><i class="bi bi-check-circle"></i>Bấm điểm danh</button>
+            <div class="tk-faint mt-2">Hệ thống ghi nhận giờ bạn bấm.</div>
+        </div>
+        <div class="tk-banner is-orange text-start d-none" id="checkin-info-msg"></div>
+    </div>
+
+    <div class="tk-card">
+        <div class="tk-card-title">Thông tin buổi học</div>
+        <div class="tk-row"><div class="tk-icon is-blue"><i class="bi bi-calendar-event"></i></div><div class="tk-row-main"><div class="tk-row-sub">Ngày học</div><div class="tk-row-title" id="session-date">-</div></div></div>
+        <div class="tk-row"><div class="tk-icon is-blue"><i class="bi bi-clock"></i></div><div class="tk-row-main"><div class="tk-row-sub">Giờ học</div><div class="tk-row-title" id="session-time">-</div></div></div>
+        <div class="tk-row"><div class="tk-icon is-blue"><i class="bi bi-geo-alt"></i></div><div class="tk-row-main"><div class="tk-row-sub">Địa điểm</div><div class="tk-row-title" id="session-location">-</div></div></div>
+        <div class="tk-row"><div class="tk-icon"><i class="bi bi-info-circle"></i></div><div class="tk-row-main"><div class="tk-row-sub">Trạng thái buổi học</div><div class="tk-row-title" id="session-status">-</div></div></div>
     </div>
 </div>
 
@@ -105,11 +59,11 @@
                 .then(r => r.json())
                 .then(res => {
                     if (res.status === 403) {
-                        document.querySelector('.container-fluid').innerHTML = `<div class="alert alert-danger p-4 text-center">Bạn không có quyền truy cập buổi học này!</div>`;
+                        document.querySelector('.tk-page').innerHTML = `<div class="tk-card tk-empty"><i class="bi bi-lock tk-empty-ic"></i><b>Bạn không có quyền xem buổi học này</b></div>`;
                         return;
                     }
                     if (!res.success) {
-                        document.querySelector('.container-fluid').innerHTML = `<div class="alert alert-warning p-4 text-center">${res.message || 'Lỗi tải buổi học.'}</div>`;
+                        document.querySelector('.tk-page').innerHTML = `<div class="tk-card tk-empty"><i class="bi bi-exclamation-circle tk-empty-ic"></i><b>Không tải được buổi học</b><p>${(res.message || '').replace(/[<>&]/g, '')}</p><button class="tk-btn is-soft" onclick="location.reload()">Thử lại</button></div>`;
                         return;
                     }
 
@@ -161,21 +115,25 @@
             const attendanceStatusVal = s.ATTENDANCE_STATUS || s.attendanceStatus || s.attendance_status || '';
 
             document.getElementById('session-title').innerText = `Buổi ${sessionNo}: ${topic || 'Chủ đề buổi học'}`;
-            document.getElementById('class-title').innerText = `Lớp học ID: ${classIdVal}`;
+            // Tên lớp (API có trả thì hiện), không hiện "Lớp học ID: 12"; nút quay lại về đúng trang lớp
+            document.getElementById('class-title').innerText = s.CLASS_NAME || s.className || '';
+            if (classIdVal) document.getElementById('training-back-btn').href = window.TRAINING_URLS.classDetail.replace('__ID__', classIdVal);
             document.getElementById('session-date').innerText = sessionDateVal ? new Date(sessionDateVal).toLocaleDateString('vi-VN') : '-';
-            document.getElementById('session-time').innerText = `${startTimeVal} - ${endTimeVal}`;
+            const hhmm = t => { const v = String(t || '').replace(':', '').trim().padStart(4, '0'); return t ? v.slice(0, 2) + ':' + v.slice(2, 4) : ''; };
+            document.getElementById('session-time').innerText = `${hhmm(startTimeVal)} – ${hhmm(endTimeVal)}`;
             document.getElementById('session-location').innerText = locationVal || 'Phòng học';
 
             let statusLabel = 'Chưa diễn ra';
             if (statusVal === 'COMPLETED') statusLabel = 'Đã hoàn thành';
             else if (statusVal === 'ONGOING') statusLabel = 'Đang diễn ra';
+            else if (statusVal === 'CANCELLED') statusLabel = 'Đã huỷ';
             document.getElementById('session-status').innerText = statusLabel;
 
             const attWrap = document.getElementById('attendance-status');
             const actionArea = document.getElementById('checkin-action-area');
             const infoMsg = document.getElementById('checkin-info-msg');
 
-            infoMsg.className = 'd-none'; // reset
+            infoMsg.className = 'tk-banner is-orange text-start d-none'; // reset
 
             if (attendanceStatusVal) {
                 let text = attendanceStatusVal;
@@ -186,11 +144,11 @@
                 else if (attendanceStatusVal === 'ABSENT') { text = 'Vắng mặt'; color = 'text-danger'; }
                 else if (attendanceStatusVal === 'EXCUSED') { text = 'Vắng có phép'; color = 'text-info'; }
 
-                attWrap.className = 'fw-bold mb-3 ' + color;
+                attWrap.className = 'tk-title mb-0 ' + color;
                 attWrap.innerText = text;
                 actionArea.className = 'd-none';
             } else {
-                attWrap.className = 'fw-bold text-muted mb-3';
+                attWrap.className = 'tk-title mb-3';
                 attWrap.innerText = 'Chưa điểm danh';
 
                 if ((statusVal === 'ONGOING' || statusVal === 'UPCOMING') && isWithinCheckInWindow(s)) {
@@ -208,8 +166,8 @@
                         const timeStr = openFrom.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
                         const dateStr = openFrom.toLocaleDateString('vi-VN');
 
-                        infoMsg.innerText = `Nút điểm danh sẽ mở từ ${timeStr} ngày ${dateStr}.`;
-                        infoMsg.className = 'small text-warning mt-2 mb-0 fw-bold';
+                        infoMsg.innerHTML = `<i class="bi bi-clock"></i><span>Nút điểm danh mở từ <b>${timeStr}</b> ngày ${dateStr}.</span>`;
+                        infoMsg.className = 'tk-banner is-orange text-start';
                     }
                 }
             }

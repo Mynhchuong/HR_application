@@ -1,0 +1,119 @@
+/* ═══════════════════════════════════════════════════════════════════════════════════════
+   Đào tạo — trang GIÁO VIÊN + HR (10/12/2026). Kiểu trang quản lý giống "Theo dõi Tăng ca"
+   (OT/OtListForSupervisor): thẻ số liệu gradient (bấm để lọc / chuyển mục) -> card đầu gradient
+   (_TrainingPageHeader) -> bộ lọc -> bảng. Điện thoại tự vẽ thẻ dọc (.tc-card-list), KHÔNG dùng
+   mobile-table.js (slot "name" gắn font VNI làm vỡ chữ Unicode của tên khoá/lớp).
+   Trang học viên dùng training-k.css (kiểu app Hàn), không dùng file này.
+   ═══════════════════════════════════════════════════════════════════════════════════════ */
+
+/* Thẻ số liệu */
+.stats-card .icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+.tc-stat { cursor: pointer; transition: box-shadow .15s; }
+.tc-stat.is-active { box-shadow: 0 0 0 2px #344767 inset !important; }
+.tc-stat .tc-stat-sub { font-size: .78rem; color: #67748e; }
+@media (max-width: 575.98px) {
+    .stats-card .col-4 { display: none; }
+    .stats-card .col-8 { flex: 0 0 100%; max-width: 100%; }
+    .stats-card h5 { font-size: 1.5rem; }
+}
+
+/* Ô nhập / chọn — có viền rõ (theme Material mặc định chỉ có gạch chân, khó thấy) */
+.tc-input { min-height: 44px; border: 1px solid #d2d6da !important; border-radius: 10px !important; padding-left: .75rem !important; background: #fff; }
+
+/* Thanh chọn mục (segmented) — đủ 4–5 mục trên 1 hàng, không cuộn ngang */
+.tc-seg { display: flex; gap: 4px; padding: 4px; background: #f0f2f5; border-radius: 12px; }
+.tc-seg button {
+    flex: 1 1 0; min-width: 0; min-height: 42px; border: 0; background: transparent; border-radius: 9px;
+    font-size: .88rem; font-weight: 700; color: #67748e; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    white-space: nowrap; padding: 0 6px;
+}
+.tc-seg button.active { background: #fff; color: #1e293b; box-shadow: 0 1px 3px rgba(0, 0, 0, .1); }
+.tc-seg .tc-n { font-size: .72rem; font-weight: 800; min-width: 18px; height: 18px; line-height: 18px; padding: 0 5px; border-radius: 999px; background: #e2e8f0; color: #475569; }
+.tc-seg .tc-n.is-alert { background: #ef4444; color: #fff; }
+@media (max-width: 575.98px) {
+    .tc-seg button { flex-direction: column; gap: 2px; min-height: 52px; font-size: .78rem; }
+    .tc-seg button > i { font-size: 1.1rem; }
+}
+
+/* Chữ trong bảng */
+.tc-course { font-weight: 700; color: #1e293b; white-space: normal; line-height: 1.35; max-width: 420px; }
+.tc-class { font-size: .82rem; color: #67748e; white-space: normal; }
+.tc-table td { vertical-align: middle; }
+.tc-table tr.is-today td { background: #f0fdf4; }
+
+/* Điện thoại: bảng -> thẻ dọc */
+.tc-card-list { display: none; flex-direction: column; gap: 10px; padding: 0 12px 8px; }
+@media (max-width: 767.98px) { .tc-table-wrap { display: none; } .tc-card-list { display: flex; } }
+.tc-card { border: 1px solid #e9ecef; border-radius: 16px; padding: 14px; background: #fff; }
+.tc-card.is-today { border-color: #86efac; background: #f0fdf4; }
+.tc-card .tc-course { font-size: 1rem; max-width: none; }
+.tc-card-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: #67748e; margin-top: 6px; }
+.tc-card > .btn, .tc-card .tc-btn-row .btn { min-height: 46px; margin: 12px 0 0; }
+.tc-btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.tc-btn-grid .btn { min-height: 44px; margin: 0; font-size: .82rem; padding: 0 6px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; text-transform: none; }
+
+/* Nút hành động trong bảng (máy tính) */
+.tc-act { display: inline-flex; gap: 6px; flex-wrap: nowrap; justify-content: flex-end; white-space: nowrap; }
+.tc-act .btn { margin: 0; text-transform: none; }
+.tc-empty { text-align: center; padding: 28px 12px; color: #67748e; }
+.tc-empty i { font-size: 2rem; display: block; margin-bottom: 6px; color: #cbd5e1; }
+
+/* Ảnh NV cỡ vừa (bấm xem to — emp-photo.js) */
+.ep-av.ep-av--md { width: 48px; height: 48px; border-radius: 12px; flex-shrink: 0; margin: 0; }
+.tc-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.tc-who-name { font-weight: 700; color: #1e293b; text-transform: uppercase; line-height: 1.25; word-break: break-word; }
+.tc-who-sub { font-size: .82rem; color: #67748e; }
+.ep-av.ep-av--sm { width: 36px; height: 36px; border-radius: 10px; flex-shrink: 0; margin: 0; }
+
+/* ═══════════════════════════════════════════════════════════════════════════════════════
+   Trang HR Đào tạo — tông HỒNG sang trọng (10/12/2026, HR chốt màu hồng — trùng màu chính theme Material).
+   Bọc trang bằng .tr-hr; card đầu dùng Gradient = "primary" (hồng). Chỉ đổi màu / chi tiết — bố cục vẫn
+   theo kiểu trang OT. Trang HR chỉ cần máy tính.
+   ═══════════════════════════════════════════════════════════════════════════════════════ */
+:root {
+    --th-accent: #d81b60;        /* hồng chính */
+    --th-deep: #ad1457;          /* hồng đậm — chữ / viền nhấn */
+    --th-soft: #fdf0f5;          /* nền hồng phấn */
+    --th-soft-2: #f8d7e5;        /* viền hồng nhạt */
+    --th-ink: #2d1b24;           /* chữ gần đen ánh hồng */
+}
+
+/* Nút */
+.tr-hr .btn { text-transform: none; letter-spacing: 0; }
+.tr-hr .btn-outline-primary { color: var(--th-deep) !important; border-color: var(--th-accent) !important; background: #fff; }
+.tr-hr .btn-outline-primary:hover { background: var(--th-soft) !important; color: var(--th-deep) !important; }
+
+/* Tab Bootstrap (nav-tabs) -> gạch chân hồng */
+.tr-hr .nav-tabs { border-bottom: 1px solid var(--th-soft-2) !important; }
+.tr-hr .nav-tabs .nav-link { color: #7a6a72; border: 0 !important; border-bottom: 3px solid transparent !important; }
+.tr-hr .nav-tabs .nav-link.active { color: var(--th-deep) !important; background: transparent !important; border-bottom-color: var(--th-accent) !important; }
+
+/* Thanh chọn mục + thẻ số liệu đang chọn */
+.tr-hr .tc-seg { background: var(--th-soft); }
+.tr-hr .tc-seg button.active { color: var(--th-deep); box-shadow: 0 1px 3px rgba(173, 20, 87, .16); }
+.tr-hr .tc-stat.is-active { box-shadow: 0 0 0 2px var(--th-accent) inset !important; }
+.tr-hr .stats-card { border: 1px solid #f6e3ec; }
+
+/* Ô nhập: viền rõ, focus hồng */
+.tr-hr .form-control, .tr-hr .form-select { border: 1px solid #ddd3d8 !important; border-radius: 10px !important; padding-left: .75rem !important; background-color: #fff; min-height: 40px; }
+.tr-hr .form-control:focus, .tr-hr .form-select:focus { border-color: var(--th-accent) !important; box-shadow: 0 0 0 3px rgba(216, 27, 96, .14) !important; }
+
+/* Bảng: đầu bảng hồng phấn, dòng hover hồng rất nhạt */
+.tr-hr .table thead.bg-light, .tr-hr .table thead.bg-light th { background: #fcf5f8 !important; }
+.tr-hr .table thead th { color: #9a7083 !important; border-bottom: 1px solid var(--th-soft-2) !important; }
+.tr-hr .table-hover tbody tr:hover td { background: #fffafc; }
+.tr-hr .pagination .page-item.active .page-link { background: var(--th-accent) !important; border-color: var(--th-accent) !important; color: #fff !important; }
+.tr-hr .pagination .page-link { color: var(--th-deep); }
+
+/* Dòng vừa mở lại (quay về từ trang lớp) */
+.tr-hr tr.th-flash td { background: #ffe4ef !important; transition: background 2.5s ease; }
+.tr-hr tr.th-flash td:first-child { box-shadow: inset 4px 0 0 var(--th-accent); }
+
+/* Trang HR: thẻ lồng trong thẻ (form, báo cáo do JS vẽ) -> phẳng, viền hồng nhạt, khỏi bóng đổ chồng bóng */
+.tr-hr .card .card { box-shadow: none !important; border: 1px solid #f1e4ea !important; border-radius: 14px !important; }
+.tr-hr .card .card.bg-light { background: #fdf8fa !important; }
+/* Ô số liệu trong báo cáo (kpi-box do JS vẽ) — trắng, viền nhạt, số to màu theo ngữ cảnh */
+.tr-hr .kpi-box { border: 1px solid #f1e4ea; border-radius: 14px; padding: 14px 16px; background: #fff; box-shadow: none; height: 100%; }
+.tr-hr .kpi-box .val { font-size: 1.6rem; font-weight: 800; line-height: 1.2; }
+.tr-hr .kpi-box .val:not([class*="text-"]) { color: var(--th-ink); }
+.tr-hr .kpi-box .lbl { font-size: .78rem; color: #8a7a82; text-transform: uppercase; letter-spacing: .02em; font-weight: 700; margin-top: 2px; }

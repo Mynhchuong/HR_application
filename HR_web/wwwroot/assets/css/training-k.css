@@ -1,0 +1,233 @@
+/* =============================================================
+   Đào tạo — bộ giao diện chung kiểu app Hàn (10/12/2026), đồng bộ với Trang chủ (home-k.css) và khung app
+   (app-k.css): nền xám nhạt, thẻ trắng bo 20px không viền, chữ đậm #191f28, chữ phụ #6b7684,
+   nút cao >= 44px (công nhân bấm bằng ngón cái), màu nhấn theo theme mùa (--theme-accent).
+   Dùng cho trang học viên, giáo viên và quản trị Đào tạo. Chỉ là class mới (tiền tố tk-), không ghi đè
+   Bootstrap / Material toàn cục -> trang khác không bị ảnh hưởng.
+   ============================================================= */
+
+:root {
+    --tk-bg: #f2f4f6;
+    --tk-card: #ffffff;
+    --tk-text: #191f28;
+    --tk-sub: #6b7684;
+    --tk-faint: #8b95a1;
+    --tk-line: #eef0f3;
+    --tk-fill: #f2f4f6;
+    --tk-fill-hover: #e8ebed;
+    --tk-radius: 20px;
+    --tk-radius-sm: 14px;
+    --tk-accent: var(--theme-accent, #3182f6);
+    --tk-accent-soft: var(--theme-accent-soft, rgba(49, 130, 246, .1));
+    --tk-green: #15803d;   --tk-green-soft: #e8f7ee;
+    --tk-red: #dc2626;     --tk-red-soft: #fdecec;
+    --tk-orange: #c2410c;  --tk-orange-soft: #fff3e8;
+    --tk-violet: #6d28d9;  --tk-violet-soft: #f1ecfd;
+}
+
+/* ── Trang ─────────────────────────────────────────────────── */
+body:has(.tk-page) .main-body, body:has(.tk-page) { background: var(--tk-bg); }
+.tk-page {
+    max-width: 760px; margin: 0 auto; padding: 6px 4px 32px;
+    color: var(--tk-text); letter-spacing: -0.01em;
+    display: flex; flex-direction: column; gap: 14px;
+}
+.tk-page.tk-wide { max-width: 1200px; }
+@media (min-width: 992px) { .tk-page { max-width: 1040px; } .tk-page.tk-wide { max-width: 1280px; } }
+
+/* Đầu trang: tiêu đề lớn + mô tả ngắn + nút thao tác (thay đầu thẻ gradient kiểu Material) */
+.tk-head { display: flex; align-items: flex-start; gap: 10px; padding: 4px 2px 0; }
+.tk-head-text { flex: 1; min-width: 0; }
+.tk-head h1, .tk-head .tk-h1 { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.03em; margin: 0; color: var(--tk-text); line-height: 1.3; }
+.tk-head p { margin: 4px 0 0; font-size: .92rem; color: var(--tk-sub); line-height: 1.45; }
+.tk-head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.tk-back {
+    width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; background: var(--tk-card);
+    display: inline-flex; align-items: center; justify-content: center; color: var(--tk-text); text-decoration: none;
+}
+.tk-back:hover { background: var(--tk-fill-hover); color: var(--tk-text); }
+.tk-back i { font-size: 1.2rem; }
+@media (min-width: 768px) { .tk-head h1, .tk-head .tk-h1 { font-size: 1.6rem; } }
+/* Trang gốc (vào từ menu): điện thoại đã có tên trang trên thanh đầu app -> ẩn tiêu đề lặp */
+@media (max-width: 991.98px) { .tk-head.tk-hide-m { display: none; } }
+
+/* ── Thẻ ─────────────────────────────────────────────────── */
+.tk-card { background: var(--tk-card); border-radius: var(--tk-radius); padding: 16px; border: 0; box-shadow: none; }
+@media (min-width: 768px) { .tk-card { padding: 20px 22px; } }
+.tk-card-title { font-size: 1.05rem; font-weight: 800; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; color: var(--tk-text); }
+.tk-card-title .tk-count { font-size: .8rem; font-weight: 700; color: var(--tk-sub); background: var(--tk-fill); border-radius: 999px; padding: 2px 9px; }
+.tk-section-title { font-size: 1rem; font-weight: 800; margin: 6px 2px 0; color: var(--tk-text); }
+a.tk-card { display: block; color: inherit; text-decoration: none; }
+a.tk-card:active { transform: scale(.99); }
+.tk-list { display: flex; flex-direction: column; gap: 10px; }
+.tk-grid { display: grid; gap: 12px; grid-template-columns: 1fr; align-items: start; }
+@media (min-width: 768px) { .tk-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (min-width: 1200px) { .tk-grid.tk-grid-3 { grid-template-columns: repeat(3, 1fr); } }
+
+/* Dòng trong thẻ (danh sách buổi học, tài liệu, bài thi...) */
+.tk-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--tk-line); }
+.tk-row:first-child { border-top: 0; padding-top: 2px; }
+.tk-row-main { flex: 1; min-width: 0; }
+.tk-row-title { font-weight: 700; font-size: .98rem; line-height: 1.35; color: var(--tk-text); word-break: break-word; }
+.tk-row-sub { font-size: .9rem; color: var(--tk-sub); margin-top: 2px; line-height: 1.4; }
+.tk-icon {
+    width: 44px; height: 44px; flex-shrink: 0; border-radius: 14px; background: var(--tk-fill);
+    display: flex; align-items: center; justify-content: center; font-size: 1.25rem; color: var(--tk-sub);
+}
+.tk-icon.is-blue { background: var(--tk-accent-soft); color: var(--tk-accent); }
+.tk-icon.is-green { background: var(--tk-green-soft); color: var(--tk-green); }
+.tk-icon.is-red { background: var(--tk-red-soft); color: var(--tk-red); }
+.tk-icon.is-orange { background: var(--tk-orange-soft); color: var(--tk-orange); }
+
+/* Chữ */
+.tk-title { font-size: 1.08rem; font-weight: 800; line-height: 1.35; margin: 0; color: var(--tk-text); word-break: break-word; }
+.tk-sub { font-size: .9rem; color: var(--tk-sub); line-height: 1.45; }
+.tk-faint { color: var(--tk-faint); font-size: .82rem; }
+.tk-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: .9rem; color: var(--tk-sub); }
+.tk-meta i { margin-right: 4px; }
+.tk-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* ── Nhãn trạng thái (viên nhỏ) ───────────────────────────── */
+.tk-chip {
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border-radius: 999px;
+    font-size: .8rem; font-weight: 700; line-height: 1.2; white-space: nowrap;
+    background: var(--tk-fill); color: var(--tk-sub);
+}
+.tk-chip.is-blue { background: var(--tk-accent-soft); color: var(--tk-accent); }
+.tk-chip.is-green { background: var(--tk-green-soft); color: var(--tk-green); }
+.tk-chip.is-red { background: var(--tk-red-soft); color: var(--tk-red); }
+.tk-chip.is-orange { background: var(--tk-orange-soft); color: var(--tk-orange); }
+.tk-chip.is-violet { background: var(--tk-violet-soft); color: var(--tk-violet); }
+.tk-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* ── Nút (>= 44px) ─────────────────────────────────────────── */
+.tk-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 0 16px; border-radius: 14px; border: 0;
+    font-size: .95rem; font-weight: 700; line-height: 1.2; text-decoration: none; cursor: pointer;
+    background: var(--tk-fill); color: var(--tk-text); transition: background .15s, transform .08s;
+}
+.tk-btn:hover { background: var(--tk-fill-hover); color: var(--tk-text); }
+.tk-btn:active { transform: scale(.97); }
+.tk-btn:disabled, .tk-btn.disabled { opacity: .5; pointer-events: none; }
+.tk-btn.is-primary { background: var(--tk-accent); color: #fff; }
+.tk-btn.is-primary:hover { filter: brightness(.95); color: #fff; }
+.tk-btn.is-soft { background: var(--tk-accent-soft); color: var(--tk-accent); }
+.tk-btn.is-danger { background: var(--tk-red-soft); color: var(--tk-red); }
+.tk-btn.is-success { background: var(--tk-green); color: #fff; }
+.tk-btn.is-block { width: 100%; }
+.tk-btn.is-lg { min-height: 52px; font-size: 1.02rem; border-radius: 16px; }
+.tk-btn.is-sm { min-height: 36px; padding: 0 12px; font-size: .86rem; border-radius: 11px; }   /* chỉ dùng trên máy tính */
+.tk-btn i { font-size: 1.1em; }
+.tk-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.tk-actions > .tk-btn { flex: 1 1 auto; }
+
+/* ── Nút gạt chọn tab (segmented) ─────────────────────────── */
+.tk-seg { display: flex; gap: 4px; padding: 4px; background: #e9ecef; border-radius: 14px; overflow-x: auto; scrollbar-width: none; }
+.tk-seg::-webkit-scrollbar { display: none; }
+.tk-seg button, .tk-seg a {
+    flex: 1 0 auto; min-height: 44px; padding: 0 14px; border: 0; border-radius: 11px; background: transparent;
+    font-size: .92rem; font-weight: 700; color: var(--tk-sub); white-space: nowrap; text-decoration: none;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+}
+.tk-seg button.active, .tk-seg a.active { background: #fff; color: var(--tk-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+.tk-seg .tk-seg-n { font-size: .75rem; font-weight: 800; color: var(--tk-faint); }
+.tk-seg .active .tk-seg-n { color: var(--tk-accent); }
+
+/* ── Số liệu tóm tắt ───────────────────────────────────────── */
+.tk-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tk-stat { background: var(--tk-fill); border-radius: 14px; padding: 10px 12px; min-width: 0; }
+.tk-stat b { display: block; font-size: 1.35rem; font-weight: 800; line-height: 1.2; color: var(--tk-text); }
+.tk-stat span { font-size: .85rem; color: var(--tk-sub); }
+.tk-stat.is-blue b { color: var(--tk-accent); }
+.tk-stat.is-green b { color: var(--tk-green); }
+.tk-stat.is-red b { color: var(--tk-red); }
+
+/* ── Thanh tiến độ ─────────────────────────────────────────── */
+.tk-progress { height: 8px; border-radius: 999px; background: var(--tk-fill); overflow: hidden; }
+.tk-progress > i { display: block; height: 100%; border-radius: 999px; background: var(--tk-accent); }
+.tk-progress.is-green > i { background: var(--tk-green); }
+.tk-progress-label { display: flex; justify-content: space-between; font-size: .9rem; color: var(--tk-sub); margin-bottom: 6px; }
+.tk-progress-label b { color: var(--tk-text); }
+
+/* ── Thông báo trong trang ─────────────────────────────────── */
+.tk-banner { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 14px; font-size: .9rem; line-height: 1.45; background: var(--tk-accent-soft); color: var(--tk-text); text-decoration: none; }
+.tk-banner i { font-size: 1.15rem; color: var(--tk-accent); flex-shrink: 0; margin-top: 1px; }
+.tk-banner.is-orange { background: var(--tk-orange-soft); } .tk-banner.is-orange i { color: var(--tk-orange); }
+.tk-banner.is-red { background: var(--tk-red-soft); } .tk-banner.is-red i { color: var(--tk-red); }
+.tk-banner.is-green { background: var(--tk-green-soft); } .tk-banner.is-green i { color: var(--tk-green); }
+a.tk-banner:hover { color: var(--tk-text); filter: brightness(.98); }
+
+/* ── Trạng thái rỗng / đang tải / lỗi ──────────────────────── */
+.tk-empty { text-align: center; padding: 34px 16px; color: var(--tk-sub); }
+.tk-empty i.tk-empty-ic { font-size: 2.6rem; color: #c3cad3; display: block; margin-bottom: 10px; }
+.tk-empty b { display: block; color: var(--tk-text); font-size: 1rem; margin-bottom: 4px; }
+.tk-empty p { margin: 0 auto 14px; font-size: .9rem; max-width: 340px; }
+.tk-loading { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 34px 0; color: var(--tk-sub); font-size: .92rem; }
+.tk-spin { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--tk-fill); border-top-color: var(--tk-accent); animation: tkSpin .8s linear infinite; }
+@keyframes tkSpin { to { transform: rotate(360deg); } }
+
+/* ── Bảng (máy tính — trang HR / giáo viên) ───────────────── */
+.tk-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: .9rem; }
+.tk-table th { font-size: .78rem; font-weight: 700; color: var(--tk-faint); text-transform: none; letter-spacing: 0; padding: 10px 12px; border-bottom: 1px solid var(--tk-line); white-space: nowrap; background: transparent; }
+.tk-table td { padding: 12px; border-bottom: 1px solid var(--tk-line); vertical-align: middle; color: var(--tk-text); }
+.tk-table tr:last-child td { border-bottom: 0; }
+.tk-table tbody tr:hover td { background: #fafbfc; }
+
+/* ── Ô nhập (có viền rõ — ô Material không viền trông như chữ thường) ── */
+.tk-input, .tk-select, .tk-textarea {
+    width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 12px;
+    border: 1.5px solid #dfe3e8; background: #fff; font-size: .95rem; color: var(--tk-text);
+}
+.tk-textarea { min-height: 96px; resize: vertical; }
+.tk-input:focus, .tk-select:focus, .tk-textarea:focus { outline: 0; border-color: var(--tk-accent); box-shadow: 0 0 0 3px var(--tk-accent-soft); }
+.tk-label { display: block; font-size: .85rem; font-weight: 700; color: var(--tk-sub); margin-bottom: 6px; }
+.tk-search { position: relative; }
+.tk-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--tk-faint); }
+.tk-search .tk-input { padding-left: 36px; background: var(--tk-card); border-color: transparent; }
+
+/* Không lẫn font VNI vào chữ Unicode — chỉ tên NV (dữ liệu ERP) mới dùng .vni-font */
+.tk-page .tk-title, .tk-page .tk-row-title, .tk-page .tk-sub { font-family: inherit; }
+
+/* =============================================================
+   Lớp phủ cho trang học viên còn dùng markup Bootstrap (ClassDetail, SessionDetail, TestResult...):
+   thẻ trắng bo 20px không viền, thẻ con nền xám nhạt, tab thành nút gạt, nút >= 44px, chữ >= 14px.
+   Chỉ áp trong .tk-detail -> không ảnh hưởng trang khác.
+   ============================================================= */
+.tk-detail .card { border: 0 !important; box-shadow: none !important; border-radius: var(--tk-radius) !important; }
+.tk-detail .card .card, .tk-detail .timeline-item .card, .tk-detail #tests-list .card, .tk-detail #qa-list .card {
+    background: var(--tk-fill) !important; border-radius: var(--tk-radius-sm) !important;
+}
+.tk-detail .material-card { background: var(--tk-fill) !important; border-radius: var(--tk-radius-sm) !important; }
+.tk-detail .material-card:hover { transform: none; box-shadow: none !important; }
+.tk-detail h6, .tk-detail .h6 { font-size: 1rem; font-weight: 700; }
+.tk-detail .small, .tk-detail small { font-size: .875rem !important; }
+.tk-detail .badge { font-size: .78rem !important; font-weight: 700; padding: .4em .7em; border-radius: 999px; }
+.tk-detail .btn { min-height: 44px; border-radius: 12px !important; font-weight: 700; font-size: .92rem; display: inline-flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 0; text-transform: none; }
+.tk-detail .btn.rounded-circle { width: 44px; height: 44px; padding: 0 !important; border-radius: 50% !important; }
+.tk-detail .text-truncate { white-space: normal !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+/* Tab Buổi học / Bài kiểm tra -> nút gạt */
+.tk-detail .nav-tabs { border: 0; display: flex; gap: 4px; padding: 4px; background: #e9ecef; border-radius: 14px; flex-wrap: nowrap; }
+.tk-detail .nav-tabs .nav-item { flex: 1; }
+.tk-detail .nav-tabs .nav-link {
+    width: 100%; min-height: 44px; border: 0 !important; border-radius: 11px; background: transparent;
+    font-weight: 700; font-size: .95rem; color: var(--tk-sub); display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0;
+}
+.tk-detail .nav-tabs .nav-link.active { background: #fff; color: var(--tk-text); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+/* Tài liệu / Hỏi đáp / Đánh giá */
+.tk-detail .accordion-item { border: 0 !important; border-radius: var(--tk-radius) !important; overflow: hidden; box-shadow: none !important; }
+.tk-detail .accordion-button { min-height: 56px; font-size: 1rem !important; font-weight: 800; background: #fff !important; color: var(--tk-text) !important; box-shadow: none !important; }
+.tk-detail .form-control { border: 1.5px solid #dfe3e8 !important; border-radius: 12px !important; padding: 10px 12px !important; font-size: .95rem; }
+/* Dòng thời gian buổi học: chấm + đường kẻ nhạt hơn */
+.tk-detail .timeline-container { border-left-color: var(--tk-line); }
+.tk-detail .timeline-badge { border-color: var(--tk-bg); }
+.tk-detail .timeline-badge.ongoing { background-color: var(--tk-accent); }
+/* Material tô nút "primary" hồng, tab đang chọn tím gradient, chữ badge viết hoa -> về màu nhấn app (theo theme mùa) */
+.tk-detail .nav-tabs .nav-link.active { background: #fff !important; background-image: none !important; color: var(--tk-text) !important; box-shadow: 0 1px 3px rgba(0, 0, 0, .08) !important; }
+.tk-detail .btn-primary, .tk-detail .bg-gradient-primary { background: var(--tk-accent) !important; background-image: none !important; border-color: var(--tk-accent) !important; color: #fff !important; box-shadow: none !important; }
+.tk-detail .btn-outline-primary { color: var(--tk-accent) !important; border-color: var(--tk-accent) !important; background: #fff !important; }
+.tk-detail .btn-light, .tk-detail .btn-outline-secondary { background: #fff !important; color: var(--tk-text) !important; border: 1.5px solid #dfe3e8 !important; }
+.tk-detail .badge { text-transform: none !important; letter-spacing: 0; }
+.tk-detail .text-primary { color: var(--tk-accent) !important; }
+.tk-detail .badge.bg-primary, .tk-detail .badge.bg-gradient-primary { background: var(--tk-accent-soft) !important; color: var(--tk-accent) !important; }
+.tk-detail .alert { border: 0; border-radius: 14px; }

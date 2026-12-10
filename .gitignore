@@ -186,3 +186,5 @@ HR_api/Scripts/alter_emp_eval_decision.sql
 THEO DÕI NGHỈ HƯU(update 14032026).xlsx
 HR_api/Scripts/create_retirement.sql
 HR_api/Scripts/create_ui_theme.sql
+HR_api/Scripts/create_training_setting.sql
+HR_api/Scripts/add_training_class_cancelled_template.sql

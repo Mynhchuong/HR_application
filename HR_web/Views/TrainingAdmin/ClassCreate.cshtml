@@ -4,7 +4,11 @@
     var empCd = ViewBag.EmpCd as string;
 }
 
-<div class="container-fluid py-4">
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+@* Trang HR Đào tạo — tông hồng HR dùng chung (.tr-hr trong training-t.css, 10/12/2026) *@
+<div class="container-fluid py-4 tr-hr">
     <div class="card my-4">
         @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
         {

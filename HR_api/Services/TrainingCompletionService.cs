@@ -50,6 +50,30 @@ public class TrainingCompletionService
         if (meta.ST != "COMPLETED" && meta.ST != "CLOSED")
             throw new InvalidOperationException($"Class đang {meta.ST}, chỉ chốt được khi COMPLETED");
 
+        // HR chốt 10/12/2026 — 2 trường hợp làm học viên rớt oan thì CHẶN chốt (trước chỉ cảnh báo):
+        //  1) bài cuối khoá chưa có điểm đạt -> không biết ai đạt;
+        //  2) lớp có buổi riêng theo nhóm mà còn học viên chưa xếp nhóm -> chỉ được tính buổi chung.
+        if (meta.FINAL_TEST.HasValue)
+        {
+            var pass = (await _db.ExecuteQueryAsync("SELECT PASS_SCORE FROM HRMS.HR_TRAINING_TEST WHERE ID = :TID",
+                r => r["PASS_SCORE"] is DBNull ? (decimal?)null : Convert.ToDecimal(r["PASS_SCORE"]),
+                new OracleParameter("TID", meta.FINAL_TEST.Value))).FirstOrDefault();
+            if (pass is null or <= 0)
+                throw new InvalidOperationException("Bài thi cuối khoá chưa có điểm đạt — vào Cấu hình lớp / sửa đề nhập điểm đạt rồi chốt lại.");
+        }
+        var noGroup = await _db.ExecuteQueryAsync(@"
+            SELECT E.EMPCD, NVL(EC.CNAME, E.EMPCD) NM
+              FROM HRMS.HR_TRAINING_ENROLLMENT E
+              LEFT JOIN HRMS.ECM100 EC ON EC.EMPCD = E.EMPCD
+             WHERE E.CLASS_ID = :CID AND E.STATUS = 'ENROLLED' AND E.GROUP_ID IS NULL
+               AND EXISTS (SELECT 1 FROM HRMS.HR_TRAINING_SESSION S
+                            WHERE S.CLASS_ID = E.CLASS_ID AND S.GROUP_ID IS NOT NULL AND S.STATUS <> 'CANCELLED')
+             ORDER BY E.EMPCD",
+            r => r["EMPCD"]?.ToString() ?? "", new OracleParameter("CID", req.CLASS_ID));
+        if (noGroup.Count > 0)
+            throw new InvalidOperationException(
+                $"Còn {noGroup.Count} học viên chưa xếp nhóm ({string.Join(", ", noGroup.Take(10))}{(noGroup.Count > 10 ? ", …" : "")}) — vào tab Học viên & Tổ nhóm gán nhóm rồi chốt.");
+
         // List học viên ENROLLED hoặc đã FAILED của Class — FAILED cũng phải re-check vì học viên
         // có thể được cấp thi lại (GrantRetake) SAU khi lớp đã chốt lần trước và đậu ở lượt sau;
         // best-attempt (ComputeStandardAsync/ComputeExpressAsync) sẽ tự chọn lại đúng kết quả.
@@ -386,8 +410,9 @@ public class TrainingCompletionService
             new OracleParameter("P_DPT",  (object?)deptcd  ?? DBNull.Value),
             new OracleParameter("P_LN",   (object?)linecd  ?? DBNull.Value),
             new OracleParameter("P_WK",   (object?)workcd  ?? DBNull.Value),
-            new OracleParameter("P_FROM", (object?)from    ?? DBNull.Value),
-            new OracleParameter("P_TO",   (object?)to      ?? DBNull.Value),
+            // Kiểu DATE tường minh: để trống thì NULL không bị hiểu là số -> TRUNC(:P_TO) lỗi ORA-00932
+            new OracleParameter("P_FROM", OracleDbType.Date) { Value = (object?)from ?? DBNull.Value },
+            new OracleParameter("P_TO",   OracleDbType.Date) { Value = (object?)to   ?? DBNull.Value },
             new OracleParameter("P_SEMP", (object?)searchEmpcd ?? DBNull.Value)
         };
         if (scopeParams != null)
@@ -408,7 +433,7 @@ public class TrainingCompletionService
                AND (:P_LN   IS NULL OR EC.LINECD  = :P_LN)
                AND (:P_WK   IS NULL OR EC.WORKCD  = :P_WK)
                AND (:P_FROM IS NULL OR E.COMPLETION_DATE >= :P_FROM)
-               AND (:P_TO   IS NULL OR E.COMPLETION_DATE <= :P_TO)
+               AND (:P_TO   IS NULL OR E.COMPLETION_DATE < TRUNC(:P_TO) + 1)   -- trọn ngày cuối (COMPLETION_DATE có giờ)
                AND (:P_SEMP IS NULL OR E.EMPCD = :P_SEMP)
                {scopeSql}";
 

@@ -129,6 +129,27 @@ public class TrainingAuthHelper
         return rows.Any();
     }
 
+    // GV ĐÚNG NHÓM của buổi — dùng cho thao tác LƯU (xác nhận điểm danh, tải video buổi). HR chốt 10/12/2026:
+    // GV nhóm khác (dạy thay) được XEM điểm danh nhưng chỉ lưu được khi HR gán thêm nhóm đó.
+    // Buổi chung (GROUP_ID NULL) thì mọi GV của lớp đều qua; GV có dòng "cả lớp" (GROUP_ID NULL) qua mọi buổi.
+    public async Task<bool> IsTeacherOfSessionGroupAsync(string empcd, int sessionId)
+    {
+        if (string.IsNullOrWhiteSpace(empcd)) return false;
+        var rows = await _db.ExecuteQueryAsync(@"
+            SELECT 1 FROM HRMS.HR_TRAINING_CLASS_TEACHER CT
+              JOIN HRMS.HR_TRAINING_SESSION S ON S.CLASS_ID = CT.CLASS_ID
+              JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = CT.CLASS_ID
+             WHERE S.ID = :SESSION_ID
+               AND CT.EMPCD = :EMPCD
+               AND CL.STATUS <> 'DRAFT'
+               AND (S.GROUP_ID IS NULL OR CT.GROUP_ID IS NULL OR CT.GROUP_ID = S.GROUP_ID)
+               AND ROWNUM = 1",
+            r => 1,
+            new OracleParameter("SESSION_ID", sessionId),
+            new OracleParameter("EMPCD", empcd));
+        return rows.Any();
+    }
+
     // Check user là teacher của QA question không
     public async Task<bool> IsTeacherOfQuestionAsync(string empcd, int questionId)
     {

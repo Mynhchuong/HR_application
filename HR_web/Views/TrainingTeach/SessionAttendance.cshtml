@@ -5,7 +5,26 @@
     var sessionId = ViewBag.SessionId;
 }
 
+@* Kiểu trang quản lý giống "Theo dõi Tăng Ca" (OT/OtListForSupervisor) — user 10/12/2026:
+   4 thẻ số liệu (bấm để lọc) -> thẻ danh sách đầu gradient + bộ lọc + bảng; điện thoại là thẻ dọc.
+   Có ảnh NV to ở từng học viên để giáo viên đối chiếu mặt (bấm ảnh xem to) — luôn hiện ở trang này,
+   không phụ thuộc cài đặt "Hiện ảnh nhân viên". *@
 <div class="container-fluid py-4">
+    <div class="row mb-2">
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card att-stat" data-att-status="NONE" onclick="filterByStat('NONE')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-secondary">Chưa điểm danh</p><h5 class="font-weight-bolder mb-0" id="stat-none">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-secondary text-white shadow-secondary ms-auto"><i class="bi bi-hourglass-split fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card att-stat" data-att-status="PRESENT" onclick="filterByStat('PRESENT')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-success">Có mặt</p><h5 class="font-weight-bolder mb-0" id="stat-present">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-success text-white shadow-success ms-auto"><i class="bi bi-check-circle-fill fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card att-stat" data-att-status="LATE" onclick="filterByStat('LATE')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-warning">Đi muộn</p><h5 class="font-weight-bolder mb-0" id="stat-late">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-warning text-white shadow-warning ms-auto"><i class="bi bi-clock-history fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card att-stat" data-att-status="ABSENT" onclick="filterByStat('ABSENT')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-danger">Vắng</p><h5 class="font-weight-bolder mb-0" id="stat-absent">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-danger text-white shadow-danger ms-auto"><i class="bi bi-x-circle-fill fs-4"></i></div></div></div></div></div>
+        </div>
+    </div>
+
     <div class="card my-4">
         @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
         {
@@ -14,109 +33,73 @@
             Gradient = "success",
             BackUrl = Url.Action("MyClasses", "TrainingTeach"),
         })
-        <div class="card-body">
-            <!-- Session Detail Header -->
-            <div class="row mb-4">
-                <div class="col-12" id="session-header-container">
-                    <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                        <div class="placeholder-glow">
-                            <span class="placeholder col-6 mb-2"></span>
-                            <span class="placeholder col-4"></span>
-                        </div>
-                    </div>
-                </div>
-            </div>
 
-            <!-- Filters & Batch Actions -->
-            <div class="row mb-4">
-                <div class="col-12">
-                    <div class="card border-0 shadow-sm p-3" style="border-radius: 16px;">
-                        <div class="row align-items-center g-3">
-                            <!-- Group Filter -->
-                            <div class="col-6 col-lg-3">
-                                <label class="form-label small fw-bold text-muted mb-1">Lọc theo Tổ/Nhóm</label>
-                                <select id="group-filter" class="form-select" onchange="filterStudents()" style="border-radius: 8px;">
-                                    <option value="">Tất cả tổ nhóm</option>
-                                </select>
-                            </div>
-                            <!-- Dept/Line/Work Filter -->
-                            <div class="col-6 col-lg-3">
-                                <label class="form-label small fw-bold text-muted mb-1">Lọc theo Bộ phận/Chuyền/Line</label>
-                                <select id="dlw-filter" class="form-select" onchange="filterStudents()" style="border-radius: 8px;">
-                                    <option value="">Tất cả bộ phận</option>
-                                </select>
-                            </div>
-                            <!-- Status Filter -->
-                            <div class="col-6 col-lg-3">
-                                <label class="form-label small fw-bold text-muted mb-1">Lọc theo Trạng thái</label>
-                                <select id="status-filter" class="form-select" onchange="filterStudents()" style="border-radius: 8px;">
-                                    <option value="">Tất cả trạng thái</option>
-                                    <option value="PRESENT">Có mặt</option>
-                                    <option value="LATE">Muộn</option>
-                                    <option value="ABSENT">Vắng</option>
-                                </select>
-                            </div>
-                            <!-- Search -->
-                            <div class="col-6 col-lg-3">
-                                <label class="form-label small fw-bold text-muted mb-1">Tìm học viên (Mã NV)</label>
-                                <input type="text" id="search-input" class="form-control" placeholder="Nhập mã nhân viên..." oninput="filterStudents()" style="border-radius: 8px;" />
-                            </div>
-                            <!-- Batch Action Buttons -->
-                            <div class="col-12 d-flex flex-wrap gap-2 justify-content-between align-items-center">
-                                <button type="button" id="btn-clear-filter" title="Xóa bộ lọc" onclick="clearAttFilters()" class="btn btn-outline-secondary fw-bold d-flex align-items-center gap-1" style="border-radius: 8px;">
-                                    <i class="bi bi-x-circle"></i>
-                                </button>
-                                <div class="btn-group w-100 w-md-auto">
-                                    <button id="btn-batch-present" onclick="confirmAttendanceBatch('PRESENT')" class="btn btn-outline-success fw-bold d-flex align-items-center justify-content-center gap-1" style="border-radius: 8px 0 0 8px;">
-                                        <i class="bi bi-check2-all" style="font-size: 1.1rem;"></i>
-                                        Có mặt tất cả
-                                    </button>
-                                    <button id="btn-batch-absent" onclick="confirmAttendanceBatch('ABSENT')" class="btn btn-outline-danger fw-bold d-flex align-items-center justify-content-center gap-1" style="border-radius: 0 8px 8px 0;">
-                                        <i class="bi bi-x-lg" style="font-size: 1.1rem;"></i>
-                                        Vắng tất cả
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+        <!-- Thông tin buổi học (JS) -->
+        <div class="px-3 px-md-4 pt-3" id="session-header-container">
+            <div class="placeholder-glow"><span class="placeholder col-6 mb-2"></span><span class="placeholder col-4"></span></div>
+        </div>
 
-            <!-- Student Attendance Grid -->
-            <div class="row">
-                <div class="col-12">
-                    <div class="card border-0 shadow-sm overflow-hidden" style="border-radius: 16px;">
-                        <div class="table-responsive att-table-wrap">
-                            <table class="table table-hover align-middle mb-0 text-nowrap">
-                                <thead class="bg-light table-head-custom">
-                                    <tr>
-                                        <th class="ps-4">Mã NV / Họ tên học viên</th>
-                                        <th>Bộ phận/Chuyền/Line</th>
-                                        <th>Tổ/Nhóm</th>
-                                        <th class="text-center">Học viên tự điểm danh</th>
-                                        <th class="text-center" style="width: 320px;">Trạng thái điểm danh</th>
-                                        <th>Lý do (nếu Vắng/Muộn)</th>
-                                        <th class="pe-4 text-end">Thao tác</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="student-grid">
-                                    <!-- JS dynamic rows -->
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="att-card-list" id="student-grid-mobile">
-                            <!-- JS dynamic mobile cards -->
-                        </div>
-                    </div>
+        <!-- Bộ lọc + điểm danh nhanh -->
+        <div class="px-3 px-md-4 pt-3">
+            <div class="row g-2 align-items-end att-filters">
+                <div class="col-6 col-lg-3">
+                    <label class="form-label small fw-bold text-muted mb-1">Tổ / Nhóm</label>
+                    <select id="group-filter" class="form-select att-input" onchange="filterStudents()"><option value="">Tất cả tổ nhóm</option></select>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label small fw-bold text-muted mb-1">Bộ phận / Chuyền</label>
+                    <select id="dlw-filter" class="form-select att-input" onchange="filterStudents()"><option value="">Tất cả bộ phận</option></select>
+                </div>
+                <div class="col-6 col-lg-2">
+                    <label class="form-label small fw-bold text-muted mb-1">Trạng thái</label>
+                    <select id="status-filter" class="form-select att-input" onchange="filterStudents()">
+                        <option value="">Tất cả</option>
+                        <option value="NONE">Chưa điểm danh</option>
+                        <option value="PRESENT">Có mặt</option>
+                        <option value="LATE">Đi muộn</option>
+                        <option value="ABSENT">Vắng</option>
+                    </select>
+                </div>
+                <div class="col-6 col-lg-3">
+                    <label class="form-label small fw-bold text-muted mb-1">Tìm học viên</label>
+                    <input type="search" id="search-input" class="form-control att-input" placeholder="Mã NV hoặc tên..." oninput="filterStudents()" />
+                </div>
+                <div class="col-12 col-lg-1 d-flex">
+                    <button type="button" id="btn-clear-filter" title="Xóa bộ lọc" onclick="clearAttFilters()" class="btn btn-outline-secondary mb-0 att-input w-100"><i class="bi bi-x-circle"></i><span class="d-lg-none ms-1">Xoá lọc</span></button>
+                </div>
+                <div class="col-12 d-flex flex-wrap gap-2 pt-1">
+                    <button id="btn-batch-present" onclick="confirmAttendanceBatch('PRESENT')" class="btn btn-outline-success mb-0 fw-bold att-input flex-fill"><i class="bi bi-check2-all me-1"></i>Có mặt tất cả</button>
+                    <button id="btn-batch-absent" onclick="confirmAttendanceBatch('ABSENT')" class="btn btn-outline-danger mb-0 fw-bold att-input flex-fill"><i class="bi bi-x-lg me-1"></i>Vắng tất cả</button>
                 </div>
             </div>
+        </div>
+
+        <div class="card-body px-0 pt-3 pb-2">
+            <div class="table-responsive p-0 px-md-4 att-table-wrap">
+                <table class="table align-items-center mb-0 w-100 table-hover">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 att-who-col">Học viên</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Bộ phận / Chuyền</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Tổ / Nhóm</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Tự điểm danh</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Trạng thái</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Lý do (Vắng / Muộn)</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-end pe-3">Lưu</th>
+                        </tr>
+                    </thead>
+                    <tbody id="student-grid"></tbody>
+                </table>
+            </div>
+            <div class="att-card-list" id="student-grid-mobile"></div>
+            <div class="px-4 pt-2 text-sm text-secondary" id="att-count"></div>
         </div>
     </div>
 </div>
 
 <!-- Thanh Lưu tất cả — dính đáy màn hình, luôn thấy dù cuộn danh sách dài, không cần lưu từng dòng -->
 <div id="save-all-bar" class="save-all-bar">
-    <button id="btn-save-all" onclick="saveAllAttendance()" class="btn btn-primary btn-lg fw-bold d-flex align-items-center justify-content-center gap-2 w-100">
+    <button id="btn-save-all" onclick="saveAllAttendance()" class="btn btn-success btn-lg fw-bold d-flex align-items-center justify-content-center gap-2 w-100">
         <i class="bi bi-save2-fill" style="font-size: 1.2rem;"></i>
         Lưu tất cả điểm danh
     </button>
@@ -137,117 +120,57 @@
     }
     .save-all-bar .btn { max-width: 720px; margin: 0 auto; border-radius: 10px; }
 
-    .table-head-custom th {
-        font-weight: 700;
-        color: #495057;
-        text-transform: uppercase;
-        font-size: 0.8rem;
-        letter-spacing: 0.5px;
-        padding-top: 16px;
-        padding-bottom: 16px;
-        border-bottom: 2px solid #dee2e6;
+    .stats-card .icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    .att-stat { cursor: pointer; transition: box-shadow .15s, transform .1s; }
+    /* Điện thoại: 4 thẻ số liệu 2x2 — bỏ icon (đè lên chữ "Chưa điểm danh"), số to hơn */
+    @@media (max-width: 575.98px) {
+        .att-stat .col-4 { display: none; }
+        .att-stat .col-8 { flex: 0 0 100%; max-width: 100%; }
+        .att-stat h5 { font-size: 1.5rem; }
     }
-    .status-btn-group {
-        display: inline-flex;
-        border-radius: 8px;
-        background-color: #f1f3f5;
-        padding: 3px;
-        border: 1px solid #e9ecef;
-    }
+    .att-who-col { min-width: 250px; }
+    .att-stat:active { transform: scale(.98); }
+    .att-stat.is-active { box-shadow: 0 0 0 2px #344767 inset !important; }
+    .att-input { min-height: 44px; border-radius: 10px !important; }
+    .att-filters .form-select, .att-filters .form-control { border: 1px solid #d2d6da !important; padding-left: .75rem !important; background-color: #fff; }
+
+    /* Nút trạng thái: ghi đủ chữ "Có mặt / Muộn / Vắng" (không viết tắt P/L/A), cao >= 44px */
+    .status-btn-group { display: inline-flex; gap: 4px; border-radius: 12px; background: #f1f3f5; padding: 4px; }
     .status-btn {
-        border: none;
-        background: transparent;
-        padding: 6px 14px;
-        border-radius: 6px;
-        font-size: 0.85rem;
-        font-weight: 700;
-        color: #495057;
-        transition: all 0.15s ease;
+        border: 0; background: transparent; min-height: 40px; padding: 0 14px; border-radius: 9px;
+        font-size: .88rem; font-weight: 700; color: #495057; white-space: nowrap; transition: background .15s;
     }
-    .status-btn.present.active {
-        background-color: #2b8a3e;
-        color: #fff;
-        box-shadow: 0 2px 6px rgba(43,138,62,0.3);
-    }
-    .status-btn.late.active {
-        background-color: #e67e22;
-        color: #fff;
-        box-shadow: 0 2px 6px rgba(230,126,34,0.3);
-    }
-    .status-btn.absent.active {
-        background-color: #c92a2a;
-        color: #fff;
-        box-shadow: 0 2px 6px rgba(201,42,42,0.3);
-    }
+    .status-btn:hover:not(:disabled) { background: #e3e6ea; }
+    .status-btn.present.active { background: #2b8a3e; color: #fff; }
+    .status-btn.late.active    { background: #e67e22; color: #fff; }
+    .status-btn.absent.active  { background: #c92a2a; color: #fff; }
 
-    /* Dòng đã lưu (giáo viên xác nhận điểm danh) — nổi bật để biết ai đã lưu, ai chưa. */
-    tr.row-confirmed {
-        background-color: #e9f7ef !important;
-        transition: background-color .3s ease;
-    }
-    tr.row-confirmed td { border-color: #c3e6cb; }
-    .att-card.card-confirmed {
-        background-color: #e9f7ef;
-        border: 1px solid #badbcc;
-    }
-    .confirmed-badge {
-        font-size: 0.68rem;
-        font-weight: 600;
-        padding: 3px 9px;
-        vertical-align: middle;
-        letter-spacing: .2px;
-    }
+    /* Ảnh NV — luôn hiện ở trang điểm danh để giáo viên đối chiếu mặt (bấm xem to, emp-photo.js) */
+    .ep-av.ep-av--att { width: 52px; height: 52px; border-radius: 14px; flex-shrink: 0; margin: 0; }
+    .att-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .att-who-text { min-width: 0; }
+    .att-code { font-size: .8rem; font-weight: 700; color: #67748e; }
+    .att-name { font-size: .95rem; font-weight: 700; color: #1e293b; text-transform: uppercase; line-height: 1.25; white-space: normal; word-break: break-word; }
 
-    /* ── Mobile card layout ── */
-    .att-card-list { display: none; padding: 10px 12px 14px; flex-direction: column; gap: 10px; }
+    /* Dòng / thẻ đã lưu (giáo viên xác nhận) */
+    tr.row-confirmed td { background-color: #eefaf2 !important; }
+    .att-card.card-confirmed { background-color: #eefaf2; border-color: #badbcc; }
+    .confirmed-badge { font-size: .72rem; font-weight: 700; padding: 3px 9px; vertical-align: middle; }
+
+    /* Điện thoại: thẻ dọc */
+    .att-card-list { display: none; padding: 0 12px 6px; flex-direction: column; gap: 10px; }
     @@media (max-width: 767.98px) {
         .att-table-wrap { display: none; }
         .att-card-list  { display: flex; }
     }
-    .att-card {
-        background: #fff;
-        border: 1px solid rgba(0,0,0,0.06);
-        border-radius: 14px;
-        padding: 12px 14px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.06);
-    }
-    .att-card-head {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        flex-wrap: wrap;
-        margin-bottom: 10px;
-        min-width: 0;
-    }
-    .att-chip {
-        display: inline-flex;
-        align-items: center;
-        background: #e7f5ec;
-        color: #2b8a3e;
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        padding: 2px 8px;
-        border-radius: 999px;
-        white-space: nowrap;
-        flex-shrink: 0;
-    }
-    .att-name {
-        font-size: 0.9rem;
-        font-weight: 700;
-        color: #1e293b;
-        text-transform: uppercase;
-        min-width: 0;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
-        flex: 1;
-    }
+    .att-card { background: #fff; border: 1px solid #e9ecef; border-radius: 16px; padding: 12px; }
+    .att-card-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+    .att-card-meta { font-size: .85rem; color: #67748e; margin-top: 2px; }
     .att-card .status-btn-group { width: 100%; display: flex; }
-    .att-card .status-btn { flex: 1; padding: 8px 6px; font-size: 0.82rem; }
-    .att-card-actions { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
-    .att-card-actions input { flex: 1; min-width: 0; }
-    .att-card-actions .btn { flex-shrink: 0; }
+    .att-card .status-btn { flex: 1; min-height: 46px; font-size: .95rem; }
+    .att-card-actions { display: flex; gap: 8px; margin-top: 10px; align-items: stretch; }
+    .att-card-actions input { flex: 1; min-width: 0; min-height: 44px; border: 1px solid #d2d6da !important; border-radius: 10px !important; padding-left: .75rem !important; }
+    .att-card-actions .btn { flex-shrink: 0; min-height: 44px; margin: 0; }
 </style>
 
 @section Scripts {
@@ -297,6 +220,7 @@
             return res;
         }
 
+        let canEdit = true;
         function loadAttendanceData() {
             fetch(`${window.TRAINING_URLS.getTeacherAttendanceView}?sessionId=${sessionId}&empcd=${empCd}`)
                 .then(r => r.json())
@@ -313,6 +237,8 @@
                     const normalizedData = normalizeKeys(res.data);
                     sessionInfo = normalizedData.SESSION;
                     allStudents = normalizedData.ATTENDANCE || [];
+                    // false = buổi của nhóm khác (GV dạy thay) — chỉ xem, không lưu được (HR chốt 10/12/2026)
+                    canEdit = normalizedData.CAN_EDIT !== false;
 
                     const backBtn = document.getElementById('training-back-btn');
                     if (backBtn) backBtn.href = window.TRAINING_URLS.classManage.replace('__ID__', sessionInfo.CLASS_ID);
@@ -333,12 +259,13 @@
             // Chỉ thật sự khoá khi buổi học bị CANCELLED (không diễn ra, không có gì để điểm danh).
             const isFinished  = s.STATUS === 'COMPLETED';
             const isCancelled = s.STATUS === 'CANCELLED';
+            const viewOnly = !isCancelled && !canEdit;
 
             const badgeHtml = isCancelled
-                ? `<span class="badge bg-secondary px-2.5 py-1.5 fw-bold mb-2">Buổi học đã huỷ</span>`
+                ? `<span class="badge bg-secondary mb-2">Buổi học đã huỷ</span>`
                 : isFinished
-                    ? `<span class="badge bg-info px-2.5 py-1.5 fw-bold mb-2">Buổi học đã kết thúc</span>`
-                    : `<span class="badge bg-success px-2.5 py-1.5 fw-bold mb-2">Điểm danh Buổi học</span>`;
+                    ? `<span class="badge bg-info mb-2">Buổi học đã kết thúc</span>`
+                    : `<span class="badge bg-success mb-2">Đang điểm danh</span>`;
 
             const warningHtml = isCancelled
                 ? `<div class="alert alert-danger border-0 d-flex align-items-center gap-2 mb-0 mt-3 rounded-3" style="font-size: .85rem;">
@@ -352,24 +279,28 @@
                        </div>`
                     : '';
 
+            const viewOnlyHtml = viewOnly
+                ? `<div class="alert alert-warning border-0 d-flex align-items-center gap-2 mb-0 mt-3 rounded-3" style="font-size: .85rem;">
+                       <i class="bi bi-eye" style="font-size: 1.2rem;"></i>
+                       <div>Buổi này của nhóm khác — bạn chỉ <b>xem</b> được. Dạy thay thì nhờ HR gán thêm nhóm này cho bạn.</div>
+                   </div>` : '';
             wrap.innerHTML = `
-                <div class="card border-0 shadow-sm p-4" style="border-radius: 16px; background: #fff;">
-                    <div class="d-flex justify-content-between align-items-center">
-                        <div>
-                            ${badgeHtml}
-                            <h3 class="fw-bold mb-1 text-dark">${s.TOPIC || 'Không có chủ đề'}</h3>
-                            <p class="text-muted mb-0">Lớp: <strong>${s.CLASS_NAME}</strong> | Thời gian: <strong>${fmtTime(s.START_TIME)} - ${fmtTime(s.END_TIME)} (${dateStr})</strong> | Phòng: <strong>${s.LOCATION || 'N/A'}</strong></p>
-                        </div>
-                        <div class="text-end">
-                            <span class="small text-muted d-block">Sĩ số lớp</span>
-                            <span class="fs-2 fw-bold text-success">${allStudents.length}</span>
+                <div class="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                    <div style="min-width:0">
+                        ${badgeHtml}
+                        <h5 class="fw-bold mb-1 text-dark">${escAttr(s.TOPIC || 'Không có chủ đề')}</h5>
+                        <div class="text-sm text-secondary">
+                            <span class="me-3"><i class="bi bi-people me-1"></i>${escAttr(s.CLASS_NAME)}</span>
+                            <span class="me-3"><i class="bi bi-clock me-1"></i>${fmtTime(s.START_TIME)} – ${fmtTime(s.END_TIME)} · ${dateStr}</span>
+                            <span><i class="bi bi-geo-alt me-1"></i>${escAttr(s.LOCATION || 'Chưa có phòng')}</span>
                         </div>
                     </div>
-                    ${warningHtml}
+                    <span class="text-sm text-secondary text-nowrap">Sĩ số <b class="fs-5 text-dark">${allStudents.length}</b></span>
                 </div>
+                ${warningHtml}${viewOnlyHtml}
             `;
 
-            if (isCancelled) {
+            if (isCancelled || viewOnly) {
                 const btnPres = document.getElementById('btn-batch-present');
                 const btnAbs = document.getElementById('btn-batch-absent');
                 if (btnPres) btnPres.disabled = true;
@@ -445,6 +376,37 @@
             return text.normalize("NFD").replace(/[̀-ͯ]/g, "");
         }
 
+        // Trạng thái hiện tại của 1 học viên; '' = chưa điểm danh (chưa tự check-in, GV chưa chọn).
+        // Trước đây mặc định 'PRESENT' -> "Lưu tất cả" ghi Có mặt cho cả người vắng (rà soát 09/12/2026).
+        function curStatus(st) { return st.ATTENDANCE_STATUS || st.STATUS || ''; }
+
+        const STATUS_LABEL = { PRESENT: 'Có mặt', LATE: 'Đi muộn', ABSENT: 'Vắng' };
+
+        // 4 thẻ số liệu đầu trang (tính trên cả lớp, không theo bộ lọc) + viền thẻ đang lọc
+        function updateStats() {
+            const c = { NONE: 0, PRESENT: 0, LATE: 0, ABSENT: 0 };
+            allStudents.forEach(st => { const k = curStatus(st) || 'NONE'; if (k in c) c[k]++; });
+            document.getElementById('stat-none').textContent    = c.NONE;
+            document.getElementById('stat-present').textContent = c.PRESENT;
+            document.getElementById('stat-late').textContent    = c.LATE;
+            document.getElementById('stat-absent').textContent  = c.ABSENT;
+            const f = document.getElementById('status-filter').value;
+            document.querySelectorAll('.att-stat').forEach(el => el.classList.toggle('is-active', !!f && el.dataset.attStatus === f));
+        }
+
+        // Bấm thẻ số liệu = lọc theo trạng thái đó (bấm lại thì bỏ lọc)
+        window.filterByStat = function(st) {
+            const sel = document.getElementById('status-filter');
+            sel.value = sel.value === st ? '' : st;
+            renderGrid();
+        };
+
+        // Ảnh NV luôn hiện ở trang này (giáo viên cần đối chiếu mặt) — dùng thẳng HrEmpPhoto.avatarHtml,
+        // không qua data-emp-photo (cái đó chỉ chạy khi người xem bật "Hiện ảnh nhân viên" trong Cài đặt)
+        function photo(st) {
+            return window.HrEmpPhoto ? window.HrEmpPhoto.avatarHtml(st.EMPCD, st.EMP_NAME, 'ep-av--att') : '';
+        }
+
         function renderGrid() {
             const tbody      = document.getElementById('student-grid');
             const mobileList = document.getElementById('student-grid-mobile');
@@ -453,107 +415,79 @@
             const filterStatus = document.getElementById('status-filter').value;
             const search = toUnsigned(document.getElementById('search-input').value);
 
-            tbody.innerHTML = '';
-            mobileList.innerHTML = '';
-
-            let count = 0;
             // Chỉ khoá khi buổi học bị CANCELLED — COMPLETED (hết giờ) vẫn cho sửa điểm danh.
             const isCancelled = sessionInfo && sessionInfo.STATUS === 'CANCELLED';
-            const disabledAttr = isCancelled ? 'disabled' : '';
+            const disabledAttr = (isCancelled || !canEdit) ? 'disabled' : '';
+            const rows = [], cards = [];
 
             allStudents.forEach(st => {
                 if (filterGroup && st.GROUP_NAME !== filterGroup) return;
                 if (filterDlw && getDeptLineWork(st) !== filterDlw) return;
+                const status = curStatus(st);
+                if (filterStatus === 'NONE' ? status !== '' : (filterStatus && status !== filterStatus)) return;
+                // Tìm theo mã NV HOẶC tên (trước đây chỉ theo mã)
+                if (search && !toUnsigned(st.EMPCD).includes(search) && !toUnsigned(st.EMP_NAME || '').includes(search)) return;
 
-                const status = st.ATTENDANCE_STATUS || st.STATUS || 'PRESENT';
-                if (filterStatus && status !== filterStatus) return;
-
-                const empcdUnsigned = toUnsigned(st.EMPCD);
-                const matchesSearch = empcdUnsigned.includes(search);
-                if (!matchesSearch) return;
-
-                count++;
-
-                const actPresent = status === 'PRESENT' ? 'active' : '';
-                const actLate    = status === 'LATE'    ? 'active' : '';
-                const actAbsent  = status === 'ABSENT'  ? 'active' : '';
-
+                const empAttr = escAttr(st.EMPCD);
                 const reasonVal = st.REASON || st.NOTE || '';
-                const empAttr   = st.EMPCD.replace(/"/g, '&quot;');
+                const btn = (code, cls) => `<button onclick="setStatus('${empAttr}', '${code}')" class="status-btn ${cls} ${status === code ? 'active' : ''}" data-empcd="${empAttr}" data-status-btn="${code}" ${disabledAttr}>${STATUS_LABEL[code]}</button>`;
+                const statusBtns = btn('PRESENT', 'present') + btn('LATE', 'late') + btn('ABSENT', 'absent');
 
-                const statusBtns = (shortLabel) => `
-                    <button onclick="setStatus('${st.EMPCD}', 'PRESENT')" class="status-btn present ${actPresent}" data-empcd="${empAttr}" data-status-btn="PRESENT" ${disabledAttr}>P${shortLabel ? '' : ' (Có mặt)'}</button>
-                    <button onclick="setStatus('${st.EMPCD}', 'LATE')" class="status-btn late ${actLate}" data-empcd="${empAttr}" data-status-btn="LATE" ${disabledAttr}>L${shortLabel ? '' : ' (Muộn)'}</button>
-                    <button onclick="setStatus('${st.EMPCD}', 'ABSENT')" class="status-btn absent ${actAbsent}" data-empcd="${empAttr}" data-status-btn="ABSENT" ${disabledAttr}>A${shortLabel ? '' : ' (Vắng)'}</button>
-                `;
-
-                // Học viên tự bấm điểm danh qua app (CHECKIN_TIME) — khác với giáo viên tự chọn P/L/A ở trên.
-                // Không có CHECKIN_TIME nghĩa là học viên chưa tự điểm danh, giáo viên đang chọn giùm.
+                // Học viên tự bấm điểm danh qua app (CHECKIN_TIME) — khác với giáo viên chọn giùm
                 const checkinBadge = st.CHECKIN_TIME
                     ? `<span class="badge bg-success-subtle text-success-emphasis border" title="Tự điểm danh lúc ${new Date(st.CHECKIN_TIME).toLocaleString('vi-VN')}"><i class="bi bi-phone-vibrate me-1"></i>${new Date(st.CHECKIN_TIME).toLocaleTimeString('vi-VN', {hour:'2-digit', minute:'2-digit'})}</span>`
-                    : `<span class="badge bg-secondary-subtle text-secondary-emphasis border">Chưa tự điểm danh</span>`;
-
-                const deptLineWork = getDeptLineWork(st);
-
-                // Giáo viên đã bấm Lưu cho học viên này chưa (TEACHER_CONFIRMED) — tô nổi bật dòng +
-                // đổi nút Lưu để biết ngay ai đã lưu, ai chưa, khỏi phải dò cả danh sách dài.
+                    : `<span class="badge bg-light text-secondary border">Chưa tự điểm danh</span>`;
+                const dlw = escAttr(getDeptLineWork(st));
                 const isConfirmed = st.TEACHER_CONFIRMED === 1;
-                const rowConfirmedCls  = isConfirmed ? 'row-confirmed' : '';
-                const cardConfirmedCls = isConfirmed ? 'card-confirmed' : '';
-                const confirmedBadge  = isConfirmed
-                    ? `<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill confirmed-badge ms-2"><i class="bi bi-check-lg"></i> Đã lưu</span>`
-                    : '';
-                const saveBtnHtml = (extraCls) => `
-                    <button onclick="confirmAttendanceSingle('${st.EMPCD}')" data-save-empcd="${empAttr}" class="btn btn-sm ${isConfirmed ? 'btn-outline-success' : 'btn-success'} rounded-3 fw-bold d-inline-flex align-items-center gap-0.5 ${extraCls || ''}" ${disabledAttr}>
-                        <i class="bi ${isConfirmed ? 'bi-check-circle-fill' : 'bi-save'}" style="font-size: 1rem;"></i>
-                        ${isConfirmed ? 'Đã lưu' : 'Lưu'}
-                    </button>
-                `;
+                const confirmedBadge = isConfirmed ? `<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill confirmed-badge ms-2"><i class="bi bi-check-lg"></i> Đã lưu</span>` : '';
+                // Chưa chọn trạng thái thì nút Lưu mờ đi (bấm vẫn được nhắc chọn trước)
+                const saveBtn = (extra) => `
+                    <button onclick="confirmAttendanceSingle('${empAttr}')" data-save-empcd="${empAttr}" class="btn btn-sm ${isConfirmed ? 'btn-outline-success' : (status ? 'btn-success' : 'btn-outline-secondary')} mb-0 fw-bold ${extra || ''}" ${disabledAttr}>
+                        <i class="bi ${isConfirmed ? 'bi-check-circle-fill' : 'bi-save'} me-1"></i>${isConfirmed ? 'Đã lưu' : 'Lưu'}
+                    </button>`;
+                const who = `
+                    <div class="att-who">
+                        ${photo(st)}
+                        <div class="att-who-text">
+                            <div class="att-code">${empAttr}</div>
+                            <div class="emp-name-line"><span class="att-name vni-font">${escAttr(st.EMP_NAME || 'N/A')}</span>${confirmedBadge}</div>
+                        </div>
+                    </div>`;
 
-                tbody.innerHTML += `
-                    <tr id="row_${st.EMPCD}" class="${rowConfirmedCls}">
-                        <td class="ps-4">
-                            <div class="fw-bold text-dark small">${st.EMPCD}</div>
-                            <div class="fw-bold vni-font" style="text-transform: uppercase;">${st.EMP_NAME || 'N/A'}${confirmedBadge}</div>
-                        </td>
-                        <td class="small text-muted">${deptLineWork}</td>
-                        <td><span class="badge bg-light text-dark border">${st.GROUP_NAME || '-'}</span></td>
+                rows.push(`
+                    <tr id="row_${empAttr}" class="${isConfirmed ? 'row-confirmed' : ''}">
+                        <td class="px-2">${who}</td>
+                        <td class="px-2 text-sm text-secondary" style="white-space:normal;max-width:220px">${dlw}</td>
+                        <td class="px-2"><span class="badge bg-light text-dark border">${escAttr(st.GROUP_NAME || '-')}</span></td>
                         <td class="text-center">${checkinBadge}</td>
-                        <td class="text-center">
-                            <div class="status-btn-group">${statusBtns('')}</div>
-                        </td>
-                        <td>
-                            <input type="text" data-reason-empcd="${empAttr}" class="form-control form-control-sm" placeholder="Ghi chú lý do..." value="${escAttr(reasonVal)}" style="border-radius: 6px; max-width: 250px;" onchange="saveReason('${st.EMPCD}', this.value)" ${disabledAttr} />
-                        </td>
-                        <td class="pe-4 text-end">
-                            ${saveBtnHtml('')}
-                        </td>
-                    </tr>
-                `;
+                        <td class="text-center"><div class="status-btn-group">${statusBtns}</div></td>
+                        <td class="px-2"><input type="text" data-reason-empcd="${empAttr}" class="form-control form-control-sm att-input" placeholder="Lý do..." value="${escAttr(reasonVal)}" style="max-width:220px;border:1px solid #d2d6da;padding-left:.6rem" onchange="saveReason('${empAttr}', this.value)" ${disabledAttr} /></td>
+                        <td class="text-end pe-3">${saveBtn('')}</td>
+                    </tr>`);
 
-                mobileList.innerHTML += `
-                    <div class="att-card ${cardConfirmedCls}" id="card_${st.EMPCD}">
+                cards.push(`
+                    <div class="att-card ${isConfirmed ? 'card-confirmed' : ''}" id="card_${empAttr}">
                         <div class="att-card-head">
-                            <span class="att-chip">${st.EMPCD}</span>
-                            <span class="att-name vni-font">${st.EMP_NAME || 'N/A'}</span>
-                            ${confirmedBadge}
-                            ${st.GROUP_NAME ? `<span class="badge bg-light text-dark border ms-auto">${st.GROUP_NAME}</span>` : ''}
+                            ${photo(st)}
+                            <div class="att-who-text flex-grow-1">
+                                <div class="att-code">${empAttr}${st.GROUP_NAME ? ' · ' + escAttr(st.GROUP_NAME) : ''}</div>
+                                <div class="att-name vni-font">${escAttr(st.EMP_NAME || 'N/A')}</div>
+                                <div class="att-card-meta">${dlw}</div>
+                                <div class="mt-1 d-flex flex-wrap gap-1 align-items-center">${checkinBadge}${confirmedBadge}</div>
+                            </div>
                         </div>
-                        <div class="small text-muted mb-2">${deptLineWork}</div>
-                        <div class="mb-2">${checkinBadge}</div>
-                        <div class="status-btn-group">${statusBtns(true)}</div>
+                        <div class="status-btn-group">${statusBtns}</div>
                         <div class="att-card-actions">
-                            <input type="text" data-reason-empcd="${empAttr}" class="form-control form-control-sm" placeholder="Ghi chú lý do..." value="${escAttr(reasonVal)}" onchange="saveReason('${st.EMPCD}', this.value)" ${disabledAttr} />
-                            ${saveBtnHtml('d-flex')}
+                            <input type="text" data-reason-empcd="${empAttr}" class="form-control" placeholder="Lý do (nếu vắng / muộn)..." value="${escAttr(reasonVal)}" onchange="saveReason('${empAttr}', this.value)" ${disabledAttr} />
+                            ${saveBtn('')}
                         </div>
-                    </div>
-                `;
+                    </div>`);
             });
 
-            if (count === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="text-center py-4 text-muted">Không tìm thấy học viên nào phù hợp bộ lọc.</td></tr>`;
-                mobileList.innerHTML = `<div class="text-center py-4 text-muted">Không tìm thấy học viên nào phù hợp bộ lọc.</div>`;
-            }
+            tbody.innerHTML = rows.length ? rows.join('') : `<tr><td colspan="7" class="text-center py-4 text-muted">Không có học viên nào phù hợp bộ lọc.</td></tr>`;
+            mobileList.innerHTML = cards.length ? cards.join('') : `<div class="text-center py-4 text-muted">Không có học viên nào phù hợp bộ lọc.</div>`;
+            document.getElementById('att-count').textContent = `Đang hiện ${rows.length} / ${allStudents.length} học viên`;
+            updateStats();
         }
 
         window.filterStudents = function() {
@@ -580,7 +514,11 @@
                 btn.classList.toggle('active', btn.dataset.statusBtn === status);
             });
 
-            // Bấm P/L/A là lưu luôn — khỏi phải bấm thêm nút "Lưu" riêng cho từng người.
+            document.querySelectorAll(`[data-save-empcd="${CSS.escape(empcd)}"]`).forEach(b => {
+                if (!b.classList.contains('btn-outline-success')) { b.classList.remove('btn-outline-secondary'); b.classList.add('btn-success'); }
+            });
+            updateStats();
+            // Bấm Có mặt / Muộn / Vắng là lưu luôn — khỏi phải bấm thêm nút "Lưu" riêng cho từng người.
             window.confirmAttendanceSingle(empcd);
         };
 
@@ -601,6 +539,10 @@
         window.confirmAttendanceSingle = function(studentEmpcd) {
             const student = allStudents.find(s => s.EMPCD === studentEmpcd);
             if (!student) return;
+            if (!curStatus(student)) {
+                window.showToast('Chọn Có mặt / Muộn / Vắng cho học viên này trước khi lưu.', 'warning');
+                return;
+            }
 
             fetch(window.TRAINING_URLS.confirmAttendance, {
                 method: 'POST',
@@ -608,14 +550,14 @@
                 body: JSON.stringify({
                     SESSION_ID: sessionId,
                     ATTENDEE_EMPCD: student.EMPCD,
-                    ATTENDANCE_STATUS: student.ATTENDANCE_STATUS || student.STATUS || 'PRESENT',
+                    ATTENDANCE_STATUS: curStatus(student),
                     REASON: student.REASON || null
                 })
             })
             .then(r => r.json())
             .then(res => {
                 if (res.success) {
-                    window.showToast('Đã lưu điểm danh!', 'success');
+                    // Không bật thông báo mỗi lần bấm (lớp 40 người = 40 thông báo) — dòng tự đổi sang "Đã lưu"
                     student.TEACHER_CONFIRMED = 1;
                     markRowConfirmed(studentEmpcd);
                 } else {
@@ -631,9 +573,9 @@
             const row = document.getElementById(`row_${empcd}`);
             if (row && !row.classList.contains('row-confirmed')) {
                 row.classList.add('row-confirmed');
-                // Dùng selector theo class (.vni-font = dòng tên), không dựa vào vị trí cột —
-                // tránh vỡ khi thứ tự/số lượng cột trong bảng thay đổi sau này.
-                const nameCell = row.querySelector('.vni-font');
+                // Gắn badge vào dòng tên (.emp-name-line) — KHÔNG vào ô .vni-font (font VNI làm chữ
+                // Unicode "Đã lưu" hiện thành "Ể LƯU").
+                const nameCell = row.querySelector('.emp-name-line');
                 if (nameCell && !nameCell.querySelector('.confirmed-badge')) {
                     nameCell.insertAdjacentHTML('beforeend', '<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill confirmed-badge ms-2"><i class="bi bi-check-lg"></i> Đã lưu</span>');
                 }
@@ -641,13 +583,13 @@
             const card = document.getElementById(`card_${empcd}`);
             if (card && !card.classList.contains('card-confirmed')) {
                 card.classList.add('card-confirmed');
-                const head = card.querySelector('.att-card-head');
+                const head = card.querySelector('.att-card-head .d-flex.flex-wrap') || card.querySelector('.att-card-head');
                 if (head && !head.querySelector('.confirmed-badge')) {
                     head.insertAdjacentHTML('beforeend', '<span class="badge bg-success-subtle text-success-emphasis border border-success-subtle rounded-pill confirmed-badge ms-2"><i class="bi bi-check-lg"></i> Đã lưu</span>');
                 }
             }
             document.querySelectorAll(`[data-save-empcd="${CSS.escape(empcd)}"]`).forEach(btn => {
-                btn.classList.remove('btn-success');
+                btn.classList.remove('btn-success', 'btn-outline-secondary');
                 btn.classList.add('btn-outline-success');
                 btn.innerHTML = '<i class="bi bi-check-circle-fill" style="font-size: 1rem;"></i> Đã lưu';
             });
@@ -655,17 +597,35 @@
 
         // "Lưu tất cả" — gửi 1 lần trạng thái/lý do đang chọn cho TỪNG học viên (khác batch trên
         // vốn áp 1 trạng thái đồng loạt), thay vì phải bấm Lưu từng dòng khi chỉ có ít phút điểm danh.
+        // Chỉ gửi học viên ĐÃ có trạng thái (tự check-in hoặc GV đã chọn) — người chưa điểm danh để nguyên,
+        // hết buổi hệ thống tự ghi Vắng / Nghỉ phép (AutoMarkAbsent). Hỏi xác nhận kèm số lượng.
         window.saveAllAttendance = function() {
             if (!allStudents.length) return;
 
+            const chosen  = allStudents.filter(st => curStatus(st));
+            const missing = allStudents.length - chosen.length;
+            if (!chosen.length) {
+                window.showToast('Chưa có học viên nào được chọn Có mặt / Muộn / Vắng.', 'warning');
+                return;
+            }
+            const msg = missing
+                ? `Lưu điểm danh cho ${chosen.length} học viên đã chọn trạng thái?\n${missing} học viên CHƯA điểm danh sẽ để nguyên (hết buổi hệ thống tự ghi Vắng nếu vẫn chưa có).`
+                : `Lưu điểm danh cho cả ${chosen.length} học viên?`;
+            window.showConfirm(msg, () => doSaveAll(chosen), {
+                title: 'Lưu điểm danh', okText: 'Lưu', okClass: 'btn-success',   // cùng màu nút Lưu từng dòng
+                icon: 'how_to_reg', iconColor: '#198754', iconBg: '#e8f5e9'
+            });
+        };
+
+        function doSaveAll(chosen) {
             const btn = document.getElementById('btn-save-all');
             const originalHtml = btn.innerHTML;
             btn.disabled = true;
             btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang lưu...';
 
-            const items = allStudents.map(st => ({
+            const items = chosen.map(st => ({
                 EMPCD: st.EMPCD,
-                STATUS: st.ATTENDANCE_STATUS || st.STATUS || 'PRESENT',
+                STATUS: curStatus(st),
                 NOTE: st.REASON || null
             }));
 
@@ -678,7 +638,7 @@
             .then(res => {
                 if (res.success) {
                     window.showToast(`Đã lưu điểm danh cho ${items.length} học viên!`, 'success');
-                    allStudents.forEach(st => { st.TEACHER_CONFIRMED = 1; markRowConfirmed(st.EMPCD); });
+                    chosen.forEach(st => { st.TEACHER_CONFIRMED = 1; markRowConfirmed(st.EMPCD); });
                 } else {
                     window.showToast(res.message || 'Lỗi lưu điểm danh.', 'error');
                 }
@@ -688,14 +648,15 @@
                 btn.disabled = false;
                 btn.innerHTML = originalHtml;
             });
-        };
+        }
 
         window.confirmAttendanceBatch = function(status) {
             const filterGroup = document.getElementById('group-filter').value;
 
+            const label = STATUS_LABEL[status] || status;   // không hiện mã thô PRESENT / ABSENT
             const msg = filterGroup
-                ? `Bạn muốn điểm danh nhanh trạng thái "${status}" cho cả Tổ/Nhóm "${filterGroup}" không?`
-                : `Bạn muốn điểm danh nhanh trạng thái "${status}" cho TOÀN BỘ lớp học không?`;
+                ? `Điểm danh "${label}" cho cả tổ / nhóm "${filterGroup}"?`
+                : `Điểm danh "${label}" cho TOÀN BỘ lớp học?`;
 
             window.showConfirm(msg, () => {
                 fetch(window.TRAINING_URLS.confirmAttendanceBatch, {

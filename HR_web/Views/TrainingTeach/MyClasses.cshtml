@@ -4,94 +4,91 @@
     var empCd = ViewBag.EmpCd as string;
 }
 
+@* Kiểu trang quản lý giống "Theo dõi Tăng Ca" (user 10/12/2026): thẻ số liệu (bấm để lọc) -> thẻ danh sách đầu
+   gradient + ô tìm / lọc + bảng. Điện thoại tự vẽ thẻ dọc (không dùng mobile-table.js — chip mã lớp dài từng ép
+   tên khoá học về rộng 0, thẻ cao ~1300px trắng trơn; ô "name" của helper còn gắn font VNI làm vỡ chữ). *@
 <div class="container-fluid py-4">
-    @await Html.PartialAsync("_TrainingHeroBanner", new TrainingHeroBannerVM
-    {
-        Title = "Quản Lý Lớp Học Giảng Dạy",
-        Subtitle = "Điểm danh học viên, quản lý và đăng tải tài liệu giảng dạy, chấm điểm tự luận các bài thi.",
-        Gradient = "success",
-        IllustrationImg = "~/assets/img/illustrations/giaovien.png",
-    })
-
-    <!-- Quick Stats Cards -->
-    <div class="row g-3 mb-4">
-        <div class="col-12 col-sm-4">
-            <div class="card stats-card border-0 shadow-sm p-4 h-100" data-filter-status="" style="border-radius: 16px; border-left: 5px solid #0d6efd !important;">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <h6 class="text-muted small fw-bold text-uppercase mb-1">Tổng lớp phụ trách</h6>
-                        <h3 class="fw-bold mb-0 text-dark" id="stat-total-classes">0</h3>
-                    </div>
-                    <i class="bi bi-easel text-primary bg-primary-subtle text-primary-emphasis p-3 rounded-3" style="font-size: 2rem;"></i>
-                </div>
-            </div>
+    <div class="row mb-2">
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-filter-status="" onclick="filterByStat('')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-info">Tổng lớp</p><h5 class="font-weight-bolder mb-0" id="stat-total-classes">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-info text-white shadow-info ms-auto"><i class="bi bi-easel fs-4"></i></div></div></div></div></div>
         </div>
-        <div class="col-12 col-sm-4">
-            <div class="card stats-card border-0 shadow-sm p-4 h-100" data-filter-status="IN_PROGRESS" style="border-radius: 16px; border-left: 5px solid #198754 !important;">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <h6 class="text-muted small fw-bold text-uppercase mb-1">Lớp đang giảng dạy</h6>
-                        <h3 class="fw-bold mb-0 text-success" id="stat-active-classes">0</h3>
-                    </div>
-                    <i class="bi bi-journal-text text-success bg-success-subtle text-success-emphasis p-3 rounded-3" style="font-size: 2rem;"></i>
-                </div>
-            </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-filter-status="IN_PROGRESS" onclick="filterByStat('IN_PROGRESS')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-success">Đang dạy</p><h5 class="font-weight-bolder mb-0" id="stat-active-classes">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-success text-white shadow-success ms-auto"><i class="bi bi-journal-text fs-4"></i></div></div></div></div></div>
         </div>
-        <div class="col-12 col-sm-4">
-            <div class="card stats-card border-0 shadow-sm p-4 h-100" data-filter-status="COMPLETED" style="border-radius: 16px; border-left: 5px solid #6c757d !important;">
-                <div class="d-flex align-items-center justify-content-between">
-                    <div>
-                        <h6 class="text-muted small fw-bold text-uppercase mb-1">Lớp đã kết thúc</h6>
-                        <h3 class="fw-bold mb-0 text-secondary" id="stat-completed-classes">0</h3>
-                    </div>
-                    <i class="bi bi-mortarboard text-secondary bg-secondary-subtle text-secondary-emphasis p-3 rounded-3" style="font-size: 2rem;"></i>
-                </div>
-            </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-filter-status="SCHEDULED" onclick="filterByStat('SCHEDULED')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-primary">Sắp dạy</p><h5 class="font-weight-bolder mb-0" id="stat-scheduled-classes">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-primary text-white shadow-primary ms-auto"><i class="bi bi-calendar-event fs-4"></i></div></div></div></div></div>
+        </div>
+        <div class="col-6 col-xl-3 mb-xl-0 mb-3">
+            <div class="card stats-card tc-stat" data-filter-status="COMPLETED" onclick="filterByStat('COMPLETED')"><div class="card-body p-3"><div class="row"><div class="col-8"><p class="text-sm mb-0 text-uppercase font-weight-bold text-secondary">Đã kết thúc</p><h5 class="font-weight-bolder mb-0" id="stat-completed-classes">-</h5></div><div class="col-4 text-end"><div class="icon bg-gradient-secondary text-white shadow-secondary ms-auto"><i class="bi bi-mortarboard fs-4"></i></div></div></div></div></div>
         </div>
     </div>
 
-    <!-- Filter & View Controls -->
-    <div class="card filter-bar border-0 shadow-sm p-3 mb-4" style="border-radius: 16px;">
-        <div class="row align-items-center g-3">
-            <div class="col-12 col-md-7">
-                <div class="input-group">
-                    <span class="input-group-text bg-light border-0" style="border-radius: 10px 0 0 10px;"><i class="bi bi-search text-muted"></i></span>
-                    <input type="text" id="search-input" class="form-control bg-light border-0" placeholder="Tìm kiếm tên lớp, khóa học..." style="border-radius: 0 10px 10px 0; height: 45px;" oninput="filterAndRender()" />
+    <div class="card my-4">
+        @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
+        {
+            Title = "Lớp giảng dạy",
+            Icon = "bi-easel",
+            Gradient = "success",
+            ShowBackButton = false,
+        })
+        <div class="px-3 px-md-4 pt-3">
+            <div class="row g-2">
+                <div class="col-12 col-md-8">
+                    <input type="search" id="search-input" class="form-control tc-input" placeholder="Tìm tên lớp, khoá học..." oninput="filterAndRender()" />
+                </div>
+                <div class="col-12 col-md-4">
+                    <select id="filterStatus" class="form-select tc-input" onchange="filterAndRender()">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="IN_PROGRESS">Đang dạy</option>
+                        <option value="SCHEDULED">Sắp dạy (đã lên lịch)</option>
+                        <option value="COMPLETED">Đã kết thúc</option>
+                        <option value="OPEN_FOR_REGISTRATION">Đang mở đăng ký</option>
+                    </select>
                 </div>
             </div>
-            <div class="col-12 col-md-5">
-                <select id="filterStatus" class="form-select bg-light border-0" style="border-radius: 10px; height: 45px;" onchange="filterAndRender()">
-                    <option value="">-- Tất cả trạng thái --</option>
-                    <option value="IN_PROGRESS">Đang giảng dạy</option>
-                    <option value="SCHEDULED">Đã lên lịch</option>
-                    <option value="COMPLETED">Đã kết thúc</option>
-                    <option value="DRAFT">Nháp</option>
-                    <option value="OPEN_FOR_REGISTRATION">Đang mở đăng ký</option>
-                </select>
-            </div>
         </div>
-    </div>
-
-    <!-- Main Classes Content Area -->
-    <div id="classes-list-container">
-        <!-- Rendered dynamically -->
-        <div class="text-center py-5">
-            <div class="spinner-border text-success" role="status" style="width: 3rem; height: 3rem;">
-                <span class="visually-hidden">Loading...</span>
+        <div class="card-body px-0 pt-3 pb-2">
+            <div class="table-responsive p-0 px-md-4 tc-table-wrap">
+                <table class="table align-items-center mb-0 w-100 table-hover">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Khoá học / Lớp</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Thời gian</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Số buổi</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Sĩ số</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Trạng thái</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-end pe-3"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="teacher-classes-tbody">
+                        <tr><td colspan="6" class="text-center py-4 text-muted"><span class="spinner-border spinner-border-sm text-success me-2"></span>Đang tải...</td></tr>
+                    </tbody>
+                </table>
             </div>
-            <p class="mt-3 text-muted">Đang tải danh sách lớp học của bạn...</p>
+            <div class="tc-card-list" id="teacher-classes-cards"></div>
         </div>
     </div>
 </div>
 
 <style>
-    .text-truncate-2 {
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    .stats-card .icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    .tc-stat { cursor: pointer; }
+    .tc-stat.is-active { box-shadow: 0 0 0 2px #344767 inset !important; }
+    @@media (max-width: 575.98px) {
+        .tc-stat .col-4 { display: none; }
+        .tc-stat .col-8 { flex: 0 0 100%; max-width: 100%; }
+        .tc-stat h5 { font-size: 1.5rem; }
     }
+    .tc-input { min-height: 44px; border: 1px solid #d2d6da !important; border-radius: 10px !important; padding-left: .75rem !important; background: #fff; }
+    .tc-course { font-weight: 700; color: #1e293b; white-space: normal; line-height: 1.35; max-width: 380px; }
+    .tc-class { font-size: .82rem; color: #67748e; white-space: normal; }
+    /* Điện thoại: thẻ dọc */
+    .tc-card-list { display: none; flex-direction: column; gap: 10px; padding: 0 12px 8px; }
+    @@media (max-width: 767.98px) { .tc-table-wrap { display: none; } .tc-card-list { display: flex; } }
+    .tc-card { border: 1px solid #e9ecef; border-radius: 16px; padding: 14px; background: #fff; }
+    .tc-card .tc-course { font-size: 1rem; max-width: none; }
+    .tc-card-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: .88rem; color: #67748e; margin-top: 6px; }
+    .tc-card .btn { min-height: 46px; margin: 12px 0 0; }
 </style>
 
 @section Scripts {
@@ -103,149 +100,118 @@
         const empCd = '@empCd';
         let allClasses = [];
 
-        document.addEventListener('DOMContentLoaded', function () {
-            loadTeacherClasses();
-            MobileTableHelper.init('teacher-classes-tbody');
-        });
+        document.addEventListener('DOMContentLoaded', loadTeacherClasses);
+
+        function esc(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        const v = (o, a, b) => o[a] ?? o[b];
+
+        function showError(msg) {
+            const html = `<div class="text-center py-4"><div class="text-danger mb-2">${esc(msg || 'Không tải được danh sách lớp.')}</div>
+                          <button class="btn btn-sm btn-outline-success mb-0" onclick="loadTeacherClasses()"><i class="bi bi-arrow-clockwise me-1"></i>Thử lại</button></div>`;
+            document.getElementById('teacher-classes-tbody').innerHTML = `<tr><td colspan="6">${html}</td></tr>`;
+            document.getElementById('teacher-classes-cards').innerHTML = html;
+        }
 
         function loadTeacherClasses() {
             fetch(`${window.TRAINING_URLS.getTeacherClasses}?empcd=${empCd}`)
                 .then(r => r.json())
                 .then(res => {
-                    if (!res.success) {
-                        document.getElementById('classes-list-container').innerHTML = `
-                            <div class="alert alert-warning text-center p-4">${res.message || 'Lỗi tải danh sách lớp.'}</div>
-                        `;
-                        return;
-                    }
-
-                    allClasses = res.data || [];
+                    if (!res || !res.success) { showError(res && res.message); return; }
+                    // Lớp đang dạy -> sắp dạy -> mở đăng ký -> nháp -> đã kết thúc
+                    const order = { IN_PROGRESS: 0, SCHEDULED: 1, OPEN_FOR_REGISTRATION: 2, DRAFT: 3, COMPLETED: 4, CLOSED: 5, CANCELLED: 6 };
+                    allClasses = (res.data || []).slice().sort((x, y) => (order[v(x, 'STATUS', 'status')] ?? 9) - (order[v(y, 'STATUS', 'status')] ?? 9));
                     computeStats();
                     filterAndRender();
                 })
-                .catch(err => {
-                    document.getElementById('classes-list-container').innerHTML = `
-                        <div class="alert alert-danger text-center p-4">Lỗi kết nối hệ thống: ${err.message}</div>
-                    `;
-                });
+                .catch(() => showError('Lỗi kết nối — kiểm tra mạng rồi thử lại.'));
         }
 
         function computeStats() {
+            const cnt = st => allClasses.filter(c => v(c, 'STATUS', 'status') === st).length;
             document.getElementById('stat-total-classes').textContent = allClasses.length;
-            document.getElementById('stat-active-classes').textContent = allClasses.filter(c => (c.STATUS || c.status) === 'IN_PROGRESS').length;
-            document.getElementById('stat-completed-classes').textContent = allClasses.filter(c => (c.STATUS || c.status) === 'COMPLETED').length;
+            document.getElementById('stat-active-classes').textContent = cnt('IN_PROGRESS');
+            document.getElementById('stat-scheduled-classes').textContent = cnt('SCHEDULED');
+            document.getElementById('stat-completed-classes').textContent = cnt('COMPLETED') + cnt('CLOSED');
         }
 
+        // Bấm thẻ số liệu = lọc theo trạng thái (bấm lại bỏ lọc)
+        window.filterByStat = function (st) {
+            const sel = document.getElementById('filterStatus');
+            sel.value = sel.value === st ? '' : st;
+            filterAndRender();
+        };
+
         function filterAndRender() {
-            const searchVal = document.getElementById('search-input').value.toLowerCase().trim();
-            const statusVal = document.getElementById('filterStatus').value;
-            
-            let filtered = allClasses;
-            if (searchVal) {
-                filtered = filtered.filter(c => 
-                    (c.CLASS_NAME || c.className || '').toLowerCase().includes(searchVal) ||
-                    (c.COURSE_TITLE || c.courseTitle || '').toLowerCase().includes(searchVal)
-                );
-            }
-            if (statusVal) {
-                filtered = filtered.filter(c => (c.STATUS || c.status) === statusVal);
-            }
-            
-            renderClasses(filtered);
+            const q = document.getElementById('search-input').value.toLowerCase().trim();
+            const st = document.getElementById('filterStatus').value;
+            document.querySelectorAll('.tc-stat').forEach(el => el.classList.toggle('is-active', !!st && el.dataset.filterStatus === st));
+            const list = allClasses.filter(c =>
+                (!q || String(v(c, 'CLASS_NAME', 'className') || '').toLowerCase().includes(q) || String(v(c, 'COURSE_TITLE', 'courseTitle') || '').toLowerCase().includes(q)) &&
+                (!st || v(c, 'STATUS', 'status') === st || (st === 'COMPLETED' && v(c, 'STATUS', 'status') === 'CLOSED')));
+            renderClasses(list);
         }
 
         function renderClasses(list) {
-            const container = document.getElementById('classes-list-container');
+            const tbody = document.getElementById('teacher-classes-tbody');
+            const cards = document.getElementById('teacher-classes-cards');
             if (list.length === 0) {
-                container.innerHTML = `
-                    <div class="card border-0 shadow-sm text-center py-5" style="border-radius: 16px;">
-                        <i class="bi bi-search text-muted" style="font-size: 5rem;"></i>
-                        <h5 class="fw-bold text-dark mt-3">Không tìm thấy lớp học phù hợp</h5>
-                        <p class="text-muted small">Vui lòng điều chỉnh lại bộ lọc tìm kiếm của bạn.</p>
-                    </div>
-                `;
+                const empty = allClasses.length === 0
+                    ? 'Bạn chưa được phân công dạy lớp nào. Khi HR gán bạn làm giáo viên, lớp sẽ hiện ở đây.'
+                    : 'Không có lớp phù hợp bộ lọc.';
+                tbody.innerHTML = `<tr><td colspan="6" class="text-center py-4 text-muted">${empty}</td></tr>`;
+                cards.innerHTML = `<div class="text-center py-4 text-muted">${empty}</div>`;
                 return;
             }
-
-            renderTableView(list, container);
-        }
-
-        function renderTableView(list, container) {
-            let html = `
-                <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                    <div class="table-responsive">
-                        <table class="table table-hover align-middle text-nowrap">
-                            <thead>
-                                <tr class="table-light">
-                                    <th class="ps-3" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Khóa học">Khóa học</th>
-                                    <th data-mobile="primary" data-mobile-slot="code" data-mobile-label="Mã lớp">Mã lớp</th>
-                                    <th data-mobile="detail" data-mobile-label="Thời gian học">Thời gian học</th>
-                                    <th class="text-center" data-mobile="detail" data-mobile-label="Số buổi">Số buổi</th>
-                                    <th class="text-center" data-mobile="primary" data-mobile-label="Sĩ số">Sĩ số</th>
-                                    <th class="text-center" data-mobile="primary" data-mobile-label="Trạng thái">Trạng thái</th>
-                                    <th class="text-end pe-3" data-mobile="detail" data-mobile-label="Hành động">Hành động</th>
-                                </tr>
-                            </thead>
-                            <tbody id="teacher-classes-tbody">
-            `;
-
+            const fmt = d => d ? new Date(d).toLocaleDateString('vi-VN') : '–';
+            const rows = [], cardHtml = [];
             list.forEach(item => {
-                const classId = item.ID || item.id;
-                const courseTitle = item.COURSE_TITLE || item.courseTitle || 'Chưa rõ khóa học';
-                const className = item.CLASS_NAME || item.className || 'Chưa rõ';
-                const start = item.START_DATE || item.startDate ? new Date(item.START_DATE || item.startDate).toLocaleDateString('vi-VN') : 'N/A';
-                const end = item.END_DATE || item.endDate ? new Date(item.END_DATE || item.endDate).toLocaleDateString('vi-VN') : 'N/A';
-                const status = item.STATUS || item.status || 'DRAFT';
-                const sessionCount = item.SESSION_COUNT || item.sessionCount || 0;
-                
-                // FIXED BUG 1: Map ENROLLMENT_COUNT/enrollmentCount correctly
-                const studentCount = item.ENROLLMENT_COUNT || item.enrollmentCount || 0;
-
-                const badge = getStatusBadge(status);
-
-                html += `
+                const id = v(item, 'ID', 'id');
+                const course = esc(v(item, 'COURSE_TITLE', 'courseTitle') || 'Chưa rõ khoá học');
+                const cls = esc(v(item, 'CLASS_NAME', 'className') || '');
+                const range = `${fmt(v(item, 'START_DATE', 'startDate'))} – ${fmt(v(item, 'END_DATE', 'endDate'))}`;
+                const sessions = v(item, 'SESSION_COUNT', 'sessionCount') || 0;
+                const students = v(item, 'ENROLLMENT_COUNT', 'enrollmentCount') || 0;
+                const badge = getStatusBadge(v(item, 'STATUS', 'status') || 'DRAFT');
+                const url = window.TRAINING_URLS.classManage.replace('__ID__', id);
+                rows.push(`
                     <tr>
-                        <td class="ps-3">
-                            <div class="fw-bold text-dark text-wrap" style="max-width: 320px;">${courseTitle}</div>
-                        </td>
-                        <td><span class="badge bg-light text-dark border px-2 py-1.5 fw-bold">${className}</span></td>
-                        <td class="small text-muted">${start} - ${end}</td>
-                        <td class="text-center fw-bold text-dark">${sessionCount}</td>
-                        <td class="text-center fw-bold text-success">${studentCount}</td>
-                        <td class="text-center"><span class="badge ${badge.cls} px-2.5 py-1.5 fw-bold">${badge.label}</span></td>
-                        <td class="text-end pe-3">
-                            <a href="${window.TRAINING_URLS.classManage.replace('__ID__', classId)}" class="btn btn-sm btn-success px-3 py-2 rounded-2 fw-bold d-inline-flex align-items-center gap-1">
-                                <i class="bi bi-calendar-check" style="font-size: 1.1rem;"></i> Quản lý
-                            </a>
-                        </td>
-                    </tr>
-                `;
+                        <td class="px-2"><div class="tc-course">${course}</div><div class="tc-class">${cls}</div></td>
+                        <td class="px-2 text-sm text-secondary text-nowrap">${range}</td>
+                        <td class="text-center fw-bold">${sessions}</td>
+                        <td class="text-center fw-bold text-success">${students}</td>
+                        <td class="text-center"><span class="badge ${badge.cls}">${badge.label}</span></td>
+                        <td class="text-end pe-3"><a href="${url}" class="btn btn-sm btn-success mb-0 fw-bold"><i class="bi bi-calendar-check me-1"></i>Quản lý</a></td>
+                    </tr>`);
+                cardHtml.push(`
+                    <div class="tc-card">
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div style="min-width:0"><div class="tc-course">${course}</div><div class="tc-class">${cls}</div></div>
+                            <span class="badge ${badge.cls} flex-shrink-0">${badge.label}</span>
+                        </div>
+                        <div class="tc-card-meta">
+                            <span><i class="bi bi-calendar3 me-1"></i>${range}</span>
+                            <span><i class="bi bi-collection me-1"></i>${sessions} buổi</span>
+                            <span><i class="bi bi-people me-1"></i>${students} học viên</span>
+                        </div>
+                        <a href="${url}" class="btn btn-success w-100 fw-bold"><i class="bi bi-calendar-check me-1"></i>Quản lý lớp · Điểm danh</a>
+                    </div>`);
             });
-
-            html += `
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            `;
-            container.innerHTML = html;
-            MobileTableHelper.refresh('teacher-classes-tbody');
+            tbody.innerHTML = rows.join('');
+            cards.innerHTML = cardHtml.join('');
         }
 
         function getStatusBadge(status) {
             switch (status) {
-                case 'IN_PROGRESS':
-                    return { cls: 'bg-success-subtle text-success-emphasis', label: 'Đang giảng dạy' };
-                case 'SCHEDULED':
-                    return { cls: 'bg-primary-subtle text-primary-emphasis', label: 'Đã lên lịch' };
-                case 'COMPLETED':
-                    return { cls: 'bg-secondary-subtle text-secondary-emphasis', label: 'Đã kết thúc' };
-                case 'DRAFT':
-                    return { cls: 'bg-light text-dark border', label: 'Nháp' };
-                case 'OPEN_FOR_REGISTRATION':
-                    return { cls: 'bg-warning-subtle text-warning-emphasis', label: 'Mở đăng ký' };
-                default:
-                    return { cls: 'bg-light text-dark', label: status };
+                case 'IN_PROGRESS':           return { cls: 'bg-success-subtle text-success-emphasis', label: 'Đang dạy' };
+                case 'SCHEDULED':             return { cls: 'bg-primary-subtle text-primary-emphasis', label: 'Sắp dạy' };
+                case 'COMPLETED':             return { cls: 'bg-secondary-subtle text-secondary-emphasis', label: 'Đã kết thúc' };
+                case 'CLOSED':                return { cls: 'bg-secondary-subtle text-secondary-emphasis', label: 'Đã đóng' };
+                case 'DRAFT':                 return { cls: 'bg-light text-dark border', label: 'Nháp' };
+                case 'OPEN_FOR_REGISTRATION': return { cls: 'bg-warning-subtle text-warning-emphasis', label: 'Mở đăng ký' };
+                case 'CANCELLED':             return { cls: 'bg-danger-subtle text-danger-emphasis', label: 'Đã huỷ' };
+                default:                      return { cls: 'bg-light text-dark', label: status };
             }
         }
     </script>

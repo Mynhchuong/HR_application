@@ -5,6 +5,12 @@
     var classId = ViewBag.ClassId;
 }
 
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+}
+
+@* Kiểu trang quản lý OT (10/12/2026). Sửa: khoá nút khi đang tải (bấm 2 lần = 2 tài liệu trùng); tải file lỗi
+   không còn rơi xuống bước lưu (từng báo "Lỗi kết nối: Cannot read properties of undefined"); thanh % cho video lớn. *@
 <div class="container-fluid py-4">
     <div class="card my-4">
         @await Html.PartialAsync("_TrainingPageHeader", new TrainingPageHeaderVM
@@ -12,132 +18,159 @@
             Title = "Tải lên tài liệu",
             Icon = "bi-cloud-upload",
             Gradient = "success",
-            BackUrl = Url.Action("ClassManage", "TrainingTeach", new { id = classId }),
+            BackUrl = Url.Action("ClassManage", "TrainingTeach", new { id = classId }) + "#materials",
         })
-    <div class="card-body">
-    <div class="row">
-        <div class="col-12 col-md-8 col-lg-6 mx-auto">
-            <div class="card border-0 shadow-sm p-4" style="border-radius: 16px;">
-                <h4 class="fw-bold text-dark mb-3">Tải lên tài liệu bài học</h4>
+        <div class="card-body px-3 px-md-4">
+            <div class="row justify-content-center">
+                <div class="col-12 col-lg-8 col-xl-6">
+                    <label for="mat-file" class="up-drop" id="up-drop">
+                        <i class="bi bi-cloud-arrow-up"></i>
+                        <b id="up-file-name">Bấm để chọn file</b>
+                        <span id="up-file-sub">PDF, Word, Excel, video MP4, ảnh — tối đa 500MB</span>
+                    </label>
+                    <input type="file" id="mat-file" class="d-none" onchange="onFilePicked()" />
 
-                <form id="materialForm">
-                    <input type="hidden" id="mat-class-id" value="@classId" />
-                    
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold text-muted">Tiêu đề tài liệu</label>
-                        <input type="text" id="mat-title" class="form-control" placeholder="Ví dụ: Slide bài giảng ATLĐ, Quy chuẩn 5S..." required style="border-radius: 8px;" />
+                    <div class="mt-3">
+                        <label class="form-label text-sm fw-bold mb-1" for="mat-title">Tên tài liệu <span class="text-danger">*</span></label>
+                        <input type="text" id="mat-title" class="form-control tc-input" placeholder="VD: Slide bài giảng ATLĐ, Quy chuẩn 5S..." />
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold text-muted">Chọn file tài liệu (PDF, DOCX, MP4, IMG - Tối đa 500MB)</label>
-                        <input type="file" id="mat-file" class="form-control" required style="border-radius: 8px;" />
-                    </div>
-
-                    <div class="mb-3">
-                        <div class="form-check form-switch">
-                            <input class="form-check-input" type="checkbox" id="mat-required" checked>
-                            <label class="form-check-label small fw-bold text-muted" for="mat-required">Học viên bắt buộc phải đọc/xem tài liệu này</label>
+                    <div class="row g-2 mt-1">
+                        <div class="col-8">
+                            <label class="up-switch">
+                                <input class="form-check-input m-0" type="checkbox" id="mat-required" checked>
+                                <span>Học viên <b>bắt buộc</b> phải xem</span>
+                            </label>
+                        </div>
+                        <div class="col-4">
+                            <label class="form-label text-sm fw-bold mb-1" for="mat-order">Thứ tự</label>
+                            <input type="number" id="mat-order" class="form-control tc-input" value="1" min="1" />
                         </div>
                     </div>
 
-                    <div class="mb-3">
-                        <label class="form-label small fw-bold text-muted">Thứ tự hiển thị</label>
-                        <input type="number" id="mat-order" class="form-control" value="1" min="1" style="border-radius: 8px;" />
+                    <div class="up-progress d-none mt-3" id="up-progress">
+                        <div class="d-flex justify-content-between text-sm mb-1"><span id="up-progress-text">Đang tải lên...</span><b id="up-progress-pct">0%</b></div>
+                        <div class="progress" style="height:8px"><div class="progress-bar bg-success" id="up-progress-bar" style="width:0%"></div></div>
                     </div>
 
-                    <div class="d-grid mt-4">
-                        <button type="button" onclick="uploadMaterialSubmit()" class="btn btn-success py-2.5 rounded-3 fw-bold shadow-sm">
-                            <span id="mat-upload-spinner" class="spinner-border spinner-border-sm me-1 d-none" role="status"></span>
-                            Tải lên & Lưu tài liệu
-                        </button>
-                    </div>
-                </form>
+                    <button type="button" id="up-submit" onclick="uploadMaterialSubmit()" class="btn btn-success w-100 fw-bold mt-3 mb-0" style="min-height:48px">
+                        <i class="bi bi-upload me-1"></i>Tải lên &amp; lưu
+                    </button>
+                </div>
             </div>
         </div>
     </div>
-    </div>
-    </div>
 </div>
+
+<style>
+    .up-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center;
+               min-height: 150px; border: 2px dashed #cbd5e1; border-radius: 16px; background: #f8fafc; cursor: pointer; padding: 16px; margin: 0; }
+    .up-drop:hover { border-color: #4caf50; background: #f0fdf4; }
+    .up-drop i { font-size: 2.4rem; color: #4caf50; }
+    .up-drop b { color: #1e293b; word-break: break-all; }
+    .up-drop span { font-size: .85rem; color: #67748e; }
+    .up-drop.has-file { border-style: solid; border-color: #86efac; background: #f0fdf4; }
+    .up-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; margin-top: 26px; font-size: .9rem; cursor: pointer; }
+    .up-switch .form-check-input { width: 22px; height: 22px; flex-shrink: 0; }
+    .up-switch .form-check-input:checked { background-color: #4caf50 !important; border-color: #4caf50 !important; }
+</style>
 
 @section Scripts {
     <script>
         window.TRAINING_URLS = {
             saveMaterial: '@Url.Action("SaveMaterial", "TrainingTeach")',
-            classManage: '@Url.Action("ClassManage", "TrainingTeach", new { id = classId })',
+            classManage: '@Url.Action("ClassManage", "TrainingTeach", new { id = classId })#materials',
             uploadFile: '@Url.Action("UploadTrainingMaterial", "File")'
         };
         const empCd = '@empCd';
         const classId = @classId;
+        const MAX_MB = 500;
+        let busy = false;
 
-        function uploadMaterialSubmit() {
+        // Chọn file: hiện tên + dung lượng; ô tên tài liệu đang trống thì điền sẵn tên file (bỏ đuôi)
+        function onFilePicked() {
+            const f = document.getElementById('mat-file').files[0];
+            const drop = document.getElementById('up-drop');
+            if (!f) { drop.classList.remove('has-file'); return; }
+            drop.classList.add('has-file');
+            document.getElementById('up-file-name').textContent = f.name;
+            const mb = f.size / 1048576;
+            document.getElementById('up-file-sub').textContent = `${mb < 1 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : mb.toFixed(1) + ' MB'} · bấm để đổi file`;
+            const t = document.getElementById('mat-title');
+            if (!t.value.trim()) t.value = f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ');
+        }
+
+        function setBusy(on, text) {
+            busy = on;
+            const btn = document.getElementById('up-submit');
+            btn.disabled = on;
+            btn.innerHTML = on ? '<span class="spinner-border spinner-border-sm me-2"></span>Đang tải lên...' : '<i class="bi bi-upload me-1"></i>Tải lên &amp; lưu';
+            document.getElementById('up-progress').classList.toggle('d-none', !on);
+            if (text) document.getElementById('up-progress-text').textContent = text;
+        }
+        function setPct(p) {
+            document.getElementById('up-progress-bar').style.width = p + '%';
+            document.getElementById('up-progress-pct').textContent = p + '%';
+        }
+
+        // Bước 1 dùng XHR (fetch không báo được % tải lên) để hiện tiến độ với video lớn.
+        function uploadFile(file) {
+            return new Promise((resolve, reject) => {
+                const fd = new FormData();
+                fd.append('file', file);
+                fd.append('level', 'CLASS');
+                fd.append('classId', classId);
+                const xhr = new XMLHttpRequest();
+                xhr.open('POST', window.TRAINING_URLS.uploadFile);
+                xhr.upload.onprogress = e => { if (e.lengthComputable) setPct(Math.min(99, Math.round(e.loaded / e.total * 100))); };
+                xhr.onload = () => {
+                    try { resolve(JSON.parse(xhr.responseText)); }
+                    catch { reject(new Error(xhr.status === 413 ? 'File quá lớn so với giới hạn máy chủ.' : 'Máy chủ trả lỗi (' + xhr.status + ').')); }
+                };
+                xhr.onerror = () => reject(new Error('Mất kết nối mạng khi đang tải lên.'));
+                xhr.send(fd);
+            });
+        }
+
+        async function uploadMaterialSubmit() {
+            if (busy) return;
             const title = document.getElementById('mat-title').value.trim();
-            const fileInput = document.getElementById('mat-file');
+            const file = document.getElementById('mat-file').files[0];
             const isRequired = document.getElementById('mat-required').checked ? 1 : 0;
-            const order = document.getElementById('mat-order').value;
+            const order = parseInt(document.getElementById('mat-order').value, 10) || 1;
 
-            if (!title) {
-                window.showToast('Vui lòng nhập tiêu đề tài liệu!', 'warning');
-                return;
-            }
-            if (fileInput.files.length === 0) {
-                window.showToast('Vui lòng chọn file tài liệu tải lên!', 'warning');
-                return;
-            }
+            if (!file) { window.showToast('Chọn file tài liệu trước.', 'warning'); return; }
+            if (file.size > MAX_MB * 1048576) { window.showToast(`File lớn hơn ${MAX_MB}MB, không tải lên được.`, 'warning'); return; }
+            if (!title) { window.showToast('Nhập tên tài liệu.', 'warning'); document.getElementById('mat-title').focus(); return; }
 
-            const file = fileInput.files[0];
-            const spinner = document.getElementById('mat-upload-spinner');
-            spinner.classList.remove('d-none');
-
-            // Bước 1: Upload file thông qua FileController của ứng dụng
-            const formData = new FormData();
-            formData.append('file', file);
-            formData.append('level', 'CLASS');
-            formData.append('classId', classId);
-
-            fetch(window.TRAINING_URLS.uploadFile, {
-                method: 'POST',
-                body: formData
-            })
-            .then(r => r.json())
-            .then(resUpload => {
-                if (!resUpload.success) {
-                    spinner.classList.add('d-none');
-                    window.showToast(resUpload.message || 'Lỗi tải file lên máy chủ.', 'error');
-                    return;
-                }
-
-                // Bước 2: Lưu metadata tài liệu vào API bằng AJAX
-                return fetch(window.TRAINING_URLS.saveMaterial, {
+            setBusy(true, 'Đang tải file lên...');
+            setPct(0);
+            try {
+                const up = await uploadFile(file);
+                if (!up || !up.success) throw new Error((up && up.message) || 'Lỗi tải file lên máy chủ.');
+                setPct(100);
+                document.getElementById('up-progress-text').textContent = 'Đang lưu tài liệu...';
+                const meta = await fetch(window.TRAINING_URLS.saveMaterial, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        CLASS_ID: parseInt(classId),
+                        CLASS_ID: parseInt(classId, 10),
                         MATERIAL_LEVEL: 'CLASS',
                         TITLE: title,
-                        FILE_NAME: resUpload.fileName,
-                        FILE_TYPE: resUpload.fileType,
-                        FILE_URL: resUpload.url,
+                        FILE_NAME: up.fileName,
+                        FILE_TYPE: up.fileType,
+                        FILE_URL: up.url,
                         IS_REQUIRED: isRequired,
-                        DISPLAY_ORDER: parseInt(order)
+                        DISPLAY_ORDER: order
                     })
-                });
-            })
-            .then(r => r.json())
-            .then(resMeta => {
-                spinner.classList.add('d-none');
-                if (resMeta && resMeta.success) {
-                    window.showToast('Đã tải lên và lưu tài liệu lớp học thành công!', 'success');
-                    setTimeout(() => {
-                        window.location.href = window.TRAINING_URLS.classManage;
-                    }, 1500);
-                } else {
-                    window.showToast((resMeta && resMeta.message) || 'Lỗi lưu metadata tài liệu.', 'error');
-                }
-            })
-            .catch(err => {
-                spinner.classList.add('d-none');
-                window.showToast('Lỗi kết nối: ' + err.message, 'error');
-            });
+                }).then(r => r.json());
+                if (!meta || !meta.success) throw new Error((meta && meta.message) || 'Lỗi lưu tài liệu.');
+                window.showToast('Đã tải lên tài liệu.', 'success');
+                setTimeout(() => { window.location.href = window.TRAINING_URLS.classManage; }, 900);
+            } catch (err) {
+                setBusy(false);
+                window.showToast(err.message || 'Lỗi tải lên.', 'error');
+            }
         }
     </script>
 }

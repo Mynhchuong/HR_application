@@ -5,9 +5,8 @@ namespace HR_web.Helpers;
 
 public static class SideMenuBuilder
 {
-    // Menu đánh giá HĐ (tái ký/thử việc) — TẠM ẨN từ 01/12/2026 tới khi xong. Bật bằng cấu hình
-    // EmpEval:MenuEnabled=true (hiện chỉ appsettings.Development.json để test local); production không có
-    // khoá này nên vẫn ẩn. Khi chính thức mở: thêm khoá vào appsettings.json. Gán ở Program.cs.
+    // Menu đánh giá HĐ (tái ký/thử việc) — ẩn 01/12/2026, MỞ trên production 10/12/2026 (sếp yêu cầu):
+    // EmpEval:MenuEnabled=true trong appsettings.json. Muốn ẩn lại: đặt false. Gán ở Program.cs.
     public static bool EvalMenuOn { get; set; }
 
     // Theo dõi nghỉ hưu — CHƯA TRIỂN KHAI (user 07/12/2026): ẩn menu + thẻ trên Hồ sơ + chặn trang. Bật bằng

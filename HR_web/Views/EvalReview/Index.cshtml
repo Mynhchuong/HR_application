@@ -153,6 +153,8 @@
     .rv-due.soon { color: #b91c1c; font-weight: 800; }
     .rv-bulk { position: sticky; bottom: .5rem; z-index: 5; display: none; background: #0f172a; color: #fff; border-radius: 12px; padding: .6rem 1rem; align-items: center; gap: .6rem; flex-wrap: wrap; margin-top: .6rem; }
     .rv-bulk.show { display: flex; }
+    /* Điện thoại: nổi trên menu dưới (quản lý chấm đánh giá trên app — trước bị menu che) */
+    @@media (max-width: 991.98px) { .rv-bulk { bottom: calc(var(--mbn-h, 68px) + .5rem); } }
     .rv-sec { font-weight: 800; color: #0f172a; margin: 1rem 0 .4rem; }
     /* theme bỏ viền .form-control -> ô gõ trong form chấm không thấy đâu mà nhập */
     #rvMBody textarea.form-control, #rvMBody input.form-control { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .4rem .6rem !important; background: #fff; }

@@ -104,7 +104,7 @@
     .bq-del { min-height: 40px; margin: 0; text-transform: none; }
     .tq-bar { position: sticky; bottom: 0; z-index: 20; background: rgba(255,255,255,.96); border-top: 1px solid #e9ecef; box-shadow: 0 -4px 12px rgba(0,0,0,.05); margin: 0; border-radius: 14px 14px 0 0; }
     /* Điện thoại / máy tính bảng: nằm ngay trên thanh menu dưới (hr-nav.css, hiện < 992px); bàn phím mở thì menu ẩn */
-    @@media (max-width: 991.98px) { .tq-bar { bottom: calc(68px + env(safe-area-inset-bottom)); } }
+    @@media (max-width: 991.98px) { .tq-bar { bottom: var(--mbn-h, 68px); } }
     body.kb-open .tq-bar { bottom: 0; }
     .tq-bar-in { max-width: 900px; margin: 0 auto; padding: 10px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .tq-sum { display: flex; flex-direction: column; line-height: 1.25; }

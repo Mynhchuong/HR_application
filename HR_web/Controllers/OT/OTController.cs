@@ -114,13 +114,14 @@ public class OTController : BaseController
         string? search = null, string? status = null,
         string? dept_name = null, string? line_name = null,
         string? line_id = null, string? work_id = null,
-        int page = 1, int page_size = 50, int admin = 0)
+        int page = 1, int page_size = 50, int admin = 0,
+        string? from_date = null, string? to_date = null)
     {
         try
         {
             var result = await _otService.GetOTHRDetailAsync(
                 work_date, dept_id, search, status, dept_name, line_name, line_id, work_id, page, page_size, admin,
-                CurrentUser?.EmpCd);
+                CurrentUser?.EmpCd, from_date, to_date);
             return Json(result);
         }
         catch (Exception ex)

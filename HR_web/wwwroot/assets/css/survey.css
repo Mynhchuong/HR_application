@@ -447,7 +447,7 @@ body {
     margin: 0 auto;
     display: flex;
     gap: .75rem;
-    padding: 1rem 1.25rem;
+    padding: 1rem 1.25rem calc(1rem + env(safe-area-inset-bottom, 0px));   /* nút không lọt vào vùng thanh cử chỉ */
     background: #fff;
     border-top: 1px solid var(--sv-border);
     z-index: 5;

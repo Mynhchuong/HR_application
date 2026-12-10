@@ -1,3 +1,8 @@
+/* Chiều cao thanh menu dưới điện thoại — MỌI thanh dính đáy / phần đệm cuối trang dùng biến này, KHÔNG chép số cứng.
+   (10/12/2026: thanh "Tiếp tục" Lịch Nghỉ Team bị menu che trên máy có vùng an toàn đáy lớn vì đặt cứng 68px.)
+   app-k.css ghi đè = 62px + env(safe-area-inset-bottom) cho khớp chiều cao thật. */
+:root { --mbn-h: 68px; }
+
 /* ================================================================
    hr-nav.css — CSS cho menu điều hướng (sidebar + hamburger + mobile
    bottom-nav). Trước đây nằm rải rác inline trong _Layout.cshtml và
@@ -62,7 +67,7 @@ body.hr-menu-hidden .main-content {
 /* ===== MOBILE SIDEBAR (off-canvas) ===== */
 @media (max-width: 991.98px) {
     .cmt-input-bar {
-        bottom: 68px;
+        bottom: var(--mbn-h);
     }
     #hr-sidebar {
         left: 0 !important;
@@ -201,10 +206,10 @@ body.hr-menu-hidden .main-content {
         display: flex;
     }
     .main-body {
-        padding-bottom: 80px; /* Space for bottom nav */
+        padding-bottom: calc(var(--mbn-h) + 12px); /* Space for bottom nav (gồm vùng an toàn đáy) */
     }
     .app-footer {
-        padding-bottom: 85px;
+        padding-bottom: calc(var(--mbn-h) + 17px);
     }
 }
 
@@ -739,7 +744,7 @@ body.hr-ag-open { overflow: hidden; }
     .main-body { padding-bottom: .5rem !important; }
     .app-footer {
         font-size: 10px !important;
-        padding: 8px 0 calc(68px + 10px + env(safe-area-inset-bottom)) !important;
+        padding: 8px 0 calc(var(--mbn-h) + 16px) !important;   /* đủ chiều cao menu dưới thật (gồm vùng an toàn) */
     }
     body.kb-open .app-footer { padding-bottom: 10px !important; }
 }

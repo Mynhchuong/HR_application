@@ -186,10 +186,12 @@ html[data-theme]:not([data-theme=""]) { --ak-hdr-fill: rgba(255, 255, 255, .72);
 
 /* ── Thanh nút dưới (điện thoại) ───────────────────────────── */
 /* Nền trắng đặc (nền mờ .96 làm chữ trang lộ qua), không bóng */
+/* Chiều cao thật của menu dưới — các thanh dính đáy (Lịch nghỉ team, Tạo đề, bình luận Bản tin...) đặt theo biến này */
+:root { --mbn-h: calc(62px + env(safe-area-inset-bottom, 0px)); }
 .mobile-bottom-nav {
     background: #fff !important;
     border-top: 1px solid var(--ak-line) !important; box-shadow: none !important;
-    height: calc(62px + env(safe-area-inset-bottom)) !important;
+    height: var(--mbn-h) !important;
     padding: 0 6px env(safe-area-inset-bottom) !important;
 }
 .nav-item-mobile { color: var(--ak-faint) !important; -webkit-tap-highlight-color: transparent; }

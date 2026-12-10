@@ -80,7 +80,8 @@
 
     /* Thanh lưu cố định */
     .er-savebar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 1030; background: rgba(255,255,255,.96); backdrop-filter: blur(6px);
-                  border-top: 1px solid #e2e8f0; box-shadow: 0 -4px 16px rgba(15,23,42,.06); padding: .6rem 1rem; }
+                  border-top: 1px solid #e2e8f0; box-shadow: 0 -4px 16px rgba(15,23,42,.06);
+                  padding: .6rem 1rem calc(.6rem + env(safe-area-inset-bottom, 0px)); }
     .er-savebar .in { max-width: 1000px; margin: 0 auto; display: flex; gap: .6rem; align-items: center; }
     .er-savebar #erNote { flex: 1 1 auto; width: auto !important; min-width: 0; }
     .er-dirty { font-size: .78rem; font-weight: 700; color: #94a3b8; white-space: nowrap; }

@@ -107,7 +107,7 @@
 
 <style>
     /* Chừa chỗ đáy trang cho thanh Lưu tất cả dính cố định, tránh che nội dung cuối bảng */
-    .container-fluid.py-4 { padding-bottom: 90px !important; }
+    .container-fluid.py-4 { padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px)) !important; }
 
     .save-all-bar {
         position: fixed;

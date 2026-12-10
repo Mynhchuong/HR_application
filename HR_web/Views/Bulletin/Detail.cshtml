@@ -286,7 +286,7 @@
     /* Mobile: thanh menu dưới (68px, z-index 1020) che mất ô bình luận → đặt ô nhập ngay trên menu.
        Khi bàn phím mở menu bị ẩn (body.kb-open) thì ô nhập xuống sát đáy. */
     @@media (max-width: 991.98px) {
-        .cmt-input-bar { bottom: 68px; z-index: 1019; }
+        .cmt-input-bar { bottom: var(--mbn-h, 68px); z-index: 1019; }
         body.kb-open .cmt-input-bar { bottom: 0; }
     }
 

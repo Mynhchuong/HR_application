@@ -107,6 +107,7 @@ public class OTHRSummaryModel
 
 public class OTHRDetailModel
 {
+    public DateTime? WORK_DATE { get; set; }   // ngày tăng ca — HR xem nhiều ngày (10/12/2026)
     public string? EMPCD { get; set; }
     public string? EMP_NAME { get; set; }
     public string? DEPT_ID { get; set; }

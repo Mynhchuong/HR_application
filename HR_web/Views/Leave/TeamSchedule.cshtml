@@ -171,7 +171,9 @@
     .result-item.ok  { background: #ecfdf5; border-left: 3px solid #10b981; color: #065f46; }
     .result-item.err { background: #fff0f0; border-left: 3px solid #ef4444; color: #7f1d1d; }
     /* Thanh đáy của tab Sắp lịch (điện thoại/tablet: nằm ngay trên menu dưới) */
-    .ts-bar { position: fixed; left: 0; right: 0; bottom: 68px; z-index: 1019; display: none; align-items: center; gap: 10px;
+    /* Ngay trên menu dưới — dùng biến chiều cao thật (gồm vùng an toàn đáy); trước đặt cứng 68px nên máy có thanh cử chỉ
+       cao bị menu che mất nút Tiếp tục / Sắp lịch (HR báo 10/12/2026) */
+    .ts-bar { position: fixed; left: 0; right: 0; bottom: var(--mbn-h, 68px); z-index: 1019; display: none; align-items: center; gap: 10px;
               padding: 10px 14px; background: #fff; box-shadow: 0 -1px 0 rgba(15,23,42,.08), 0 -8px 20px rgba(15,23,42,.06); }
     .ts-bar-count { flex: 1; font-size: .85rem; color: #475569; line-height: 1.25; }
     .ts-bar-count b { display: block; font-size: 1.05rem; color: #0f172a; }
@@ -208,7 +210,7 @@
 
     @@media (max-width: 991.98px) {
         .ts-bar.on-tab { display: flex; }
-        #tab-assign { padding-bottom: 80px; }
+        #tab-assign { padding-bottom: 96px; }   /* chừa đủ chiều cao thanh nút (68px) — menu dưới đã có .main-body chừa */
         .emp-list-wrap { max-height: none; overflow: visible; }
         #tab-assign:not(.step-2) #assignColForm { display: none; }
         #tab-assign.step-2 #assignColList { display: none; }

@@ -542,6 +542,19 @@ public class OTController : ControllerBase
         ) WHERE RN = 1
     )";
 
+    // Như DedupOtRequest nhưng theo KHOẢNG ngày (HR xem nhiều ngày — 10/12/2026): partition thêm WORK_DATE để mỗi
+    // NV mỗi ngày giữ 1 dòng; nơi JOIN phải khớp cả R.WORK_DATE = OT.DAT.
+    private static string DedupOtRequestRange(string fromParam, string toParam, string partitionCols) => $@"(
+        SELECT EMPCD, WORK_DATE, OT_HOURS, CONFIRM_STATUS, CONFIRM_DATE, REQUEST_ID,
+               OT_TYPE, OT_START, OT_END, SUPP_REQUESTED_DATE, COMP_TIME_REQUIRED FROM (
+            SELECT EMPCD, WORK_DATE, OT_HOURS, CONFIRM_STATUS, CONFIRM_DATE, REQUEST_ID,
+                   OT_TYPE, OT_START, OT_END, SUPP_REQUESTED_DATE, COMP_TIME_REQUIRED,
+                   ROW_NUMBER() OVER (PARTITION BY WORK_DATE, {partitionCols}
+                                      ORDER BY CONFIRM_DATE DESC NULLS LAST, REQUEST_ID DESC) RN
+            FROM HRMS.HR_OT_REQUEST WHERE WORK_DATE BETWEEN {fromParam} AND {toParam}
+        ) WHERE RN = 1
+    )";
+
     // Tính khung giờ tăng ca từ ERP (EBM300/EBM300_WAIT + EBM100) — cùng công thức với GetOTToday.
     private async Task<OtWindowInfo> GetOtWindowAsync(string empcd, DateTime workDate)
     {
@@ -894,7 +907,9 @@ public class OTController : ControllerBase
         int     page       = 1,
         int     page_size  = 100,
         int     admin      = 0,
-        string? actor_empcd = null)
+        string? actor_empcd = null,
+        string? from_date  = null,
+        string? to_date    = null)
     {
         try
         {
@@ -906,6 +921,15 @@ public class OTController : ControllerBase
             if (!DateTime.TryParseExact(work_date, "yyyy-MM-dd", null,
                 System.Globalization.DateTimeStyles.None, out workDate))
                 workDate = DateTime.Today;
+
+            // HR xem NHIỀU NGÀY (10/12/2026): from_date..to_date; không truyền thì = work_date (trang Admin OT vẫn gọi
+            // 1 ngày như cũ). Tối đa 31 ngày / lần — EBM300 lớn, khoảng dài làm chậm cả máy chủ.
+            var fmt = System.Globalization.CultureInfo.InvariantCulture;
+            DateTime fromDate = DateTime.TryParseExact(from_date, "yyyy-MM-dd", fmt, System.Globalization.DateTimeStyles.None, out var fd) ? fd : workDate;
+            DateTime toDate   = DateTime.TryParseExact(to_date,   "yyyy-MM-dd", fmt, System.Globalization.DateTimeStyles.None, out var td) ? td : fromDate;
+            if (toDate < fromDate) (fromDate, toDate) = (toDate, fromDate);
+            if ((toDate - fromDate).TotalDays > 30)
+                return Ok(new { success = false, message = "Chỉ xem tối đa 31 ngày mỗi lần — thu hẹp khoảng ngày." });
 
             int offset = (page - 1) * page_size;
             int maxRn  = offset + page_size;
@@ -928,10 +952,10 @@ public class OTController : ControllerBase
                            MAX(SIGNED_STATUS)  SIGNED_STATUS
                     FROM (
                         SELECT EMPCD, DAT, SHIFTCD, OVER_TIME, OT_BEFORE, OT_BEFORE_TIME, OT_AFTER, OT_AFTER_TIME, SIGNED_STATUS
-                        FROM HRMS.EBM300      WHERE DAT = :W_DATE1
+                        FROM HRMS.EBM300      WHERE DAT BETWEEN :W_FROM1 AND :W_TO1
                         UNION ALL
                         SELECT EMPCD, DAT, SHIFTCD, OVER_TIME, OT_BEFORE, OT_BEFORE_TIME, OT_AFTER, OT_AFTER_TIME, SIGNED_STATUS
-                        FROM HRMS.EBM300_WAIT WHERE DAT = :W_DATE2
+                        FROM HRMS.EBM300_WAIT WHERE DAT BETWEEN :W_FROM2 AND :W_TO2
                     )
                     GROUP BY EMPCD, DAT, SHIFTCD
                 )";
@@ -943,9 +967,10 @@ public class OTController : ControllerBase
 
             // Admin mode: bỏ match OT_HOURS trong JOIN → luôn hiện trạng thái thực tế của HR_OT_REQUEST.
             // Dùng derived table đã DEDUP (xem DedupOtRequest) để dòng trùng legacy không nở COUNT/list.
+            // Khớp theo NGÀY nữa (R.WORK_DATE = OT.DAT) vì có thể xem nhiều ngày một lúc.
             string joinHRRequest = admin == 1
-                ? "LEFT JOIN " + DedupOtRequest(":W_DATE3", "EMPCD") + " R ON R.EMPCD = OT.EMPCD"
-                : "LEFT JOIN " + DedupOtRequest(":W_DATE3", "EMPCD, NVL(OT_HOURS,0)") + " R ON R.EMPCD = OT.EMPCD AND NVL(R.OT_HOURS,0) = NVL(OT.OT_HOURS,0)";
+                ? "LEFT JOIN " + DedupOtRequestRange(":W_FROM3", ":W_TO3", "EMPCD") + " R ON R.EMPCD = OT.EMPCD AND R.WORK_DATE = OT.DAT"
+                : "LEFT JOIN " + DedupOtRequestRange(":W_FROM3", ":W_TO3", "EMPCD, NVL(OT_HOURS,0)") + " R ON R.EMPCD = OT.EMPCD AND R.WORK_DATE = OT.DAT AND NVL(R.OT_HOURS,0) = NVL(OT.OT_HOURS,0)";
 
             string fromSql = @"
                 FROM OT_BASE OT
@@ -956,11 +981,11 @@ public class OTController : ControllerBase
                 LEFT JOIN HRMS.HR_USERS       UR ON UR.EMPCD  = OT.EMPCD
                 LEFT JOIN HRMS.HR_ROLES       RR ON RR.ID     = UR.ROLE_ID
                 LEFT JOIN (
-                    SELECT EMPCD, COUNT(*) CHANGE_COUNT
+                    SELECT EMPCD, WORK_DATE, COUNT(*) CHANGE_COUNT
                     FROM HRMS.HR_OT_LOG
-                    WHERE WORK_DATE = :W_DATE4 AND ACTION IN ('UPD','PLAN_CHG')
-                    GROUP BY EMPCD
-                ) LG ON LG.EMPCD = OT.EMPCD";
+                    WHERE WORK_DATE BETWEEN :W_FROM4 AND :W_TO4 AND ACTION IN ('UPD','PLAN_CHG')
+                    GROUP BY EMPCD, WORK_DATE
+                ) LG ON LG.EMPCD = OT.EMPCD AND LG.WORK_DATE = OT.DAT";
 
             string whereSql = @"
                 WHERE (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
@@ -975,10 +1000,14 @@ public class OTController : ControllerBase
 
             var baseParams = new List<OracleParameter>
             {
-                new OracleParameter("W_DATE1",  OracleDbType.Date) { Value = workDate },
-                new OracleParameter("W_DATE2",  OracleDbType.Date) { Value = workDate },
-                new OracleParameter("W_DATE3",  OracleDbType.Date) { Value = workDate },
-                new OracleParameter("W_DATE4",  OracleDbType.Date) { Value = workDate },
+                new OracleParameter("W_FROM1",  OracleDbType.Date) { Value = fromDate },
+                new OracleParameter("W_TO1",    OracleDbType.Date) { Value = toDate },
+                new OracleParameter("W_FROM2",  OracleDbType.Date) { Value = fromDate },
+                new OracleParameter("W_TO2",    OracleDbType.Date) { Value = toDate },
+                new OracleParameter("W_FROM3",  OracleDbType.Date) { Value = fromDate },
+                new OracleParameter("W_TO3",    OracleDbType.Date) { Value = toDate },
+                new OracleParameter("W_FROM4",  OracleDbType.Date) { Value = fromDate },
+                new OracleParameter("W_TO4",    OracleDbType.Date) { Value = toDate },
                 new OracleParameter("S_FLAG",   OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(search) ? null : "Y") ?? DBNull.Value },
                 new OracleParameter("S_VAL1",   OracleDbType.Varchar2) { Value = searchPattern },
                 new OracleParameter("ST_FLAG",  OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(status) ? null : "Y") ?? DBNull.Value },
@@ -1005,27 +1034,21 @@ public class OTController : ControllerBase
                     SUM(CASE WHEN (" + statusExpr + @") = 'REJECTED' THEN 1 ELSE 0 END) REJECTED
                 " + fromSql + whereSql;
 
-            var summaryRows = await _oracleService.ExecuteQueryAsync(sqlSummary, r => new
-            {
-                TOTAL     = r["TOTAL"]     == DBNull.Value ? 0 : Convert.ToInt32(r["TOTAL"]),
-                PENDING   = r["PENDING"]   == DBNull.Value ? 0 : Convert.ToInt32(r["PENDING"]),
-                CONFIRMED = r["CONFIRMED"] == DBNull.Value ? 0 : Convert.ToInt32(r["CONFIRMED"]),
-                REJECTED  = r["REJECTED"]  == DBNull.Value ? 0 : Convert.ToInt32(r["REJECTED"])
-            }, baseParams.Select(p => (OracleParameter)p.Clone()).ToArray());
+            // (10/12/2026) Câu đếm này chỉ còn chạy DỰ PHÒNG khi trang được hỏi không có dòng nào — bình thường số liệu
+            // 4 thẻ lấy luôn trong câu lấy trang (COUNT/SUM ... OVER ()) bên dưới: trước đây mỗi lần tải chạy 2 câu trên
+            // toàn khoảng ngày (31 ngày ~100k dòng: 19 giây), giờ 1 câu.
+            int sTotal = 0, sPending = 0, sConfirmed = 0, sRejected = 0;
 
-            var summary = summaryRows.FirstOrDefault() ?? new { TOTAL = 0, PENDING = 0, CONFIRMED = 0, REJECTED = 0 };
-
-            if (summary.TOTAL == 0)
-            {
-                return Ok(new { success = true, summary, total = 0, page, page_size, total_pages = 0, data = new List<OTHRDetailModel>() });
-            }
-
-            // 2. GET PAGED DATA
+            // 2. GET PAGED DATA (+ số liệu thẻ qua hàm cửa sổ)
             string sqlData = withSql + @"
                 SELECT /*+ FIRST_ROWS(" + page_size + @") */ * FROM (
-                    SELECT T.*, ROW_NUMBER() OVER (ORDER BY CONFIRM_STATUS,
+                    SELECT T.*, ROW_NUMBER() OVER (ORDER BY DAT DESC, CONFIRM_STATUS,
                                                              CASE WHEN REQUESTER_ROLE = 'Expat' THEN 1 WHEN REQUESTER_ROLE = 'Manager' THEN 2 WHEN REQUESTER_ROLE = 'DeputyManager' THEN 3 WHEN REQUESTER_ROLE = 'Supervisor' THEN 4 WHEN REQUESTER_ROLE = 'HR' THEN 5 WHEN REQUESTER_ROLE = 'Clerk' THEN 6 WHEN REQUESTER_ROLE = 'Employee' THEN 7 ELSE 8 END,
-                                                             DEPT_ID, LINE_ID, EMPCD) RN
+                                                             DEPT_ID, LINE_ID, EMPCD) RN,
+                           COUNT(*) OVER () S_TOTAL,
+                           SUM(CASE WHEN CONFIRM_STATUS = 'PENDING'   THEN 1 ELSE 0 END) OVER () S_PENDING,
+                           SUM(CASE WHEN CONFIRM_STATUS = 'CONFIRMED' THEN 1 ELSE 0 END) OVER () S_CONFIRMED,
+                           SUM(CASE WHEN CONFIRM_STATUS = 'REJECTED'  THEN 1 ELSE 0 END) OVER () S_REJECTED
                     FROM (
                         SELECT
                             OT.EMPCD, OT.DAT, OT.SHIFTCD, OT.OT_HOURS, OT.OT_BEFORE, OT.OT_BEFORE_TIME, OT.OT_AFTER, OT.OT_AFTER_TIME,
@@ -1046,9 +1069,17 @@ public class OTController : ControllerBase
 
             var rows = await _oracleService.ExecuteQueryAsync(sqlData, r =>
             {
+                if (sTotal == 0)
+                {
+                    sTotal     = Convert.ToInt32(r["S_TOTAL"]);
+                    sPending   = Convert.ToInt32(r["S_PENDING"]);
+                    sConfirmed = Convert.ToInt32(r["S_CONFIRMED"]);
+                    sRejected  = Convert.ToInt32(r["S_REJECTED"]);
+                }
                 var model = new OTHRDetailModel
                 {
                     CHANGE_COUNT   = r["CHANGE_COUNT"] == DBNull.Value ? 0 : Convert.ToInt32(r["CHANGE_COUNT"]),
+                    WORK_DATE      = r["DAT"] == DBNull.Value ? null : Convert.ToDateTime(r["DAT"]),
                     EMPCD          = r["EMPCD"]?.ToString() ?? string.Empty,
                     EMP_NAME       = r["EMP_NAME"]?.ToString(),
                     DEPT_ID        = r["DEPT_ID"]?.ToString(),
@@ -1064,7 +1095,7 @@ public class OTController : ControllerBase
                     OT_AFTER_TIME  = r["OT_AFTER_TIME"]?.ToString(),
                     CONFIRM_STATUS = r["CONFIRM_STATUS"]?.ToString(),
                     CONFIRM_DATE   = r["CONFIRM_DATE"] == DBNull.Value ? null : Convert.ToDateTime(r["CONFIRM_DATE"]),
-                    TOTAL_COUNT    = summary.TOTAL,
+                    TOTAL_COUNT    = sTotal,
                     COMP_TIME_REQUIRED = r["COMP_TIME_REQUIRED"] != DBNull.Value && Convert.ToInt32(r["COMP_TIME_REQUIRED"]) == 1
                 };
 
@@ -1086,7 +1117,7 @@ public class OTController : ControllerBase
                 {
                     var reqIdForLog = r["REQUEST_ID"]?.ToString();
                     if (!string.IsNullOrEmpty(reqIdForLog))
-                        _otLog.LogPlanChanged(reqIdForLog, model.EMPCD, workDate, confirmedHoursForLog, model.OT_HOURS);
+                        _otLog.LogPlanChanged(reqIdForLog, model.EMPCD, model.WORK_DATE ?? workDate, confirmedHoursForLog, model.OT_HOURS);
                 }
 
                 try
@@ -1113,6 +1144,21 @@ public class OTController : ControllerBase
 
                 return model;
             }, dataParams.ToArray());
+
+            // Trang được hỏi không có dòng (VD đang ở trang 5 mà lọc lại còn ít dòng, hoặc không có dữ liệu) -> chạy câu đếm cũ
+            if (rows.Count == 0)
+            {
+                var summaryRows = (await _oracleService.ExecuteQueryAsync(sqlSummary, r => new
+                {
+                    TOTAL     = r["TOTAL"]     == DBNull.Value ? 0 : Convert.ToInt32(r["TOTAL"]),
+                    PENDING   = r["PENDING"]   == DBNull.Value ? 0 : Convert.ToInt32(r["PENDING"]),
+                    CONFIRMED = r["CONFIRMED"] == DBNull.Value ? 0 : Convert.ToInt32(r["CONFIRMED"]),
+                    REJECTED  = r["REJECTED"]  == DBNull.Value ? 0 : Convert.ToInt32(r["REJECTED"])
+                }, baseParams.Select(p => (OracleParameter)p.Clone()).ToArray())).FirstOrDefault();
+                if (summaryRows != null)
+                    (sTotal, sPending, sConfirmed, sRejected) = (summaryRows.TOTAL, summaryRows.PENDING, summaryRows.CONFIRMED, summaryRows.REJECTED);
+            }
+            var summary = new { TOTAL = sTotal, PENDING = sPending, CONFIRMED = sConfirmed, REJECTED = sRejected };
 
             return Ok(new
             {

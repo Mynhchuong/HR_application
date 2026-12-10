@@ -168,13 +168,16 @@ public class OtService
         string? search = null, string? status = null,
         string? deptName = null, string? lineName = null,
         string? lineId = null, string? workId = null,
-        int page = 1, int pageSize = 50, int admin = 0, string? actorEmpCd = null)
+        int page = 1, int pageSize = 50, int admin = 0, string? actorEmpCd = null,
+        string? fromDate = null, string? toDate = null)
     {
         try
         {
             var queryParams = new List<string>();
             if (!string.IsNullOrEmpty(actorEmpCd)) queryParams.Add($"actor_empcd={Uri.EscapeDataString(actorEmpCd)}");
             if (!string.IsNullOrEmpty(workDate)) queryParams.Add($"work_date={Uri.EscapeDataString(workDate)}");
+            if (!string.IsNullOrEmpty(fromDate)) queryParams.Add($"from_date={Uri.EscapeDataString(fromDate)}");
+            if (!string.IsNullOrEmpty(toDate))   queryParams.Add($"to_date={Uri.EscapeDataString(toDate)}");
             if (!string.IsNullOrEmpty(deptId)) queryParams.Add($"dept_id={Uri.EscapeDataString(deptId)}");
             if (!string.IsNullOrEmpty(search)) queryParams.Add($"search={Uri.EscapeDataString(search)}");
             if (!string.IsNullOrEmpty(status)) queryParams.Add($"status={Uri.EscapeDataString(status)}");

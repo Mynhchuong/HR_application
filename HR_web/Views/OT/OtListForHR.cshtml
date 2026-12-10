@@ -46,10 +46,14 @@
                     <button type="button" id="notifyOtBtn" class="btn btn-sm btn-white mb-0 text-nowrap d-flex align-items-center" style="height:36px;">
                         <i class="bi bi-bell-fill me-1 fs-6"></i> Thông báo ký OT
                     </button>
-                    <div class="d-flex align-items-center bg-white border-radius-md px-2 shadow-sm" style="height:34px;gap:4px;">
+                    @* HR xem nhiều ngày (10/12/2026): Từ ngày → Đến ngày, tối đa 31 ngày. Mặc định hôm nay → hôm nay. *@
+                    <div class="d-flex align-items-center bg-white border-radius-md px-2 shadow-sm" style="height:34px;gap:4px;" title="Xem tối đa 31 ngày">
                         <i class="bi bi-calendar3 text-success"></i>
-                        <input type="date" id="filterDate" class="form-control form-control-sm border-0 bg-transparent text-dark p-0"
-                               style="width:120px;" value="@workDate" onchange="loadData(1)" />
+                        <input type="date" id="filterFrom" class="form-control form-control-sm border-0 bg-transparent text-dark p-0"
+                               style="width:118px;" value="@workDate" onchange="onDateRangeChange('from')" />
+                        <span class="text-secondary">→</span>
+                        <input type="date" id="filterTo" class="form-control form-control-sm border-0 bg-transparent text-dark p-0"
+                               style="width:118px;" value="@workDate" onchange="onDateRangeChange('to')" />
                     </div>
                 </div>
             </div>
@@ -74,7 +78,7 @@
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Chuyền</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Nhóm Việc</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Tăng Ca</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Giờ TC</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 text-center">Ngày · Giờ TC</th>
                             <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-9">Tình Trạng</th>
                         </tr>
                     </thead>
@@ -105,15 +109,17 @@
         // ERP có thể nhập OT có giờ nhưng không set cờ buổi (trước/sau ca) — không suy đoán,
         // hiện nhãn trung lập "OT" thay vì để trống (tránh badge hiện ": 1h" nhìn như lỗi).
         const otType = item.OT_AFTER === 'Y' ? 'Sau' : (item.OT_BEFORE === 'Y' ? 'Trước' : 'OT');
-        let timeHtml = '<span class="text-muted text-xs">-</span>';
-        if (item.START_OT && item.END_OT) timeHtml = `<span class="badge bg-light text-dark fw-normal"><i class="bi bi-clock me-1"></i>${formatTime(item.START_OT)} - ${formatTime(item.END_OT)}</span>`;
-        else if (item.START_OT) timeHtml = `<span class="badge bg-light text-dark fw-normal"><i class="bi bi-clock me-1"></i>${formatTime(item.START_OT)}</span>`;
+        // Ngày tăng ca hiện ngay trong cột giờ — xem nhiều ngày HR vẫn phân biệt được (yêu cầu HR 10/12/2026)
+        const dayLbl = item.WORK_DATE ? `<b class="me-1">${formatDay(item.WORK_DATE)}</b>` : '';
+        let timeHtml = `<span class="badge bg-light text-dark fw-normal">${dayLbl}<span class="text-muted">-</span></span>`;
+        if (item.START_OT && item.END_OT) timeHtml = `<span class="badge bg-light text-dark fw-normal">${dayLbl}<i class="bi bi-clock me-1"></i>${formatTime(item.START_OT)} - ${formatTime(item.END_OT)}</span>`;
+        else if (item.START_OT) timeHtml = `<span class="badge bg-light text-dark fw-normal">${dayLbl}<i class="bi bi-clock me-1"></i>${formatTime(item.START_OT)}</span>`;
 
         let statusHtml = `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chờ ký</span>`;
         if (item.CONFIRM_STATUS === 'CONFIRMED') statusHtml = `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Chấp nhận</span>${item.CONFIRM_DATE ? `<div class="text-xs text-muted mt-1">${formatDateTime(item.CONFIRM_DATE)}</div>` : ''}`;
         else if (item.CONFIRM_STATUS === 'REJECTED') statusHtml = `<span class="badge bg-danger">Từ chối</span>${item.CONFIRM_DATE ? `<div class="text-xs text-muted mt-1">${formatDateTime(item.CONFIRM_DATE)}</div>` : ''}`;
         if (item.CHANGE_COUNT > 0) {
-            statusHtml += `<div class="mt-1"><a href="javascript:void(0)" class="badge bg-light text-dark border ot-log-btn" data-empcd="${escHtml(item.EMPCD||'')}" data-workdate="${escHtml($('#filterDate').val())}" data-empname="${escHtml(item.EMP_NAME||'')}"><i class="bi bi-clock-history me-1"></i>Đổi ý ${item.CHANGE_COUNT}x</a></div>`;
+            statusHtml += `<div class="mt-1"><a href="javascript:void(0)" class="badge bg-light text-dark border ot-log-btn" data-empcd="${escHtml(item.EMPCD||'')}" data-workdate="${escHtml(isoDay(item.WORK_DATE) || $('#filterFrom').val())}" data-empname="${escHtml(item.EMP_NAME||'')}"><i class="bi bi-clock-history me-1"></i>Đổi ý ${item.CHANGE_COUNT}x</a></div>`;
         }
 
         return `<tr>
@@ -132,7 +138,9 @@
     function getParams(page) {
         const rawStatus = $('#filterStatus').val();
         return {
-            work_date: $('#filterDate').val(),
+            work_date: $('#filterFrom').val(),
+            from_date: $('#filterFrom').val(),
+            to_date:   $('#filterTo').val(),
             search:    $('#searchInput').val(),
             status:    rawStatus === 'APPROVED' ? 'CONFIRMED' : rawStatus,
             dept_id:   $('#filterDept').val(),
@@ -143,13 +151,18 @@
         };
     }
 
+    // Lần lọc SAU luôn thắng: xem nhiều ngày tải lâu, trước đây đổi ngày lúc đang tải bị bỏ qua im lặng (cờ isLoading)
+    let loadSeq = 0;
     function loadData(page = 1) {
-        if (isLoading) return;
+        const mySeq = ++loadSeq;
         isLoading = true; currentPage = page;
-        $('#otTableBody').html(`<tr><td colspan="9" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><div class="mt-2 text-sm text-secondary">Đang tải dữ liệu...</div></td></tr>`);
+        const nDays = Math.round((new Date($('#filterTo').val()) - new Date($('#filterFrom').val())) / 86400000) + 1;
+        const loadMsg = nDays > 1 ? `Đang tải ${nDays} ngày — có thể mất vài giây...` : 'Đang tải dữ liệu...';
+        $('#otTableBody').html(`<tr><td colspan="9" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div><div class="mt-2 text-sm text-secondary">${loadMsg}</div></td></tr>`);
         $.ajax({
             url: PAGE_URL, type: 'GET', data: getParams(page),
             success: function(res) {
+                if (mySeq !== loadSeq) return;   // đã có lần lọc mới hơn
                 if (!res || !res.success) {
                     $('#otTableBody').html(`<tr><td colspan="9" class="text-center text-danger py-4">Lỗi: ${res?.message || 'Dữ liệu không hợp lệ'}</td></tr>`);
                     return;
@@ -170,9 +183,10 @@
                 renderPagination();
             },
             error: function(xhr) {
+                if (mySeq !== loadSeq) return;
                 $('#otTableBody').html(`<tr><td colspan="9" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`);
             },
-            complete: function() { isLoading = false; }
+            complete: function() { if (mySeq === loadSeq) isLoading = false; }
         });
     }
 
@@ -211,31 +225,41 @@
         const $btn=$(this), originalHtml=$btn.html();
         $btn.prop('disabled',true).html('<span class="spinner-border spinner-border-sm me-1"></span> Đang xuất...');
         try {
+            // Nhiều ngày = rất nhiều dòng (31 ngày toàn công ty ~100k): lấy 5000 dòng/lượt, quá 50.000 dòng thì
+            // báo thu hẹp — mỗi lượt API tính lại cả khoảng, xuất quá lớn sẽ treo trình duyệt hàng chục phút.
+            const MAX_EXPORT = 50000;
+            if (totalRecords > MAX_EXPORT) {
+                showToast(`Khoảng đang chọn có ${totalRecords.toLocaleString()} dòng — xuất tối đa ${MAX_EXPORT.toLocaleString()}. Chọn ít ngày hơn hoặc lọc theo bộ phận.`, 'warning');
+                return;
+            }
             let exportRows=[], pg=1, pgTotal=1;
             do {
-                const p = getParams(pg); p.page_size = 1000;
+                const p = getParams(pg); p.page_size = 5000;
                 const res = await $.getJSON(PAGE_URL, p);
-                if(!res||!res.success) break;
+                if(!res||!res.success) { if(res&&res.message) showToast(res.message,'error'); break; }
                 pgTotal=res.total_pages; exportRows=exportRows.concat(res.data||[]);
                 $btn.html(`<span class="spinner-border spinner-border-sm me-1"></span> ${exportRows.length.toLocaleString()}…`);
                 pg++;
             } while(pg<=pgTotal);
             if(!exportRows.length){showToast('Không có dữ liệu để xuất','warning');return;}
-            const headers=['STT','Mã NV','Họ Tên','Bộ Phận','Chuyền','Nhóm Việc','Loại TC','Giờ TC','Giờ Bắt Đầu','Giờ Kết Thúc','Tình Trạng','Ngày Ký'];
+            const headers=['STT','Ngày TC','Mã NV','Họ Tên','Bộ Phận','Chuyền','Nhóm Việc','Loại TC','Giờ TC','Giờ Bắt Đầu','Giờ Kết Thúc','Tình Trạng','Ngày Ký'];
             let html='<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8" /><\/head><body>';
             html+='<table border="1"><thead><tr>'+headers.map(h=>`<th style="background:#d9ead3;font-weight:bold">${h}<\/th>`).join('')+'<\/tr><\/thead><tbody>';
             exportRows.forEach((r,i)=>{
                 const s=r.CONFIRM_STATUS==='CONFIRMED'?'Chấp nhận':(r.CONFIRM_STATUS==='REJECTED'?'Từ chối':'Chờ ký');
-                html+=`<tr><td style="text-align:center">${i+1}<\/td><td data-t="s">${escHtml(r.EMPCD||'')}<\/td><td data-t="s">${escHtml(r.EMP_NAME||'')}<\/td><td>${escHtml(r.DEPT_NAME||'')}<\/td><td>${escHtml(r.LINE_NAME||'')}<\/td><td>${escHtml(r.WORK_NAME||'')}<\/td><td>${r.OT_AFTER==='Y'?'Sau giờ':(r.OT_BEFORE==='Y'?'Trước giờ':'OT')}<\/td><td style="text-align:center">${r.OT_HOURS||0}<\/td><td style="text-align:center">${r.START_OT?formatTime(r.START_OT):''}<\/td><td style="text-align:center">${r.END_OT?formatTime(r.END_OT):''}<\/td><td>${s}<\/td><td>${r.CONFIRM_DATE?formatDateTime(r.CONFIRM_DATE):''}<\/td><\/tr>`;
+                html+=`<tr><td style="text-align:center">${i+1}<\/td><td style="text-align:center">${r.WORK_DATE?formatDayFull(r.WORK_DATE):''}<\/td><td data-t="s">${escHtml(r.EMPCD||'')}<\/td><td data-t="s">${escHtml(r.EMP_NAME||'')}<\/td><td>${escHtml(r.DEPT_NAME||'')}<\/td><td>${escHtml(r.LINE_NAME||'')}<\/td><td>${escHtml(r.WORK_NAME||'')}<\/td><td>${r.OT_AFTER==='Y'?'Sau giờ':(r.OT_BEFORE==='Y'?'Trước giờ':'OT')}<\/td><td style="text-align:center">${r.OT_HOURS||0}<\/td><td style="text-align:center">${r.START_OT?formatTime(r.START_OT):''}<\/td><td style="text-align:center">${r.END_OT?formatTime(r.END_OT):''}<\/td><td>${s}<\/td><td>${r.CONFIRM_DATE?formatDateTime(r.CONFIRM_DATE):''}<\/td><\/tr>`;
             });
             html+='<\/tbody><\/table><\/body><\/html>';
-            exportHtmlTableToXlsx(html, `OT_Export_${$('#filterDate').val()}.xlsx`);
+            const f=$('#filterFrom').val(), t=$('#filterTo').val();
+            exportHtmlTableToXlsx(html, `OT_Export_${f}${t && t!==f ? '_den_'+t : ''}.xlsx`);
         } catch(err){showToast('Lỗi xuất file: '+err.message,'error');}
         finally{$btn.prop('disabled',false).html(originalHtml);}
     });
 
     $('#notifyOtBtn').on('click', function() {
         const $btn = $(this), originalHtml = $btn.html();
+        // Nhắc ký theo TỪNG NGÀY — đang xem nhiều ngày thì không gửi (tránh nhắc nhầm cả loạt ngày cũ)
+        if ($('#filterFrom').val() !== $('#filterTo').val()) { showToast('Chọn 1 ngày (Từ ngày = Đến ngày) để gửi nhắc ký OT.', 'warning'); return; }
         showConfirm('Bạn có chắc muốn gửi thông báo nhắc nhở ký OT cho tất cả nhân viên chưa ký trong ngày này không?', () => {
             $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Đang gửi...');
             $.ajax({
@@ -243,7 +267,7 @@
                 type: 'POST',
                 contentType: 'application/json',
                 data: JSON.stringify({
-                    work_date: $('#filterDate').val(),
+                    work_date: $('#filterFrom').val(),
                     dept_id:   $('#filterDept').val()
                 }),
                 success: function(res) {
@@ -256,6 +280,26 @@
         }, { title: 'Xác nhận gửi', okText: 'Gửi', okClass: 'btn-primary', icon: 'notifications', iconColor: '#0284c7', iconBg: '#e0f2fe' });
     });
 
+    // Đổi Từ/Đến: đến < từ thì kéo theo; quá 31 ngày thì kéo đầu kia lại cho vừa (API cũng chặn)
+    function onDateRangeChange(which){
+        const $f=$('#filterFrom'), $t=$('#filterTo');
+        let f=new Date($f.val()), t=new Date($t.val());
+        if (isNaN(f) || isNaN(t)) return;
+        if (t < f) { if (which==='from') $t.val($f.val()); else $f.val($t.val()); }
+        f=new Date($f.val()); t=new Date($t.val());
+        if ((t-f)/86400000 > 30) {
+            const iso=d=>d.toISOString().slice(0,10);
+            if (which==='from') { const n=new Date(f); n.setDate(n.getDate()+30); $t.val(iso(n)); }
+            else { const n=new Date(t); n.setDate(n.getDate()-30); $f.val(iso(n)); }
+            showToast('Xem tối đa 31 ngày mỗi lần — đã tự chỉnh khoảng ngày.','info');
+        }
+        const one = $f.val()===$t.val();
+        $('#notifyOtBtn').prop('disabled', !one).attr('title', one ? '' : 'Chọn 1 ngày để gửi nhắc ký');
+        loadData(1);
+    }
+    function isoDay(s){ if(!s) return ''; return String(s).slice(0,10); }
+    function formatDay(s){ const p=isoDay(s).split('-'); return p.length===3 ? p[2]+'/'+p[1] : ''; }
+    function formatDayFull(s){ const p=isoDay(s).split('-'); return p.length===3 ? p[2]+'/'+p[1]+'/'+p[0] : ''; }
     function formatTime(s){const d=new Date(s);if(isNaN(d))return'';return('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2);}
     function formatDateTime(s){const d=new Date(s);if(isNaN(d))return'';return('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)+' '+('0'+d.getDate()).slice(-2)+'/'+('0'+(d.getMonth()+1)).slice(-2);}
     function escHtml(str){return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}

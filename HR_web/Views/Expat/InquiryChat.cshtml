@@ -83,7 +83,8 @@
     .star.active { color: #f59e0b; }
     .star-hint { text-align: center; font-size: .8rem; font-weight: 800; min-height: 1.2rem; }
     .rate-modal-overlay { position: fixed; inset: 0; z-index: 1050; background: rgba(0,0,0,.45); display: flex; align-items: flex-end; justify-content: center; }
-    .rate-modal-sheet   { background: white; border-radius: 24px 24px 0 0; padding: 1.5rem 1.25rem; width: 100%; max-width: 480px; animation: slideUp .25s ease; }
+    .rate-modal-sheet   { background: white; border-radius: 24px 24px 0 0; padding: 1.5rem 1.25rem; width: 100%; max-width: 480px; animation: slideUp .25s ease;
+                          max-height: 90vh; max-height: 90dvh; overflow-y: auto; }   /* màn nhỏ + bàn phím mở: cuộn được tới nút Gửi (11/12/2026) */
     @@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 </style>
 

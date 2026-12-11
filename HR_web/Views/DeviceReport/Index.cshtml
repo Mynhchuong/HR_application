@@ -108,6 +108,57 @@
             </div>
         </div>
     </div>
+
+    <!-- Popup nhắc cài app khi dùng web trên điện thoại (2026-12-11): công tắc + nhật ký. Dùng chung bộ lọc bộ phận / line / nhóm việc ở trên -->
+    <div class="card my-5">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-danger shadow-danger border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><i class="bi bi-bell me-1"></i> Nhắc cài app khi dùng web trên điện thoại</h6>
+                <div class="d-flex align-items-center gap-3 text-white text-sm">
+                    <div class="form-check form-switch mb-0 d-flex align-items-center gap-2">
+                        <input class="form-check-input nudge-toggle" type="checkbox" id="nudgeIos" disabled>
+                        <label class="form-check-label text-white mb-0" for="nudgeIos">iPhone</label>
+                    </div>
+                    <div class="form-check form-switch mb-0 d-flex align-items-center gap-2">
+                        <input class="form-check-input nudge-toggle" type="checkbox" id="nudgeAndroid" disabled>
+                        <label class="form-check-label text-white mb-0" for="nudgeAndroid">Android</label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="card-body px-3 pt-0 pb-2 mt-3">
+            <p class="text-xs text-secondary mb-2" id="nudgeInfo">Bật: NV mở My Samho bằng trình duyệt điện thoại bị hỏi cài app ở mọi trang; Bỏ qua / Đã cài / Cài app đều đăng xuất. Miễn Admin và Expat.</p>
+            <div class="row g-2 mb-3" id="nudgeStats"></div>
+            <!-- Không dùng class filter-bar: nút "Xoá lọc" chung (list-page-helper) chỉ tải lại bảng thiết bị phía trên -->
+            <div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+                <div><label class="form-label small fw-bold mb-1">Từ ngày</label><input type="date" id="nudgeFrom" class="form-control form-control-sm" /></div>
+                <div><label class="form-label small fw-bold mb-1">Đến ngày</label><input type="date" id="nudgeTo" class="form-control form-control-sm" /></div>
+                <div style="min-width:220px;"><label class="form-label small fw-bold mb-1">Tìm mã thẻ / tên</label><input type="text" id="nudgeSearch" class="form-control form-control-sm" placeholder="Mã thẻ hoặc tên..." autocomplete="off" /></div>
+                <button type="button" id="nudgeExport" class="btn btn-sm btn-success mb-0 ms-auto"><i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel</button>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-items-center mb-0 table-hover">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="text-xs text-secondary">Mã thẻ</th>
+                            <th class="text-xs text-secondary">Họ tên</th>
+                            <th class="text-xs text-secondary">Bộ phận · Line</th>
+                            <th class="text-xs text-secondary">Máy</th>
+                            <th class="text-xs text-secondary">Thao tác gần nhất</th>
+                            <th class="text-xs text-secondary text-center">Số ngày thấy popup</th>
+                            <th class="text-xs text-secondary text-center">Bỏ qua</th>
+                            <th class="text-xs text-secondary">Đăng nhập gần nhất bằng</th>
+                        </tr>
+                    </thead>
+                    <tbody id="nudgeBody"></tbody>
+                </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+                <div id="nudgeCount" class="text-xs"></div>
+                <ul class="pagination pagination-sm mb-0" id="nudgePager"></ul>
+            </div>
+        </div>
+    </div>
 </div>
 
 @section Scripts {
@@ -270,8 +321,107 @@
         finally { $btn.prop('disabled', false).html(orig); }
     });
 
+    // ── Popup nhắc cài app (2026-12-11) ─────────────────────────────────────────
+    const NUDGE = { cfg: '@Url.Action("GetNudgeConfig", "DeviceReport")', setCfg: '@Url.Action("SetNudgeConfig", "DeviceReport")',
+                    report: '@Url.Action("GetNudgeReport", "DeviceReport")' };
+    const NUDGE_ACT = { INSTALL: 'Cài app', OLD_LINK: 'Thử link cũ', HAVE_APP: 'Đã cài rồi', SKIP: 'Bỏ qua', NO_LINK: 'Hết lượt link', MSG_HR: 'Nhắn Nhân sự' };
+    const NUDGE_CARDS = [['', 'Số người thấy popup', 'PEOPLE', 'text-dark'], ['INSTALL', 'Bấm cài app', 'INSTALL', 'text-success'],
+                         ['HAVE_APP', 'Báo đã cài', 'HAVE_APP', 'text-info'], ['SKIP', 'Bỏ qua', 'SKIP', 'text-danger'],
+                         ['NO_LINK', 'Hết lượt link', 'NO_LINK', 'text-warning'], ['CONVERTED', 'Đã chuyển sang app', 'CONVERTED', 'text-success']];
+    let nudgeAction = '', nudgePage = 1, nudgePages = 0;
+    const nudgeToken = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+    const ymdLocal = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    (function () { const t = new Date(), f = new Date(); f.setDate(f.getDate() - 30); $('#nudgeFrom').val(ymdLocal(f)); $('#nudgeTo').val(ymdLocal(t)); })();
+
+    function loadNudgeConfig() {
+        $.get(NUDGE.cfg, function (res) {
+            if (!res || !res.success) return;
+            if (!res.ready) { $('#nudgeInfo').html('<span class="text-danger fw-bold">Chưa tạo bảng — cần chạy HR_api/Scripts/create_app_nudge.sql.</span>'); return; }
+            $('#nudgeIos').prop('checked', !!res.iosOn).prop('disabled', false);
+            $('#nudgeAndroid').prop('checked', !!res.androidOn).prop('disabled', false);
+        });
+    }
+    $('.nudge-toggle').on('change', function () {
+        const body = { IosOn: $('#nudgeIos').is(':checked'), AndroidOn: $('#nudgeAndroid').is(':checked') };
+        $('.nudge-toggle').prop('disabled', true);
+        fetch(NUDGE.setCfg, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': nudgeToken() }, body: JSON.stringify(body) })
+            .then(r => r.json()).then(res => {
+                showToast(res.success ? 'Đã lưu' : (res.message || 'Lỗi'), res.success ? 'success' : 'error');
+                loadNudgeConfig();
+            }).catch(() => { showToast('Lỗi kết nối', 'error'); loadNudgeConfig(); });
+    });
+
+    const nudgeParams = (page, size) => Object.assign({ from: $('#nudgeFrom').val(), to: $('#nudgeTo').val(), search: $('#nudgeSearch').val(),
+                                                       act: nudgeAction, page: page, page_size: size }, orgParams());
+    const fmtDt = d => d ? new Date(d).toLocaleString('vi-VN') : '';
+    function loadNudge(page) {
+        nudgePage = page || 1;
+        $('#nudgeBody').html('<tr><td colspan="8" class="text-center py-4"><div class="spinner-border text-danger"></div></td></tr>');
+        $.get(NUDGE.report, nudgeParams(nudgePage, 50), function (res) {
+            if (!res || !res.success) { $('#nudgeBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">${escHtml(res && res.message || 'Lỗi')}</td></tr>`); return; }
+            const sum = {}; (res.summary || []).forEach(s => sum[s.action] = s.n);
+            $('#nudgeStats').html(NUDGE_CARDS.map(([k, label, key, cls]) => `<div class="col-6 col-md-2"><div class="card border nudge-stat" data-act="${k}" style="cursor:pointer;${nudgeAction === k ? 'border-color:#e91e63!important;' : ''}">
+                <div class="card-body p-2 text-center"><div class="text-xs text-secondary">${label}</div><div class="text-lg fw-bold ${cls}">${sum[key] || 0}</div></div></div></div>`).join(''));
+            nudgePages = res.total_pages || 0;
+            const rows = res.data || [];
+            $('#nudgeBody').html(rows.length ? rows.map(r => `<tr>
+                <td class="text-xs">${escHtml(r.EmpCd)}</td>
+                <td class="text-xs vni-font">${escHtml(r.FullName)}</td>
+                <td class="text-xs">${escHtml([r.DeptName, r.LineName].filter(Boolean).join(' · '))}</td>
+                <td class="text-xs">${r.Platform === 'IOS' ? 'iPhone' : 'Android'}</td>
+                <td class="text-xs">${escHtml(NUDGE_ACT[r.LastAction] || 'Chỉ thấy popup')}<div class="text-secondary">${fmtDt(r.LastDt)}</div></td>
+                <td class="text-xs text-center">${r.NShow}</td>
+                <td class="text-xs text-center">${r.NSkip || ''}</td>
+                <td>${deviceBadge(r.DeviceType)}</td></tr>`).join('')
+                : `<tr><td colspan="8" class="text-center text-secondary py-4">${res.ready === false ? 'Chưa tạo bảng nhật ký' : 'Chưa có ai thấy popup trong khoảng ngày này'}</td></tr>`);
+            $('#nudgeCount').html(res.total ? `<strong>${res.total}</strong> nhân viên` : '');
+            const $p = $('#nudgePager').empty();
+            if (nudgePages > 1) {
+                const mk = (label, p, dis, act) => $('<li class="page-item">').toggleClass('disabled', dis).toggleClass('active', act)
+                    .append($('<a class="page-link" href="javascript:;">').html(label).on('click', () => { if (!dis && !act) loadNudge(p); }));
+                $p.append(mk('&lsaquo;', nudgePage - 1, nudgePage <= 1));
+                for (let p = Math.max(1, nudgePage - 2); p <= Math.min(nudgePages, nudgePage + 2); p++) $p.append(mk(p, p, false, p === nudgePage));
+                $p.append(mk('&rsaquo;', nudgePage + 1, nudgePage >= nudgePages));
+            }
+        });
+    }
+    $('#nudgeStats').on('click', '.nudge-stat', function () { nudgeAction = $(this).data('act') || ''; loadNudge(1); });
+    $('#nudgeFrom, #nudgeTo').on('change', () => loadNudge(1));
+    let nudgeT; $('#nudgeSearch').on('input', () => { clearTimeout(nudgeT); nudgeT = setTimeout(() => loadNudge(1), 400); });
+    $('#filterDept, #filterLine, #filterWork').on('change', () => loadNudge(1));
+    // Nút "Xóa lọc" chung (list-page-helper) chỉ gọi loadData() của bảng thiết bị -> tự tải lại bảng nhắc cài app sau khi lọc đã về "Tất cả"
+    document.addEventListener('click', e => { if (e.target.closest('[data-clear-filter]')) setTimeout(() => loadNudge(1), 0); });
+
+    $('#nudgeExport').on('click', async function () {
+        const $btn = $(this), orig = $btn.html();
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Đang xuất...');
+        try {
+            let rows = [], pg = 1, pgTotal = 1;
+            do {   // 5000 dòng / lượt như xuất Excel thiết bị phía trên
+                const res = await $.getJSON(NUDGE.report, nudgeParams(pg, 5000));
+                if (!res || !res.success) { if (res && res.message) showToast(res.message, 'error'); break; }
+                pgTotal = res.total_pages || 1; rows = rows.concat(res.data || []); pg++;
+            } while (pg <= pgTotal);
+            if (!rows.length) { showToast('Không có dữ liệu để xuất', 'warning'); return; }
+            const headers = ['STT', 'Mã thẻ', 'Họ tên', 'Bộ phận', 'Line', 'Máy', 'Thao tác gần nhất', 'Lúc', 'Số ngày thấy popup', 'Bỏ qua', 'Đăng nhập gần nhất bằng'];
+            let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8" /><\/head><body>';
+            html += '<table border="1"><thead><tr>' + headers.map(h => `<th style="background:#f4cccc;font-weight:bold">${h}<\/th>`).join('') + '<\/tr><\/thead><tbody>';
+            rows.forEach((r, i) => {
+                html += `<tr><td style="text-align:center">${i + 1}<\/td><td data-t="s">${escHtml(r.EmpCd || '')}<\/td><td>${escHtml(r.FullNameU || r.FullName || '')}<\/td>`
+                     + `<td>${escHtml(r.DeptName || '')}<\/td><td>${escHtml(r.LineName || '')}<\/td><td>${r.Platform === 'IOS' ? 'iPhone' : 'Android'}<\/td>`
+                     + `<td>${escHtml(NUDGE_ACT[r.LastAction] || 'Chỉ thấy popup')}<\/td><td>${fmtDt(r.LastDt)}<\/td><td>${r.NShow}<\/td><td>${r.NSkip}<\/td>`
+                     + `<td>${DEVICE_LABEL[r.DeviceType] || 'Chưa rõ'}<\/td><\/tr>`;
+            });
+            html += '<\/tbody><\/table><\/body><\/html>';
+            exportHtmlTableToXlsx(html, `NhacCaiApp_${$('#nudgeFrom').val()}_${$('#nudgeTo').val()}.xlsx`);
+        } catch (err) { showToast('Lỗi xuất file: ' + err.message, 'error'); }
+        finally { $btn.prop('disabled', false).html(orig); }
+    });
+
     loadFilters();
     loadStats();
     loadData(1);
+    loadNudgeConfig();
+    loadNudge(1);
 </script>
 }

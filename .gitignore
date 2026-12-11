@@ -189,3 +189,4 @@ HR_api/Scripts/create_ui_theme.sql
 HR_api/Scripts/create_training_setting.sql
 HR_api/Scripts/add_training_class_cancelled_template.sql
 codes.xls
+HR_api/Scripts/create_app_nudge.sql

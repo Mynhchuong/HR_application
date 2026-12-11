@@ -173,18 +173,19 @@ public class EmpEvalController : ControllerBase
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
 
-    // GET /apiHR/EmpEval/cases?month=YYYYMM&form=RENEW&group=W|S&status=&deptcd=&search=&page=&page_size=
+    // GET /apiHR/EmpEval/cases?month=YYYYMM&form=RENEW&group=W|S&status=&deptcd=&linecd=&workcd=&search=&page=&page_size=
     [HttpGet("cases")]
     // wk (NV xác nhận tái ký, 10/12/2026): AGREE | DISAGREE | NORESP | PENDING | NONE (chưa gửi) — chỉ có tác dụng khi đã bật
     public async Task<IActionResult> Cases(string? month, string form = "RENEW", string? group = null, string? status = null,
-                                           string? deptcd = null, string? search = null, int page = 1, int page_size = 50, string? wk = null)
+                                           string? deptcd = null, string? search = null, int page = 1, int page_size = 50, string? wk = null,
+                                           string? linecd = null, string? workcd = null)
     {
         try
         {
             if (await NotReady() is { } nr) return nr;
             form = (form ?? "RENEW").ToUpper();
             if (!EmpEvalRuleService.FormTypes.Contains(form)) return Ok(new { success = false, message = "Loại đánh giá không hợp lệ" });
-            return Ok(await _cases.ListAsync(month, form, group, status, deptcd, search, page, page_size, wk));
+            return Ok(await _cases.ListAsync(month, form, group, status, deptcd, search, page, page_size, wk, linecd, workcd));
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }

@@ -56,11 +56,13 @@ public class EmpEvalController : BaseController
 
     [HttpGet]
     public async Task<IActionResult> GetCases(string? month, string form = "RENEW", string? group = null, string? status = null,
-                                              string? deptcd = null, string? search = null, int page = 1, int page_size = 50, string? wk = null)
+                                              string? deptcd = null, string? search = null, int page = 1, int page_size = 50, string? wk = null,
+                                              string? linecd = null, string? workcd = null)
     {
         var q = new List<string> { $"form={Uri.EscapeDataString(form)}", $"page={page}", $"page_size={page_size}" };
         void Add(string k, string? v) { if (!string.IsNullOrWhiteSpace(v)) q.Add($"{k}={Uri.EscapeDataString(v)}"); }
         Add("month", month); Add("group", group); Add("status", status); Add("deptcd", deptcd); Add("search", search);
+        Add("linecd", linecd); Add("workcd", workcd);   // lọc Phòng / Tổ / Công việc (11/12/2026)
         Add("wk", wk);   // lọc NV xác nhận tái ký (10/12/2026)
         return Content(await _service.CasesRawAsync(string.Join("&", q)), "application/json");
     }

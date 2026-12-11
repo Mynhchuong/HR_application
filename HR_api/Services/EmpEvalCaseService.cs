@@ -668,7 +668,7 @@ public class EmpEvalCaseService
     private record ListLevel(int CASE_ID, int SEQ, string? LEVEL_CD, string? EMPCD, string? STATUS, string? AGREE, string? DUE_DT, decimal? MGR_SCORE);
 
     public async Task<object> ListAsync(string? month, string form, string? group, string? status, string? deptcd, string? search, int page, int pageSize,
-                                        string? wk = null)
+                                        string? wk = null, string? linecd = null, string? workcd = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 2000);
@@ -684,6 +684,8 @@ public class EmpEvalCaseService
                AND (:G_F IS NULL OR K.IS_STAFF = :G_V)
                AND (:S_F IS NULL OR K.STATUS = :S_V)
                AND (:D_F IS NULL OR K.DEPTCD = :D_V)
+               AND (:L_F IS NULL OR K.LINECD = :L_V)
+               AND (:W_F IS NULL OR K.WORKCD = :W_V)
                AND (:Q_F IS NULL OR K.EMPCD LIKE :Q_V)";
         List<OracleParameter> Ps() => new()
         {
@@ -692,6 +694,8 @@ public class EmpEvalCaseService
             new("G_F", F(group)), new("G_V", group == "S" ? "Y" : "N"),
             new("S_F", F(status)), new("S_V", V(status)),
             new("D_F", F(deptcd)), new("D_V", V(deptcd)),
+            new("L_F", F(linecd)), new("L_V", V(linecd)),
+            new("W_F", F(workcd)), new("W_V", V(workcd)),
             new("Q_F", F(search)), new("Q_V", string.IsNullOrWhiteSpace(search) ? DBNull.Value : "%" + search.Trim() + "%")
         };
 
@@ -730,7 +734,7 @@ public class EmpEvalCaseService
         var rows = await _db.ExecuteQueryAsync($@"
             SELECT * FROM (
                 SELECT Q.*, ROW_NUMBER() OVER (ORDER BY Q.END_DATE, Q.DEPTCD, Q.LINECD, Q.WORKCD, Q.EMPCD) RN FROM (
-                    SELECT K.ID, K.FORM_TYPE, K.EMPCD, E.CNAME, K.DEPTCD, K.LINECD, K.WORKCD, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME,
+                    SELECT K.ID, K.FORM_TYPE, K.EMPCD, E.CNAME, K.DEPTCD, K.LINECD, K.WORKCD, B.DEPTNM DEPT_NAME, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME,
                            K.IS_STAFF, K.CONTRACT_ST, K.END_DATE, K.CONTRACT_SEQ, K.NEXT_TERM, K.STATUS, K.HR_SCORE, K.HR_PASS,
                            K.LONG_LEAVE, K.MGR_AGREE, K.MGR_SCORE, K.FINAL_RESULT, K.SENT_DT, K.RULESET_ID,
                            -- có cấp Đồng ý tái ký dù điểm tiêu chí < ngưỡng (dữ liệu trước 02/12) -> HR chốt riêng
@@ -743,7 +747,7 @@ public class EmpEvalCaseService
                                AND (A.LEVEL_CD <> 'EXPAT' OR K.IS_STAFF = 'Y')) ASSIGNED_LEVELS{wkCols}
                       FROM HRMS.HR_EVAL_CASE K
                       JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD
-                      LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
+                      LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(DEPTNM) DEPTNM, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
                                   GROUP BY DEPTCD, LINECD, WORKCD) B
                              ON B.DEPTCD = K.DEPTCD AND B.LINECD = K.LINECD AND B.WORKCD = K.WORKCD
                     {where}{wkWhere}
@@ -756,7 +760,7 @@ public class EmpEvalCaseService
                 ["ID"] = Convert.ToInt32(r["ID"]), ["FORM_TYPE"] = r["FORM_TYPE"].ToString(),
                 ["EMPCD"] = r["EMPCD"].ToString(), ["CNAME"] = Str(r["CNAME"]),
                 ["DEPTCD"] = Str(r["DEPTCD"]), ["LINECD"] = Str(r["LINECD"]), ["WORKCD"] = Str(r["WORKCD"]),
-                ["LINE_NAME"] = Str(r["LINE_NAME"]), ["WORK_NAME"] = Str(r["WORK_NAME"]),
+                ["DEPT_NAME"] = Str(r["DEPT_NAME"]), ["LINE_NAME"] = Str(r["LINE_NAME"]), ["WORK_NAME"] = Str(r["WORK_NAME"]),
                 ["IS_STAFF"] = Str(r["IS_STAFF"]) == "Y",
                 ["CONTRACT_ST"] = DateStr(r["CONTRACT_ST"]), ["END_DATE"] = DateStr(r["END_DATE"]),
                 ["CONTRACT_SEQ"] = r["CONTRACT_SEQ"] == DBNull.Value ? null : Convert.ToInt32(r["CONTRACT_SEQ"]),

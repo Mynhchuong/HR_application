@@ -1,0 +1,131 @@
+@* Nhắc cài app khi NV dùng web trên điện thoại (2026-12-11) — chỉ được gắn khi AppNudgeHelper.ShouldRender
+   (trình duyệt điện thoại, không phải Admin / Expat). Popup chỉ hiện khi /AppNudge/State trả show=true
+   (công tắc HR ở trang Báo cáo thiết bị). Không đóng được — mọi lựa chọn trừ "Nhắn Nhân sự" đều đăng xuất NHƯNG
+   KHÔNG ghi chữ "đăng xuất" trên popup (user 11/12/2026: NV than phiền) — nút ghi "Bỏ qua, tiếp tục". *@
+<style>
+    #anOverlay { position: fixed; inset: 0; z-index: 20000; background: rgba(15,23,42,.62); display: none; align-items: flex-end; justify-content: center; }
+    #anOverlay.show { display: flex; }
+    .an-card { width: 100%; max-width: 480px; background: #fff; border-radius: 24px 24px 0 0; padding: 22px 20px calc(18px + env(safe-area-inset-bottom));
+               max-height: 92vh; overflow-y: auto; box-shadow: 0 -10px 40px rgba(0,0,0,.25); animation: anUp .25s ease-out; }
+    @@keyframes anUp { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+    .an-head { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+    .an-head img { width: 60px; height: 60px; border-radius: 15px; box-shadow: 0 6px 16px rgba(139,0,0,.25); }
+    .an-head h5 { margin: 0; font-size: 1.2rem; font-weight: 800; color: #8b0000; line-height: 1.25; }
+    .an-head small { color: #64748b; font-size: .82rem; }
+    .an-list { list-style: none; padding: 0; margin: 0 0 14px; }
+    .an-list li { display: flex; gap: 10px; align-items: flex-start; font-size: .92rem; color: #1e293b; padding: 6px 0; line-height: 1.4; }
+    .an-list li i { color: #16a34a; font-size: 1.05rem; margin-top: 1px; }
+    .an-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 50px; border-radius: 14px; border: 0;
+              font-weight: 800; font-size: 1rem; margin-top: 10px; text-decoration: none; }
+    .an-btn.primary { background: linear-gradient(135deg,#8b0000,#c00000); color: #fff; box-shadow: 0 6px 16px rgba(192,0,0,.3); }
+    .an-btn.outline { background: #fff; color: #0f172a; border: 1.5px solid #cbd5e1; }
+    .an-btn.green { background: #01875f; color: #fff; }
+    .an-btn.link { background: none; color: #64748b; font-weight: 600; font-size: .9rem; min-height: 40px; }
+    .an-btn:disabled { opacity: .6; }
+    .an-note { font-size: .8rem; color: #9a3412; background: #fff7ed; border: 1px solid #fed7aa; border-radius: 12px; padding: 9px 12px; margin-top: 12px; line-height: 1.45; }
+    .an-msg { font-size: .92rem; color: #1e293b; line-height: 1.5; margin: 4px 0 6px; }
+    .an-old { border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+    .an-old .lbl { font-size: .78rem; color: #64748b; }
+</style>
+
+<div id="anOverlay" role="dialog" aria-modal="true" aria-labelledby="anTitle">
+    <div class="an-card" id="anCard"></div>
+</div>
+
+<script>
+(function () {
+    const STATE_URL = '@Url.Action("State", "AppNudge")', ACT_URL = '@Url.Action("Act", "AppNudge")';
+    const ICON = '@Url.Content("~/assets/img/app-icon-192.png")';
+    const ov = document.getElementById('anOverlay'), card = document.getElementById('anCard');
+    let pf = null;
+
+    const head = (sub) => `<div class="an-head"><img src="${ICON}" alt="" onerror="this.style.display='none'">
+        <div><h5 id="anTitle">Cài app My Samho</h5><small>${sub}</small></div></div>`;
+    const benefits = `<ul class="an-list">
+        <li><i class="bi bi-check-circle-fill"></i><span>Vào bằng <b>Face ID / vân tay</b> — khỏi gõ mật khẩu mỗi ngày</span></li>
+        <li><i class="bi bi-check-circle-fill"></i><span><b>Báo ngay</b> khi đơn nghỉ phép, ra cổng được duyệt, có tin nhắn mới</span></li>
+        </ul>`;
+
+    async function act(action) {
+        const token = document.querySelector('#logoutForm input[name="__RequestVerificationToken"]')?.value
+                   || document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+        const res = await fetch(ACT_URL, { method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'RequestVerificationToken': token, 'X-Requested-With': 'XMLHttpRequest' },
+            body: 'action=' + encodeURIComponent(action) });
+        return res.json();
+    }
+    const busy = (b) => card.querySelectorAll('button, a').forEach(x => { if (x.tagName === 'BUTTON') x.disabled = b; });
+    async function run(action, after) {
+        busy(true);
+        try { const d = await act(action); after(d); }
+        catch { busy(false); window.showToast?.('Không kết nối được, vui lòng thử lại', 'error'); }
+    }
+    const goLogin = (d) => { location.href = (d && d.redirect) || '@Url.Action("Login", "Account")'; };
+
+    function renderMain(inApp) {
+        const ios = pf === 'IOS';
+        if (inApp) {
+            card.innerHTML = head('Đang mở trong Zalo / Facebook') + `
+                <p class="an-msg">Link cài app không mở được trong Zalo / Facebook.<br>Bấm <b>•••</b> (góc trên màn hình) → <b>Mở bằng ${ios ? 'Safari' : 'Chrome / trình duyệt'}</b> rồi làm lại.</p>
+                <button type="button" class="an-btn primary" id="anCopy"><i class="bi bi-clipboard"></i>Sao chép link</button>
+                <button type="button" class="an-btn outline" id="anHave">Tôi đã cài app</button>
+                <button type="button" class="an-btn link" id="anSkip">Bỏ qua, tiếp tục</button>`;
+            document.getElementById('anCopy').onclick = () => {
+                const u = location.origin + '@Url.Content("~/")';
+                (navigator.clipboard?.writeText(u) || Promise.reject()).then(
+                    () => window.showToast?.('Đã sao chép link, dán vào ' + (ios ? 'Safari' : 'Chrome'), 'success'),
+                    () => window.showToast?.('Giữ tay vào thanh địa chỉ để sao chép link', 'warning'));
+            };
+        } else {
+            card.innerHTML = head(ios ? 'Dùng app thay cho Safari' : 'Dùng app thay cho trình duyệt') + benefits + `
+                <button type="button" class="an-btn ${ios ? 'primary' : 'green'}" id="anInstall"><i class="bi ${ios ? 'bi-apple' : 'bi-google-play'}"></i>${ios ? 'Cài app ngay' : 'Tải trên CH Play'}</button>
+                <button type="button" class="an-btn outline" id="anHave">Tôi đã cài app</button>
+                <button type="button" class="an-btn link" id="anSkip">Bỏ qua, tiếp tục</button>
+                ${ios ? '<div class="an-note">App Store mở ra thì bấm <b>Đổi</b> để cài. Tài khoản App Store phải để <b>vùng Việt Nam</b>.</div>' : ''}`;
+            document.getElementById('anInstall').onclick = () => run('INSTALL', d => {
+                if (d.success && d.url) { location.href = d.url; return; }
+                if (d.limitReached) { renderNoLink(d.oldLinks || []); return; }
+                busy(false); window.showToast?.(d.message || 'Có lỗi, vui lòng thử lại', 'error');
+            });
+        }
+        document.getElementById('anHave').onclick = () => run('HAVE_APP', d => renderHaveApp(d));
+        document.getElementById('anSkip').onclick = () => run('SKIP', goLogin);
+    }
+
+    // iPhone hết lượt lấy link mới: thử link cũ -> "Đã mua" nếu từng cài -> nhắn Nhân sự
+    function renderNoLink(oldLinks) {
+        card.innerHTML = head('Bạn đã dùng hết lượt lấy link mới') +
+            (oldLinks.length ? `<p class="an-msg"><b>1.</b> Thử lại link cũ của bạn:</p>` + oldLinks.map((u, i) =>
+                `<div class="an-old"><div class="lbl">Link cũ ${i + 1}</div><button type="button" class="an-btn primary an-oldbtn" data-i="${i}" style="margin-top:6px">Thử link này</button></div>`).join('') : '') + `
+            <p class="an-msg" style="margin-top:12px"><b>${oldLinks.length ? '2.' : '1.'}</b> Trước đây đã cài app: mở <b>App Store</b> → bấm <b>ảnh đại diện</b> → <b>Đã mua</b> → tải lại <b>My Samho</b>.</p>
+            <p class="an-msg"><b>${oldLinks.length ? '3.' : '2.'}</b> Vẫn không được thì nhắn Nhân sự.</p>
+            <button type="button" class="an-btn outline" id="anHr"><i class="bi bi-chat-dots"></i>Nhắn Nhân sự</button>
+            <button type="button" class="an-btn link" id="anSkip">Bỏ qua, tiếp tục</button>`;
+        card.querySelectorAll('.an-oldbtn').forEach(b => b.onclick = () => {
+            const u = oldLinks[+b.dataset.i];
+            run('OLD_LINK', () => { location.href = u; });
+        });
+        document.getElementById('anHr').onclick = () => run('MSG_HR', d => { location.href = d.redirect; });
+        document.getElementById('anSkip').onclick = () => run('SKIP', goLogin);
+    }
+
+    // App chưa có link mở thẳng từ trình duyệt -> nhắc mở bằng tay (đã đăng xuất trên server)
+    function renderHaveApp(d) {
+        card.innerHTML = head('Bạn đã cài app') + `
+            <p class="an-msg">Hãy mở <b>app My Samho</b> trên màn hình chính để dùng.</p>
+            <button type="button" class="an-btn primary" id="anOk">Đã hiểu</button>`;
+        document.getElementById('anOk').onclick = () => goLogin(d);
+    }
+
+    fetch(STATE_URL, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then(r => r.ok ? r.json() : null)
+        .then(s => {
+            if (!s || !s.show) return;
+            pf = s.platform;
+            renderMain(!!s.inApp);
+            ov.classList.add('show');
+            document.documentElement.style.overflow = 'hidden';
+        })
+        .catch(() => { });
+})();
+</script>

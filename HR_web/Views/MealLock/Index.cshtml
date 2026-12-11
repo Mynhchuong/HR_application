@@ -38,13 +38,16 @@
     .ml-back { position: fixed; inset: 0; background: rgba(15,23,42,.55);
                display: none; align-items: center; justify-content: center; z-index: 1100; padding: 1rem; }
     .ml-back.show { display: flex; }
+    /* Giới hạn theo màn hình, chỉ phần nội dung cuộn — nút ở đáy luôn hiện (11/12/2026, cùng lỗi Topics: form dài bị cắt mất nút Lưu) */
     .ml-sheet { background: white; border-radius: 16px; width: 100%; max-width: 540px;
-                box-shadow: 0 14px 40px rgba(0,0,0,.2); overflow: hidden; }
+                box-shadow: 0 14px 40px rgba(0,0,0,.2); overflow: hidden;
+                max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem); display: flex; flex-direction: column; }
+    .ml-sheet-hd, .ml-sheet-ft { flex-shrink: 0; }
     .ml-sheet-hd { padding: 1rem 1.25rem; color: white;
                    background: linear-gradient(135deg,#c2410c,#f97316);
                    display: flex; align-items: center; justify-content: space-between; }
     .ml-sheet-hd h5 { color: white; font-size: 1rem; font-weight: 800; margin: 0; }
-    .ml-sheet-bd { padding: 1.1rem 1.25rem; }
+    .ml-sheet-bd { padding: 1.1rem 1.25rem; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
     .ml-sheet-ft { padding: .8rem 1.25rem; background: #f8fafc; display: flex; justify-content: flex-end; gap: .5rem; }
     .ml-close { background: transparent; border: none; color: white; font-size: 1.4rem; cursor: pointer; line-height: 1; }
     .ml-form-row { margin-bottom: .8rem; }

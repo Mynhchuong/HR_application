@@ -63,10 +63,15 @@
         padding: 1rem;
     }
     .tp-modal-back.show { display: flex; }
+    /* Giới hạn theo chiều cao màn hình, chỉ phần nội dung cuộn — tiêu đề + nút Hủy/Lưu luôn hiện
+       (11/12/2026: thêm Mức độ / PIC làm form cao hơn màn hình, nút Lưu bị cắt mất) */
     .tp-modal {
         background: white; border-radius: 16px; max-width: 520px; width: 100%;
         box-shadow: 0 12px 40px rgba(0,0,0,.18); overflow: hidden;
+        max-height: calc(100vh - 2rem); max-height: calc(100dvh - 2rem);
+        display: flex; flex-direction: column;
     }
+    .tp-modal-hd, .tp-modal-ft { flex-shrink: 0; }
     .tp-modal-hd {
         padding: 1rem 1.25rem; background: linear-gradient(135deg, #7f1d1d, #dc2626);
         color: white; display: flex; align-items: center; justify-content: space-between;
@@ -76,7 +81,7 @@
         background: transparent; border: none; color: white; cursor: pointer;
         font-size: 1.25rem; padding: 0; line-height: 1;
     }
-    .tp-modal-bd { padding: 1.1rem 1.25rem; }
+    .tp-modal-bd { padding: 1.1rem 1.25rem; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
     .tp-modal-ft {
         padding: .75rem 1.25rem; background: #f8fafc; display: flex; justify-content: flex-end; gap: .5rem;
         border-top: 1px solid #f1f5f9;

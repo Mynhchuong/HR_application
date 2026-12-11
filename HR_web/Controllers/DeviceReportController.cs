@@ -14,10 +14,41 @@ namespace HR_web.Controllers;
 public class DeviceReportController : BaseController
 {
     private readonly ApiService _api;
+    private readonly HR_web.API.Service.AppNudgeService _nudge;
 
-    public DeviceReportController(ApiService api)
+    public DeviceReportController(ApiService api, HR_web.API.Service.AppNudgeService nudge)
     {
         _api = api;
+        _nudge = nudge;
+    }
+
+    // ── Popup nhắc cài app khi dùng web trên điện thoại (2026-12-11): công tắc + nhật ký ─────────────
+    [HttpGet]
+    public async Task<IActionResult> GetNudgeConfig() => Content(await _nudge.GetConfigRawAsync(), "application/json");
+
+    public class NudgeConfigRequest { public bool IosOn { get; set; } public bool AndroidOn { get; set; } }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> SetNudgeConfig([FromBody] NudgeConfigRequest req)
+    {
+        var raw = await _nudge.SetConfigRawAsync(new { req.IosOn, req.AndroidOn, Actor = CurrentUser?.EmpCd });
+        HR_web.API.Service.AppNudgeService.InvalidateConfig();   // bật / tắt có hiệu lực ngay trên server này
+        return Content(raw, "application/json");
+    }
+
+    // GET /DeviceReport/GetNudgeReport?from=&to=&deptcd=&linecd=&workcd=&search=&act=&page=&page_size=
+    // (tham số tên "act" — "action" sẽ bị route value {action}=GetNudgeReport chiếm mất)
+    [HttpGet]
+    public async Task<IActionResult> GetNudgeReport(string? from, string? to, string? deptcd, string? linecd, string? workcd,
+                                                    string? search, string? act, int page = 1, int page_size = 50)
+    {
+        var qs = $"page={page}&page_size={page_size}" + OrgQs(deptcd, linecd, workcd);
+        if (!string.IsNullOrEmpty(from)) qs += $"&from={Uri.EscapeDataString(from)}";
+        if (!string.IsNullOrEmpty(to)) qs += $"&to={Uri.EscapeDataString(to)}";
+        if (!string.IsNullOrEmpty(search)) qs += $"&search={Uri.EscapeDataString(search)}";
+        if (!string.IsNullOrEmpty(act)) qs += $"&action={Uri.EscapeDataString(act)}";
+        return Content(await _nudge.ReportRawAsync(qs), "application/json");
     }
 
     public IActionResult Index() => View();

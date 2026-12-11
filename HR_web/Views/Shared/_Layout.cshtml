@@ -921,6 +921,18 @@
 
     @await RenderSectionAsync("Scripts", required: false)
 
+    @* Nhắc cài app khi dùng web trên điện thoại (2026-12-11) — chỉ gắn cho NV mở bằng trình duyệt điện thoại *@
+    @if (HR_web.Helpers.AppNudgeHelper.ShouldRender(layoutUser, Context.Request.Headers.UserAgent.ToString(), ViewContext.RouteData.Values["controller"]?.ToString()))
+    {
+        // Công tắc HR (cache 60s) — đang tắt thì không gắn popup, khỏi gọi /AppNudge/State ở mỗi trang
+        var nudgePf = HR_web.Helpers.AppNudgeHelper.Platform(Context.Request.Headers.UserAgent.ToString());
+        var nudgeCfg = await Context.RequestServices.GetRequiredService<HR_web.API.Service.AppNudgeService>().GetConfigCachedAsync();
+        if ((nudgePf == "IOS" && nudgeCfg.Ios) || (nudgePf == "ANDROID" && nudgeCfg.Android))
+        {
+            <partial name="_AppNudge" />
+        }
+    }
+
     @if (User.Identity?.IsAuthenticated == true)
     {
         @await Html.PartialAsync("_PopupGate")

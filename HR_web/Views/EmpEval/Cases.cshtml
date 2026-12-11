@@ -21,8 +21,14 @@
     .ec-hd-btn { background: #fff; color: #344767; font-weight: 600; height: 36px; }
     .filter-bar .form-control, .filter-bar .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .32rem .6rem !important; background-color: #fff; }
     .filter-bar .form-select { padding-right: 2rem !important; }
+    /* Thanh lọc 2 hàng (11/12/2026 — HR: xấu, rớt dòng lung tung): hàng 1 Tháng · Nhóm · Mã NV, hàng 2 Bộ phận · Line · Tổ;
+       mọi ô cao 32px để nhãn thẳng hàng với nút Nhóm */
+    .ec-filter { column-gap: 1rem; row-gap: .6rem; }
+    .ec-filter .form-label { line-height: 1.2; }
+    .ec-filter .form-control, .ec-filter .form-select { height: 32px; font-size: .8rem; }
+    .ec-break { flex-basis: 100%; height: 0; }
     .ec-month { display: flex; align-items: center; gap: .3rem; }
-    .ec-month select { min-width: 290px; font-weight: 700; }
+    .ec-month select { width: 300px; font-weight: 700; }
     .ec-month button, .ec-seg button { border: 1px solid #cbd5e1; background: #fff; color: #334155; height: 32px; border-radius: 8px; font-weight: 700; font-size: .82rem; }
     .ec-month button { width: 32px; padding: 0; }
     .ec-month button:hover, .ec-seg button:hover { background: #f1f5f9; }
@@ -30,7 +36,7 @@
     .ec-seg button { padding: 0 .8rem; border-radius: 0; margin-left: -1px; }
     .ec-seg button:first-child { border-radius: 8px 0 0 8px; } .ec-seg button:last-child { border-radius: 0 8px 8px 0; }
     .ec-seg button.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; position: relative; }
-    #ecSearch { width: 170px; }
+    #ecSearch { width: 160px; }
     .ec-actions { position: sticky; top: 70px; z-index: 6; display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; background: #f8fafc;
                   border: 1px solid #e2e8f0; border-radius: 12px; padding: .45rem .7rem; margin: .4rem 0 .6rem; }
     .ec-actions.has { background: #eff6ff; border-color: #bfdbfe; }
@@ -72,11 +78,24 @@
     .dt-box { border: 1px solid #e2e8f0; border-radius: 12px; padding: .7rem .9rem; margin-top: .8rem; }
     .dt-add { display: none; gap: .3rem; flex-wrap: wrap; margin-top: .3rem; }
     .dt-add.show { display: flex; }
-    /* NV xác nhận tái ký (10/12/2026) */
-    .ec-wk { display: inline-block; border-radius: 999px; padding: .1rem .5rem; font-size: .7rem; font-weight: 800; }
+    .ec-org { width: 210px; }
+    .ec-team-code { font-weight: 700; color: #0f172a; white-space: nowrap; }
+    /* NV xác nhận tái ký (10/12/2026) — làm lại 11/12 (HR: khó xem): dòng 1 nhãn màu có icon, dòng 2 chi tiết ngắn */
+    .ec-wk { display: inline-flex; align-items: center; gap: .25rem; border-radius: 8px; padding: .15rem .5rem; font-size: .74rem; font-weight: 800; white-space: nowrap; border: 1px solid transparent; }
     .ec-wk.ok { background: #dcfce7; color: #15803d; } .ec-wk.no { background: #fee2e2; color: #b91c1c; }
-    .ec-wk.warn { background: #ffedd5; color: #c2410c; } .ec-wk.wait { background: #f1f5f9; color: #475569; }
+    .ec-wk.warn { background: #ffedd5; color: #c2410c; } .ec-wk.wait { background: #fef9c3; color: #a16207; }
+    .ec-wk.none { background: #fff; color: #64748b; border-color: #cbd5e1; border-style: dashed; }
+    .ec-wk-sub { font-size: .7rem; color: #64748b; margin-top: 2px; white-space: nowrap; }
+    .ec-wk-sub b { color: #334155; } .ec-wk-sub .late { color: #c2410c; font-weight: 700; }
     .ec-wk-resend { font-weight: 700; }
+    .ec-wkbar { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; padding: .45rem 1rem; border-bottom: 1px solid #e9ecef; background: #fff; }
+    .ec-wkbar .lbl { font-size: .75rem; font-weight: 800; color: #1d4ed8; margin-right: .2rem; }
+    .ec-wkf { border: 1px solid #cbd5e1; background: #fff; color: #334155; border-radius: 999px; padding: .12rem .65rem; font-size: .76rem; font-weight: 700; }
+    .ec-wkf .n { display: inline-block; min-width: 1.3rem; margin-left: .3rem; padding: 0 .3rem; border-radius: 999px; background: #f1f5f9; font-size: .7rem; }
+    .ec-wkf:hover { background: #f8fafc; }
+    .ec-wkf.on { color: #fff; border-color: transparent; } .ec-wkf.on .n { background: rgba(255,255,255,.25); }
+    .ec-wkf.on.k-all { background: #334155; } .ec-wkf.on.k-AGREE { background: #16a34a; } .ec-wkf.on.k-DISAGREE { background: #dc2626; }
+    .ec-wkf.on.k-PENDING { background: #ca8a04; } .ec-wkf.on.k-NORESP { background: #ea580c; } .ec-wkf.on.k-NONE { background: #64748b; }
 </style>
 }
 
@@ -101,7 +120,7 @@
         </div>
 
         <!-- Thanh lọc -->
-        <div class="px-3 pt-3 pb-2 d-flex flex-wrap align-items-end gap-3 filter-bar" style="background:#f8fafc;border-bottom:1px solid #e9ecef;">
+        <div class="px-3 pt-3 pb-2 d-flex flex-wrap align-items-end filter-bar ec-filter" style="background:#f8fafc;border-bottom:1px solid #e9ecef;">
             <div>
                 <label class="form-label small fw-bold mb-1 text-primary">Tháng hết hạn HĐ</label>
                 <div class="ec-month">
@@ -120,13 +139,24 @@
                 <label class="form-label small fw-bold mb-1 text-primary">Mã NV</label>
                 <input type="text" id="ecSearch" class="form-control form-control-sm" placeholder="🔍 Tìm mã NV" />
             </div>
-            <!-- NV xác nhận tái ký (10/12/2026) — chỉ tab Tái ký, chỉ khi API báo wkReady -->
-            <div id="ecWkWrap" class="d-none">
-                <label class="form-label small fw-bold mb-1 text-primary">NV xác nhận</label>
-                <select id="ecWk" class="form-select form-select-sm" title="NV xác nhận tái ký"><option value="">Tất cả</option></select>
+            <div class="ec-break"></div>
+            <!-- Bộ phận → Line → Tổ (HR 11/12/2026) — giống trang Phân công đánh giá: chọn lần lượt, "mã - tên" -->
+            <div>
+                <label class="form-label small fw-bold mb-1 text-primary">Bộ phận</label>
+                <select id="ecDept" class="form-select form-select-sm ec-org"><option value="">Tất cả</option></select>
+            </div>
+            <div>
+                <label class="form-label small fw-bold mb-1 text-primary">Line</label>
+                <select id="ecLine" class="form-select form-select-sm ec-org" disabled><option value="">Tất cả</option></select>
+            </div>
+            <div>
+                <label class="form-label small fw-bold mb-1 text-primary">Tổ</label>
+                <select id="ecWork" class="form-select form-select-sm ec-org" disabled><option value="">Tất cả</option></select>
             </div>
             <span id="ecInfo" class="ms-auto text-sm text-secondary pb-1"></span>
         </div>
+        <!-- NV xác nhận tái ký — nút lọc có số đếm (thay ô chọn nhỏ, HR 11/12/2026); chỉ tab Tái ký, chỉ khi API báo wkReady -->
+        <div id="ecWkWrap" class="ec-wkbar d-none"><span class="lbl">NV xác nhận</span><span id="ecWkBtns" class="d-flex flex-wrap gap-1"></span></div>
 
         <div class="card-body px-0 pt-0 pb-2 mt-1">
             <div class="px-4 pt-2">
@@ -151,7 +181,7 @@
                         <tr>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2" style="width:34px"></th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Nhân viên</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Tổ</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Bộ phận · Line · Tổ</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Hết hạn</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 ec-wk-only d-none">NV xác nhận</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 ec-renew-only">Điểm NS</th>
@@ -213,7 +243,9 @@
         cancel: "@Url.Action("Cancel", "EmpEval")", recalc: "@Url.Action("Recalc", "EmpEval")",
         toggle: "@Url.Action("DayToggle", "EmpEval")", add: "@Url.Action("DayAdd", "EmpEval")", del: "@Url.Action("DayDelete", "EmpEval")",
         redo: "@Url.Action("Redo", "EmpEval")", final: "@Url.Action("Finalize", "EmpEval")", excel: "@Url.Action("ExportExcel", "EmpEval")",
-        wkResend: "@Url.Action("WorkerResend", "EmpEval")"
+        wkResend: "@Url.Action("WorkerResend", "EmpEval")",
+        // Bộ phận / Line / Tổ — dùng chung danh mục với trang Phân công đánh giá (EvalAssign)
+        dept: "@Url.Action("GetDeptOptions", "UserDept")", line: "@Url.Action("GetLineOptions", "UserDept")", work: "@Url.Action("GetWorkOptions", "UserDept")"
     };
     const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -238,25 +270,46 @@
     // ── NV xác nhận tái ký (10/12/2026) — chỉ hiện khi API trả wkReady (đã bật + đã có cột) ──
     let wkReady = false;
     const selWk = new Set();   // id hồ sơ chọn được để "Gửi lại xác nhận NV"
-    const WK_LBL = { AGREE: 'Đồng ý', DISAGREE: 'Không đồng ý', NORESP: 'Không phản hồi', PENDING: 'Chưa xác nhận', NONE: 'Chưa gửi' };
+    const WK_LBL = { AGREE: 'Đồng ý', DISAGREE: 'Không đồng ý', NORESP: 'Không phản hồi', PENDING: 'Chờ NV trả lời', NONE: 'Chưa gửi' };
+    let wkF = '';   // lọc NV xác nhận ('' = tất cả) — nút ở #ecWkBtns
     const wkOn = () => wkReady && form === 'RENEW';
     const dm = s => s ? s.slice(8, 10) + '/' + s.slice(5, 7) : '';
     const hm = s => s && s.length >= 16 ? s.slice(11, 16) : '';
     const oldSel = st => st === 'LISTED' || st === 'WAITING_HR';   // chọn được cho Gửi / Chốt / Loại / Cập nhật điểm như cũ
+    const daysTo = s => { if (!s) return null; const t = new Date(); t.setHours(0, 0, 0, 0);
+        return Math.round((new Date(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10)) - t) / 864e5); };
+    // Ô NV xác nhận (làm lại 11/12/2026 — HR: khó xem): dòng 1 nhãn màu + icon, dòng 2 chi tiết ngắn
     function wkCell(r) {
-        const chg = r.WK_ANSWERS > 1 ? ' <span class="ec-sub">(đổi ý)</span>' : '';
+        const chg = r.WK_ANSWERS > 1 ? ' · đổi ý' : '';
         const link = t => r.WK_CAN_RESEND ? ` · <a href="#" class="ec-wk-resend" data-id="${r.ID}">${t}</a>` : '';
+        const tag = (cls, ic, t) => `<span class="ec-wk ${cls}"><i class="bi ${ic}"></i>${t}</span>`;
+        const sub = h => `<div class="ec-wk-sub">${h}</div>`;
+        const round = r.WK_ROUND >= 2 ? ` · gửi lại lần ${r.WK_ROUND - 1}` : '';
+        const at = s => `${dm(s)} ${hm(s)}`;
         switch (r.WK_STATUS) {
-            case 'AGREE': return `<span class="ec-wk ok">Đồng ý ✓</span>${chg}<div class="ec-sub">${dm(r.WK_ANSWER_DT)} ${hm(r.WK_ANSWER_DT)}</div>`;
-            case 'DISAGREE': return `<span class="ec-wk no">Không đồng ý ✗</span>${chg}<div class="ec-sub">${dm(r.WK_ANSWER_DT)} ${hm(r.WK_ANSWER_DT)}</div>`;
-            case 'NORESP': return `<span class="ec-wk warn">Không phản hồi</span>${chg}<div class="ec-sub">hạn ${dm(r.WK_DUE)}${link('Gửi lại')}</div>`;
-            case 'PENDING': return `<span class="ec-wk wait">Chưa xác nhận · hạn ${dm(r.WK_DUE)}${r.WK_ROUND >= 2 ? ' · gửi lại lần ' + (r.WK_ROUND - 1) : ''}</span>${chg}`;
+            case 'AGREE': return tag('ok', 'bi-check-circle-fill', 'Đồng ý') + sub(`lúc ${at(r.WK_ANSWER_DT)}${chg}`);
+            case 'DISAGREE': return tag('no', 'bi-x-circle-fill', 'Không đồng ý') + sub(`lúc ${at(r.WK_ANSWER_DT)}${chg}`);
+            case 'NORESP': return tag('warn', 'bi-exclamation-triangle-fill', 'Không phản hồi') + sub(`hết hạn ${dm(r.WK_DUE)}${round}${link('Gửi lại')}`);
+            case 'PENDING': {
+                const n = daysTo(r.WK_DUE);
+                const left = n == null ? '' : n < 0 ? ' · <span class="late">quá hạn</span>' : n === 0 ? ' · <span class="late">hạn hôm nay</span>' : ` · còn ${n} ngày`;
+                return tag('wait', 'bi-hourglass-split', 'Chờ NV trả lời') + sub(`gửi ${dm(r.WK_SENT_DT)} · hạn <b>${dm(r.WK_DUE)}</b>${left}${round}${chg}`);
+            }
         }
         if (r.STATUS === 'CANCELLED') return '<span class="ec-sub">—</span>';
-        if (r.FINAL_RESULT === 'NOT_RENEW') return '<span class="ec-sub">Không gửi · đã chốt Không tái ký</span>';
-        return r.WK_PAST ? `<span class="ec-sub">Chưa gửi · đã qua mốc</span>${link('Gửi')}`
-                         : `<span class="ec-sub">Chưa gửi · gửi ngày ${dm(r.WK_SEND_ON)}</span>`;
+        if (r.FINAL_RESULT === 'NOT_RENEW') return tag('none', 'bi-dash-circle', 'Không gửi') + sub('đã chốt Không tái ký');
+        return r.WK_PAST ? tag('none', 'bi-send', 'Chưa gửi') + sub(`<span class="late">đã qua mốc tự gửi</span>${link('Gửi')}`)
+                         : tag('none', 'bi-calendar-event', 'Chưa gửi') + sub(`tự gửi ngày <b>${dm(r.WK_SEND_ON)}</b>`);
     }
+
+    // ── Lọc Bộ phận → Line → Tổ (11/12/2026) — giống trang Phân công đánh giá: danh mục chung UserDept, chọn lần lượt ──
+    const $o = id => document.getElementById(id);
+    function fillOrg(id, data) {
+        const sel = $o(id);
+        sel.innerHTML = '<option value="">Tất cả</option>' + (data || []).map(x => `<option value="${esc(x.id)}">${esc(x.id)} - ${esc(x.text || '')}</option>`).join('');
+        sel.disabled = !(data || []).length;
+    }
+    const orgQs = () => ({ deptcd: $o('ecDept').value, linecd: $o('ecLine').value, workcd: $o('ecWork').value });
 
     // ── Ô tháng: danh sách tháng có hồ sơ (kèm số việc HR còn làm) + nút ‹ › ─────────────────
     // (trước dùng <input type="month"> — Safari máy tính không có lịch chọn, HR chỉ thấy chữ "2026-12")
@@ -313,7 +366,7 @@
             return `<tr data-id="${r.ID}" class="${selected.has(r.ID) ? 'sel' : ''}">
                 <td class="px-2">${oldSel(r.STATUS) || canWk ? `<input type="checkbox" class="ec-sel" value="${r.ID}" data-st="${r.STATUS}" data-wk="${canWk ? 1 : 0}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}</td>
                 <td class="px-2 ec-emp"><b>${esc(r.EMPCD)}</b> <span class="ec-sub">${r.IS_STAFF ? 'Văn phòng' : 'Công nhân'}</span><span class="nm vni-font">${esc(r.CNAME)}</span>${flags}</td>
-                <td class="px-2" title="${esc(r.DEPTCD)} · ${esc(r.LINECD)} · ${esc(r.WORKCD)}">${esc(r.LINE_NAME || r.LINECD)}<div class="ec-sub">${esc(r.WORK_NAME || '')}</div></td>
+                <td class="px-2" title="${esc(r.DEPTCD)} · ${esc(r.LINECD)} · ${esc(r.WORKCD)}"><div class="ec-team-code">${esc(r.DEPT_NAME || r.DEPTCD)} · ${esc(r.LINE_NAME || r.LINECD)}</div><div class="ec-sub">${esc(r.WORK_NAME || r.WORKCD)}</div></td>
                 <td class="px-2 text-nowrap" title="${r.CONTRACT_ST ? 'HĐ từ ' + dmy(r.CONTRACT_ST) + (r.CONTRACT_SEQ ? ' (lần ' + r.CONTRACT_SEQ + ')' : '') : 'Hết thử việc'}"><b>${dmy(r.END_DATE)}</b><div class="ec-sub">→ ${esc((r.FORM_TYPE === 'PROBATION' ? 'Nếu đạt: ' : '') + (TERM[r.NEXT_TERM] || ''))}</div></td>
                 ${wkOn() ? `<td class="px-2">${wkCell(r)}</td>` : ''}
                 <td class="px-2 ${renew ? '' : 'd-none'}">${r.HR_SCORE == null ? '—' : `<span class="ec-score ${r.HR_PASS === 'Y' ? 'ec-pass' : 'ec-fail'}">${r.HR_SCORE}</span>`}</td>
@@ -375,8 +428,7 @@
         // Chọn hết theo bộ lọc (nhiều trang): chỉ khi đang lọc "Chờ HR gửi" / "Chờ HR chốt"
         // hoặc NV xác nhận "Không phản hồi" / "Chưa gửi" (để gửi lại hàng loạt)
         const allBtn = document.getElementById('ecSelAllBtn');
-        const wkF = wkOn() ? document.getElementById('ecWk').value : '';
-        const byWk = ['NORESP', 'NONE'].includes(wkF);
+        const byWk = wkOn() && ['NORESP', 'NONE'].includes(wkF);
         const can = (['LISTED', 'WAITING_HR'].includes(status) || byWk) && total > 0 && n < total;
         allBtn.classList.toggle('d-none', !can);
         if (can) allBtn.textContent = ['LISTED', 'WAITING_HR'].includes(status) ? `Chọn tất cả ${total} hồ sơ “${STATUS[status]}”` : `Chọn tất cả ${total} hồ sơ “${WK_LBL[wkF]}”`;
@@ -393,7 +445,7 @@
         document.getElementById('ecBody').innerHTML = '<tr><td colspan="7" class="text-center py-5"><div class="spinner-border text-primary"></div></td></tr>';
         const m = document.getElementById('ecMonth').value.replace('-', '');
         const qs = new URLSearchParams({ form, page, page_size: pageSize, month: m, group: form === 'RENEW' ? group : '', status, search: document.getElementById('ecSearch').value.trim(),
-                                         wk: form === 'RENEW' ? document.getElementById('ecWk').value : '' });
+                                         wk: form === 'RENEW' ? wkF : '', ...orgQs() });
         const seq = ++loadSeq;   // bấm đổi lọc liên tiếp: chỉ giữ kết quả của lần bấm cuối
         let d;
         try { d = await (await fetch(URL.list + '?' + qs)).json(); }
@@ -406,16 +458,13 @@
         document.getElementById('ecAll').checked = false;
     }
 
-    // Ô lọc "NV xác nhận" kèm số đếm (wkSummary đếm trên cùng bộ lọc, trừ chính ô này). Option không đặt "selected"
-    // mặc định -> nút "Xóa lọc" chung đưa về "Tất cả".
+    // Nút lọc "NV xác nhận" kèm số đếm (wkSummary đếm trên cùng bộ lọc, trừ chính ô này) — thay ô chọn nhỏ (HR 11/12/2026)
     function renderWkFilter(sum) {
         document.getElementById('ecWkWrap').classList.toggle('d-none', !wkOn());
         if (!wkOn()) return;
-        const sel = document.getElementById('ecWk'), cur = sel.value;
         const cnt = k => (sum || []).filter(x => !k || x.WK === k).reduce((a, x) => a + x.N, 0);
-        sel.innerHTML = [['', 'Tất cả'], ['AGREE', 'Đồng ý'], ['DISAGREE', 'Không đồng ý'], ['NORESP', 'Không phản hồi'], ['PENDING', 'Chưa xác nhận'], ['NONE', 'Chưa gửi']]
-            .map(([k, l]) => `<option value="${k}">${l} (${cnt(k)})</option>`).join('');
-        sel.value = cur;
+        document.getElementById('ecWkBtns').innerHTML = ['', 'PENDING', 'AGREE', 'DISAGREE', 'NORESP', 'NONE']
+            .map(k => `<button type="button" class="ec-wkf k-${k || 'all'} ${wkF === k ? 'on' : ''}" data-wk="${k}">${k ? WK_LBL[k] : 'Tất cả'}<span class="n">${cnt(k)}</span></button>`).join('');
     }
 
     // ── Chọn + gửi / huỷ ────────────────────────────────────────────────
@@ -430,7 +479,7 @@
         const seq = loadSeq;   // đổi lọc trong lúc đang lấy -> bỏ kết quả cũ
         const qs = new URLSearchParams({ form, page: 1, page_size: 2000, month: document.getElementById('ecMonth').value.replace('-', ''),
                                          group: form === 'RENEW' ? group : '', status, search: document.getElementById('ecSearch').value.trim(),
-                                         wk: form === 'RENEW' ? document.getElementById('ecWk').value : '' });
+                                         wk: form === 'RENEW' ? wkF : '', ...orgQs() });
         let d; try { d = await (await fetch(URL.list + '?' + qs)).json(); } catch { window.showToast?.('Lỗi kết nối', 'error'); return; }
         if (seq !== loadSeq) return;
         (d.data || []).forEach(r => {
@@ -779,13 +828,35 @@
         document.querySelectorAll('.ec-tab').forEach(x => x.classList.toggle('active', x === b));
         form = b.dataset.form; page = 1; status = ''; clearSel();
         setGroup('');
-        document.getElementById('ecWk').value = '';
+        wkF = '';
         document.getElementById('ecGroupWrap').classList.toggle('d-none', form !== 'RENEW');
         document.getElementById('ecResult').innerHTML = '';
         await loadMonths(false); scanThenLoad();
     }));
     document.getElementById('ecMonth').addEventListener('change', () => { page = 1; clearSel(); scanThenLoad(); });
-    document.getElementById('ecWk').addEventListener('change', () => { page = 1; clearSel(); load(); });
+    document.getElementById('ecWkBtns').addEventListener('click', e => {
+        const b = e.target.closest('button[data-wk]'); if (!b) return;
+        wkF = b.dataset.wk; page = 1; clearSel(); load();
+    });
+    // Bộ phận đổi -> nạp lại Line, bỏ Tổ; Line đổi -> nạp lại Tổ (như trang Phân công đánh giá)
+    const reload = () => { page = 1; clearSel(); load(); };
+    // orgSeq: đổi Bộ phận / Line liên tục -> chỉ nhận danh sách của lần chọn cuối (kết quả cũ về muộn bỏ qua)
+    let orgSeq = 0;
+    $o('ecDept').addEventListener('change', async function () {
+        const seq = ++orgSeq, d = this.value;
+        fillOrg('ecLine', []); fillOrg('ecWork', []);
+        reload();
+        if (!d) return;
+        try { const data = await (await fetch(URL.line + '?deptcds=' + encodeURIComponent(d))).json(); if (seq === orgSeq) fillOrg('ecLine', data); } catch { }
+    });
+    $o('ecLine').addEventListener('change', async function () {
+        const seq = ++orgSeq, d = $o('ecDept').value, l = this.value;
+        fillOrg('ecWork', []);
+        reload();
+        if (!l) return;
+        try { const data = await (await fetch(URL.work + '?deptcds=' + encodeURIComponent(d) + '&linecds=' + encodeURIComponent(l))).json(); if (seq === orgSeq) fillOrg('ecWork', data); } catch { }
+    });
+    $o('ecWork').addEventListener('change', reload);
     document.getElementById('ecPrev').addEventListener('click', () => stepMonth(-1));
     document.getElementById('ecNext').addEventListener('click', () => stepMonth(1));
     function setGroup(g) { group = g; document.querySelectorAll('#ecGroupWrap button').forEach(x => x.classList.toggle('on', x.dataset.g === g)); }
@@ -795,9 +866,10 @@
         page = 1; clearSel(); load();
     });
     // Nút "Xóa lọc" (list-page-helper.js) chỉ đặt lại ô nhập — nhóm Công nhân/Văn phòng là nút nên tự đặt lại (chạy trước, pha capture)
-    document.addEventListener('click', e => { if (e.target.closest('[data-clear-filter]')) setGroup(''); }, true);
+    document.addEventListener('click', e => { if (e.target.closest('[data-clear-filter]')) { setGroup(''); wkF = ''; fillOrg('ecLine', []); fillOrg('ecWork', []); } }, true);
     let t; document.getElementById('ecSearch').addEventListener('input', () => { clearTimeout(t); t = setTimeout(() => { page = 1; clearSel(); load(); }, 400); });
 
+    fetch(URL.dept).then(r => r.json()).then(d => fillOrg('ecDept', d)).catch(() => { });
     loadMonths(false).then(scanThenLoad);
 })();
 </script>

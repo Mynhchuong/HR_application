@@ -17,13 +17,6 @@ public class RetirementController : BaseController
     private string Actor => CurrentUser?.EmpCd ?? "";
     private const string NoSession = "{\"success\":false,\"message\":\"Phiên đăng nhập hết hạn\"}";
 
-    // Chưa triển khai: tắt cấu hình thì cả trang lẫn API của trang trả 404 (gõ thẳng URL cũng không vào được)
-    public override void OnActionExecuting(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context)
-    {
-        if (!SideMenuBuilder.RetirementOn) { context.Result = NotFound(); return; }
-        base.OnActionExecuting(context);
-    }
-
     public IActionResult Index() => View();
 
     // Tên NV / bộ phận trong ERP là font VNI -> đổi Unicode để tìm kiếm + hiển thị

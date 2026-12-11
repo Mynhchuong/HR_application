@@ -22,11 +22,30 @@ public class DeviceReportController : BaseController
 
     public IActionResult Index() => View();
 
+    // Lọc bộ phận / line / nhóm việc (11/12/2026)
+    private static string OrgQs(string? deptcd, string? linecd, string? workcd)
+    {
+        var qs = "";
+        if (!string.IsNullOrEmpty(deptcd)) qs += $"&deptcd={Uri.EscapeDataString(deptcd)}";
+        if (!string.IsNullOrEmpty(linecd)) qs += $"&linecd={Uri.EscapeDataString(linecd)}";
+        if (!string.IsNullOrEmpty(workcd)) qs += $"&workcd={Uri.EscapeDataString(workcd)}";
+        return qs;
+    }
+
+    // GET /DeviceReport/GetFilters — danh sách bộ phận / line / nhóm việc cho 3 ô lọc
+    [HttpGet]
+    public async Task<IActionResult> GetFilters()
+    {
+        var response = await _api.GetAsync_Raw("DeviceReport/filters");
+        if (response == null) return Json(new { success = false, message = "Không kết nối được máy chủ" });
+        return Content(await response.Content.ReadAsStringAsync(), "application/json");
+    }
+
     // GET /DeviceReport/GetStats — passthrough nguyên JSON từ HR_api, JS đọc trực tiếp.
     [HttpGet]
-    public async Task<IActionResult> GetStats()
+    public async Task<IActionResult> GetStats(string? deptcd, string? linecd, string? workcd)
     {
-        var response = await _api.GetAsync_Raw("DeviceReport/stats");
+        var response = await _api.GetAsync_Raw("DeviceReport/stats", OrgQs(deptcd, linecd, workcd).TrimStart('&'));
         if (response == null) return Json(new { success = false, message = "Không kết nối được máy chủ" });
         var json = await response.Content.ReadAsStringAsync();
         return Content(json, "application/json");
@@ -34,9 +53,10 @@ public class DeviceReportController : BaseController
 
     // GET /DeviceReport/GetList?deviceType=&search=&page=&page_size=
     [HttpGet]
-    public async Task<IActionResult> GetList(string? deviceType, string? search, int page = 1, int page_size = 50)
+    public async Task<IActionResult> GetList(string? deviceType, string? search, string? deptcd, string? linecd, string? workcd,
+                                             int page = 1, int page_size = 50)
     {
-        var qs = $"page={page}&page_size={page_size}";
+        var qs = $"page={page}&page_size={page_size}" + OrgQs(deptcd, linecd, workcd);
         if (!string.IsNullOrEmpty(deviceType)) qs += $"&deviceType={Uri.EscapeDataString(deviceType)}";
         if (!string.IsNullOrEmpty(search)) qs += $"&search={Uri.EscapeDataString(search)}";
 

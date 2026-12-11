@@ -670,7 +670,9 @@ window.InquiryChat = (function () {
         renderRefChips();
     }
 
-    let pickerState = { type: 'POLICY', q: '', searchTimer: null };
+    // seq: chỉ nhận kết quả của lần tải MỚI NHẤT — đổi tab / gõ nhanh thì phản hồi cũ về sau không đè (11/12/2026:
+    // trước đây bấm tab Hướng dẫn có lúc vẫn hiện danh sách Quy định của lần gọi trước, chọn nhầm loại)
+    let pickerState = { type: 'POLICY', q: '', searchTimer: null, seq: 0 };
 
     function openRefPicker() {
         if (!cfg.urls.searchRefs) return;
@@ -735,11 +737,13 @@ window.InquiryChat = (function () {
     async function loadRefList() {
         const list = document.getElementById('refPickerList');
         if (!list) return;
+        const my = ++pickerState.seq, type = pickerState.type;
         list.innerHTML = '<div class="refp-empty">Đang tải...</div>';
         try {
-            const url = `${cfg.urls.searchRefs}?type=${pickerState.type}&q=${encodeURIComponent(pickerState.q || '')}`;
+            const url = `${cfg.urls.searchRefs}?type=${type}&q=${encodeURIComponent(pickerState.q || '')}`;
             const res = await fetch(url);
             const data = await res.json();
+            if (my !== pickerState.seq) return;   // đã có lần tải mới hơn (đổi tab / gõ tiếp)
             if (!data.success) {
                 list.innerHTML = `<div class="refp-empty">Lỗi: ${esc(data.message || '')}</div>`;
                 return;
@@ -749,7 +753,7 @@ window.InquiryChat = (function () {
                 list.innerHTML = '<div class="refp-empty">Không tìm thấy kết quả</div>';
                 return;
             }
-            const icon = REF_ICONS[pickerState.type] || 'link';
+            const icon = REF_ICONS[type] || 'link';
             list.innerHTML = items.map(it => `
                 <div class="refp-item" data-ref-type="${esc(it.refType)}" data-ref-id="${it.id}" data-ref-title="${esc(it.title || '')}" data-ref-cat="${esc(it.category || '')}">
                     <div class="ri-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">${icon}</span></div>
@@ -771,7 +775,7 @@ window.InquiryChat = (function () {
                 );
             };
         } catch (e) {
-            list.innerHTML = `<div class="refp-empty">Lỗi kết nối</div>`;
+            if (my === pickerState.seq) list.innerHTML = `<div class="refp-empty">Lỗi kết nối</div>`;
         }
     }
 

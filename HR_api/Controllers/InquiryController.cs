@@ -841,23 +841,27 @@ public class InquiryController : ControllerBase
 
             string trimmed = (q ?? "").Trim().ToUpper();
             string term    = "%" + trimmed + "%";
+            // Tìm KHÔNG DẤU (11/12/2026: gõ "nghi" không ra "nghỉ") — bỏ dấu cả 2 vế bằng HRMS.FN_CONVERT_TO_VN
+            // (đã dùng cho remark ERP). 3 bảng chỉ vài chục dòng nên gọi hàm từng dòng không đáng kể.
+            const string Na = "UPPER(HRMS.FN_CONVERT_TO_VN({0})) LIKE '%' || UPPER(HRMS.FN_CONVERT_TO_VN(:Q)) || '%'";
+            string naTitle = string.Format(Na, "TITLE"), naCat = string.Format(Na, "CATEGORY");
             string inner = type switch
             {
-                "POLICY" => @"SELECT ID, CATEGORY, TITLE
+                "POLICY" => $@"SELECT ID, CATEGORY, TITLE
                     FROM HRMS.HR_COMPANY_POLICY
                     WHERE IS_ACTIVE = 1
-                      AND (:Q IS NULL OR UPPER(TITLE) LIKE :TERM OR UPPER(CATEGORY) LIKE :TERM)
+                      AND (:Q IS NULL OR UPPER(TITLE) LIKE :TERM OR UPPER(CATEGORY) LIKE :TERM OR {naTitle} OR {naCat})
                     ORDER BY CATEGORY, DISPLAY_ORDER, ID",
-                "GUIDE" => @"SELECT ID, CATEGORY, TITLE
+                "GUIDE" => $@"SELECT ID, CATEGORY, TITLE
                     FROM HRMS.HR_GUIDE
                     WHERE IS_ACTIVE = 1
-                      AND (:Q IS NULL OR UPPER(TITLE) LIKE :TERM OR UPPER(CATEGORY) LIKE :TERM)
+                      AND (:Q IS NULL OR UPPER(TITLE) LIKE :TERM OR UPPER(CATEGORY) LIKE :TERM OR {naTitle} OR {naCat})
                     ORDER BY CATEGORY NULLS LAST, DISPLAY_ORDER, ID",
                 // HR_BULLETIN không có cột CATEGORY — trả NULL cho khớp shape 3 cột dùng chung.
-                _ => @"SELECT ID, CAST(NULL AS NVARCHAR2(200)) AS CATEGORY, TITLE
+                _ => $@"SELECT ID, CAST(NULL AS NVARCHAR2(200)) AS CATEGORY, TITLE
                     FROM HRMS.HR_BULLETIN
                     WHERE IS_ACTIVE = 1 AND IS_PUBLISHED = 1
-                      AND (:Q IS NULL OR UPPER(TITLE) LIKE :TERM)
+                      AND (:Q IS NULL OR UPPER(TITLE) LIKE :TERM OR {naTitle})
                     ORDER BY PUBLISHED_DT DESC NULLS LAST, ID DESC"
             };
             string sql = $"SELECT * FROM ({inner}) WHERE ROWNUM <= 30";

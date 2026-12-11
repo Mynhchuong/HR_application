@@ -78,6 +78,13 @@ public class AppLinkService
         return parsed ?? new AppLinkResult { success = false, message = "Lỗi server" };
     }
 
+    public async Task<AppLinkResult> AdminTakeAsync()
+    {
+        var response = await _api.PostAsync("AppLink/admin/take", new { });
+        var parsed = await Parse<AppLinkResult>(response);
+        return parsed ?? new AppLinkResult { success = false, message = "Lỗi server" };
+    }
+
     public async Task<AppLinkResult> AdminReassignAsync(string empcd, string? actorEmpcd)
     {
         var response = await _api.PostAsync("AppLink/admin/reassign", new ReassignAppLinkRequest { EMPCD = empcd, ACTOR_EMPCD = actorEmpcd });

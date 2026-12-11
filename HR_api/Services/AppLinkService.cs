@@ -221,6 +221,11 @@ public class AppLinkService
     // (Oracle 10g không có SKIP LOCKED nên dùng optimistic UPDATE ... WHERE STATUS='AVAILABLE').
     // bypassLimit=true dành cho HR tự lấy giùm qua AppLinkAdmin — chính là lối thoát cho thông báo
     // "nhắn Nhân sự" khi NV đã hết quota 3 lần tự lấy.
+    // Admin lấy 1 link mới (không theo mã thẻ) để gửi người nhắn tin xin link — mỗi lần bấm 1 link khác,
+    // ghi ASSIGNED_EMPCD = ADMIN để biết link này do admin lấy (11/12/2026).
+    public const string AdminTakeEmpcd = "ADMIN";
+    public Task<AppLinkResult> AdminTakeAsync() => AssignNewLinkAsync(AdminTakeEmpcd, bypassLimit: true);
+
     private async Task<AppLinkResult> AssignNewLinkAsync(string empcd, bool bypassLimit = false)
     {
         if (!bypassLimit)

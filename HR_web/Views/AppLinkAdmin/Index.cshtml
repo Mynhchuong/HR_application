@@ -38,6 +38,18 @@
                 </div>
             </div>
 
+            <!-- Admin lấy link (không theo mã thẻ) — gửi cho người nhắn tin xin link; mỗi lần bấm 1 link mới, ghi là ADMIN -->
+            <div class="card border mb-3">
+                <div class="card-body p-3">
+                    <div class="fw-bold text-sm mb-1"><i class="bi bi-person-gear me-1"></i>Admin lấy link</div>
+                    <div class="text-xs text-secondary mb-2">Có người nhắn tin xin link: bấm để lấy 1 link mới trong kho rồi gửi cho họ. Mỗi lần bấm là 1 link khác, bảng ghi "Admin lấy".</div>
+                    <button type="button" class="btn btn-sm btn-dark mb-0" id="btnAdminTake" onclick="adminTakeLink()">
+                        <i class="bi bi-plus-circle me-1"></i>Lấy 1 link mới
+                    </button>
+                    <div id="adminTakeResult" class="mt-2"></div>
+                </div>
+            </div>
+
             <div class="row g-2 mb-3">
                 <div class="col-6 col-md-3">
                     <div class="card border filter-stat" data-status="" style="cursor:pointer;">
@@ -140,6 +152,7 @@
     const LIST_URL = '@Url.Action("GetList", "AppLinkAdmin")';
     const HR_REQUEST_URL  = '@Url.Action("RequestLink", "AppLinkAdmin")';
     const HR_REASSIGN_URL = '@Url.Action("ReassignLink", "AppLinkAdmin")';
+    const ADMIN_TAKE_URL  = '@Url.Action("TakeLink", "AppLinkAdmin")';
     const HR_CSRF = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
     const pageSize = 50;
     let currentPage = 1, totalRecords = 0, totalPages = 0, currentStatus = '';
@@ -170,7 +183,9 @@
         var copyBtn = (item.STATUS === 'ASSIGNED' || item.STATUS === 'REPLACED')
             ? ' <button type="button" class="btn btn-sm btn-outline-secondary py-0 ms-2" onclick="copyRowLink(' + item.ID + ')"><i class="bi bi-clipboard"></i> Sao chép</button>'
             : '';
-        var assigned = item.ASSIGNED_EMPCD
+        var assigned = item.ASSIGNED_EMPCD === 'ADMIN'
+            ? '<span class="badge bg-dark">Admin lấy</span>'
+            : item.ASSIGNED_EMPCD
             ? escHtml(item.ASSIGNED_EMPCD) + ' <span class="text-secondary vni-font">— ' + escHtml(item.ASSIGNED_EMP_NAME || '') + '</span>'
             : '<span class="text-secondary">—</span>';
         var dt = item.ASSIGNED_DT ? new Date(item.ASSIGNED_DT).toLocaleString('vi-VN') : '—';
@@ -291,7 +306,8 @@
         if (await copyText(link)) {
             if (typeof showToast === 'function') showToast('Đã sao chép link', 'success');
         } else {
-            window.prompt('Không tự sao chép được — nhấn Ctrl+C (Windows) hoặc ⌘+C (Mac) để copy link:', link);
+            // Không dùng window.prompt (quy tắc popup chung) — báo bôi đen link để copy tay
+            if (typeof showToast === 'function') showToast('Không tự sao chép được — bôi đen link rồi nhấn Ctrl+C / ⌘+C', 'warning');
         }
     }
 
@@ -321,6 +337,33 @@
             else renderHrMsg(data.message || 'Có lỗi xảy ra', 'danger');
         } catch {
             renderHrMsg('Không kết nối được máy chủ', 'danger');
+        }
+    }
+
+    // Admin lấy 1 link mới — chặn bấm liên tục (mỗi lần bấm tốn 1 link trong kho)
+    async function adminTakeLink() {
+        const btn = document.getElementById('btnAdminTake'), box = document.getElementById('adminTakeResult');
+        btn.disabled = true;
+        box.innerHTML = '<div class="alert alert-info py-2 mb-0">Đang lấy link...</div>';
+        try {
+            const res = await fetch(ADMIN_TAKE_URL, { method: 'POST', headers: { 'RequestVerificationToken': HR_CSRF } });
+            const data = await res.json();
+            if (!data.success) { box.innerHTML = `<div class="alert alert-danger py-2 mb-0">${escHtml(data.message || 'Có lỗi xảy ra')}</div>`; return; }
+            const link = data.linkUrl || '';
+            box.innerHTML = `
+                <div class="alert alert-success py-2 mb-0">
+                    <div class="text-xs mb-1">Link mới (đã ghi "Admin lấy"):</div>
+                    <div class="d-flex flex-wrap gap-2 align-items-center">
+                        <code class="text-xs" style="word-break:break-all;">${escHtml(link)}</code>
+                        <button type="button" class="btn btn-sm btn-outline-secondary py-0" data-link="${escHtml(link)}" onclick="copyHrLink(this.dataset.link)"><i class="bi bi-clipboard"></i> Sao chép</button>
+                    </div>
+                </div>`;
+            copyHrLink(link);
+            loadData(1);
+        } catch {
+            box.innerHTML = '<div class="alert alert-danger py-2 mb-0">Không kết nối được máy chủ</div>';
+        } finally {
+            setTimeout(() => { btn.disabled = false; }, 1500);
         }
     }
 

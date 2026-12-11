@@ -6,6 +6,36 @@
         Layout = "~/Views/Shared/_LayoutPublic.cshtml";
     }
     var grouped = Model.GroupBy(g => g.CATEGORY ?? "Chung").OrderBy(g => g.Key).ToList();
+    // Phần lấy link tải app: 1 ngôn ngữ theo tài khoản (NV Việt "vi", Expat "en"/"ko") — 11/12/2026 công nhân than song ngữ khó hiểu
+    var alUser = HR_web.Helpers.AuthHelper.GetCurrentUser(User);
+    var alLang = alUser?.Lang is "en" or "ko" ? alUser.Lang : "vi";
+    string AL(string vi, string en, string ko) => alLang == "ko" ? ko : alLang == "en" ? en : vi;
+    var alTx = new Dictionary<string, string>
+    {
+        ["checking"] = AL("Đang lấy link...", "Getting your link...", "링크를 가져오는 중..."),
+        ["netErr"] = AL("Không kết nối được, vui lòng thử lại", "Connection failed, please try again", "연결에 실패했습니다. 다시 시도하세요"),
+        ["err"] = AL("Có lỗi xảy ra", "Something went wrong", "오류가 발생했습니다"),
+        ["noEmp"] = AL("Bạn cần đăng nhập để lấy link", "Please sign in to get your link", "링크를 받으려면 로그인하세요"),
+        ["yourLink"] = AL("Link cài app của bạn", "Your install link", "내 설치 링크"),
+        ["open"] = AL("Mở link cài đặt", "Open install link", "설치 링크 열기"),
+        ["copy"] = AL("Sao chép link", "Copy link", "링크 복사"),
+        ["copied"] = AL("Đã sao chép link", "Link copied", "링크를 복사했습니다"),
+        ["copyFail"] = AL("Không tự sao chép được — giữ tay vào link để sao chép", "Could not copy — press and hold the link to copy", "자동 복사 실패 — 링크를 길게 눌러 복사하세요"),
+        ["afterOpen"] = AL("App Store mở ra thì bấm Đổi (Redeem) để cài.", "When the App Store opens, tap Redeem to install.", "App Store가 열리면 코드 사용(Redeem)을 눌러 설치하세요."),
+        ["haveApp"] = AL("Đã cài app rồi?", "Already installed?", "이미 설치했나요?"),
+        ["updateApp"] = AL("Cập nhật app", "Update the app", "앱 업데이트"),
+        ["newPhone"] = AL("Đổi máy mới / link không dùng được?", "New phone / link not working?", "새 휴대폰 / 링크가 안 되나요?"),
+        ["newLink"] = AL("Xin link mới", "Get a new link", "새 링크 받기"),
+        ["remain"] = AL("còn {n} lần", "{n} left", "{n}회 남음"),
+        ["noMore"] = AL("Bạn đã lấy đủ {n} link. Vui lòng nhắn Nhân sự để được hỗ trợ.", "You have used all {n} links. Please message HR for help.", "링크 {n}개를 모두 사용했습니다. 인사팀에 문의하세요."),
+        ["oldLinks"] = AL("Xem link cũ ({n})", "Previous links ({n})", "이전 링크 ({n})"),
+        ["oldTag"] = AL("link cũ", "old link", "이전 링크"),
+        ["tryLink"] = AL("Thử link này", "Try this link", "이 링크 시도"),
+        ["confirmNew"] = AL("Xin link mới sẽ thay link đang dùng. Bạn chắc chứ?", "A new link will replace your current one. Continue?", "새 링크가 현재 링크를 대체합니다. 계속할까요?"),
+        ["confirmOk"] = AL("Xin link mới", "Get new link", "새 링크 받기"),
+        ["cancel"] = AL("Huỷ", "Cancel", "취소"),
+        ["getLink"] = AL("Lấy link cài app", "Get install link", "설치 링크 받기")
+    };
 }
 
 <style>
@@ -268,6 +298,28 @@
     .applink-choice-btns .btn-update { color: var(--guide-dark); border-color: var(--guide-primary); background: #fff; }
     .applink-choice-btns .btn-newphone { color: #7c3aed; border-color: #ddd6fe; background: #faf5ff; }
 
+    /* Các bước cài app (11/12/2026 — chữ to, số tròn, ít chữ) */
+    .applink-steps { list-style: none; padding: 0; margin: 0 0 1rem; display: flex; flex-direction: column; gap: 10px; }
+    .applink-steps li { display: flex; align-items: flex-start; gap: 10px; font-size: .92rem; color: #1e293b; line-height: 1.45; }
+    .applink-steps .n { width: 28px; height: 28px; border-radius: 50%; flex-shrink: 0; background: var(--guide-primary); color: #fff;
+                        font-weight: 800; font-size: .9rem; display: flex; align-items: center; justify-content: center; }
+    .applink-steps b { color: #0f172a; }
+    .applink-big {
+        width: 100%; min-height: 56px; border: none; border-radius: 16px; font-size: 1.02rem; font-weight: 800;
+        background: linear-gradient(135deg, var(--guide-primary) 0%, var(--guide-dark) 100%); color: #fff !important;
+        display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none !important;
+        box-shadow: 0 6px 16px rgba(14,165,233,.3); transition: transform .15s;
+    }
+    .applink-big.green { background: #16a34a; box-shadow: 0 6px 16px rgba(22,163,74,.3); }
+    .applink-big:active { transform: scale(.97); }
+    .applink-big:disabled { opacity: .55; box-shadow: none; }
+    .applink-big .material-symbols-rounded { font-size: 1.35rem; }
+    .applink-who { font-size: .8rem; color: #64748b; margin: .55rem 0 0; text-align: center; }
+    .applink-copy { display: block; margin: .6rem auto 0; background: none; border: none; color: #166534; font-size: .82rem; font-weight: 700; text-decoration: underline; }
+    .applink-old { margin-top: 12px; font-size: .82rem; }
+    .applink-old summary { cursor: pointer; color: #64748b; font-weight: 700; }
+    .applink-old .applink-link-card { margin-top: 8px; }
+
     /* ── Back to login ────────────────────────── */
     .btn-back-login {
         display: flex;
@@ -302,32 +354,37 @@
         <img src="@Url.Content("~/assets/img/illustrations/" + guideHeroImg)" class="guide-hero-img" alt="" />
     </div>
 
-    <!-- Nhận link cài đặt app iOS — trang này AllowAnonymous (chưa cài app = chưa đăng nhập được),
-         không biết trước ai là Expat nên hiện song ngữ VI/EN luôn thay vì tách trang riêng. -->
+    <!-- Nhận link cài đặt app iOS — 1 ngôn ngữ theo tài khoản (AL), 3 bước đánh số, nút to (11/12/2026: công nhân than khó hiểu).
+         Chỉ lấy link cho CHÍNH MÌNH (bảo mật 2026-11-21) — server ép mã thẻ đang đăng nhập; HR lấy giùm ở AppLinkAdmin. -->
     <div class="applink-card">
         <div class="applink-head">
             <div class="applink-icon"><i class="bi bi-apple"></i></div>
             <div class="applink-head-text">
-                <h6>Nhận link cài đặt app <span class="text-secondary fw-normal">/ Get install link</span></h6>
-                <small>Dành cho iPhone — nhập mã thẻ để lấy link cài đặt<br />For iPhone — enter your employee code to get the install link</small>
+                <h6>@AL("Cài app My Samho cho iPhone", "Install My Samho on iPhone", "iPhone에 My Samho 설치")</h6>
             </div>
         </div>
-        <div class="applink-note">
-            <i class="bi bi-wifi-off"></i>
-            <div>
-                Lưu ý: iOS chỉ cài được khi dùng mạng ngoài (4G/Wifi nhà), <strong>không dùng được mạng công ty</strong>.<br />
-                Note: iOS install only works on an external network (mobile data / home Wi-Fi) — <strong>company Wi-Fi will not work</strong>.
-            </div>
-        </div>
+        <ol class="applink-steps">
+            <li><span class="n">1</span><span>@Html.Raw(AL("Dùng <b>4G hoặc Wi-Fi nhà</b>. Wi-Fi công ty <b>không cài được</b>.",
+                                                         "Use <b>mobile data or home Wi-Fi</b>. Company Wi-Fi <b>will not work</b>.",
+                                                         "<b>모바일 데이터 또는 집 Wi-Fi</b>를 사용하세요. 회사 Wi-Fi로는 <b>설치되지 않습니다</b>."))</span></li>
+            <li><span class="n">2</span><span>@Html.Raw(AL("Bấm nút <b>Lấy link cài app</b> bên dưới.",
+                                                         "Tap <b>Get install link</b> below.",
+                                                         "아래 <b>설치 링크 받기</b>를 누르세요."))</span></li>
+            <li><span class="n">3</span><span>@Html.Raw(AL("Bấm <b>Mở link cài đặt</b> → App Store mở ra → bấm <b>Đổi</b> (Redeem) → chờ app cài xong.",
+                                                         "Tap <b>Open install link</b> → App Store opens → tap <b>Redeem</b> → wait for the app to install.",
+                                                         "<b>설치 링크 열기</b> → App Store가 열리면 <b>코드 사용</b>(Redeem) → 설치가 끝날 때까지 기다리세요."))</span></li>
+        </ol>
         @Html.AntiForgeryToken()
-        <div class="applink-input-row">
-            @* Chỉ lấy link cho CHÍNH MÌNH (bảo mật 2026-11-21) — server cũng ép mã thẻ đang đăng nhập.
-               HR lấy giùm NV khác ở trang Quản lý link app (AppLinkAdmin). *@
-            <input type="text" id="applinkEmpcd" value="@(HR_web.Helpers.AuthHelper.GetCurrentUser(User)?.EmpCd)" readonly
-                   autocomplete="off" onkeydown="if(event.key==='Enter') requestAppLink()" />
-            <button type="button" id="applinkBtn" onclick="requestAppLink()">Nhận link / Get link</button>
+        <input type="hidden" id="applinkEmpcd" value="@(alUser?.EmpCd)" />
+        <div class="applink-result" id="applinkResult" style="margin-top:0;">
+            <button type="button" class="applink-big" id="applinkBtn" onclick="requestAppLink()">
+                <span class="material-symbols-rounded">download</span>@AL("Lấy link cài app", "Get install link", "설치 링크 받기")
+            </button>
+            @if (!string.IsNullOrEmpty(alUser?.EmpCd))
+            {
+                <p class="applink-who">@AL("Mã thẻ", "Employee code", "사번"): <b>@alUser!.EmpCd</b></p>
+            }
         </div>
-        <div class="applink-result" id="applinkResult"></div>
     </div>
 
     <!-- Tải app Android — link cố định Google Play, không cần mã thẻ như iOS -->
@@ -338,8 +395,8 @@
                 <i class="bi bi-android2"></i>
             </div>
             <div class="applink-head-text">
-                <h6>Tải app trên CH Play <span class="text-secondary fw-normal">/ Download on Google Play</span></h6>
-                <small>Dành cho điện thoại Android — bấm để tải trực tiếp<br />For Android phones — tap to download directly</small>
+                <h6>@AL("Điện thoại Android: tải trên CH Play", "Android phone: download on Google Play", "Android 휴대폰: Google Play에서 다운로드")</h6>
+                <small>@AL("Bấm vào đây để tải, không cần mã thẻ", "Tap here to download — no employee code needed", "여기를 눌러 다운로드 — 사번 필요 없음")</small>
             </div>
             <i class="bi bi-box-arrow-up-right ms-auto text-secondary"></i>
         </div>
@@ -397,6 +454,10 @@
     const APPLINK_REASSIGN_URL = '@Url.Action("ReassignAppLink", "Guide")';
     const APPLINK_UPDATE_URL   = '@Url.Action("Detail", "Guide", new { id = 11 })';
     const APPLINK_CSRF = document.querySelector('.applink-card input[name="__RequestVerificationToken"]')?.value ?? '';
+    const APPLINK_LOCALE = "@(alLang == "ko" ? "ko-KR" : alLang == "en" ? "en-GB" : "vi-VN")";
+    // Chữ theo ngôn ngữ tài khoản (NV Việt "vi", Expat "en"/"ko") — Razor chọn sẵn 1 ngôn ngữ; xuất JSON (\uXXXX) để
+    // chữ có dấu / tiếng Hàn không bị Razor mã hoá thành &#x..; khi đưa vào toast / popup
+    const TX = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(alTx));
 
     async function postApplink(url, empcd) {
         const res = await fetch(url, {
@@ -407,52 +468,47 @@
         return res.json();
     }
 
-    const APPLINK_ICONS = { info: 'info', warning: 'warning', danger: 'error' };
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+    const fmtDate = d => d ? new Date(d).toLocaleDateString(APPLINK_LOCALE) : '';
+    const box = () => document.getElementById('applinkResult');
 
-    function renderApplinkAlert(message, type) {
+    const APPLINK_ICONS = { info: 'info', warning: 'warning', danger: 'error' };
+    function renderApplinkAlert(message, type, keepButton) {
         const icon = APPLINK_ICONS[type] || 'info';
-        document.getElementById('applinkResult').innerHTML =
-            `<div class="applink-msg ${type}"><span class="material-symbols-rounded">${icon}</span>${message}</div>`;
+        box().innerHTML = `<div class="applink-msg ${type}"><span class="material-symbols-rounded">${icon}</span>${esc(message)}</div>`
+            + (keepButton ? `<button type="button" class="applink-big" style="margin-top:10px;" onclick="requestAppLink()"><span class="material-symbols-rounded">refresh</span>${TX.getLink}</button>` : '');
     }
 
-    function renderApplinkLink(linkUrl) {
-        document.getElementById('applinkResult').innerHTML = `
-            <div class="applink-link-card">
-                <div class="applink-link-label"><span class="material-symbols-rounded" style="font-size:1rem;">check_circle</span>Link cài đặt của bạn</div>
-                <div class="applink-link-url">${linkUrl}</div>
-                <div class="applink-btn-row">
-                    <a href="${linkUrl}" target="_blank" class="applink-btn-primary"><span class="material-symbols-rounded" style="font-size:1.05rem;">open_in_new</span>Mở link cài đặt</a>
-                    <button type="button" class="applink-btn-ghost" data-link="${linkUrl}" onclick="copyApplink(this.dataset.link)"><span class="material-symbols-rounded" style="font-size:1.05rem;">content_copy</span>Sao chép</button>
-                </div>
+    // 1 link nổi bật: nút xanh to "Mở link cài đặt" + dòng chữ nhỏ "Sao chép link"
+    function mainLinkHtml(url, label) {
+        return `<div class="applink-link-card">
+                <div class="applink-link-label"><span class="material-symbols-rounded" style="font-size:1rem;">check_circle</span>${esc(label || TX.yourLink)}</div>
+                <a href="${esc(url)}" target="_blank" rel="noopener" class="applink-big green"><span class="material-symbols-rounded">open_in_new</span>${TX.open}</a>
+                <p style="font-size:.8rem;color:#166534;margin:.6rem 0 0;text-align:center;">${TX.afterOpen}</p>
+                <button type="button" class="applink-copy" data-link="${esc(url)}" onclick="copyApplink(this.dataset.link)">${TX.copy}</button>
             </div>`;
     }
 
-    function escApplinkHtml(s) { return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+    function oldLinksHtml(links) {
+        if (!links.length) return '';
+        const cards = links.map(l => `<div class="applink-link-card">
+                <div class="applink-link-label"><span class="material-symbols-rounded" style="font-size:1rem;">history</span>${esc(fmtDate(l.ASSIGNED_DT))} · ${TX.oldTag}</div>
+                <div class="applink-link-url">${esc(l.LINK_URL)}</div>
+                <div class="applink-btn-row">
+                    <a href="${esc(l.LINK_URL)}" target="_blank" rel="noopener" class="applink-btn-primary"><span class="material-symbols-rounded" style="font-size:1.05rem;">open_in_new</span>${TX.tryLink}</a>
+                    <button type="button" class="applink-btn-ghost" data-link="${esc(l.LINK_URL)}" onclick="copyApplink(this.dataset.link)"><span class="material-symbols-rounded" style="font-size:1.05rem;">content_copy</span>${TX.copy}</button>
+                </div>
+            </div>`).join('');
+        return `<details class="applink-old"><summary>${TX.oldLinks.replace('{n}', links.length)}</summary>${cards}</details>`;
+    }
 
-    // Hết quota 3 lần -> hiện lại các link cũ đã từng phát cho mã thẻ này để NV thử lại (link ASSIGNED
-    // có thể còn dùng được, REPLACED là link cũ đã đóng khi đổi máy trước đó — vẫn hiện để NV tự thử).
+    // Hết quota 3 lần -> báo nhắn Nhân sự + vẫn cho thử lại các link cũ
     function renderApplinkLimitReached(data) {
         const links = data.previousLinks || [];
-        const rows = links.map((l, idx) => {
-            const dt = l.ASSIGNED_DT ? new Date(l.ASSIGNED_DT).toLocaleDateString('vi-VN') : '';
-            const statusLabel = l.STATUS === 'REPLACED' ? ' <span class="text-secondary">(đã đổi máy)</span>' : '';
-            return `<div class="applink-link-card" style="margin-top:${idx===0?'12px':'8px'};">
-                <div class="applink-link-label"><span class="material-symbols-rounded" style="font-size:1rem;">history</span>Lần ${idx+1}${dt ? ' — ' + dt : ''}${statusLabel}</div>
-                <div class="applink-link-url">${escApplinkHtml(l.LINK_URL)}</div>
-                <div class="applink-btn-row">
-                    <a href="${escApplinkHtml(l.LINK_URL)}" target="_blank" class="applink-btn-primary"><span class="material-symbols-rounded" style="font-size:1.05rem;">open_in_new</span>Thử link này</a>
-                    <button type="button" class="applink-btn-ghost" data-link="${escApplinkHtml(l.LINK_URL)}" onclick="copyApplink(this.dataset.link)"><span class="material-symbols-rounded" style="font-size:1.05rem;">content_copy</span>Sao chép</button>
-                </div>
-            </div>`;
-        }).join('');
-
-        document.getElementById('applinkResult').innerHTML = `
-            <div class="applink-msg danger"><span class="material-symbols-rounded">error</span>${escApplinkHtml(data.message || '')}</div>
-            ${rows}`;
+        box().innerHTML = `<div class="applink-msg danger"><span class="material-symbols-rounded">error</span>${TX.noMore.replace('{n}', data.maxIssues || 3)}</div>`
+            + (links.length ? mainLinkHtml(links[0].LINK_URL).replace('applink-link-card', 'applink-link-card" style="margin-top:12px;') + oldLinksHtml(links.slice(1)) : '');
     }
 
-    // Sao chép chạy được trên Windows/macOS/iOS/Android kể cả khi trang mở bằng http:// thường (navigator.clipboard chỉ có
-    // ở https/localhost) — không có thì dùng textarea + execCommand('copy'); vẫn không được thì hiện hộp thoại để copy tay.
     async function copyText(text) {
         try {
             if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; }
@@ -469,99 +525,72 @@
         return ok;
     }
 
+    // Không dùng alert/prompt của trình duyệt (quy tắc popup chung) — chỉ báo bằng showToast
     async function copyApplink(link) {
-        if (await copyText(link)) {
-            if (typeof showToast === 'function') showToast('Đã sao chép link', 'success');
-            else alert('Đã sao chép link');
-        } else {
-            window.prompt('Không tự sao chép được — giữ vào link rồi chọn Sao chép / Copy:', link);
-        }
+        const ok = await copyText(link);
+        if (typeof showToast === 'function') showToast(ok ? TX.copied : TX.copyFail, ok ? 'success' : 'warning');
     }
 
-    // Mã thẻ đã nhận link rồi: hiện HẾT các link đã phát (mới nhất trước) + 2 nút: "Cập nhật app" (đã cài app rồi
-    // -> trang hướng dẫn Guide/Detail/11) và "Xin thêm link" (cấp link mới, thay link đang dùng; tối đa 3 lần/mã thẻ).
+    // Đã nhận link: link ĐANG DÙNG nổi bật, link cũ thu gọn; 2 lựa chọn: cập nhật app (đã cài) / xin link mới (đổi máy)
     function renderApplinkIssued(data, empcd) {
         const links = data.previousLinks && data.previousLinks.length
             ? data.previousLinks
             : [{ LINK_URL: data.linkUrl, STATUS: 'ASSIGNED', ASSIGNED_DT: data.assignedDt }];
-        const total = links.length;
+        const current = links.find(l => l.STATUS === 'ASSIGNED') || links[0];
+        const others = links.filter(l => l !== current);
         const maxIssues = data.maxIssues || 3;
-        const remain = Math.max(0, maxIssues - (data.issuedCount || total));
-
-        const cards = links.map((l, idx) => {
-            const dt = l.ASSIGNED_DT ? new Date(l.ASSIGNED_DT).toLocaleDateString('vi-VN') : '';
-            const tag = l.STATUS === 'REPLACED'
-                ? ' <span class="text-secondary">(link cũ)</span>'
-                : ' <span style="color:#16a34a;">(đang dùng)</span>';
-            return `<div class="applink-link-card" style="margin-top:${idx===0?'0':'8px'};">
-                <div class="applink-link-label"><span class="material-symbols-rounded" style="font-size:1rem;">${l.STATUS === 'REPLACED' ? 'history' : 'check_circle'}</span>Link ${total - idx}${dt ? ' — ' + dt : ''}${tag}</div>
-                <div class="applink-link-url">${escApplinkHtml(l.LINK_URL)}</div>
-                <div class="applink-btn-row">
-                    <a href="${escApplinkHtml(l.LINK_URL)}" target="_blank" rel="noopener" class="applink-btn-primary"><span class="material-symbols-rounded" style="font-size:1.05rem;">open_in_new</span>Mở link</a>
-                    <button type="button" class="applink-btn-ghost" data-link="${escApplinkHtml(l.LINK_URL)}" onclick="copyApplink(this.dataset.link)"><span class="material-symbols-rounded" style="font-size:1.05rem;">content_copy</span>Sao chép</button>
-                </div>
-            </div>`;
-        }).join('');
+        const remain = Math.max(0, maxIssues - (data.issuedCount || links.length));
 
         const moreBtn = remain > 0
-            ? `<button type="button" class="btn-newphone" data-empcd="${escApplinkHtml(empcd)}" onclick="reassignAppLink(this.dataset.empcd)"><span class="material-symbols-rounded">add_link</span>Xin thêm link<small style="font-weight:500;">Còn ${remain} lần</small></button>`
+            ? `<button type="button" class="btn-newphone" data-empcd="${esc(empcd)}" onclick="reassignAppLink(this.dataset.empcd)"><span class="material-symbols-rounded">add_link</span>${TX.newLink}<small style="font-weight:500;">${TX.newPhone} · ${TX.remain.replace('{n}', remain)}</small></button>`
             : '';
-        const noMore = remain > 0 ? '' : `<p style="margin:.7rem 0 0;font-size:.78rem;color:#b91c1c;">Mã thẻ này đã lấy đủ ${maxIssues} link, không xin thêm được. Vui lòng nhắn Nhân sự để được hỗ trợ.</p>`;
+        const noMore = remain > 0 ? '' : `<p style="margin:.7rem 0 0;font-size:.82rem;color:#b91c1c;">${TX.noMore.replace('{n}', maxIssues)}</p>`;
 
-        document.getElementById('applinkResult').innerHTML = `
-            ${cards}
-            <div class="applink-choice-card" style="margin-top:12px;">
-                <p>Mã thẻ này đã nhận <strong>${total}</strong> link. Bạn muốn:</p>
+        box().innerHTML = mainLinkHtml(current.LINK_URL)
+            + `<div class="applink-choice-card" style="margin-top:12px;">
                 <div class="applink-choice-btns">
-                    <a href="${APPLINK_UPDATE_URL}" class="btn-update"><span class="material-symbols-rounded">system_update</span>Cập nhật app<small style="font-weight:500;">(đã cài app rồi)</small></a>
+                    <a href="${APPLINK_UPDATE_URL}" class="btn-update"><span class="material-symbols-rounded">system_update</span>${TX.updateApp}<small style="font-weight:500;">${TX.haveApp}</small></a>
                     ${moreBtn}
                 </div>
                 ${noMore}
-            </div>`;
+            </div>`
+            + oldLinksHtml(others);
     }
 
     async function requestAppLink() {
         const empcd = document.getElementById('applinkEmpcd').value.trim();
-        if (!empcd) { renderApplinkAlert('Vui lòng nhập mã thẻ', 'warning'); return; }
-
-        const btn = document.getElementById('applinkBtn');
-        btn.disabled = true;
-        renderApplinkAlert('Đang kiểm tra...', 'info');
-
+        if (!empcd) { renderApplinkAlert(TX.noEmp, 'warning'); return; }
+        renderApplinkAlert(TX.checking, 'info');
         try {
             const data = await postApplink(APPLINK_REQUEST_URL, empcd);
-            if (!data.success && data.limitReached) {
-                renderApplinkLimitReached(data);
-            } else if (!data.success) {
-                renderApplinkAlert(data.message || 'Có lỗi xảy ra', 'danger');
-            } else if (data.alreadyAssigned) {
-                renderApplinkIssued(data, empcd);
-            } else {
-                renderApplinkLink(data.linkUrl);
-            }
+            if (!data.success && data.limitReached) renderApplinkLimitReached(data);
+            else if (!data.success) renderApplinkAlert(data.message || TX.err, 'danger', true);
+            else if (data.alreadyAssigned) renderApplinkIssued(data, empcd);
+            else box().innerHTML = mainLinkHtml(data.linkUrl);
         } catch {
-            renderApplinkAlert('Không kết nối được máy chủ, vui lòng thử lại', 'danger');
-        } finally {
-            btn.disabled = false;
+            renderApplinkAlert(TX.netErr, 'danger', true);
         }
     }
 
-    async function reassignAppLink(empcd) {
-        if (!window.confirm('Xin link mới sẽ thay link đang dùng (link cũ vẫn xem lại được trong danh sách). Bạn có chắc không?')) return;
-        renderApplinkAlert('Đang cấp link mới...', 'info');
-        try {
-            const data = await postApplink(APPLINK_REASSIGN_URL, empcd);
-            if (data.success) {
-                // Hiện lại toàn bộ danh sách (link mới nhất nằm trên cùng)
-                const again = await postApplink(APPLINK_REQUEST_URL, empcd);
-                if (again.success && again.alreadyAssigned) renderApplinkIssued(again, empcd);
-                else renderApplinkLink(data.linkUrl);
+    function reassignAppLink(empcd) {
+        const go = async () => {
+            renderApplinkAlert(TX.checking, 'info');
+            try {
+                const data = await postApplink(APPLINK_REASSIGN_URL, empcd);
+                if (data.success) {
+                    const again = await postApplink(APPLINK_REQUEST_URL, empcd);   // hiện lại cả danh sách (link mới nằm trên)
+                    if (again.success && again.alreadyAssigned) renderApplinkIssued(again, empcd);
+                    else box().innerHTML = mainLinkHtml(data.linkUrl);
+                }
+                else if (data.limitReached) renderApplinkLimitReached(data);
+                else renderApplinkAlert(data.message || TX.err, 'danger', true);
+            } catch {
+                renderApplinkAlert(TX.netErr, 'danger', true);
             }
-            else if (data.limitReached) renderApplinkLimitReached(data);
-            else renderApplinkAlert(data.message || 'Có lỗi xảy ra', 'danger');
-        } catch {
-            renderApplinkAlert('Không kết nối được máy chủ, vui lòng thử lại', 'danger');
-        }
+        };
+        if (typeof showConfirm === 'function')
+            showConfirm(TX.confirmNew, go, { okText: TX.confirmOk, cancelText: TX.cancel, okClass: 'btn-primary' });
+        else go();
     }
 </script>
 }

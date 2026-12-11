@@ -67,6 +67,21 @@
                     <label class="form-label small fw-bold mb-1">Tìm mã thẻ / tên</label>
                     <input type="text" id="searchInput" class="form-control form-control-sm" placeholder="Mã thẻ hoặc tên nhân viên..." autocomplete="off" />
                 </div>
+                <div style="min-width:170px;">
+                    <label class="form-label small fw-bold mb-1">Bộ phận</label>
+                    <select id="filterDept" class="form-select form-select-sm"><option value="">Tất cả bộ phận</option></select>
+                </div>
+                <div style="min-width:170px;">
+                    <label class="form-label small fw-bold mb-1">Line</label>
+                    <select id="filterLine" class="form-select form-select-sm"><option value="">Tất cả line</option></select>
+                </div>
+                <div style="min-width:190px;">
+                    <label class="form-label small fw-bold mb-1">Nhóm việc</label>
+                    <select id="filterWork" class="form-select form-select-sm"><option value="">Tất cả nhóm việc</option></select>
+                </div>
+                <button type="button" id="btnExport" class="btn btn-sm btn-success mb-0 ms-auto">
+                    <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel
+                </button>
             </div>
 
             <div class="table-responsive">
@@ -76,6 +91,8 @@
                             <th class="text-xs text-secondary">Mã thẻ</th>
                             <th class="text-xs text-secondary">Họ tên</th>
                             <th class="text-xs text-secondary">Bộ phận</th>
+                            <th class="text-xs text-secondary">Line</th>
+                            <th class="text-xs text-secondary">Nhóm việc</th>
                             <th class="text-xs text-secondary">Chức vụ</th>
                             <th class="text-xs text-secondary">Thiết bị</th>
                             <th class="text-xs text-secondary">Lần đăng nhập gần nhất</th>
@@ -94,9 +111,13 @@
 </div>
 
 @section Scripts {
+<script src="~/js/vendor/xlsx.full.min.js" asp-append-version="true"></script>
+<script src="~/js/xlsx-export-helper.js" asp-append-version="true"></script>
 <script>
     const STATS_URL = '@Url.Action("GetStats", "DeviceReport")';
     const LIST_URL  = '@Url.Action("GetList", "DeviceReport")';
+    const FILTERS_URL = '@Url.Action("GetFilters", "DeviceReport")';
+    const COLS = 8;
     const pageSize = 50;
     let currentPage = 1, totalRecords = 0, totalPages = 0, currentDevice = '';
 
@@ -110,8 +131,44 @@
         return '<span class="badge bg-light text-secondary">Chưa rõ</span>';
     }
 
+    // Bộ phận / line / nhóm việc đang chọn (gửi kèm cả stats lẫn danh sách)
+    function orgParams() {
+        return { deptcd: $('#filterDept').val() || '', linecd: $('#filterLine').val() || '', workcd: $('#filterWork').val() || '' };
+    }
+    function listParams(page, size) {
+        return Object.assign({ deviceType: currentDevice, search: $('#searchInput').val(), page: page, page_size: size }, orgParams());
+    }
+
+    // 3 ô lọc nối nhau (bộ phận -> line -> nhóm việc), danh sách lấy 1 lần
+    let filterRows = [];
+    function fillSelect(id, label, rows, codeKey, nameKey) {
+        const seen = new Set(), $s = $('#' + id), keep = $s.val();
+        $s.empty().append(`<option value="">${label}</option>`);
+        rows.forEach(r => {
+            const c = r[codeKey]; if (!c || seen.has(c)) return; seen.add(c);
+            $s.append(`<option value="${escHtml(c)}">${escHtml(r[nameKey] || c)}</option>`);
+        });
+        if (keep && seen.has(keep)) $s.val(keep);
+    }
+    function buildLine() { const d = $('#filterDept').val(); fillSelect('filterLine', 'Tất cả line', filterRows.filter(r => !d || r.dept === d), 'line', 'line_name'); }
+    function buildWork() {
+        const d = $('#filterDept').val(), l = $('#filterLine').val();
+        fillSelect('filterWork', 'Tất cả nhóm việc', filterRows.filter(r => (!d || r.dept === d) && (!l || r.line === l)), 'work', 'work_name');
+    }
+    function loadFilters() {
+        $.get(FILTERS_URL, function (res) {
+            if (!res || !res.success) return;
+            filterRows = res.data || [];
+            fillSelect('filterDept', 'Tất cả bộ phận', filterRows, 'dept', 'dept_name');
+            buildLine(); buildWork();
+        });
+    }
+    $('#filterDept').on('change', function () { $('#filterLine').val(''); $('#filterWork').val(''); buildLine(); buildWork(); loadStats(); loadData(1); });
+    $('#filterLine').on('change', function () { $('#filterWork').val(''); buildWork(); loadStats(); loadData(1); });
+    $('#filterWork').on('change', function () { loadStats(); loadData(1); });
+
     function loadStats() {
-        $.get(STATS_URL, function (res) {
+        $.get(STATS_URL, orgParams(), function (res) {
             if (!res.success) return;
             $('#statTotal').text(res.total ?? 0);
             $('#statAppIos').text(res.appIos ?? 0);
@@ -127,7 +184,9 @@
         return `<tr>
             <td class="text-xs">${escHtml(item.EmpCd)}</td>
             <td class="text-xs vni-font">${escHtml(item.FullName)}</td>
-            <td class="text-xs">${escHtml(item.DeptName || item.WorkName || '')}</td>
+            <td class="text-xs">${escHtml(item.DeptName || '')}</td>
+            <td class="text-xs">${escHtml(item.LineName || '')}</td>
+            <td class="text-xs">${escHtml(item.WorkName || '')}</td>
             <td class="text-xs">${escHtml(item.RoleName)}</td>
             <td>${deviceBadge(item.DeviceType)}</td>
             <td class="text-xs">${dt}</td>
@@ -136,13 +195,13 @@
 
     function loadData(page) {
         currentPage = page || 1;
-        $('#deviceTableBody').html('<tr><td colspan="6" class="text-center py-5"><div class="spinner-border text-dark"></div></td></tr>');
+        $('#deviceTableBody').html(`<tr><td colspan="${COLS}" class="text-center py-5"><div class="spinner-border text-dark"></div></td></tr>`);
         $.ajax({
             url: LIST_URL, type: 'GET',
-            data: { deviceType: currentDevice, search: $('#searchInput').val(), page: currentPage, page_size: pageSize },
+            data: listParams(currentPage, pageSize),
             success: function (res) {
                 if (!res.success) {
-                    $('#deviceTableBody').html(`<tr><td colspan="6" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`);
+                    $('#deviceTableBody').html(`<tr><td colspan="${COLS}" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`);
                     return;
                 }
                 totalRecords = res.total || 0;
@@ -150,11 +209,11 @@
                 var rows = res.data || [];
                 $('#deviceTableBody').html(rows.length
                     ? rows.map(buildRow).join('')
-                    : '<tr><td colspan="6" class="text-center text-secondary py-4">Không có nhân viên nào khớp bộ lọc</td></tr>');
+                    : `<tr><td colspan="${COLS}" class="text-center text-secondary py-4">Không có nhân viên nào khớp bộ lọc</td></tr>`);
                 renderPagination();
             },
             error: function (xhr) {
-                $('#deviceTableBody').html(`<tr><td colspan="6" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`);
+                $('#deviceTableBody').html(`<tr><td colspan="${COLS}" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`);
             }
         });
     }
@@ -182,6 +241,36 @@
     let searchTimeout;
     $('#searchInput').on('input', function () { clearTimeout(searchTimeout); searchTimeout = setTimeout(() => loadData(1), 400); });
 
+    const DEVICE_LABEL = { APP_IOS: 'App iOS', APP_ANDROID: 'App Android', WEB_MOBILE: 'Web mobile', WEB_DESKTOP: 'Web máy tính' };
+    // Xuất Excel theo bộ lọc đang chọn (thiết bị + tìm + bộ phận/line/nhóm việc), lấy 5000 dòng/lượt
+    $('#btnExport').on('click', async function () {
+        const $btn = $(this), orig = $btn.html();
+        $btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Đang xuất...');
+        try {
+            let rows = [], pg = 1, pgTotal = 1;
+            do {
+                const res = await $.getJSON(LIST_URL, listParams(pg, 5000));
+                if (!res || !res.success) { if (res && res.message) showToast(res.message, 'error'); break; }
+                pgTotal = res.total_pages || 1; rows = rows.concat(res.data || []); pg++;
+            } while (pg <= pgTotal);
+            if (!rows.length) { showToast('Không có dữ liệu để xuất', 'warning'); return; }
+            const fmt = d => d ? new Date(d).toLocaleString('vi-VN') : '';
+            const headers = ['STT', 'Mã thẻ', 'Họ tên', 'Bộ phận', 'Line', 'Nhóm việc', 'Chức vụ', 'Thiết bị', 'Lần đăng nhập gần nhất'];
+            let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8" /><\/head><body>';
+            html += '<table border="1"><thead><tr>' + headers.map(h => `<th style="background:#d9ead3;font-weight:bold">${h}<\/th>`).join('') + '<\/tr><\/thead><tbody>';
+            rows.forEach((r, i) => {
+                html += `<tr><td style="text-align:center">${i + 1}<\/td><td data-t="s">${escHtml(r.EmpCd || '')}<\/td><td>${escHtml(r.FullNameU || r.FullName || '')}<\/td>`
+                     + `<td>${escHtml(r.DeptName || '')}<\/td><td>${escHtml(r.LineName || '')}<\/td><td>${escHtml(r.WorkName || '')}<\/td><td>${escHtml(r.RoleName || '')}<\/td>`
+                     + `<td>${DEVICE_LABEL[r.DeviceType] || 'Chưa rõ'}<\/td><td>${fmt(r.DeviceDt)}<\/td><\/tr>`;
+            });
+            html += '<\/tbody><\/table><\/body><\/html>';
+            const d = new Date(), ymd = d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+            exportHtmlTableToXlsx(html, `ThietBi_DangNhap_${ymd}.xlsx`);
+        } catch (err) { showToast('Lỗi xuất file: ' + err.message, 'error'); }
+        finally { $btn.prop('disabled', false).html(orig); }
+    });
+
+    loadFilters();
     loadStats();
     loadData(1);
 </script>

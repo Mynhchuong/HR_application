@@ -101,6 +101,20 @@ public class AppLinkController : ControllerBase
         }
     }
 
+    // POST /apiHR/AppLink/admin/take — admin lấy 1 link mới (ghi là ADMIN lấy), mỗi lần 1 link khác.
+    [HttpPost("admin/take")]
+    public async Task<IActionResult> AdminTake()
+    {
+        try
+        {
+            return Ok(await _service.AdminTakeAsync());
+        }
+        catch (Exception ex)
+        {
+            return Ok(new AppLinkResult { success = false, message = ex.Message });
+        }
+    }
+
     // POST /apiHR/AppLink/admin/reassign — HR cấp lại link mới giùm NV, bỏ qua giới hạn 3 lần.
     [HttpPost("admin/reassign")]
     public async Task<IActionResult> AdminReassign([FromBody] ReassignAppLinkRequest req)

@@ -156,10 +156,6 @@ builder.Services.AddSingleton<HR_web.API.Service.VideoFileService>();
 builder.Services.AddHostedService<HR_web.Services.InquiryTempCleanupService>();
 
 // ============================================================
-// Menu đánh giá HĐ: chỉ hiện khi cấu hình bật (local Development) — xem SideMenuBuilder.EvalMenuOn
-HR_web.Helpers.SideMenuBuilder.EvalMenuOn = builder.Configuration.GetValue<bool>("EmpEval:MenuEnabled");
-// Theo dõi nghỉ hưu: chưa triển khai — chỉ bật khi cấu hình Retirement:Enabled=true (menu, thẻ Hồ sơ, trang HR)
-HR_web.Helpers.SideMenuBuilder.RetirementOn = builder.Configuration.GetValue<bool>("Retirement:Enabled");
 
 var app = builder.Build();
 // ============================================================

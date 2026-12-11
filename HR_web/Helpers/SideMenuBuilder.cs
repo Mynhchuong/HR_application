@@ -5,13 +5,8 @@ namespace HR_web.Helpers;
 
 public static class SideMenuBuilder
 {
-    // Menu đánh giá HĐ (tái ký/thử việc) — ẩn 01/12/2026, MỞ trên production 10/12/2026 (sếp yêu cầu):
-    // EmpEval:MenuEnabled=true trong appsettings.json. Muốn ẩn lại: đặt false. Gán ở Program.cs.
-    public static bool EvalMenuOn { get; set; }
-
-    // Theo dõi nghỉ hưu — CHƯA TRIỂN KHAI (user 07/12/2026): ẩn menu + thẻ trên Hồ sơ + chặn trang. Bật bằng
-    // Retirement:Enabled=true trong appsettings (production không có khoá này -> tắt). Gán ở Program.cs.
-    public static bool RetirementOn { get; set; }
+    // Menu đánh giá HĐ (tái ký/thử việc) — go-live 10/12/2026, bỏ cờ MenuEnabled 11/12/2026: luôn hiện.
+    public static bool EvalMenuOn { get; set; } = true;
 
     public static List<SideMenuItem> Build(UserInfoModel? user, bool isMobileApp = false, bool isActiveTeacher = false)
     {
@@ -213,7 +208,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Hồ sơ đánh giá HĐ",     Url = "~/EmpEval/Cases",              Icon = "fact_check",              Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
                     new SideMenuItem { Title = "Phân công đánh giá HĐ", Url = "~/EvalAssign/Index",           Icon = "assignment_ind",          Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn cả Phân công trên production (03/12/2026)
                     new SideMenuItem { Title = "Quy tắc đánh giá HĐ",   Url = "~/EmpEval/Rules",              Icon = "rule",                    Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
-                    new SideMenuItem { Title = "Theo dõi nghỉ hưu",     Url = "~/Retirement/Index",           Icon = "elderly",                 Group = "contract", VisibleWhen = () => RetirementOn },   // 07/12/2026 — chưa triển khai (Retirement:Enabled)
+                    new SideMenuItem { Title = "Theo dõi nghỉ hưu",     Url = "~/Retirement/Index",           Icon = "elderly",                 Group = "contract" },   // 07/12/2026, mở 11/12/2026
 
                     new SideMenuItem { Title = "Chứng chỉ Đào tạo",    Url = "~/TrainingAdmin/Certificates",        Icon = "card_membership", Group = "training" },
                     new SideMenuItem { Title = "Quản lý Đào tạo",      Url = "~/TrainingAdmin/Index",             Icon = "school",             Group = "training" },

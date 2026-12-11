@@ -53,6 +53,14 @@ public class AppLinkAdminController : BaseController
         return Json(result);
     }
 
+    // POST /AppLinkAdmin/TakeLink — admin lấy 1 link mới gửi người nhắn tin xin (không theo mã thẻ, ghi là ADMIN).
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> TakeLink()
+    {
+        return Json(await _service.AdminTakeAsync());
+    }
+
     // POST /AppLinkAdmin/ReassignLink — HR cấp lại link mới giùm NV (đã hết quota tự lấy).
     [HttpPost]
     [ValidateAntiForgeryToken]

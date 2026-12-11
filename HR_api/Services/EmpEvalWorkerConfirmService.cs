@@ -34,7 +34,7 @@ public static class EmpEvalWorkerText
 //   NV  : chọn Đồng ý / Không đồng ý ở /RenewConfirm, đổi ý được tới hết hạn; mọi lần chọn / gửi / nhắc ghi HR_EVAL_CASE_LOG (WK_*)
 //   HR  : thấy trạng thái ở /EmpEval/Cases + Excel tháng, "Gửi lại" mở hạn mới (NORESP / đang chờ / chưa gửi đã tới mốc)
 // NV CHỈ thấy ngày hết HĐ, công việc, HĐ tiếp theo, hạn, lựa chọn của mình — không bao giờ trả điểm / kết quả quản lý / HR chốt.
-// Tắt êm: cờ EmpEval:WorkerConfirmEnabled != true hoặc chưa chạy DDL (thiếu cột WK_*) -> job bỏ qua, API NV trả null, HR ẩn cột.
+// Luôn bật (bỏ cờ WorkerConfirmEnabled 11/12/2026). Thiếu cột WK_* (chưa chạy DDL) -> job bỏ qua, API NV trả null, HR ẩn cột.
 public class EmpEvalWorkerConfirmService
 {
     private readonly OracleService _db;
@@ -57,8 +57,6 @@ public class EmpEvalWorkerConfirmService
                            FROM HRMS.EAM420 WHERE TEN IS NOT NULL) J ON J.STT = E.INTEREST AND J.RN = 1";
 
     // ── Cờ + cột ─────────────────────────────────────────────────────────
-    public static bool Enabled(IConfiguration c) => string.Equals(c["EmpEval:WorkerConfirmEnabled"], "true", StringComparison.OrdinalIgnoreCase);
-
     private int AskDays => Math.Clamp(_config.GetValue<int?>("EmpEval:WorkerAskDays") ?? 10, 1, 60);
     private int DueDays { get { int d = Math.Clamp(_config.GetValue<int?>("EmpEval:WorkerDueDays") ?? 3, 0, 30); return d < AskDays ? d : 3; } }
     private int ResendMaxDays => Math.Clamp(_config.GetValue<int?>("EmpEval:WorkerResendMaxDays") ?? 30, 1, 120);
@@ -89,9 +87,9 @@ public class EmpEvalWorkerConfirmService
     }
     public Task<bool> ColsReadyAsync() => ColsReadyAsync(_db);
 
-    // Cờ bật + đủ cột: dùng cho job, API NV, popup, Trang chủ, trang HR, Excel, Gửi lại
-    public static async Task<bool> ReadyAsync(OracleService db, IConfiguration c) => Enabled(c) && await ColsReadyAsync(db);
-    public async Task<bool> ReadyAsync() => Enabled(_config) && await ColsReadyAsync() && await _cases.TablesReadyAsync();
+    // Đủ cột: dùng cho job, API NV, popup, Trang chủ, trang HR, Excel, Gửi lại (tham số c giữ cho chữ ký cũ, không dùng)
+    public static Task<bool> ReadyAsync(OracleService db, IConfiguration c) => ColsReadyAsync(db);
+    public async Task<bool> ReadyAsync() => await ColsReadyAsync() && await _cases.TablesReadyAsync();
 
     // ════════════════════════════════════════════════════════════════════
     //  JOB (EmpEvalHostedService, 10 phút)

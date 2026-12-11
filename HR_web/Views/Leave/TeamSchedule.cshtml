@@ -150,7 +150,7 @@
     .emp-item input[type=checkbox] { width: 22px; height: 22px; accent-color: #1d4ed8; flex-shrink: 0; cursor: pointer; }
     .emp-item .emp-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
     .emp-item .emp-name { font-size: .92rem; font-weight: 700; color: #1e293b; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .emp-item .emp-dept { font-size: .75rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .emp-item .emp-dept { font-size: .75rem; color: #64748b; line-height: 1.35; word-break: break-word; }   /* đủ bộ phận / line / nhóm (11/12/2026) -> xuống dòng, không cắt */
     .emp-item .emp-code { font-size: .75rem; color: #94a3b8; font-family: monospace; }
     .emp-item .ep-av { margin: 0; }
     .leave-badge { font-size: .72rem; font-weight: 800; padding: 3px 8px; border-radius: 999px; flex-shrink: 0; white-space: nowrap; }
@@ -666,7 +666,7 @@ function renderEmpList(emps) {
             <span data-emp-photo="${escHtml(cd)}" data-emp-name="${escHtml(e.name||'')}"></span>
             <div class="emp-info">
                 <div class="emp-name vni-font">${escHtml(e.name||'')}</div>
-                <div class="emp-dept"><span class="emp-code">${escHtml(cd)}</span>${e.dept_name ? ' · ' + escHtml(e.dept_name) : ''}${e.line_name ? ' / ' + escHtml(e.line_name) : ''}</div>
+                <div class="emp-dept"><span class="emp-code">${escHtml(cd)}</span>${e.dept_name ? ' · ' + escHtml(e.dept_name) : ''}${e.line_name ? ' / ' + escHtml(e.line_name) : ''}${e.work_name ? ' / ' + escHtml(e.work_name) : ''}</div>
             </div>
             ${empLeaveBadge(e.LEFT_NUM)}
         </label>`;

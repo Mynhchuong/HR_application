@@ -7,9 +7,10 @@ namespace HR_api.HostedServices;
 //   2. Cấp quá hạn -> tự chuyển cấp trên ("Cấp dưới chưa đánh giá"); còn < 24 giờ -> nhắc 1 lần (7h–20h)
 //   3. Tạo hồ sơ mới cho HĐ / thử việc sắp hết hạn (không trùng nhờ UNIQUE EMPCD + loại + ngày hết hạn)
 //   4. NV xác nhận tái ký (10/12/2026, EmpEvalWorkerConfirmService): quá hạn -> NORESP; gửi NV từ END-10 (7h–20h);
-//      nhắc 1 lần trước hạn. Chỉ chạy khi EmpEval:WorkerConfirmEnabled=true + đã có cột WK_* + mẫu EVAL_WK_ASK đang bật;
+//      nhắc 1 lần trước hạn. Chỉ chạy khi đã có cột WK_* + mẫu EVAL_WK_ASK đang bật (HR tắt mẫu = tạm dừng);
 //      bọc try/catch riêng — lỗi ở bước này không chặn các bước trên.
-// Chỉ chạy khi bật EmpEval:JobEnabled=true (tạm tắt cả Production tới khi go-live; test local dùng chung DB thật).
+// Chạy thật từ go-live 10/12/2026 (bỏ cờ 11/12). Chỉ tắt khi EmpEval:JobEnabled=false — appsettings.Development.json
+// đặt false vì local dùng chung DB thật (chạy job ở local = tạo hồ sơ + gửi thông báo thật trùng với server).
 // Chưa tạo bảng (create_emp_eval_rules.sql + create_emp_eval_cases.sql) thì bỏ qua êm.
 public class EmpEvalHostedService : BackgroundService
 {
@@ -26,11 +27,9 @@ public class EmpEvalHostedService : BackgroundService
 
     protected override async Task ExecuteAsync(CancellationToken stop)
     {
-        // TẠM TẮT 01/12/2026 (đánh giá HĐ chưa publish): chỉ chạy khi bật EmpEval:JobEnabled=true, kể cả Production.
-        // Khi go-live: thêm "EmpEval": { "JobEnabled": true } vào appsettings.json bản publish.
-        if (!string.Equals(_config["EmpEval:JobEnabled"], "true", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(_config["EmpEval:JobEnabled"], "false", StringComparison.OrdinalIgnoreCase))
         {
-            _log.LogInformation("EmpEvalHostedService disabled (EmpEval:JobEnabled != true)");
+            _log.LogInformation("EmpEvalHostedService disabled (EmpEval:JobEnabled = false)");
             return;
         }
         try { await Task.Delay(TimeSpan.FromSeconds(45), stop); } catch (TaskCanceledException) { return; }

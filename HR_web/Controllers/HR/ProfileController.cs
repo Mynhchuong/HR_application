@@ -61,8 +61,6 @@ public class ProfileController : BaseController
             }
 
             // Thẻ "Tuổi nghỉ hưu" — NV chỉ xem của chính mình (empcd lấy từ phiên đăng nhập, không nhận từ URL)
-            // Chưa triển khai (Retirement:Enabled) -> không gọi API, không hiện thẻ
-            if (HR_web.Helpers.SideMenuBuilder.RetirementOn)
             {
                 var (retire, noticeDays, retireFields) = await _retire.MeAsync(CurrentUser.EmpCd);
                 ViewBag.Retire = retire; ViewBag.RetireNoticeDays = noticeDays; ViewBag.RetireFields = retireFields;

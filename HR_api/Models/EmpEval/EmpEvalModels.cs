@@ -208,3 +208,20 @@ public class EvalFinalizeRequest
     public string?   NOTE        { get; set; }
     public string?   ACTOR_EMPCD { get; set; }
 }
+
+// NV xác nhận tái ký HĐ (10/12/2026) — EMPCD do HR_web gán từ phiên đăng nhập, không nhận từ trình duyệt
+public class EvalWorkerAnswerRequest
+{
+    public int     CASE_ID { get; set; }
+    public string? EMPCD   { get; set; }
+    public string? CHOICE  { get; set; }   // AGREE | DISAGREE
+    public string? CHANNEL { get; set; }   // APP | WEB
+}
+
+// HR "Gửi lại" xác nhận tái ký — DUE yyyy-MM-dd (hôm nay .. +WorkerResendMaxDays, được sau ngày hết HĐ)
+public class EvalWorkerResendRequest
+{
+    public List<int> IDS         { get; set; } = new();
+    public string?   DUE         { get; set; }
+    public string?   ACTOR_EMPCD { get; set; }
+}

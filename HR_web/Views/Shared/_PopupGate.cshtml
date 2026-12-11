@@ -21,7 +21,7 @@
 (function () {
     // Trang đích của các gate khác / trang đã có sẵn thao tác tương ứng thì không chồng thêm popup.
     var path = window.location.pathname.toLowerCase();
-    if (/\/(gift|survey|profile)(\/|$)/.test(path)) return;
+    if (/\/(gift|survey|profile|renewconfirm)(\/|$)/.test(path)) return;
     if (path.indexOf('/leave/leavemyrequests') !== -1 || path.indexOf('/employeeinquiry/chat') !== -1) return;
 
     var SNOOZE_HOURS = 4;
@@ -61,6 +61,25 @@
     function hide() { if (modal) modal.hide(); }
 
     var renderers = {
+        // NV xác nhận tái ký HĐ (10/12/2026): chỉ 1 nút tới trang — NV đọc đủ nội dung rồi mới chọn (không chọn ngay trên popup)
+        RENEW_CONFIRM: function (item) {
+            // Đang "Để sau" -> hỏi lại gate bỏ qua tái ký để popup kế (lịch nghỉ...) vẫn hiện
+            if (isSnoozed('RENEW_CONFIRM')) { fetchNext('RENEW_CONFIRM'); return; }
+            var d = item.DATA || {};
+            show({
+                icon: 'description', color: '#1d4ed8', bg: '#dbeafe',
+                title: 'Xác nhận tái ký hợp đồng',
+                lines: [
+                    { text: 'Hợp đồng lao động của bạn hết hạn ngày' },
+                    { text: d.endDate || '', strong: true },
+                    { text: 'Vui lòng xác nhận có tiếp tục ký hợp đồng không, trước hết ngày ' + (d.dueDate || '') + '.' }
+                ],
+                primaryText: 'Xác nhận ngay',
+                onPrimary: function () { window.location.href = "@Url.Action("Index", "RenewConfirm")?id=" + encodeURIComponent(item.REF_ID); },
+                secondaryText: 'Để sau',
+                onSecondary: function () { snooze('RENEW_CONFIRM'); hide(); }
+            });
+        },
         LEAVE_ASSIGNED: function (item) {
             var d = item.DATA || {};
             var range = d.fromDate === d.toDate ? d.fromDate : (d.fromDate + ' → ' + d.toDate);
@@ -108,12 +127,17 @@
         }
     };
 
-    fetch('@Url.Action("Next", "PopupGate")', { headers: { 'Accept': 'application/json' } })
-        .then(function (r) { return r.json(); })
-        .then(function (res) {
-            var item = res && res.success ? res.data : null;
-            if (item && renderers[item.TYPE]) renderers[item.TYPE](item);
-        })
-        .catch(function () {});
+    function fetchNext(skip) {
+        fetch('@Url.Action("Next", "PopupGate")' + (skip ? '?skip=' + encodeURIComponent(skip) : ''), { headers: { 'Accept': 'application/json' } })
+            .then(function (r) { return r.json(); })
+            .then(function (res) {
+                var item = res && res.success ? res.data : null;
+                if (!item || !renderers[item.TYPE]) return;
+                if (skip && item.TYPE === skip) return;   // không lặp vô hạn nếu server cũ chưa hiểu skip
+                renderers[item.TYPE](item);
+            })
+            .catch(function () {});
+    }
+    fetchNext(null);
 })();
 </script>

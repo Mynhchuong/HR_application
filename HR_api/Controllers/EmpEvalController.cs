@@ -15,11 +15,13 @@ public class EmpEvalController : ControllerBase
     private readonly EmpEvalCaseService _cases;
     private readonly EmpEvalReviewService _review;
     private readonly EmpEvalHrService _hr;
+    private readonly EmpEvalWorkerConfirmService _wk;
 
     public EmpEvalController(EmpEvalRuleService rules, EmpEvalScoreService score, EmpEvalCaseService cases,
-                             EmpEvalReviewService review, EmpEvalHrService hr)
+                             EmpEvalReviewService review, EmpEvalHrService hr, EmpEvalWorkerConfirmService wk)
     {
         _hr = hr;
+        _wk = wk;
         _rules = rules;
         _score = score;
         _cases = cases;
@@ -173,15 +175,16 @@ public class EmpEvalController : ControllerBase
 
     // GET /apiHR/EmpEval/cases?month=YYYYMM&form=RENEW&group=W|S&status=&deptcd=&search=&page=&page_size=
     [HttpGet("cases")]
+    // wk (NV xác nhận tái ký, 10/12/2026): AGREE | DISAGREE | NORESP | PENDING | NONE (chưa gửi) — chỉ có tác dụng khi đã bật
     public async Task<IActionResult> Cases(string? month, string form = "RENEW", string? group = null, string? status = null,
-                                           string? deptcd = null, string? search = null, int page = 1, int page_size = 50)
+                                           string? deptcd = null, string? search = null, int page = 1, int page_size = 50, string? wk = null)
     {
         try
         {
             if (await NotReady() is { } nr) return nr;
             form = (form ?? "RENEW").ToUpper();
             if (!EmpEvalRuleService.FormTypes.Contains(form)) return Ok(new { success = false, message = "Loại đánh giá không hợp lệ" });
-            return Ok(await _cases.ListAsync(month, form, group, status, deptcd, search, page, page_size));
+            return Ok(await _cases.ListAsync(month, form, group, status, deptcd, search, page, page_size, wk));
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
@@ -392,6 +395,65 @@ public class EmpEvalController : ControllerBase
         {
             if (await NotReady() is { } nr) return nr;
             return Ok(await _hr.ExportDataAsync(month ?? "", (form ?? "RENEW").ToUpper()));
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    // ════════════════════════════════════════════════════════════════════
+    //  NV XÁC NHẬN TÁI KÝ HĐ (10/12/2026) — HR_api không có đăng nhập: EMPCD LUÔN do HR_web gán từ phiên (CurrentUser)
+    // ════════════════════════════════════════════════════════════════════
+
+    // GET /apiHR/EmpEval/worker/my?empcd=&id= — chưa bật / không có phiếu -> data null
+    [HttpGet("worker/my")]
+    public async Task<IActionResult> WorkerMy(string empcd, int? id = null)
+    {
+        try
+        {
+            if (id is > 0)
+            {
+                var one = await _wk.GetForWorkerAsync(empcd ?? "", id);
+                // Có id mà không phải phiếu của mình / chưa gửi -> không tiết lộ phiếu có tồn tại hay không
+                if (one == null && await _wk.ReadyAsync()) return Ok(new { success = false, message = "Không tìm thấy phiếu xác nhận" });
+                return Ok(new { success = true, data = one });
+            }
+            return Ok(new { success = true, data = await _wk.GetForWorkerAsync(empcd ?? "", null) });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    // POST /apiHR/EmpEval/worker/answer — { CASE_ID, EMPCD, CHOICE: AGREE|DISAGREE, CHANNEL: APP|WEB }
+    [HttpPost("worker/answer")]
+    public async Task<IActionResult> WorkerAnswer([FromBody] EvalWorkerAnswerRequest req)
+    {
+        try
+        {
+            if (req == null || string.IsNullOrWhiteSpace(req.EMPCD)) return Ok(new { success = false, message = "Không tìm thấy phiếu xác nhận" });
+            var (ok, msg, data) = await _wk.AnswerAsync(req.EMPCD, req.CASE_ID, req.CHOICE, req.CHANNEL);
+            return Ok(new { success = ok, message = msg, data });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = "Lưu thất bại: " + ex.Message }); }
+    }
+
+    // GET /apiHR/EmpEval/worker/popup?empcd= — PopupGate / thẻ Trang chủ: { ID, END_DATE, DUE, DAYS_LEFT } hoặc null
+    [HttpGet("worker/popup")]
+    public async Task<IActionResult> WorkerPopup(string empcd)
+    {
+        try { return Ok(new { success = true, data = await _wk.PopupItemAsync(empcd ?? "") }); }
+        catch { return Ok(new { success = true, data = (object?)null }); }   // thẻ / popup không được làm lỗi Trang chủ
+    }
+
+    // POST /apiHR/EmpEval/cases/worker-resend — HR gửi lại: { IDS, DUE: yyyy-MM-dd, ACTOR_EMPCD }
+    [HttpPost("cases/worker-resend")]
+    public async Task<IActionResult> WorkerResend([FromBody] EvalWorkerResendRequest req)
+    {
+        try
+        {
+            if (await NotReady() is { } nr) return nr;
+            if (!await _wk.ReadyAsync()) return Ok(new { success = false, message = "Chức năng chưa được bật trên hệ thống" });
+            if (req?.IDS == null || req.IDS.Count == 0) return Ok(new { success = false, message = "Chưa chọn hồ sơ" });
+            var (n, errors) = await _wk.ResendAsync(req.IDS, req.DUE, string.IsNullOrWhiteSpace(req.ACTOR_EMPCD) ? "SYSTEM" : req.ACTOR_EMPCD.Trim());
+            if (n == 0 && errors.Count == 1 && !errors[0].Contains(':')) return Ok(new { success = false, message = errors[0] });   // lỗi chung (hạn sai...)
+            return Ok(new { success = n > 0, message = $"Đã gửi lại {n} NV" + (errors.Count > 0 ? $", bỏ qua {errors.Count}" : ""), errors });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }

@@ -1,0 +1,223 @@
+@using HR_web.Helpers
+@{
+    // NV xác nhận tiếp tục tái ký HĐ (HR 10/12/2026). Layout do _ViewStart chọn (_Layout / _LayoutExpat).
+    // Nhãn 3 thứ tiếng theo UiLang (giống Views/EvalReview/Index.cshtml). Câu HĐ tiếp: NEXT_TEXT_VI hoặc NEXT_TEXT_EN (ko dùng EN).
+    // Trang cho người lớn tuổi / điện thoại: 1 cột, chữ >= 17px, nút >= 56px, nút nằm ngay dưới nội dung (không dính đáy).
+    var lang = AuthHelper.GetCurrentUser(User)?.UiLang ?? "vi";
+    var dict = new Dictionary<string, string[]>
+    {
+        ["title"]       = new[] { "Xác nhận tái ký hợp đồng", "Contract renewal confirmation", "재계약 확인" },
+        ["endLbl"]      = new[] { "Hợp đồng hiện tại có hiệu lực đến hết ngày", "Your current contract is valid until the end of", "현재 계약 유효 기간 (해당일까지)" },
+        ["jobLbl"]      = new[] { "Công việc hiện tại của bạn là:", "Your current job:", "현재 담당 업무:" },
+        ["nextLbl"]     = new[] { "Nếu đồng ý, hợp đồng tiếp theo của bạn là HĐLĐ", "If you agree, your next contract will be a", "동의하시면 다음 근로계약은" },
+        ["dueBox"]      = new[] { "Bạn cần xác nhận trước hết ngày {0}", "Please confirm by the end of {0}", "{0}까지 확인해 주세요" },
+        ["daysLeft"]    = new[] { "(còn {0} ngày)", "({0} day(s) left)", "({0}일 남음)" },
+        ["lastDay"]     = new[] { "(hôm nay là ngày cuối)", "(today is the last day)", "(오늘 마감)" },
+        ["btnAgree"]    = new[] { "ĐỒNG Ý tái ký hợp đồng", "I AGREE to renew the contract", "재계약에 동의합니다" },
+        ["btnDisagree"] = new[] { "KHÔNG ĐỒNG Ý tái ký", "I DO NOT agree to renew", "재계약에 동의하지 않습니다" },
+        ["cfTitle"]     = new[] { "Xác nhận", "Confirm", "확인" },
+        ["cfAgree"]     = new[] { "Bạn chắc chắn <b>ĐỒNG Ý</b> tái ký hợp đồng?", "Are you sure you <b>AGREE</b> to renew your contract?", "재계약에 <b>동의</b>하시겠습니까?" },
+        ["cfDisagree"]  = new[] { "Bạn chắc chắn <b>KHÔNG ĐỒNG Ý</b> tái ký hợp đồng?", "Are you sure you <b>DO NOT AGREE</b> to renew your contract?", "재계약에 <b>동의하지 않으시겠습니까</b>?" },
+        ["okAgree"]     = new[] { "Đồng ý", "Agree", "동의" },
+        ["okDisagree"]  = new[] { "Không đồng ý", "Disagree", "비동의" },
+        ["cancel"]      = new[] { "Huỷ", "Cancel", "취소" },
+        ["resAgree"]    = new[] { "Bạn đã đồng ý ký tiếp hợp đồng lao động cùng công ty, Hợp đồng tiếp theo của bạn là HĐLĐ {0}. Hợp đồng bản giấy nếu công ty đồng ý tái ký HĐ với bạn sẽ được bổ sung trong vòng 30 ngày kể từ ngày HĐLĐ hiện tại hết hạn.",
+                                  "You have agreed to continue your labor contract with the company. Your next contract will be a {0}. If the company agrees to renew, the paper contract will be provided within 30 days from the end date of your current contract.",
+                                  "회사와의 근로계약 연장에 동의하셨습니다. 다음 계약은 {0}입니다. 회사가 재계약에 동의하면 현재 계약 만료일로부터 30일 이내에 서면 계약서가 제공됩니다." },
+        ["resDisagree"] = new[] { "Vui lòng liên hệ PNS để nộp đơn Thông báo chấm dứt hợp đồng lao động trước hết ngày {0}, nếu không nộp thông báo chấm dứt HĐLĐ thì hợp đồng mới được tự động gia hạn kể từ ngày {1}.",
+                                  "Please contact the HR department to submit a Notice of Labor Contract Termination by the end of {0}. If no termination notice is submitted, the new contract will be renewed automatically from {1}.",
+                                  "{0}까지 인사팀에 근로계약 종료 통지서를 제출해 주세요. 종료 통지서를 제출하지 않으면 {1}부터 새 계약이 자동으로 갱신됩니다." },
+        ["chosenAt"]    = new[] { "Bạn đã chọn lúc {0}. Có thể đổi ý trước hết ngày {1}.", "You chose this at {0}. You can change your mind until the end of {1}.", "{0}에 선택하셨습니다. {1}까지 변경할 수 있습니다." },
+        ["toDisagree"]  = new[] { "Đổi ý: KHÔNG ĐỒNG Ý", "Change to: DO NOT AGREE", "변경: 동의하지 않음" },
+        ["toAgree"]     = new[] { "Đổi ý: ĐỒNG Ý", "Change to: AGREE", "변경: 동의" },
+        ["history"]     = new[] { "Lịch sử lựa chọn", "Choice history", "선택 기록" },
+        ["hAgree"]      = new[] { "Đồng ý", "Agree", "동의" },
+        ["hDisagree"]   = new[] { "Không đồng ý", "Disagree", "비동의" },
+        ["expired"]     = new[] { "Đã hết hạn đổi ý.", "The deadline to change has passed.", "변경 기한이 지났습니다." },
+        ["noresp"]      = new[] { "Bạn chưa xác nhận trong thời hạn (hết ngày {0}). Vui lòng liên hệ PNS.", "You did not confirm within the deadline (end of {0}). Please contact the HR department.", "기한({0})까지 확인하지 않았습니다. 인사팀에 문의하세요." },
+        ["cancelled"]   = new[] { "Phiếu xác nhận không còn hiệu lực.", "This confirmation is no longer valid.", "더 이상 유효하지 않은 확인서입니다." },
+        ["none"]        = new[] { "Hiện bạn không có hợp đồng nào cần xác nhận.", "You have no contract to confirm right now.", "현재 확인할 계약이 없습니다." },
+        ["home"]        = new[] { "Về trang chủ", "Back to Home", "홈으로" },
+        ["loadErr"]     = new[] { "Không tải được dữ liệu, vui lòng thử lại.", "Could not load data, please try again.", "데이터를 불러오지 못했습니다. 다시 시도해 주세요." },
+        ["retry"]       = new[] { "Thử lại", "Try again", "다시 시도" },
+        ["sending"]     = new[] { "Đang gửi...", "Sending...", "전송 중..." },
+        ["connErr"]     = new[] { "Lỗi kết nối", "Connection error", "연결 오류" },
+    };
+    int li = lang == "ko" ? 2 : lang == "en" ? 1 : 0;
+    var T = dict.ToDictionary(k => k.Key, v => v.Value[li]);
+    ViewData["Title"] = T["title"];
+    var caseId = ViewBag.CaseId as int?;
+}
+
+@section Styles {
+<style>
+    .rc-wrap { max-width: 560px; margin: 0 auto; padding: 16px 16px 24px; font-size: 17px; color: #0f172a; }
+    .rc-title { font-size: 1.3rem; font-weight: 800; margin: 4px 0 14px; display: flex; align-items: center; gap: 8px; }
+    .rc-title .material-symbols-rounded { color: #1d4ed8; font-size: 30px; }
+    .rc-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+    .rc-row + .rc-row { border-top: 1px dashed #e2e8f0; margin-top: 10px; padding-top: 10px; }
+    .rc-k { color: #475569; font-size: 17px; line-height: 1.45; }
+    .rc-v { font-weight: 800; font-size: 19px; line-height: 1.4; margin-top: 2px; word-break: break-word; }
+    .rc-due { margin-top: 14px; background: #fef9c3; border: 1px solid #fde047; color: #713f12; border-radius: 14px; padding: 12px 14px; display: flex; gap: 10px; align-items: flex-start; line-height: 1.45; }
+    .rc-due .material-symbols-rounded { font-size: 26px; color: #a16207; }
+    .rc-due.urgent { background: #fee2e2; border-color: #fca5a5; color: #7f1d1d; }
+    .rc-due.urgent .material-symbols-rounded { color: #b91c1c; }
+    .rc-btns { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+    .rc-btn { min-height: 56px; width: 100%; border-radius: 14px; font-size: 18px; font-weight: 800; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 10px 14px; line-height: 1.25; cursor: pointer; }
+    .rc-btn:disabled { opacity: .55; cursor: default; }
+    .rc-btn.agree { background: #16a34a; border: 2px solid #16a34a; color: #fff; }
+    .rc-btn.disagree { background: #fff; border: 2px solid #dc2626; color: #dc2626; }
+    .rc-btn.minor { min-height: 48px; font-size: 16px; background: #fff; border: 2px solid #94a3b8; color: #334155; }
+    .rc-btn.home { background: #1d4ed8; border: 2px solid #1d4ed8; color: #fff; text-decoration: none; }
+    .rc-res { margin-top: 14px; border-radius: 14px; padding: 14px 16px; line-height: 1.55; display: flex; gap: 10px; align-items: flex-start; }
+    .rc-res .material-symbols-rounded { font-size: 28px; }
+    .rc-res.ok { background: #dcfce7; border: 1px solid #86efac; color: #14532d; }
+    .rc-res.ok .material-symbols-rounded { color: #16a34a; }
+    .rc-res.no { background: #ffedd5; border: 1px solid #fdba74; color: #7c2d12; }
+    .rc-res.no .material-symbols-rounded { color: #ea580c; }
+    .rc-res.gray { background: #f1f5f9; border: 1px solid #cbd5e1; color: #334155; }
+    .rc-res.gray .material-symbols-rounded { color: #64748b; }
+    .rc-note { margin-top: 10px; color: #475569; font-size: 16px; line-height: 1.45; }
+    .rc-hist { margin-top: 16px; font-size: 16px; }
+    .rc-hist summary { font-weight: 700; color: #1d4ed8; cursor: pointer; min-height: 44px; display: flex; align-items: center; }
+    .rc-hist ul { margin: 4px 0 0; padding-left: 1.2rem; color: #334155; }
+    .rc-hist li { margin: 4px 0; }
+    .rc-empty { text-align: center; padding: 28px 12px; }
+    .rc-empty .material-symbols-rounded { font-size: 56px; color: #94a3b8; }
+    .rc-empty p { margin: 10px 0 18px; font-size: 18px; color: #334155; line-height: 1.5; }
+    @@media (max-width: 575.98px) {
+        .rc-wrap { padding: 12px 16px 24px; }
+    }
+</style>
+}
+
+@Html.AntiForgeryToken()
+<div class="rc-wrap">
+    <h1 class="rc-title"><span class="material-symbols-rounded">description</span>@T["title"]</h1>
+    <div id="rcBody"><div class="text-center py-5"><div class="spinner-border text-primary"></div></div></div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const L = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(T));
+    const LANG = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(lang));
+    const CASE_ID = @(caseId?.ToString() ?? "null");
+    const URL = { get: "@Url.Action("Get", "RenewConfirm")", answer: "@Url.Action("Answer", "RenewConfirm")", home: "@Url.Action("Index", "Home")" };
+    const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+    const box = document.getElementById('rcBody');
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = (s, ...a) => a.reduce((t, v, i) => t.split('{' + i + '}').join(v), s);
+    const dmy = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
+    const dmyhm = s => s ? dmy(s) + (s.length >= 16 ? ' ' + s.slice(11, 16) : '') : '';
+    const toast = (m, t) => { if (window.showToast) window.showToast(esc(m), t); };
+    let busy = false;
+
+    const nextText = d => LANG === 'vi' ? d.NEXT_TEXT_VI : d.NEXT_TEXT_EN;
+
+    function infoCard(d) {
+        return `<div class="rc-card">
+            <div class="rc-row"><div class="rc-k">${esc(L.endLbl)}</div><div class="rc-v">${dmy(d.END_DATE)}</div></div>
+            <div class="rc-row"><div class="rc-k">${esc(L.jobLbl)}</div><div class="rc-v">${esc(d.JOB_NAME || '—')}</div></div>
+            <div class="rc-row"><div class="rc-k">${esc(L.nextLbl)}</div><div class="rc-v">${esc(nextText(d))}</div></div>
+        </div>`;
+    }
+    function resultBox(d) {
+        if (d.WK_STATUS === 'AGREE')
+            return `<div class="rc-res ok"><span class="material-symbols-rounded">check_circle</span><div>${esc(fmt(L.resAgree, nextText(d)))}</div></div>`;
+        return `<div class="rc-res no"><span class="material-symbols-rounded">info</span><div>${esc(fmt(L.resDisagree, dmy(d.WK_DUE), dmy(d.NEXT_FROM)))}</div></div>`;
+    }
+    function historyBox(d) {
+        const h = d.HISTORY || [];
+        if (!h.length) return '';
+        return `<details class="rc-hist" ${h.length > 1 ? 'open' : ''}><summary>${esc(L.history)} (${h.length})</summary><ul>
+            ${h.map(x => `<li>${dmyhm(x.AT)} — <b>${esc(x.ACTION === 'WK_AGREE' ? L.hAgree : L.hDisagree)}</b></li>`).join('')}</ul></details>`;
+    }
+    function emptyBox(msg, icon) {
+        return `<div class="rc-empty"><span class="material-symbols-rounded">${icon || 'task_alt'}</span><p>${esc(msg)}</p>
+            <a class="rc-btn home" href="${URL.home}">${esc(L.home)}</a></div>`;
+    }
+
+    function render(d) {
+        if (!d) { box.innerHTML = emptyBox(L.none); return; }                               // E. không có phiếu
+        if (d.CLOSED_REASON === 'CANCELLED') { box.innerHTML = emptyBox(L.cancelled, 'block'); return; }   // D. huỷ / NV đã nghỉ
+        let html = infoCard(d);
+        const answered = d.WK_STATUS === 'AGREE' || d.WK_STATUS === 'DISAGREE';
+        if (d.CAN_ANSWER && d.WK_STATUS === 'PENDING') {                                      // A. chờ xác nhận
+            const n = d.DAYS_LEFT;
+            const left = n == null ? '' : n <= 0 ? L.lastDay : fmt(L.daysLeft, n);
+            html += `<div class="rc-due ${n != null && n <= 1 ? 'urgent' : ''}"><span class="material-symbols-rounded">alarm</span>
+                <div>${esc(fmt(L.dueBox, dmy(d.WK_DUE)))} <b>${esc(left)}</b></div></div>
+                <div class="rc-btns">
+                    <button type="button" class="rc-btn agree" data-choice="AGREE"><span class="material-symbols-rounded">check</span>${esc(L.btnAgree)}</button>
+                    <button type="button" class="rc-btn disagree" data-choice="DISAGREE"><span class="material-symbols-rounded">close</span>${esc(L.btnDisagree)}</button>
+                </div>`;
+        } else if (d.CAN_ANSWER && answered) {                                                // B. đã chọn, còn hạn
+            const other = d.WK_STATUS === 'AGREE' ? 'DISAGREE' : 'AGREE';
+            html += resultBox(d)
+                + `<div class="rc-note">${esc(fmt(L.chosenAt, dmyhm(d.WK_ANSWER_DT), dmy(d.WK_DUE)))}</div>
+                   <div class="rc-btns"><button type="button" class="rc-btn minor" data-choice="${other}">${esc(other === 'AGREE' ? L.toAgree : L.toDisagree)}</button></div>`
+                + historyBox(d);
+        } else if (answered) {                                                                 // C. hết hạn, đã chọn
+            html += resultBox(d) + `<div class="rc-note">${esc(L.expired)}</div>` + historyBox(d);
+        } else {                                                                               // C. hết hạn, không phản hồi
+            html += `<div class="rc-res gray"><span class="material-symbols-rounded">schedule</span><div>${esc(fmt(L.noresp, dmy(d.WK_DUE)))}</div></div>`;
+        }
+        box.innerHTML = html;
+        box.querySelectorAll('[data-choice]').forEach(b => b.addEventListener('click', () => choose(b.dataset.choice, b)));
+    }
+
+    function choose(choice, btn) {
+        if (busy) return;
+        const agree = choice === 'AGREE';
+        const opts = agree
+            ? { title: L.cfTitle, okText: L.okAgree, cancelText: L.cancel, okClass: 'btn-success', icon: 'check_circle', iconColor: '#16a34a', iconBg: '#dcfce7', html: true }
+            : { title: L.cfTitle, okText: L.okDisagree, cancelText: L.cancel, okClass: 'btn-danger', icon: 'cancel', iconColor: '#dc2626', iconBg: '#fee2e2', html: true };
+        window.showConfirm(agree ? L.cfAgree : L.cfDisagree, () => send(choice, btn), opts);
+    }
+
+    async function send(choice, btn) {
+        if (busy) return;
+        busy = true;
+        box.querySelectorAll('[data-choice]').forEach(b => b.disabled = true);
+        const old = btn.innerHTML;
+        btn.innerHTML = `<span class="spinner-border spinner-border-sm"></span>${esc(L.sending)}`;
+        let res;
+        try {
+            const r = await fetch(URL.answer, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN, 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify({ Id: currentId, Choice: choice })
+            });
+            res = await r.json();
+        } catch { res = { success: false, message: L.connErr }; }
+        busy = false;
+        if (res && res.success) {
+            toast(res.message, 'success');
+            if (res.data) render(res.data); else load();
+        } else {
+            btn.innerHTML = old;
+            toast((res && res.message) || L.connErr, 'error');
+            load();   // vd vừa hết hạn -> vẽ lại theo trạng thái mới
+        }
+    }
+
+    let currentId = CASE_ID;
+    async function load() {
+        let d;
+        try { d = await (await fetch(URL.get + (CASE_ID ? '?id=' + encodeURIComponent(CASE_ID) : ''), { headers: { 'Accept': 'application/json' } })).json(); }
+        catch { d = null; }
+        if (!d) {
+            box.innerHTML = `<div class="rc-empty"><span class="material-symbols-rounded">wifi_off</span><p>${esc(L.loadErr)}</p>
+                <button type="button" class="rc-btn home" id="rcRetry">${esc(L.retry)}</button></div>`;
+            document.getElementById('rcRetry').addEventListener('click', load);
+            return;
+        }
+        if (!d.success) { box.innerHTML = emptyBox(d.message || L.none, 'help'); return; }
+        if (d.data) currentId = d.data.ID;
+        render(d.data);
+    }
+    load();
+})();
+</script>
+}

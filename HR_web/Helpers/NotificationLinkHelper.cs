@@ -50,6 +50,10 @@ public static class NotificationLinkHelper
         if (a.StartsWith("TRAINING_"))
             return "~/Training/MyClasses";
 
+        // NV xác nhận tái ký HĐ (HR_api EmpEvalWorkerConfirmService, 10/12/2026) — Expat dùng chung trang này
+        if (a.StartsWith("EVAL_WK:"))
+            return "~/RenewConfirm/Index?id=" + Uri.EscapeDataString(a["EVAL_WK:".Length..]);
+
         // NV nước ngoài có màn riêng cho phần duyệt/quản lý
         if (isExpat)
         {

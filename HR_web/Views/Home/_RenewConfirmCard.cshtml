@@ -1,0 +1,70 @@
+@using HR_web.Helpers
+@*
+    Thẻ "Xác nhận tái ký hợp đồng" trên Trang chủ (HR 10/12/2026) — chỗ quay lại khi NV đã bấm "Để sau" ở popup,
+    và cho Expat (_LayoutExpat không nạp _PopupGate). Tự gọi RenewConfirm/HomeItem; không có phiếu đang chờ thì không hiện gì.
+    Chỉ hiện khi phiếu PENDING và còn hạn (API lọc). Chữ theo UiLang (vi/en/ko).
+*@
+@{
+    var rcLang = AuthHelper.GetCurrentUser(User)?.UiLang ?? "vi";
+    int rcI = rcLang == "ko" ? 2 : rcLang == "en" ? 1 : 0;
+    var rcT = new Dictionary<string, string>
+    {
+        ["main"]  = new[] { "Bạn cần xác nhận tái ký hợp đồng", "Please confirm your contract renewal", "재계약 여부를 확인해 주세요" }[rcI],
+        ["due"]   = new[] { "Hạn: hết ngày {0}", "Deadline: end of {0}", "기한: {0}까지" }[rcI],
+        ["left"]  = new[] { "còn {0} ngày", "{0} day(s) left", "{0}일 남음" }[rcI],
+        ["last"]  = new[] { "hôm nay là ngày cuối", "today is the last day", "오늘 마감" }[rcI],
+        ["btn"]   = new[] { "Xác nhận", "Confirm", "확인" }[rcI],
+    };
+}
+
+<style>
+    .home-renew-card { display: none; align-items: center; gap: 12px; margin: 0 0 14px; padding: 14px 16px; border-radius: 16px;
+                       background: #dbeafe; border: 1px solid #93c5fd; color: #1e3a8a; cursor: pointer; }
+    .home-renew-card .hrc-ic { flex: 0 0 auto; width: 46px; height: 46px; border-radius: 50%; background: #fff; display: flex; align-items: center; justify-content: center; }
+    .home-renew-card .hrc-ic .material-symbols-rounded { color: #1d4ed8; font-size: 28px; }
+    .home-renew-card .hrc-txt { flex: 1 1 auto; min-width: 0; }
+    .home-renew-card .hrc-main { font-size: 17px; font-weight: 800; line-height: 1.35; }
+    .home-renew-card .hrc-sub { font-size: 17px; line-height: 1.35; margin-top: 2px; }
+    .home-renew-card .hrc-sub.urgent { color: #b91c1c; font-weight: 700; }
+    .home-renew-card .hrc-btn { flex: 0 0 auto; min-height: 48px; min-width: 96px; padding: 0 16px; border-radius: 12px; background: #1d4ed8; color: #fff;
+                                font-size: 17px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+    @@media (max-width: 420px) {
+        .home-renew-card { flex-wrap: wrap; }
+        .home-renew-card .hrc-btn { width: 100%; }
+    }
+</style>
+
+<div id="homeRenewCard" class="home-renew-card" role="link" tabindex="0">
+    <div class="hrc-ic"><span class="material-symbols-rounded">description</span></div>
+    <div class="hrc-txt">
+        <div class="hrc-main">@rcT["main"]</div>
+        <div class="hrc-sub" id="homeRenewSub"></div>
+    </div>
+    <a class="hrc-btn" id="homeRenewBtn" href="#">@rcT["btn"]</a>
+</div>
+
+<script>
+(function () {
+    const T = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(rcT));
+    const base = "@Url.Action("Index", "RenewConfirm")";
+    const card = document.getElementById('homeRenewCard');
+    if (!card) return;
+    const dmy = s => s ? s.slice(0, 10).split('-').reverse().join('/') : '';
+    fetch("@Url.Action("HomeItem", "RenewConfirm")", { headers: { 'Accept': 'application/json' } })
+        .then(r => r.json())
+        .then(res => {
+            const d = res && res.success ? res.data : null;
+            if (!d || !d.ID) return;
+            const url = base + '?id=' + encodeURIComponent(d.ID);
+            const n = Number(d.DAYS_LEFT);
+            const sub = document.getElementById('homeRenewSub');
+            sub.textContent = T.due.replace('{0}', dmy(d.DUE)) + ' · ' + (n <= 0 ? T.last : T.left.replace('{0}', n));
+            sub.classList.toggle('urgent', n <= 1);
+            document.getElementById('homeRenewBtn').href = url;
+            card.addEventListener('click', e => { if (!e.target.closest('a')) window.location.href = url; });
+            card.addEventListener('keydown', e => { if (e.key === 'Enter') window.location.href = url; });
+            card.style.display = 'flex';
+        })
+        .catch(() => {});
+})();
+</script>

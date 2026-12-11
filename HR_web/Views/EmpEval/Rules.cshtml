@@ -313,7 +313,8 @@
                <div class="er-line">Phòng <b>văn phòng</b> (ngưỡng văn phòng + có Expat chấm): ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>`
             : `<div class="er-line">Thử việc đạt → ký ${gTerm('NEXT_TERM_1')}.</div>
                <div class="er-line">Phòng có đánh giá thử việc: ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>
-               <div class="er-line">ERP chưa có ngày hết thử việc → ngày vào làm + ${gNum('PROB_DEFAULT_DAYS', 1)} ngày.</div>`)
+               <div class="er-line">ERP <b>trống ngày hết thử việc</b> → <b>không</b> đánh giá thử việc (người cũ quay lại ký HĐ luôn, không có thử việc).</div>
+               <span class="d-none">${gNum('PROB_DEFAULT_DAYS', 1)}</span>`)
             + `<div class="er-line">Gắn cờ <b>nghỉ dài / thai sản</b> khi nghỉ từ ${gNum('LONG_LEAVE_DAYS', 1)} ngày trong ${gNum('LONG_LEAVE_WINDOW', 1)} ngày gần nhất.</div>`;
 
         document.getElementById('erAddCrit').disabled = viewingOld;

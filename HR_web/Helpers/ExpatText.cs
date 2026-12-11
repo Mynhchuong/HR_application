@@ -451,6 +451,13 @@ public static class ExpatText
         ["Mô tả công việc tối đa 1200 ký tự mỗi ngôn ngữ"] = "Job description: up to 1200 characters per language",
         ["Đã lưu đánh giá"] = "Evaluation saved",
         ["Bạn không có quyền xem hồ sơ này"] = "You do not have permission to view this case",
+        // ── NV xác nhận tái ký HĐ (10/12/2026) ──
+        ["Không tìm thấy phiếu xác nhận"] = "Confirmation not found",
+        ["Phiếu không còn hiệu lực"] = "This confirmation is no longer valid",
+        ["Đã hết hạn xác nhận. Vui lòng liên hệ PNS"] = "The confirmation deadline has passed. Please contact the HR department",
+        ["Lựa chọn không hợp lệ"] = "Invalid choice",
+        ["Đã ghi nhận: Đồng ý tái ký hợp đồng"] = "Recorded: you agree to renew your contract",
+        ["Đã ghi nhận: Không đồng ý tái ký hợp đồng"] = "Recorded: you do not agree to renew your contract",
 };
 
     // Câu ghép thêm chi tiết phía sau (kết thúc bằng ": ") -> khớp theo phần đầu, giữ nguyên phần đuôi.
@@ -1642,6 +1649,13 @@ public static class ExpatText
         ["Your first message should describe the issue. Example: \"I lost my attendance bonus in October\"."] = "첫 메시지에 문제를 적어 주세요. 예: \"10월 근태 수당을 받지 못했습니다\".",
         ["The message is not clear. Please write your question directly."] = "내용이 명확하지 않습니다. 질문을 바로 적어 주세요.",
         ["Please state the issue in your first message (no greeting needed) to get a faster reply. Example: \"I lost my attendance bonus in October although my manager approved my leave\"."] = "빠른 답변을 위해 첫 메시지에 인사 없이 바로 문제를 적어 주세요. 예: \"관리자 승인을 받았는데도 10월 근태 수당을 받지 못했습니다\".",
+        // NV xác nhận tái ký HĐ (10/12/2026)
+        ["Confirmation not found"] = "확인서를 찾을 수 없습니다",
+        ["This confirmation is no longer valid"] = "더 이상 유효하지 않은 확인서입니다",
+        ["The confirmation deadline has passed. Please contact the HR department"] = "확인 기한이 지났습니다. 인사팀에 문의하세요",
+        ["Invalid choice"] = "잘못된 선택입니다",
+        ["Recorded: you agree to renew your contract"] = "기록되었습니다: 재계약에 동의",
+        ["Recorded: you do not agree to renew your contract"] = "기록되었습니다: 재계약에 동의하지 않음",
 };
 
     /// <summary>

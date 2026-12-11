@@ -250,6 +250,12 @@ public class EmpEvalHrService
         var skipped = new List<string>();
         var notify = new Dictionary<string, (int Count, string Form, string Emp)>();
         int ok = 0;
+        // NV xác nhận tái ký (HR 10/12/2026) — chỉ khi tính năng SẴN SÀNG (cờ bật + đủ cột), cờ tắt thì y như trước.
+        // Hệ thống quyết định (chốt theo đề xuất / tự chốt) với phiếu tái ký:
+        //   NV Không đồng ý / Không phản hồi -> bỏ qua (mọi kết quả), HR chốt tay từng phiếu;
+        //   kết quả Tái ký mà NV chưa Đồng ý (chưa gửi / đang chờ) -> bỏ qua, chờ NV; Không tái ký -> chốt như cũ.
+        // HR chốt tay (RESULT có giá trị) không bị chặn.
+        bool wkOn = (forced == null || onlyWaitingHr) && await EmpEvalWorkerConfirmService.ReadyAsync(_db, _config);
         foreach (var id in req.IDS.Distinct())
         {
             await using var tx = await _db.BeginTransactionAsync();
@@ -265,6 +271,14 @@ public class EmpEvalHrService
             if (reFinal && string.IsNullOrWhiteSpace(req.NOTE)) { skipped.Add($"{c.Emp}: sửa kết quả đã chốt phải ghi lý do"); continue; }
             if (!reFinal && c.Status is not ("WAITING_HR" or "IN_PROGRESS")) { skipped.Add($"{c.Emp}: chưa gửi / đã chốt / đã huỷ"); continue; }
             if (reFinal && c.Prev == forced) { skipped.Add($"{c.Emp}: kết quả không đổi"); continue; }
+            string? wk = null;
+            if (wkOn && c.Form == "RENEW")
+            {
+                wk = (await _db.ExecuteQueryAsync(tx, "SELECT WK_STATUS FROM HRMS.HR_EVAL_CASE WHERE ID = :C",
+                    r => r["WK_STATUS"] is DBNull ? null : r["WK_STATUS"].ToString(), new OracleParameter("C", id))).FirstOrDefault();
+                if (wk == "DISAGREE") { skipped.Add($"{c.Emp}: NV không đồng ý tái ký — HR chốt riêng"); continue; }
+                if (wk == "NORESP") { skipped.Add($"{c.Emp}: NV không phản hồi xác nhận tái ký — HR chốt riêng"); continue; }
+            }
             if (onlyWaitingHr)   // tự chốt: hồ sơ phải VẪN chờ HR và quyết định tính lại TRONG transaction vẫn ra đúng kết quả đó
             {
                 if (c.Status != "WAITING_HR") { skipped.Add($"{c.Emp}: không còn chờ HR chốt"); continue; }
@@ -281,6 +295,7 @@ public class EmpEvalHrService
                 if (result == null) { skipped.Add($"{c.Emp}: {oc.Reason} — HR chốt riêng"); continue; }
             }
             if ((c.Form == "RENEW") != (result is "RENEW" or "NOT_RENEW")) { skipped.Add($"{c.Emp}: kết quả không đúng loại đánh giá"); continue; }
+            if (wkOn && c.Form == "RENEW" && result == "RENEW" && wk != "AGREE") { skipped.Add($"{c.Emp}: NV chưa xác nhận tái ký — chờ NV đồng ý"); continue; }
 
             await _db.ExecuteNonQueryAsync(tx, @"
                 UPDATE HRMS.HR_EVAL_CASE SET STATUS = 'FINAL', FINAL_RESULT = :R, FINAL_NOTE = :N, FINAL_BY = :A, FINAL_DT = SYSDATE, UPDT_ID = :A2
@@ -320,11 +335,16 @@ public class EmpEvalHrService
         if (hour < 7 || hour >= 20) return 0;
         var only = ids?.Distinct().ToList();
         if (only != null && only.Count == 0) return 0;
-        const string baseSql = @"
+        string baseSql = @"
             SELECT K.ID FROM HRMS.HR_EVAL_CASE K
               JOIN HRMS.HR_EVAL_RULESET R ON R.FORM_TYPE = K.FORM_TYPE AND R.IS_CURRENT = 'Y'   -- tự chốt theo quy tắc HIỆN HÀNH
              WHERE K.STATUS = 'WAITING_HR' AND R.AUTO_FINAL = 'Y'
                AND NVL(K.LONG_LEAVE, 'N') <> 'Y'   -- nghỉ dài / thai sản: hệ thống không tự chốt, để HR xem";
+        // NV không đồng ý / không phản hồi xác nhận tái ký (10/12/2026): không tự chốt — chỉ khi tính năng sẵn sàng (cờ + cột).
+        // Tái ký mà NV chưa Đồng ý: FinalizeAsync tự bỏ qua trong transaction (để job lần sau chốt khi NV đã đồng ý).
+        if (await EmpEvalWorkerConfirmService.ReadyAsync(_db, _config))
+            baseSql += @"
+               AND (K.FORM_TYPE <> 'RENEW' OR NVL(K.WK_STATUS, '-') NOT IN ('DISAGREE','NORESP'))";
         var cand = new List<int>();
         if (only == null) cand = await _db.ExecuteQueryAsync(baseSql, r => Convert.ToInt32(r["ID"]));
         else
@@ -386,10 +406,13 @@ public class EmpEvalHrService
 
     public async Task<object> ExportDataAsync(string month, string form)
     {
-        var cases = await _db.ExecuteQueryAsync(@"
+        // NV xác nhận tái ký (10/12/2026): chỉ tái ký, chỉ khi bật cờ + đã có cột WK_* — chưa có thì Excel không có cột
+        bool wkReady = form == "RENEW" && await EmpEvalWorkerConfirmService.ReadyAsync(_db, _config);
+        var cases = await _db.ExecuteQueryAsync($@"
             SELECT K.ID, K.EMPCD, E.CNAME, E.IGENTDAT, K.DEPTCD, K.LINECD, K.WORKCD, B.DEPTNM, B.TEAMNM, B.WORKNM,
                    K.IS_STAFF, K.CONTRACT_ST, K.END_DATE, K.CONTRACT_SEQ, K.NEXT_TERM, K.STATUS, K.HR_SCORE, K.HR_PASS,
                    K.LONG_LEAVE, K.MGR_AGREE, K.MGR_SCORE, K.FINAL_RESULT, K.FINAL_NOTE, K.FINAL_BY, K.FINAL_DT, K.RULESET_ID
+                   {(wkReady ? ", K.WK_STATUS, K.WK_DUE, K.WK_ANSWER_DT" : "")}
               FROM HRMS.HR_EVAL_CASE K
               JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD
               LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(DEPTNM) DEPTNM, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
@@ -402,7 +425,9 @@ public class EmpEvalHrService
                 for (int i = 0; i < r.FieldCount; i++)
                 {
                     var v = r.GetValue(i);
-                    d[r.GetName(i)] = v == DBNull.Value ? null : v is DateTime dt ? dt.ToString("yyyy-MM-dd") : v;
+                    // Lúc NV xác nhận cần cả giờ (Excel "dd/MM/yyyy HH:mm")
+                    var fmt = r.GetName(i) == "WK_ANSWER_DT" ? "yyyy-MM-dd HH:mm" : "yyyy-MM-dd";
+                    d[r.GetName(i)] = v == DBNull.Value ? null : v is DateTime dt ? dt.ToString(fmt) : v;
                 }
                 return d;
             },
@@ -442,7 +467,7 @@ public class EmpEvalHrService
             if (c == null) continue;   // chưa kết luận được (đang chấm / hoà / không ai chấm) -> giữ giá trị cấp gần nhất
             row["MGR_AGREE"] = c.Agree; row["MGR_SCORE"] = c.Score;
         }
-        return new { success = true, cases, items, levels };
+        return new { success = true, cases, items, levels, wkReady };
     }
 
     private static string? Cut(string? s, int max) => s == null ? null : s.Length <= max ? s : s[..max];

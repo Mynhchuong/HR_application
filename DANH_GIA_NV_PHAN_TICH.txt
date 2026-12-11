@@ -661,3 +661,27 @@ D. BẢN ĐỒ FILE (sửa gì mở đúng file đó):
   HR sửa/làm lại/chốt/Excel  HR_api/Services/EmpEvalHrService.cs        | web: Views/EmpEval/Cases.cshtml, Controllers/EmpEval (Excel)
   Phân công người chấm ..... HR_api/Controllers/EvalAssignController.cs | web: Views/EvalAssign/Index.cshtml
   Route API ................ HR_api/Controllers/EmpEvalController.cs   | DTO: HR_api/Models/EmpEval/EmpEvalModels.cs
+
+======================================================================
+10. NV XÁC NHẬN TIẾP TỤC TÁI KÝ HĐ (HR yêu cầu 10/12/2026) — CODE XONG, CHƯA CHẠY DDL, CHƯA TEST DB
+======================================================================
+Quyết định đã chốt:
+  - Mọi phiếu RENEW (công nhân + văn phòng), không áp dụng thử việc. Chỉ gửi NV còn làm (JEAJIKGB='Y', RETDAT > hôm nay).
+  - Job: gửi từ END-10 (7h–20h), hạn = HẾT NGÀY END-3 (SYSDATE), nhắc 1 lần ngày trước hạn; quá hạn -> NORESP (KHÔNG coi là đồng ý).
+    Đã qua END-3 mà chưa gửi (phiếu tạo trễ / lúc go-live) -> job không gửi, HR bấm "Gửi lại" chọn hạn (tối đa +30 ngày, được sau END).
+  - NV đổi ý được tới hết hạn, mọi lần chọn ghi HR_EVAL_CASE_LOG (WK_SEND/WK_RESEND/WK_REMIND/WK_AGREE/WK_DISAGREE/WK_NORESP).
+  - NV Không đồng ý -> phiếu quản lý vẫn chạy; HR thấy cờ đỏ. Không đồng ý + Không phản hồi: hệ thống KHÔNG tự chốt /
+    chốt hàng loạt theo đề xuất — HR chốt tay từng phiếu.
+  - HR chốt "Không tái ký" sau khi đã gửi -> trang NV vẫn mở bình thường (không lộ quyết định). Chốt NOT_RENEW trước mốc -> không gửi.
+  - NV chỉ thấy: ngày hết HĐ, công việc (EAM420.TEN -> Unicode), HĐ tiếp theo (NEXT_TERM), hạn, lựa chọn của mình.
+  - Lối vào: thông báo EVAL_WK:{id} + popup PopupGate (ưu tiên đầu) + thẻ Trang chủ (Employee/Manager/Admin/Expat). KHÔNG thêm menu.
+Trạng thái: TẮT. Cờ HR_api appsettings EmpEval:WorkerConfirmEnabled=false (cả Development). Code tự kiểm 6 cột WK_* (ALL_TAB_COLUMNS).
+Bật: (1) user duyệt + chạy Scripts/alter_emp_eval_worker_confirm.sql (kiểm độ dài cột BODY trước); (2) HR duyệt câu chữ 4 mẫu
+     EVAL_WK_ASK/REMIND/AGREED/DISAGREED; (3) bật WorkerConfirmEnabled=true + publish api + web cùng lúc. Lần bật đầu: mọi phiếu
+     RENEW đang trong khoảng END-10..END-3 nhận tin cùng lúc (giờ 7h–20h) — muốn chủ động thì tắt mẫu EVAL_WK_ASK ở /NotiTemplate.
+File: HR_api/Services/EmpEvalWorkerConfirmService.cs (job + API NV + Gửi lại) | Controllers/EmpEvalController.cs (worker/*, cases/worker-resend)
+      | EmpEvalCaseService.ListAsync/DetailAsync (cột, lọc wk) | EmpEvalHrService (Finalize/AutoFinalize bỏ qua, Excel) | PopupGateService
+      | web: Controllers/RenewConfirm, Views/RenewConfirm/Index.cshtml, Views/Home/_RenewConfirmCard.cshtml, Views/EmpEval/Cases.cshtml,
+        Views/Shared/_PopupGate.cshtml, Helpers/NotificationLinkHelper.cs, Helpers/ExpatText.cs, Controllers/EmpEval (Excel + WorkerResend).
+Test khi có DB: theo checklist mục 7 của đặc tả PM (renew_confirm_spec.md) — bật tạm JobEnabled + WorkerConfirmEnabled ở local,
+     NotifyTestEmpCds = mã test, KHÔNG gửi người thật.

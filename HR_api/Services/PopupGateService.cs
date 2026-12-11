@@ -21,17 +21,54 @@ public class PopupGateService
     private const double CooldownHours = 4;
 
     private readonly OracleService _db;
+    private readonly EmpEvalWorkerConfirmService _renew;
 
-    public PopupGateService(OracleService db) => _db = db;
+    public PopupGateService(OracleService db, EmpEvalWorkerConfirmService renew) { _db = db; _renew = renew; }
 
-    public async Task<PopupGateItem?> GetNextAsync(string empcd)
+    // skip: loại popup NV vừa bấm "Để sau" (client đang ẩn) -> bỏ qua để trả popup kế tiếp. Hiện chỉ dùng cho RENEW_CONFIRM.
+    public async Task<PopupGateItem?> GetNextAsync(string empcd, string? skip = null)
     {
+        // Xác nhận tái ký HĐ có hạn chót -> ưu tiên cao nhất (10/12/2026)
+        if (!string.Equals(skip, "RENEW_CONFIRM", StringComparison.OrdinalIgnoreCase))
+        {
+            var renew = await GetRenewConfirmAsync(empcd);
+            if (renew != null) return renew;
+        }
+
         var leave = await GetPendingLeaveAsync(empcd);
         if (leave != null) return leave;
 
         if (await AcknowledgedRecentlyAsync(empcd)) return null;
 
         return await GetUnratedChatAsync(empcd);
+    }
+
+    // NV xác nhận tái ký HĐ (EmpEvalWorkerConfirmService): phiếu PENDING còn hạn, NV còn làm, chưa huỷ.
+    // Chưa bật / chưa có cột WK_* -> null. Lỗi ở đây không được chặn các popup khác.
+    private async Task<PopupGateItem?> GetRenewConfirmAsync(string empcd)
+    {
+        try
+        {
+            var x = await _renew.PopupItemAsync(empcd);
+            if (x == null) return null;
+            static string Dmy(object? v) => v is string s && s.Length >= 10 ? $"{s[8..10]}/{s[5..7]}/{s[..4]}" : "";
+            return new PopupGateItem
+            {
+                TYPE   = "RENEW_CONFIRM",
+                REF_ID = x["ID"]?.ToString() ?? "",
+                DATA   = new()
+                {
+                    ["endDate"]  = Dmy(x["END_DATE"]),
+                    ["dueDate"]  = Dmy(x["DUE"]),
+                    ["daysLeft"] = x["DAYS_LEFT"]?.ToString()
+                }
+            };
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"[PopupGate] RENEW_CONFIRM lỗi: {ex.Message}");
+            return null;
+        }
     }
 
     // Chỉ lịch được sắp trong tháng hiện tại — lịch cũ chưa xác nhận bỏ qua, tránh NV dính popup hàng loạt lúc mới update.

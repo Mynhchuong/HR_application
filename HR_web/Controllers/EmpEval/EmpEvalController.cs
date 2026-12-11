@@ -56,11 +56,12 @@ public class EmpEvalController : BaseController
 
     [HttpGet]
     public async Task<IActionResult> GetCases(string? month, string form = "RENEW", string? group = null, string? status = null,
-                                              string? deptcd = null, string? search = null, int page = 1, int page_size = 50)
+                                              string? deptcd = null, string? search = null, int page = 1, int page_size = 50, string? wk = null)
     {
         var q = new List<string> { $"form={Uri.EscapeDataString(form)}", $"page={page}", $"page_size={page_size}" };
         void Add(string k, string? v) { if (!string.IsNullOrWhiteSpace(v)) q.Add($"{k}={Uri.EscapeDataString(v)}"); }
         Add("month", month); Add("group", group); Add("status", status); Add("deptcd", deptcd); Add("search", search);
+        Add("wk", wk);   // lọc NV xác nhận tái ký (10/12/2026)
         return Content(await _service.CasesRawAsync(string.Join("&", q)), "application/json");
     }
 
@@ -145,6 +146,14 @@ public class EmpEvalController : BaseController
         => Actor == "" ? Content(NoSession, "application/json")
            : Content(await _service.FinalizeRawAsync(new { IDS = b.Ids, RESULT = b.Result, NOTE = b.Note, ACTOR_EMPCD = Actor }), "application/json");
 
+    // NV xác nhận tái ký (10/12/2026): HR "Gửi lại" thông báo + mở hạn mới (Due yyyy-MM-dd) cho từng người / chọn nhiều
+    public class WkResendBody { public List<int> Ids { get; set; } = new(); public string Due { get; set; } = ""; }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> WorkerResend([FromBody] WkResendBody b)
+        => Actor == "" ? Content(NoSession, "application/json")
+           : Content(await _service.WorkerResendRawAsync(new { IDS = b.Ids, DUE = b.Due, ACTOR_EMPCD = Actor }), "application/json");
+
     // Excel tháng: tái ký tách sheet Công nhân / Nhân viên; thử việc 1 sheet. Tên ERP (VNI) đổi sang Unicode.
     [HttpGet]
     public async Task<IActionResult> ExportExcel(string month, string form = "RENEW")
@@ -155,6 +164,8 @@ public class EmpEvalController : BaseController
         var items  = (root["items"]  as JArray ?? new JArray()).ToList();
         var levels = (root["levels"] as JArray ?? new JArray()).ToList();
         bool renew = form.ToUpper() == "RENEW";
+        // 3 cột NV xác nhận tái ký (10/12/2026) — API chỉ trả khi đã bật + có cột WK_*
+        bool wk = renew && root["wkReady"]?.ToObject<bool>() == true;
         string[] levelCodes = { "TEAMLEAD", "SUP", "DEPUTY", "MANAGER", "EXPAT" };
         string[] levelNames = { "Team Lead", "Sup", "Deputy", "Manager", "Expat" };
         string[] itemCodes  = { "KP", "DISCIPLINE", "LATE_EARLY", "ATTENDANCE", "EARLY_LUNCH", "MISS_PUNCH", "OT_UNCONFIRMED" };
@@ -182,6 +193,16 @@ public class EmpEvalController : BaseController
         };
         string Final(string? r) => r switch { "RENEW" => "Tái ký", "NOT_RENEW" => "Không tái ký", "PASS" => "Đạt", "FAIL" => "Không đạt", _ => "" };
         string Status(string? s) => s switch { "LISTED" => "Chờ HR gửi", "IN_PROGRESS" => "Đang đánh giá", "WAITING_HR" => "Chờ HR chốt", "FINAL" => "Đã chốt", _ => s ?? "" };
+        string WkText(string? s) => s switch { "AGREE" => "Đồng ý", "DISAGREE" => "Không đồng ý", "NORESP" => "Không phản hồi", "PENDING" => "Chưa xác nhận", _ => "Chưa gửi" };
+        // Chuỗi có giờ "yyyy-MM-dd HH:mm" — không dùng DateTime.TryParse theo culture máy chủ
+        static string DT(JToken? t, string fmt)
+        {
+            var s = t?.Type == JTokenType.Null ? null : t?.ToString();
+            if (string.IsNullOrEmpty(s)) return "";
+            return DateTime.TryParseExact(s.Length >= 16 ? s[..16] : s[..Math.Min(10, s.Length)], new[] { "yyyy-MM-dd HH:mm", "yyyy-MM-dd" },
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
+                ? d.ToString(fmt, System.Globalization.CultureInfo.InvariantCulture) : s;
+        }
 
         using var wb = new XLWorkbook();
         void Sheet(string name, IEnumerable<JToken> rows)
@@ -196,6 +217,7 @@ public class EmpEvalController : BaseController
                 hdr.Add(hasBonus ? "Điểm NS (TB + cộng)" : "Điểm NS TB"); hdr.Add("NS đạt");
             }
             hdr.AddRange(levelNames);
+            if (wk) hdr.AddRange(new[] { "NV xác nhận", "Lúc NV xác nhận", "Hạn NV xác nhận" });
             hdr.AddRange(new[] { renew ? "Quản lý kết luận" : "Điểm quản lý", "Kết quả HR chốt", "Ghi chú HR", "Trạng thái", "Nghỉ dài" });
             for (int i = 0; i < hdr.Count; i++)
             {
@@ -245,6 +267,16 @@ public class EmpEvalController : BaseController
                     cell.Value = LevelText(l) + (string.IsNullOrWhiteSpace(l["REMARK"]?.ToString()) ? "" : $" — {l["REMARK"]}");
                     if (l["STATUS"]?.ToString() == "DONE")
                         cell.Style.Font.FontColor = l["AGREE"]?.ToString() == "Y" ? XLColor.FromHtml("#15803d") : XLColor.Red;
+                }
+                if (wk)
+                {
+                    var ws0 = k["WK_STATUS"]?.Type == JTokenType.Null ? null : k["WK_STATUS"]?.ToString();
+                    var wc = ws.Cell(r, col++);
+                    wc.Value = WkText(ws0);
+                    if (ws0 == "DISAGREE") wc.Style.Font.FontColor = XLColor.Red;
+                    else if (ws0 == "NORESP") wc.Style.Font.FontColor = XLColor.FromHtml("#c2410c");
+                    ws.Cell(r, col++).Value = DT(k["WK_ANSWER_DT"], "dd/MM/yyyy HH:mm");
+                    ws.Cell(r, col++).Value = DT(k["WK_DUE"], "dd/MM/yyyy");
                 }
                 ws.Cell(r, col++).Value = renew
                     ? (k["MGR_AGREE"]?.ToString() == "Y" ? "Đồng ý ký" : k["MGR_AGREE"]?.ToString() == "N" ? "Không đồng ý" : "")

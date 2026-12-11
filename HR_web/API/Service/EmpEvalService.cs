@@ -41,6 +41,13 @@ public class EmpEvalService
     public Task<string> ExportRawAsync(string month, string form)
         => GetRawAsync("EmpEval/cases/export", $"month={Uri.EscapeDataString(month)}&form={Uri.EscapeDataString(form)}");
 
+    // ── NV xác nhận tái ký HĐ (10/12/2026) — empcd luôn lấy từ phiên đăng nhập ở controller ──
+    public Task<string> WorkerMyRawAsync(string empcd, int? id)
+        => GetRawAsync("EmpEval/worker/my", $"empcd={Uri.EscapeDataString(empcd)}" + (id is > 0 ? $"&id={id}" : ""));
+    public Task<string> WorkerAnswerRawAsync(object body)   => PostRawAsync("EmpEval/worker/answer", body);
+    public Task<string> WorkerPopupRawAsync(string empcd)   => GetRawAsync("EmpEval/worker/popup", $"empcd={Uri.EscapeDataString(empcd)}");
+    public Task<string> WorkerResendRawAsync(object body)   => PostRawAsync("EmpEval/cases/worker-resend", body);
+
     private async Task<string> GetRawAsync(string path, string qs)
     {
         try

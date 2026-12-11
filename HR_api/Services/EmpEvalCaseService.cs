@@ -13,7 +13,9 @@ namespace HR_api.Services;
 //   SendAsync     : HR chọn + gửi -> chép người chấm từ HR_EVAL_ASSIGN (cấp trống bỏ qua) -> cấp đầu ACTIVE
 //   EscalateAsync : cấp quá hạn -> TIMEOUT, cấp kế ACTIVE + ghi chú "Cấp dưới chưa đánh giá"; hết cấp -> WAITING_HR
 //   CancelResigned: NV nghỉ việc -> hồ sơ CANCELLED (danh sách không gồm người đã nghỉ)
-// Thông báo chỉ gửi QUẢN LÝ (không bao giờ gửi NV được đánh giá); ngoài Production chỉ gửi cho EmpEval:NotifyTestEmpCds.
+// Thông báo đánh giá chỉ gửi QUẢN LÝ; ngoài Production chỉ gửi cho EmpEval:NotifyTestEmpCds.
+// Từ 10/12/2026 NV được đánh giá nhận thông báo XÁC NHẬN TÁI KÝ (EmpEvalWorkerConfirmService) — vẫn KHÔNG bao giờ
+// nhận điểm / kết luận quản lý / kết quả HR chốt.
 public class EmpEvalCaseService
 {
     public static readonly string[] LevelOrder = { "TEAMLEAD", "SUP", "DEPUTY", "MANAGER", "EXPAT" };
@@ -59,9 +61,14 @@ public class EmpEvalCaseService
     //  TẠO DANH SÁCH
     // ════════════════════════════════════════════════════════════════════
 
-    // month (yyyyMM, tuỳ chọn): HR chọn tháng ở trang Hồ sơ -> quét HĐ hết hạn từ hôm nay tới HẾT tháng đó (05/12/2026:
-    // "chọn filter tự quét, bỏ nút quét"). Không truyền = như job 10 phút: từ hôm nay tới + DAYS_BEFORE ngày.
-    // Tháng đã qua hẳn thì không quét (HĐ đã hết hạn). Điểm nhân sự tính lúc tạo; HR bấm Gửi sẽ tính lại (SendAsync).
+    // month (yyyyMM, tuỳ chọn): HR chọn tháng ở trang Hồ sơ -> quét HĐ / thử việc hết hạn từ NGÀY 1 tới HẾT tháng đó
+    // (05/12/2026 "chọn filter tự quét, bỏ nút quét"; 11/12/2026 từ ngày 1, không phải từ hôm nay). Chọn được tháng đã qua
+    // (tối đa MonthBackMax tháng trước). Không truyền = job 10 phút: từ hôm nay tới + DAYS_BEFORE ngày, thử việc quét bù
+    // ProbLookbackDays ngày qua. Ngày hết ĐÃ QUA: tái ký vẫn cần "chưa có HĐ mới nối tiếp"; thử việc cần "chưa có HĐ nào
+    // từ ngày vào làm" (đã ký HĐ = đã xong thử việc). Điểm nhân sự tính lúc tạo; HR bấm Gửi sẽ tính lại (SendAsync).
+    private const int ProbLookbackDays = 45;
+    private const int MonthBackMax = 2;
+
     public async Task<(int renew, int probation)> GenerateAsync(string? month = null)
     {
         var renewRules = await _rules.GetCurrentAsync("RENEW");
@@ -70,13 +77,13 @@ public class EmpEvalCaseService
 
         DateTime today = DateTime.Today;
         DateTime renewFrom = today, renewTo = today.AddDays(renewRules.DAYS_BEFORE + 1);
-        DateTime probFrom  = today, probTo  = today.AddDays(probRules.DAYS_BEFORE + 1);
+        DateTime probFrom  = today.AddDays(-ProbLookbackDays), probTo = today.AddDays(probRules.DAYS_BEFORE + 1);
         if (!string.IsNullOrEmpty(month))
         {
             if (!DateTime.TryParseExact(month, "yyyyMM", null, System.Globalization.DateTimeStyles.None, out var m1)) return (0, 0);
             var mEnd = m1.AddMonths(1);                       // loại trừ
-            if (mEnd <= today) return (0, 0);                 // tháng đã qua
-            renewFrom = probFrom = m1 < today ? today : m1;
+            if (m1 < new DateTime(today.Year, today.Month, 1).AddMonths(-MonthBackMax)) return (0, 0);   // quá xa
+            renewFrom = probFrom = m1;
             renewTo = probTo = mEnd;
         }
 
@@ -123,27 +130,30 @@ public class EmpEvalCaseService
             }
         }
 
-        // Thử việc: chỉ các phòng HR đặt (mặc định A01001); ngày hết = END_PROBATION (YYYYMMDD), trống thì ngày vào + N (59).
-        // NV trống END_PROBATION mà có HĐ 'T' bắt đầu đúng ngày vào = không thử việc -> bỏ.
+        // Thử việc: chỉ các phòng HR đặt (mặc định A01001); ngày hết = END_PROBATION (YYYYMMDD).
+        // HR chốt 10/12/2026: END_PROBATION TRỐNG = KHÔNG thử việc (người cũ quay lại ký HĐ luôn) -> không tạo phiếu.
+        // Trước đây trống thì tự lấy ngày vào + PROB_DEFAULT_DAYS (59) nên tạo nhầm phiếu thử việc cho họ.
         var probDepts = EmpEvalRuleService.SplitCodes(probRules.STAFF_DEPTS);
         if (probDepts.Count == 0) return (nRenew, 0);
         var probPs = probDepts.Select((d, i) => new OracleParameter($"SD{i}", d)).ToList();
-        probPs.Add(new OracleParameter("PD", probRules.PROB_DEFAULT_DAYS ?? 59));
         probPs.Add(new OracleParameter("D_FROM", OracleDbType.Date) { Value = probFrom });
         probPs.Add(new OracleParameter("D_TO", OracleDbType.Date) { Value = probTo });
+        // Hết thử việc đã qua (HR 11/12/2026: NV 26100201 hết 30/11 bị sót vì lượt tạo đầu chạy 01/12):
+        // chỉ tạo khi CHƯA có HĐ nào từ ngày vào làm (EAM900) = còn chờ đánh giá.
+        probPs.Add(new OracleParameter("D_TODAY", OracleDbType.Date) { Value = today });
         var prob = await _db.ExecuteQueryAsync($@"
             SELECT P.EMPCD, P.DEPTCD, P.LINECD, P.WORKCD, P.END_DT FROM (
-                SELECT E.EMPCD, E.DEPTCD, E.LINECD, E.WORKCD, TRIM(E.END_PROBATION) END_PROBATION, E.IGENTDAT,   -- ERP có dòng toàn dấu cách
-                       NVL(CASE WHEN REGEXP_LIKE(TRIM(E.END_PROBATION), '^[0-9]{8}$') THEN TO_DATE(TRIM(E.END_PROBATION), 'YYYYMMDD') END,
-                           TO_DATE(E.IGENTDAT, 'YYYYMMDD') + :PD) END_DT
+                SELECT E.EMPCD, E.DEPTCD, E.LINECD, E.WORKCD,
+                       TO_DATE(TRIM(E.END_PROBATION), 'YYYYMMDD') END_DT,  -- ERP có dòng toàn dấu cách -> TRIM
+                       CASE WHEN REGEXP_LIKE(TRIM(E.IGENTDAT), '^[0-9]{{8}}$') THEN TO_DATE(TRIM(E.IGENTDAT), 'YYYYMMDD') END IN_DT
                   FROM HRMS.ECM100 E
                  WHERE E.JEAJIKGB = 'Y' AND E.DEPTCD IN ({string.Join(",", probDepts.Select((_, i) => ":SD" + i))})
-                   AND REGEXP_LIKE(E.IGENTDAT, '^[0-9]{{8}}$')
+                   AND REGEXP_LIKE(TRIM(E.END_PROBATION), '^[0-9]{{8}}$')     -- trống / sai định dạng = không thử việc
             ) P
              WHERE P.END_DT >= :D_FROM AND P.END_DT < :D_TO
-               AND (P.END_PROBATION IS NOT NULL
-                    OR NOT EXISTS (SELECT 1 FROM HRMS.EAM900 X WHERE X.EMPCD = P.EMPCD AND X.DEFINITE = 'T'
-                                      AND X.ST_DATE = TO_DATE(P.IGENTDAT, 'YYYYMMDD')))
+               AND (P.END_DT >= :D_TODAY
+                    OR NOT EXISTS (SELECT 1 FROM HRMS.EAM900 C
+                                    WHERE C.EMPCD = P.EMPCD AND C.ST_DATE >= NVL(P.IN_DT, P.END_DT)))
                AND NOT EXISTS (SELECT 1 FROM HRMS.HR_EVAL_CASE K
                                 WHERE K.EMPCD = P.EMPCD AND K.FORM_TYPE = 'PROBATION' AND K.END_DATE = P.END_DT)",
             r => new { Emp = r["EMPCD"].ToString()!, Dept = Str(r["DEPTCD"]), Line = Str(r["LINECD"]), Work = Str(r["WORKCD"]), Ed = (DateTime)r["END_DT"] },
@@ -189,7 +199,7 @@ public class EmpEvalCaseService
                 new OracleParameter("ED", OracleDbType.Date) { Value = end },
                 new OracleParameter("SEQ", (object?)seq ?? DBNull.Value),
                 new OracleParameter("NXT", next),
-                new OracleParameter("PM", end.ToString("yyyyMM")),
+                new OracleParameter("PM", (form == "PROBATION" && end < DateTime.Today ? DateTime.Today : end).ToString("yyyyMM")),   // thử việc quét bù (đã hết) -> tháng hiện tại (HR 11/12/2026)
                 new OracleParameter("RID", rules.ID),
                 new OracleParameter("LL", longLeave),
                 outId);
@@ -657,10 +667,17 @@ public class EmpEvalCaseService
 
     private record ListLevel(int CASE_ID, int SEQ, string? LEVEL_CD, string? EMPCD, string? STATUS, string? AGREE, string? DUE_DT, decimal? MGR_SCORE);
 
-    public async Task<object> ListAsync(string? month, string form, string? group, string? status, string? deptcd, string? search, int page, int pageSize)
+    public async Task<object> ListAsync(string? month, string form, string? group, string? status, string? deptcd, string? search, int page, int pageSize,
+                                        string? wk = null)
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 2000);
+        // NV xác nhận tái ký (10/12/2026): chỉ tab Tái ký, chỉ khi bật cờ + đã có cột WK_* — chưa có thì KHÔNG nhắc tới cột WK_
+        bool wkReady = form == "RENEW" && await EmpEvalWorkerConfirmService.ReadyAsync(_db, _config);
+        wk = wkReady && !string.IsNullOrWhiteSpace(wk) ? wk.Trim().ToUpper() : null;
+        if (wk != null && wk is not ("AGREE" or "DISAGREE" or "NORESP" or "PENDING" or "NONE")) wk = null;
+        string wkWhere = wk == null ? "" : wk == "NONE" ? " AND K.WK_STATUS IS NULL" : " AND K.WK_STATUS = :WK_V";
+        int wkAsk = EmpEvalWorkerConfirmService.AskDaysOf(_config), wkDue = EmpEvalWorkerConfirmService.DueDaysOf(_config);
         string where = @"
              WHERE K.FORM_TYPE = :F
                AND (:M_F IS NULL OR K.PERIOD_MONTH = :M_V)
@@ -678,16 +695,36 @@ public class EmpEvalCaseService
             new("Q_F", F(search)), new("Q_V", string.IsNullOrWhiteSpace(search) ? DBNull.Value : "%" + search.Trim() + "%")
         };
 
+        // Lọc NV xác nhận chỉ thêm :WK_V khi câu SQL có dùng (BindByName: thừa tham số là lỗi ORA-01036)
+        List<OracleParameter> PsW() { var l = Ps(); if (wkWhere.Contains(":WK_V")) l.Add(new("WK_V", wk)); return l; }
+
         var summary = await _db.ExecuteQueryAsync($@"
-            SELECT K.STATUS, K.IS_STAFF, COUNT(*) N FROM HRMS.HR_EVAL_CASE K {where.Replace("AND (:S_F IS NULL OR K.STATUS = :S_V)", "").Replace("AND (:G_F IS NULL OR K.IS_STAFF = :G_V)", "")}
+            SELECT K.STATUS, K.IS_STAFF, COUNT(*) N FROM HRMS.HR_EVAL_CASE K {where.Replace("AND (:S_F IS NULL OR K.STATUS = :S_V)", "").Replace("AND (:G_F IS NULL OR K.IS_STAFF = :G_V)", "")}{wkWhere}
              GROUP BY K.STATUS, K.IS_STAFF",
             r => new { STATUS = r["STATUS"].ToString(), IS_STAFF = r["IS_STAFF"].ToString() == "Y", N = Convert.ToInt32(r["N"]) },
-            Ps().Where(p => p.ParameterName is not ("S_F" or "S_V" or "G_F" or "G_V")).ToArray());
+            PsW().Where(p => p.ParameterName is not ("S_F" or "S_V" or "G_F" or "G_V")).ToArray());
 
-        int total = (await _db.ExecuteQueryAsync($"SELECT COUNT(*) N FROM HRMS.HR_EVAL_CASE K {where}",
-            r => Convert.ToInt32(r["N"]), Ps().ToArray())).FirstOrDefault();
+        // Đếm theo trạng thái NV xác nhận — cùng bộ lọc, trừ chính ô lọc NV xác nhận
+        var wkSummary = !wkReady ? null : await _db.ExecuteQueryAsync($@"
+            SELECT NVL(K.WK_STATUS, 'NONE') WK, COUNT(*) N FROM HRMS.HR_EVAL_CASE K {where}
+             GROUP BY NVL(K.WK_STATUS, 'NONE')",
+            r => (object)new { WK = r["WK"].ToString(), N = Convert.ToInt32(r["N"]) }, Ps().ToArray());
 
-        var ps = Ps();
+        int total = (await _db.ExecuteQueryAsync($"SELECT COUNT(*) N FROM HRMS.HR_EVAL_CASE K {where}{wkWhere}",
+            r => Convert.ToInt32(r["N"]), PsW().ToArray())).FirstOrDefault();
+
+        // Cột NV xác nhận: WK_SEND_ON = ngày job gửi (END-ASK); WK_PAST = chưa gửi mà đã qua END-DUE (job không tự gửi nữa);
+        // WK_CAN_RESEND = HR được bấm "Gửi lại" (đang chờ / không phản hồi / chưa gửi nhưng đã tới mốc)
+        string wkCols = !wkReady ? "" : $@",
+                           K.WK_STATUS, K.WK_DUE, K.WK_ANSWER_DT, K.WK_SENT_DT, K.WK_ROUND, K.END_DATE - :ASK WK_SEND_ON,
+                           (SELECT COUNT(*) FROM HRMS.HR_EVAL_CASE_LOG G WHERE G.CASE_ID = K.ID AND G.ACTION IN ('WK_AGREE','WK_DISAGREE')) WK_ANSWERS,
+                           CASE WHEN K.WK_STATUS IS NULL AND TRUNC(SYSDATE) > K.END_DATE - :DUE THEN 'Y' ELSE 'N' END WK_PAST,
+                           CASE WHEN K.FORM_TYPE = 'RENEW' AND K.STATUS <> 'CANCELLED' AND {EmpEvalWorkerConfirmService.ActiveSql}
+                                 AND (K.WK_STATUS IN ('PENDING','NORESP') OR (K.WK_STATUS IS NULL AND TRUNC(SYSDATE) >= K.END_DATE - :ASK AND NVL(K.FINAL_RESULT, '-') <> 'NOT_RENEW'))
+                                THEN 'Y' ELSE 'N' END WK_CAN_RESEND";
+
+        var ps = PsW();
+        if (wkReady) { ps.Add(new OracleParameter("ASK", wkAsk)); ps.Add(new OracleParameter("DUE", wkDue)); }
         ps.Add(new OracleParameter("R_MIN", (page - 1) * pageSize));
         ps.Add(new OracleParameter("R_MAX", page * pageSize));
         var rows = await _db.ExecuteQueryAsync($@"
@@ -703,17 +740,19 @@ public class EmpEvalCaseService
                                   AND L2.MGR_SCORE < NVL(R2.PASS_MANAGER, 80)) THEN 'Y' ELSE 'N' END MGR_BAD,
                            (SELECT COUNT(*) FROM HRMS.HR_EVAL_ASSIGN A JOIN HRMS.ECM100 P ON P.EMPCD = A.EMPCD AND P.JEAJIKGB = 'Y'
                              WHERE A.DEPTCD = K.DEPTCD AND A.LINECD = K.LINECD AND A.WORKCD = K.WORKCD
-                               AND (A.LEVEL_CD <> 'EXPAT' OR K.IS_STAFF = 'Y')) ASSIGNED_LEVELS
+                               AND (A.LEVEL_CD <> 'EXPAT' OR K.IS_STAFF = 'Y')) ASSIGNED_LEVELS{wkCols}
                       FROM HRMS.HR_EVAL_CASE K
                       JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD
                       LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
                                   GROUP BY DEPTCD, LINECD, WORKCD) B
                              ON B.DEPTCD = K.DEPTCD AND B.LINECD = K.LINECD AND B.WORKCD = K.WORKCD
-                    {where}
+                    {where}{wkWhere}
                 ) Q
             ) WHERE RN > :R_MIN AND RN <= :R_MAX",
-            r => new Dictionary<string, object?>
+            r =>
             {
+              var row = new Dictionary<string, object?>
+              {
                 ["ID"] = Convert.ToInt32(r["ID"]), ["FORM_TYPE"] = r["FORM_TYPE"].ToString(),
                 ["EMPCD"] = r["EMPCD"].ToString(), ["CNAME"] = Str(r["CNAME"]),
                 ["DEPTCD"] = Str(r["DEPTCD"]), ["LINECD"] = Str(r["LINECD"]), ["WORKCD"] = Str(r["WORKCD"]),
@@ -730,6 +769,20 @@ public class EmpEvalCaseService
                 ["ASSIGNED_LEVELS"] = Convert.ToInt32(r["ASSIGNED_LEVELS"]),
                 ["MGR_BAD"] = r["MGR_BAD"].ToString() == "Y",
                 ["RULESET_ID"] = Convert.ToInt32(r["RULESET_ID"])
+              };
+              if (wkReady)
+              {
+                  row["WK_STATUS"] = Str(r["WK_STATUS"]);
+                  row["WK_DUE"] = DateTimeStr(r["WK_DUE"]);
+                  row["WK_ANSWER_DT"] = DateTimeStr(r["WK_ANSWER_DT"]);
+                  row["WK_SENT_DT"] = DateTimeStr(r["WK_SENT_DT"]);
+                  row["WK_ROUND"] = r["WK_ROUND"] == DBNull.Value ? null : Convert.ToInt32(r["WK_ROUND"]);
+                  row["WK_SEND_ON"] = DateStr(r["WK_SEND_ON"]);
+                  row["WK_ANSWERS"] = Convert.ToInt32(r["WK_ANSWERS"]);
+                  row["WK_PAST"] = r["WK_PAST"].ToString() == "Y";
+                  row["WK_CAN_RESEND"] = r["WK_CAN_RESEND"].ToString() == "Y";
+              }
+              return row;
             },
             ps.ToArray());
 
@@ -768,7 +821,8 @@ public class EmpEvalCaseService
             }
         }
 
-        return new { success = true, total, page, page_size = pageSize, total_pages = (int)Math.Ceiling(total / (double)pageSize), summary, data = rows };
+        return new { success = true, total, page, page_size = pageSize, total_pages = (int)Math.Ceiling(total / (double)pageSize), summary, data = rows,
+                     wkReady, wkSummary };
     }
 
     // Hệ thống quyết định cho 1 hồ sơ theo cài đặt HR trên bộ quy tắc của hồ sơ (EmpEvalDecision)
@@ -822,6 +876,28 @@ public class EmpEvalCaseService
             new OracleParameter("C", caseId))).FirstOrDefault();
         if (head == null) return null;
         AddNextPeriod(head);
+        // NV xác nhận tái ký (10/12/2026): K.* đã có sẵn cột WK_* sau DDL; tính thêm HR được "Gửi lại" không — giống ListAsync
+        bool wkReady = head["FORM_TYPE"]?.ToString() == "RENEW" && await EmpEvalWorkerConfirmService.ReadyAsync(_db, _config);
+        if (wkReady)
+        {
+            // Ngày dự kiến gửi (END-ASK) + đã qua mốc END-DUE mà chưa gửi — như danh sách (phiếu chưa gửi hiện đúng ngày)
+            var mk = (await _db.ExecuteQueryAsync(@"
+                SELECT K.END_DATE - :ASK SEND_ON, CASE WHEN K.WK_STATUS IS NULL AND TRUNC(SYSDATE) > K.END_DATE - :DUE THEN 'Y' ELSE 'N' END PAST
+                  FROM HRMS.HR_EVAL_CASE K WHERE K.ID = :C",
+                r => (On: DateStr(r["SEND_ON"]), Past: r["PAST"].ToString() == "Y"),
+                new OracleParameter("ASK", EmpEvalWorkerConfirmService.AskDaysOf(_config)),
+                new OracleParameter("DUE", EmpEvalWorkerConfirmService.DueDaysOf(_config)),
+                new OracleParameter("C", caseId))).FirstOrDefault();
+            head["WK_SEND_ON"] = mk.On;
+            head["WK_PAST"] = mk.Past;
+            head["WK_CAN_RESEND"] = (await _db.ExecuteQueryAsync($@"
+                SELECT CASE WHEN K.STATUS <> 'CANCELLED' AND {EmpEvalWorkerConfirmService.ActiveSql}
+                             AND (K.WK_STATUS IN ('PENDING','NORESP') OR (K.WK_STATUS IS NULL AND TRUNC(SYSDATE) >= K.END_DATE - :ASK AND NVL(K.FINAL_RESULT, '-') <> 'NOT_RENEW'))
+                            THEN 'Y' ELSE 'N' END F
+                  FROM HRMS.HR_EVAL_CASE K JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD WHERE K.ID = :C",
+                r => r["F"].ToString(), new OracleParameter("ASK", EmpEvalWorkerConfirmService.AskDaysOf(_config)),
+                new OracleParameter("C", caseId))).FirstOrDefault() == "Y";
+        }
 
         var p = () => new OracleParameter("C", caseId);
         var items = await _db.ExecuteQueryAsync(@"
@@ -877,7 +953,7 @@ public class EmpEvalCaseService
         var dec = await _rules.GetForDecisionAsync(Convert.ToInt32(head["RULESET_ID"]), head["FORM_TYPE"]!.ToString()!);
         var concl = dec == null ? null : EmpEvalDecision.Conclude(dec, head["FORM_TYPE"]!.ToString()!,
             levels.Select(l => new EmpEvalDecision.Level(l.SEQ, l.LEVEL_CD!, l.STATUS!, l.AGREE, l.MGR_SCORE))).C;
-        return new { head, items, days, levels, answers, tasks, logs, criteria = rules?.CRITERIA, passManager = rules?.PASS_MANAGER,
+        return new { head, items, days, levels, answers, tasks, logs, criteria = rules?.CRITERIA, passManager = rules?.PASS_MANAGER, wkReady,
                      bonusMax = rules?.BONUS_MAX,   // trần điểm cộng của phiên bản hồ sơ — hiện cạnh ô HR cộng tay
                      concl = concl == null ? null : new { agree = concl.Agree, score = concl.Score, text = concl.Text },
                      suggest = suggest == null ? null : new { result = suggest.Result, reason = suggest.Reason } };

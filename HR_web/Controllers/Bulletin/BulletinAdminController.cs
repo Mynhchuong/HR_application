@@ -113,6 +113,13 @@ public class BulletinAdminController : BaseController
         return View(vm);
     }
 
+    // Lưu bị chặn (thiếu tiêu đề EN...) -> hiện lại form: phải nạp lại danh sách video, không thì HR tưởng video đã mất
+    private async Task<IActionResult> ViewKeepMedia(BulletinEditViewModel model)
+    {
+        if (model.ID > 0) ViewBag.Media = (await _service.GetByIdAsync(model.ID))?.MEDIA;
+        return View("Edit", model);
+    }
+
     // ─────────────────────────────────────────────
     // POST /BulletinAdmin/Edit
     // ─────────────────────────────────────────────
@@ -125,11 +132,10 @@ public class BulletinAdminController : BaseController
             TempData["ErrorMessage"] = NoScopeMsg;
             return RedirectToAction("Manage");
         }
-        if (string.IsNullOrWhiteSpace(model.TITLE) ||
-            string.IsNullOrWhiteSpace(model.CONTENT))
+        if (string.IsNullOrWhiteSpace(model.TITLE) || IsHtmlEmpty(model.CONTENT))
         {
             TempData["ErrorMessage"] = "Vui lòng điền tiêu đề và nội dung";
-            return View(model);
+            return await ViewKeepMedia(model);
         }
 
         // Bắt buộc có bản tiếng Anh (yêu cầu 2026-11-12). API cũng chặn lần nữa, nhưng chặn sớm
@@ -137,13 +143,13 @@ public class BulletinAdminController : BaseController
         if (string.IsNullOrWhiteSpace(model.TITLE_EN) || IsHtmlEmpty(model.CONTENT_EN))
         {
             TempData["ErrorMessage"] = "Bản tin bắt buộc phải có tiêu đề và nội dung tiếng Anh";
-            return View(model);
+            return await ViewKeepMedia(model);
         }
 
         if (!model.PUBLISH_FROM.HasValue || !model.PUBLISH_TO.HasValue)
         {
             TempData["ErrorMessage"] = "Vui lòng chọn ngày đăng và ngày kết thúc";
-            return View(model);
+            return await ViewKeepMedia(model);
         }
 
         var req = new SaveBulletinRequest
@@ -166,7 +172,7 @@ public class BulletinAdminController : BaseController
         if (!ok)
         {
             TempData["ErrorMessage"] = msg;
-            return View(model);
+            return await ViewKeepMedia(model);
         }
 
         TempData["SuccessMessage"] = msg;
@@ -185,7 +191,7 @@ public class BulletinAdminController : BaseController
     {
         if (!await CanManageAsync(model.ID))
             return Json(new { success = false, message = NoScopeMsg });
-        if (string.IsNullOrWhiteSpace(model.TITLE) || string.IsNullOrWhiteSpace(model.CONTENT))
+        if (string.IsNullOrWhiteSpace(model.TITLE) || IsHtmlEmpty(model.CONTENT))
             return Json(new { success = false, message = "Vui lòng điền tiêu đề và nội dung trước khi upload video" });
 
         // CỐ Ý không ép tiếng Anh ở đây: đây là auto-save nháp do JS gọi để lấy ID trước khi upload
@@ -208,7 +214,8 @@ public class BulletinAdminController : BaseController
             IS_PINNED    = model.IS_PINNED,
             PIN_ORDER    = model.PIN_ORDER,
             LOGIN_USER   = CurrentUser?.EmpCd,
-            LOGIN_NAME   = CurrentUser?.FullName
+            LOGIN_NAME   = CurrentUser?.FullName,
+            DRAFT_AUTOSAVE = true   // API bỏ qua kiểm tiếng Anh cho nháp mới; nút Đăng vẫn chặn khi thiếu
         };
 
         var (ok, msg, newId) = await _service.SaveAsync(req);
@@ -222,6 +229,8 @@ public class BulletinAdminController : BaseController
     private static bool IsHtmlEmpty(string? html)
     {
         if (string.IsNullOrWhiteSpace(html)) return true;
+        // bài chỉ có ảnh (poster) / bảng / đường kẻ vẫn là có nội dung
+        if (System.Text.RegularExpressions.Regex.IsMatch(html, @"<(img|table|hr|video|iframe)\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return false;
         var text = System.Text.RegularExpressions.Regex.Replace(html, "<[^>]*>", "");
         text = text.Replace("&nbsp;", " ").Replace("\u00A0", " ");
         return string.IsNullOrWhiteSpace(text);
@@ -360,10 +369,15 @@ public class BulletinAdminController : BaseController
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteVideo(int mediaId)
+    public async Task<IActionResult> DeleteVideo(int mediaId, int bulletinId)
     {
-        _videoService.DeleteAll(VIDEO_FOLDER, mediaId);
-        var (ok, msg) = await _service.DeleteMediaAsync(mediaId);
+        // Lean/CSR chỉ xoá video của bài mình quản (trước đây không kiểm quyền). Xoá dòng DB trước (API chỉ xoá khi video
+        // thuộc đúng bài), thành công mới xoá file — API lỗi thì file vẫn còn (12/12/2026).
+        if (bulletinId <= 0 || !await CanManageAsync(bulletinId))
+            return Json(new { success = false, message = "Bạn không có quyền sửa bản tin này" });
+        var (ok, msg) = await _service.DeleteMediaAsync(mediaId, bulletinId);
+        if (ok) _videoService.DeleteAll(VIDEO_FOLDER, mediaId);
+        else if (string.IsNullOrEmpty(msg) || msg == "Lỗi server") msg = "Không xoá được video (không thuộc bản tin này?)";
         return Json(new { success = ok, message = msg });
     }
 }

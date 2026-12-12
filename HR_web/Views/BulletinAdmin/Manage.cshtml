@@ -159,7 +159,9 @@
             {
                 var today0 = DateTime.Now.Date;
                 string StKey(HR_web.Models.Bulletin.BulletinModel x) =>
-                    x.IS_ACTIVE == 0 ? "deleted" : x.IS_PUBLISHED == 0 ? "draft" : x.PUBLISH_TO.Date < today0 ? "expired"
+                    // Hết hạn xét TRƯỚC nháp: BulletinLifecycleService tự rút bài hết hạn (IS_PUBLISHED = 0) nên trước đây
+                    // bài hết hạn bị hiện "Nháp" (12/12/2026). Bài hết hạn không đăng được — bấm Sửa gia hạn ngày rồi đăng lại.
+                    x.IS_ACTIVE == 0 ? "deleted" : x.PUBLISH_TO.Date < today0 ? "expired" : x.IS_PUBLISHED == 0 ? "draft"
                     : x.PUBLISH_FROM.Date > today0 ? "pending" : "live";
                 var cnt = Model.GroupBy(StKey).ToDictionary(g => g.Key, g => g.Count());
                 int C(string k) => cnt.GetValueOrDefault(k);
@@ -298,7 +300,7 @@
                                                                 <button type="submit" class="dropdown-item">@(item.IS_PINNED == 1 ? "📌 Bỏ ghim khỏi Home" : "📌 Ghim lên Home")</button>
                                                             </form>
                                                         </li>
-                                                        @if (!isDraft)
+                                                        @if (item.IS_PUBLISHED == 1)
                                                         {
                                                             <li>
                                                                 <form asp-action="Unpublish" asp-controller="BulletinAdmin" method="post" class="confirm-form"

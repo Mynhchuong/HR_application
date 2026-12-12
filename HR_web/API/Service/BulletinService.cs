@@ -135,9 +135,9 @@ public class BulletinService
         return (parsed?.success ?? false, parsed?.message ?? "Lỗi server", parsed?.id ?? 0, parsed?.fileName ?? "");
     }
 
-    public async Task<(bool success, string message)> DeleteMediaAsync(int id)
+    public async Task<(bool success, string message)> DeleteMediaAsync(int id, int? bulletinId = null)
     {
-        var response = await _api.PostAsync($"bulletin/media/delete?id={id}", new { });
+        var response = await _api.PostAsync($"bulletin/media/delete?id={id}" + (bulletinId != null ? $"&bulletinId={bulletinId}" : ""), new { });
         var parsed   = await Parse<R<object>>(response);
         return (parsed?.success ?? false, parsed?.message ?? "Lỗi server");
     }

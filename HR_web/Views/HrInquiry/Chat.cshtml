@@ -312,6 +312,10 @@
                             <button type="button" class="ed-btn" title="Trích dẫn Quy định / Hướng dẫn / Bản tin" onclick="InquiryChat.openRefPicker()"><span class="material-symbols-rounded">menu_book</span></button>
                         }
                         <button type="button" class="ed-btn" title="Chèn câu trả lời mẫu" onclick="InquiryChat.openCannedPicker()"><span class="material-symbols-rounded">quickreply</span></button>
+                        @if (!isAiSource)
+                        {
+                            <button type="button" class="ed-btn" title="Link tải app cho NV này" onclick="openAppLinkPick()"><span class="material-symbols-rounded">install_mobile</span></button>
+                        }
                     </div>
                     <div id="refChipsStrip" class="ref-chips-strip"></div>
                     <div id="msgEditor"></div>
@@ -373,6 +377,53 @@ InquiryChat.init({
 @if (!isAiSource)
 {
 <text>
+// ── Link tải app cho NV gửi hội thoại (12/12/2026) — chèn vào ô soạn tin, HR/CSR tự bấm Gửi ──────────────────
+(function () {
+    const URL_LINK = '@Url.Action("AppLinkForRequester","HrInquiry")', inquiryId = @inq.Id;
+    const tok = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    let modal;
+    function close() { if (modal) modal.style.display = 'none'; document.body.style.overflow = ''; }
+    window.openAppLinkPick = function () {
+        if (!modal) {
+            modal = document.createElement('div');
+            modal.className = 'refp-overlay';
+            modal.innerHTML = `<div class="refp-modal" style="max-width:420px">
+                <div class="refp-header"><div class="refp-title">Link tải app My Samho</div><button class="refp-close" data-x>✕</button></div>
+                <div style="padding:14px 16px 18px">
+                    <div style="font-size:.85rem;color:#475569;margin-bottom:10px">@if (string.IsNullOrEmpty(inq.EmpCd)) {<text>Hội thoại <b>ẩn danh</b> — iPhone sẽ lấy 1 link mới chưa dùng.</text>} else {<text>Cho NV: <b>@inq.EmpCd</b> <b class="vni-font">@inq.EmpName</b></text>}<br>
+                        Link được chèn vào ô trả lời, bạn xem lại rồi bấm <b>Gửi</b>.</div>
+                    <div style="display:flex;gap:10px">
+                        <button type="button" class="btn btn-dark btn-sm mb-0 flex-fill" data-p="ios"><span class="material-symbols-rounded" style="vertical-align:-5px">phone_iphone</span> iPhone</button>
+                        <button type="button" class="btn btn-success btn-sm mb-0 flex-fill" data-p="android"><span class="material-symbols-rounded" style="vertical-align:-5px">android</span> Android</button>
+                    </div>
+                    <div class="text-xs text-secondary mt-2">iPhone: link riêng của NV này (link cũ quá 7 ngày sẽ tự đổi link mới).</div>
+                </div></div>`;
+            document.body.appendChild(modal);
+            modal.addEventListener('click', async e => {
+                if (e.target === modal || e.target.closest('[data-x]')) { close(); return; }
+                const b = e.target.closest('[data-p]'); if (!b) return;
+                if (!window.InquiryEditor?.insertContent) { window.showToast?.('Ô soạn tin đang tải, thử lại sau vài giây', 'warning'); return; }
+                const p = b.dataset.p; b.disabled = true;
+                let d; try {
+                    d = await (await fetch(URL_LINK, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': tok() },
+                                                      body: JSON.stringify({ id: inquiryId, platform: p }) })).json();
+                } catch { d = { success: false, message: 'Lỗi kết nối' }; }
+                b.disabled = false;
+                if (!d.success) { window.showToast?.(d.message || 'Không lấy được link', 'error'); return; }
+                const a = `<a href="${esc(d.url)}" target="_blank">${esc(d.url)}</a>`;
+                const html = p === 'ios'
+                    ? `<p>Link tải app My Samho cho iPhone của bạn: ${a}</p><p>Mở link bằng <b>Safari</b>. Link chỉ dùng cho riêng bạn, vui lòng không chia sẻ.</p><p><i>My Samho app link for your iPhone (open in Safari, for you only).</i></p>`
+                    : `<p>Link tải app My Samho cho Android: ${a}</p><p>Mở bằng <b>CH Play</b> rồi bấm Cài đặt.</p><p><i>My Samho app on Google Play.</i></p>`;
+                window.InquiryEditor.insertContent(html);
+                close();
+                window.showToast?.('Đã chèn link vào ô trả lời — xem lại rồi bấm Gửi', 'success');
+            });
+        }
+        modal.style.display = 'flex'; document.body.style.overflow = 'hidden';
+    };
+})();
+
 // ── Phòng phụ trách + phòng phối hợp ──────────────────────────────────────────────
 (function () {
     const URL = {

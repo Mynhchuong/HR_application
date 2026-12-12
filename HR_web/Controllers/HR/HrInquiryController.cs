@@ -19,7 +19,8 @@ namespace HR_web.Controllers.HR;
 public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseController
 {
     private readonly AiCsrService _aiCsr;
-    public HrInquiryController(InquiryService inquiry, AiCsrService aiCsr) : base(inquiry) { _aiCsr = aiCsr; }
+    private readonly AppLinkService _appLink;
+    public HrInquiryController(InquiryService inquiry, AiCsrService aiCsr, AppLinkService appLink) : base(inquiry) { _aiCsr = aiCsr; _appLink = appLink; }
 
     // ── Cài đặt trả lời theo phòng (API Inquiry/reply-cfg), cache 60 giây ──────────────────────────
     public sealed record ReplyCfg(int Id, string Name, bool CanReply, bool SendDirect, string Color);
@@ -550,6 +551,27 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     // ─────────────────────────────────────────────────────────────────────────
     // AJAX: Câu trả lời mẫu — chèn khi trả lời (quản lý thêm/sửa/xoá xem CannedReplies() bên dưới,
     // HR/CSR cũng có quyền — yêu cầu 2026-09-14)
+    // POST /HrInquiry/AppLinkForRequester — nút "Link tải app" trong ô trả lời (12/12/2026): công nhân hỏi xin link cài app.
+    // iPhone = link redeem GÁN VÀO MÃ NV gửi hội thoại (như AppLinkAdmin, không tính giới hạn 3 lần; link cũ > 7 ngày tự đổi link
+    // chưa dùng — AppLinkService API). Android = Google Play. Trả link để chèn vào ô soạn tin, HR/CSR xem rồi tự bấm Gửi.
+    public class AppLinkReq { public long Id { get; set; } public string? Platform { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AppLinkForRequester([FromBody] AppLinkReq req)
+    {
+        if (!IsHr) return Json(new { success = false, message = NoAccessMsg });
+        if (!await CanAccessInquiryAsync(req.Id)) return Json(new { success = false, message = NoAccessMsg });
+        if (string.Equals(req.Platform, "android", StringComparison.OrdinalIgnoreCase))
+            return Json(new { success = true, url = "https://play.google.com/store/apps/details?id=com.samho.mysamho" });
+        var inq = (await _inquiry.GetMessagesAsync(req.Id)).inquiry;
+        var emp = inq?.EmpCd?.Trim();
+        // Hội thoại ẩn danh: không có mã NV -> lấy 1 link chưa dùng, ghi là ADMIN lấy (như nút "Admin lấy link")
+        var r = string.IsNullOrEmpty(emp) ? await _appLink.AdminTakeAsync() : await _appLink.AdminRequestLinkAsync(emp);
+        if (!r.success || string.IsNullOrEmpty(r.linkUrl)) return Json(new { success = false, message = r.message ?? "Không lấy được link" });
+        Console.WriteLine($"[AppLink] {CurrentUser?.EmpCd} lấy link iPhone cho {(string.IsNullOrEmpty(emp) ? "ẩn danh" : emp)} (hội thoại {req.Id})");
+        return Json(new { success = true, url = r.linkUrl });
+    }
+
     // GET /HrInquiry/GetCannedRepliesForPicker?q=...
     // ─────────────────────────────────────────────────────────────────────────
     [HttpGet]

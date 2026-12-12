@@ -127,6 +127,7 @@ public class SaveBulletinRequest
     public int      PIN_ORDER     { get; set; }
     public string?  LOGIN_USER    { get; set; }
     public string?  LOGIN_NAME    { get; set; }
+    public bool     DRAFT_AUTOSAVE { get; set; }   // tự lưu nháp khi Thêm video — API bỏ qua kiểm tiếng Anh (chỉ bài mới)
 }
 
 public class AddMediaRequest

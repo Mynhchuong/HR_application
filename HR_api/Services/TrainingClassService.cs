@@ -387,19 +387,40 @@ public class TrainingClassService
                 </a>
             </p>";
 
+        // Bản tiếng Anh: Bản tin bắt buộc có EN từ 12/11/2026 — thiếu thì SaveAsync từ chối và lớp mở đăng ký KHÔNG có
+        // bản tin nào (lỗi im lặng, rà 12/12/2026). Tên khoá / lớp giữ nguyên như HR đặt.
+        var contentEn = $@"
+            <p><strong>{System.Net.WebUtility.HtmlEncode(cls.COURSE_TITLE)}</strong> — Class {System.Net.WebUtility.HtmlEncode(cls.CLASS_NAME)} is open for registration.</p>
+            <p>Sessions: {sessionCount}<br/>
+               Registration deadline: {cls.REGISTRATION_DEADLINE?.ToString("dd/MM/yyyy") ?? "No limit"}<br/>
+               Max participants: {(cls.MAX_STUDENTS.HasValue ? cls.MAX_STUDENTS + "" : "No limit")}</p>
+            <p>
+                <a href=""{effectiveRegisterUrl}""
+                   style=""display:inline-block;padding:10px 20px;background-color:#198754;color:#ffffff;
+                          font-weight:bold;text-decoration:none;border-radius:8px;"">
+                    Register now
+                </a>
+            </p>";
+
         var publishTo = cls.REGISTRATION_DEADLINE ?? DateTime.Today.AddDays(30);
 
-        var (saveOk, _, bulletinId) = await _bulletin.SaveAsync(new SaveBulletinRequest
+        var (saveOk, saveMsg, bulletinId) = await _bulletin.SaveAsync(new SaveBulletinRequest
         {
             TITLE        = $"[Đào tạo] Mở đăng ký: {cls.COURSE_TITLE}",
             CONTENT      = content,
+            TITLE_EN     = $"[Training] Registration open: {cls.COURSE_TITLE}",
+            CONTENT_EN   = contentEn,
             PUBLISH_FROM = DateTime.Today,
             PUBLISH_TO   = publishTo,
             IS_PINNED    = 0,
             PIN_ORDER    = 0,
             LOGIN_USER   = actor,
         });
-        if (!saveOk || bulletinId == 0) return;
+        if (!saveOk || bulletinId == 0)
+        {
+            Console.Error.WriteLine($"[Training] Không tạo được bản tin mở đăng ký lớp {classId}: {saveMsg}");
+            return;
+        }
 
         await _bulletin.PublishAsync(bulletinId, actor);
 

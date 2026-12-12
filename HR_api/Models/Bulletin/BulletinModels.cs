@@ -94,6 +94,7 @@ public class SaveBulletinRequest
     public int      PIN_ORDER     { get; set; }
     public string?  LOGIN_USER    { get; set; }                // EmpCd HR
     public string?  LOGIN_NAME    { get; set; }                // FullName HR (lưu UPDT_FULL_NAME)
+    public bool     DRAFT_AUTOSAVE { get; set; }               // web tự lưu nháp (Thêm video) — bỏ qua kiểm tiếng Anh
 }
 
 public class AddMediaRequest

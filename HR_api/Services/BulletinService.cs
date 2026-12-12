@@ -37,7 +37,8 @@ public class BulletinService
         const string sql = @"
             SELECT COUNT(*) AS CNT
             FROM HRMS.HR_BULLETIN
-            WHERE IS_PINNED = 1 AND IS_ACTIVE = 1 AND ID <> :EX_ID";
+            WHERE IS_PINNED = 1 AND IS_ACTIVE = 1 AND ID <> :EX_ID
+              AND TRUNC(PUBLISH_TO) >= TRUNC(SYSDATE)";   // bài hết hạn (lifecycle tự rút) không chiếm suất ghim
         var rows = await _db.ExecuteQueryAsync(sql,
             r => Convert.ToInt32(r["CNT"]),
             new OracleParameter("EX_ID", excludeId));
@@ -46,16 +47,21 @@ public class BulletinService
 
     public async Task<(bool success, string message, int id)> SaveAsync(SaveBulletinRequest model)
     {
-        if (string.IsNullOrWhiteSpace(model.TITLE) || string.IsNullOrWhiteSpace(model.CONTENT))
+        if (string.IsNullOrWhiteSpace(model.TITLE) || BulletinHtml.IsEmpty(model.CONTENT))
             return (false, "Vui lòng điền đầy đủ tiêu đề và nội dung", 0);
 
         // Bắt buộc có bản tiếng Anh (yêu cầu 2026-11-12) — NV nước ngoài không đọc được tiếng Việt.
         // Chỉ áp cho bài tạo mới / sửa từ nay; bài cũ trong DB vẫn để NULL, không ép sửa ngược.
         // IsHtmlEmpty: editor TipTap khi rỗng vẫn trả "<p></p>" nên không dùng IsNullOrWhiteSpace được.
-        if (string.IsNullOrWhiteSpace(model.TITLE_EN))
-            return (false, "Vui lòng nhập tiêu đề tiếng Anh (bắt buộc)", 0);
-        if (IsHtmlEmpty(model.CONTENT_EN))
-            return (false, "Vui lòng nhập nội dung tiếng Anh (bắt buộc)", 0);
+        // DRAFT_AUTOSAVE: web tự lưu nháp khi bấm "Thêm video" ở bài mới (chưa kịp gõ tiếng Anh) -> cho lưu nháp,
+        // PublishAsync chặn đăng khi còn thiếu tiếng Anh (12/12/2026).
+        if (!(model.DRAFT_AUTOSAVE && (model.ID ?? 0) == 0))   // chỉ nháp MỚI; sửa bài có sẵn vẫn bắt buộc
+        {
+            if (string.IsNullOrWhiteSpace(model.TITLE_EN))
+                return (false, "Vui lòng nhập tiêu đề tiếng Anh (bắt buộc)", 0);
+            if (BulletinHtml.IsEmpty(model.CONTENT_EN))
+                return (false, "Vui lòng nhập nội dung tiếng Anh (bắt buộc)", 0);
+        }
 
         // Fix B25: chống DateTime.MinValue khi JSON bỏ sót ngày
         if (model.PUBLISH_FROM == default || model.PUBLISH_TO == default ||
@@ -77,8 +83,8 @@ public class BulletinService
         }
 
         // Oracle 10g không chấp nhận null byte trong NCLOB
-        var content   = model.CONTENT.Replace("\0", "");
-        var contentEn = (model.CONTENT_EN ?? "").Replace("\0", "");
+        var content   = BulletinHtml.Sanitize(model.CONTENT.Replace("\0", ""));
+        var contentEn = BulletinHtml.Sanitize((model.CONTENT_EN ?? "").Replace("\0", ""));
         var titleEn   = model.TITLE_EN?.Trim();
 
         if (model.ID == null || model.ID == 0)
@@ -161,7 +167,8 @@ public class BulletinService
     public async Task<(bool success, string message, bool fcmSent)> PublishAsync(int id, string? loginUser)
     {
         const string getSql = @"
-            SELECT IS_PUBLISHED, PUBLISHED_DT, TITLE, TITLE_EN, PUBLISH_FROM, PUBLISH_TO
+            SELECT IS_PUBLISHED, PUBLISHED_DT, TITLE, TITLE_EN, PUBLISH_FROM, PUBLISH_TO,
+                   NVL(DBMS_LOB.GETLENGTH(CONTENT_EN), 0) AS EN_LEN
             FROM HRMS.HR_BULLETIN
             WHERE ID = :ID AND IS_ACTIVE = 1";
 
@@ -173,7 +180,8 @@ public class BulletinService
                 Title        = r["TITLE"]?.ToString() ?? "",
                 TitleEn      = r["TITLE_EN"] == DBNull.Value ? null : r["TITLE_EN"].ToString(),
                 PublishFrom  = Convert.ToDateTime(r["PUBLISH_FROM"]),
-                PublishTo    = Convert.ToDateTime(r["PUBLISH_TO"])
+                PublishTo    = Convert.ToDateTime(r["PUBLISH_TO"]),
+                EnLen        = Convert.ToInt64(r["EN_LEN"])
             },
             new OracleParameter("ID", id));
 
@@ -191,6 +199,9 @@ public class BulletinService
         if (row.PublishTo.Date < DateTime.Now.Date)
             return (false, "Bản tin đã hết hạn, không thể đăng", false);
 
+        if (string.IsNullOrWhiteSpace(row.TitleEn) || row.EnLen == 0)
+            return (false, "Bản tin chưa có bản tiếng Anh — mở Sửa, nhập tiêu đề + nội dung tiếng Anh rồi đăng", false);
+
         bool isFirstPublish = row.PublishedDt == null;
 
         if (isFirstPublish)
@@ -201,10 +212,12 @@ public class BulletinService
                     PUBLISHED_DT = SYSDATE,
                     UPDT_ID      = :UPDT_ID,
                     UPDT_DT      = SYSDATE
-                WHERE ID = :ID";
-            await _db.ExecuteNonQueryAsync(sqlFirst,
+                WHERE ID = :ID AND PUBLISHED_DT IS NULL";
+            int won = await _db.ExecuteNonQueryAsync(sqlFirst,
                 new OracleParameter("UPDT_ID", (object?)loginUser ?? DBNull.Value),
                 new OracleParameter("ID",      id));
+            // bấm Đăng 2 lần / 2 trang cùng lúc: request thua không gửi thông báo toàn công ty lần nữa
+            if (won == 0) return (true, "Bản tin đã được đăng", false);
 
             // Fix E2: nếu template chưa load (lần đầu sau khi seed SQL), force reload
             var (titleVi, _, _, _) = await _notificationHelper.GetTemplateAsync("BULLETIN_NEW");
@@ -253,11 +266,4 @@ public class BulletinService
     /// (hoặc "&lt;p&gt;&lt;br&gt;&lt;/p&gt;"), nên <c>IsNullOrWhiteSpace</c> không bắt được ô rỗng.
     /// Hàm này bỏ hết thẻ + &amp;nbsp; rồi mới xét còn chữ nào không.
     /// </summary>
-    private static bool IsHtmlEmpty(string? html)
-    {
-        if (string.IsNullOrWhiteSpace(html)) return true;
-        var text = System.Text.RegularExpressions.Regex.Replace(html, "<[^>]*>", "");
-        text = text.Replace("&nbsp;", " ").Replace("\u00A0", " ");
-        return string.IsNullOrWhiteSpace(text);
-    }
 }

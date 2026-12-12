@@ -15,7 +15,7 @@
     .tiptap-wrap {
         border: 1.5px solid #d1d5db;
         border-radius: 12px;
-        overflow: hidden;
+        /* KHÔNG overflow:hidden — làm thanh công cụ hết dính khi cuộn (12/12/2026). Bo góc đặt ở thanh công cụ + vùng soạn */
         display: flex;
         flex-direction: column;
     }
@@ -34,8 +34,10 @@
         gap: 2px;
         align-items: center;
         position: sticky;
-        top: 0;
-        z-index: 10;
+        top: var(--tt-sticky-top, 74px);   /* ngay dưới header trang (cũng dính) — JS đo chiều cao header thật */
+        z-index: 20;
+        border-radius: 11px 11px 0 0;
+        box-shadow: 0 2px 6px rgba(15,23,42,.06);
     }
     .tt-btn {
         min-width: 30px; height: 30px;
@@ -69,7 +71,7 @@
         gap: 2px;
         align-items: center;
         position: sticky;
-        top: 42px;
+        top: calc(var(--tt-sticky-top, 74px) + 42px);   /* dưới thanh công cụ (cũng dính dưới header trang) */
         z-index: 9;
     }
     #tt-tbl-ops.show { display: flex; }
@@ -426,10 +428,44 @@ function _ttExtensions(placeholder) {
 
 const valEn = document.getElementById('tt-val-en');
 
+// Có nội dung = có chữ HOẶC có ảnh / bảng / đường kẻ (bài chỉ 1 poster trước đây bị báo "không được để trống")
+function _ttHasContent(ed) { return ed.getText().trim().length > 0 || /<(img|table|hr)\b/i.test(ed.getHTML()); }
+
+// Dán ảnh chụp màn hình / kéo thả file ảnh vào editor: upload rồi chèn vào ĐÚNG editor đó (trước đây ảnh dán vào biến mất
+// vì allowBase64:false và không có xử lý dán)
+async function _ttUploadFile(file) {
+    const fd = new FormData(); fd.append('file', file);
+    const res = await fetch('@Url.Action("UploadBulletinImage","Image")', { method: 'POST', body: fd });
+    return readUploadJson(res);
+}
+function _ttImagesFrom(dt) {
+    if (!dt) return [];
+    if ((dt.getData && dt.getData('text/html')) || '') return [];   // dán từ Word / web (có chữ) -> để TipTap xử lý như cũ
+    return [...dt.files || []].filter(f => /^image\//.test(f.type));
+}
+function _ttInsertFiles(getEd, files) {
+    if (!files.length) return false;
+    (async () => {
+        for (const f of files) {
+            try {
+                const d = await _ttUploadFile(f);
+                if (d.success) getEd().chain().focus().setImage({ src: d.url }).run();
+                else showToast('Lỗi upload: ' + d.message, 'error');
+            } catch (e) { showToast('Lỗi upload ảnh: ' + e.message, 'error'); }
+        }
+    })();
+    return true;
+}
+
 function _mkEditor(elId, hidden, placeholder) {
-    return new Editor({
+    let me;
+    me = new Editor({
         element: document.getElementById(elId),
         extensions: _ttExtensions(placeholder),
+        editorProps: {
+            handlePaste: (view, event) => _ttInsertFiles(() => me, _ttImagesFrom(event.clipboardData)),
+            handleDrop:  (view, event) => _ttInsertFiles(() => me, _ttImagesFrom(event.dataTransfer)),
+        },
         content: hidden.value || '',
         onUpdate({ editor })          { stripBad(editor); hidden.value = editor.getHTML(); _updateWordCount(editor); },
         onSelectionUpdate({ editor }) { _sync(editor); },
@@ -437,6 +473,7 @@ function _mkEditor(elId, hidden, placeholder) {
         // Bấm thẳng vào vùng soạn thảo cũng phải đổi editor đích của toolbar, không chỉ khi bấm tab.
         onFocus({ editor })           { window._tt = editor; _sync(editor); _updateWordCount(editor); },
     });
+    return me;
 }
 
 const editor   = _mkEditor('tiptap-editor',    val,   'Nhập nội dung bản tin...');
@@ -446,6 +483,11 @@ window._ttVi = editor;
 window._ttEn = editorEn;
 
 // ── Chuyển tab Tiếng Việt / English ──────────────────
+// Thanh công cụ dính ngay dưới header trang khi cuộn (header cao khác nhau theo màn hình / theme -> đo thật)
+(function () {
+    const fit = () => { const h = document.querySelector('.main-header'); document.documentElement.style.setProperty('--tt-sticky-top', (h ? h.getBoundingClientRect().height : 0) + 'px'); };
+    fit(); window.addEventListener('resize', fit); window.addEventListener('load', fit);
+})();
 // Toolbar chỉ có 1 bộ nên window._tt phải trỏ đúng editor đang hiện, nếu không các nút
 // (đậm, bảng, link...) sẽ tác động nhầm sang bài tiếng Việt khi đang gõ bản tiếng Anh.
 document.querySelectorAll('#ttLangTabs [data-tt-lang]').forEach(function (btn) {
@@ -507,7 +549,7 @@ for (let r = 1; r <= 8; r++) {
             gridLbl.textContent = `${r} × ${c}`;
         });
         cell.addEventListener('click', () => {
-            editor.chain().focus().insertTable({ rows: r, cols: c, withHeaderRow: true }).run();
+            window._tt.chain().focus().insertTable({ rows: r, cols: c, withHeaderRow: true }).run();   // tab đang mở, không phải luôn tiếng Việt
             document.getElementById('tt-tbl-picker').classList.remove('open');
         });
         gridEl.appendChild(cell);
@@ -523,12 +565,13 @@ document.addEventListener('click', () => {
 
 // ── Link modal ────────────────────────────────────────
 window.ttSetLink = () => {
-    const prev = editor.getAttributes('link').href || '';
+    const ed = window._tt;   // giữ editor của tab đang mở (trước đây luôn gắn link vào bài tiếng Việt)
+    const prev = ed.getAttributes('link').href || '';
     document.getElementById('ttLinkInput').value = prev;
     document.getElementById('ttLinkOk').onclick = () => {
         const url = document.getElementById('ttLinkInput').value.trim();
-        url ? editor.chain().focus().setLink({ href: url }).run()
-            : editor.chain().focus().unsetLink().run();
+        url ? ed.chain().focus().setLink({ href: url }).run()
+            : ed.chain().focus().unsetLink().run();
         bootstrap.Modal.getInstance(document.getElementById('ttLinkModal'))?.hide();
     };
     new bootstrap.Modal(document.getElementById('ttLinkModal')).show();
@@ -538,7 +581,7 @@ window.ttSetLink = () => {
 document.getElementById('editForm').addEventListener('submit', (e) => {
     val.value = editor.getHTML();
 
-    if (editor.getText().trim().length === 0) {
+    if (!_ttHasContent(editor)) {
         e.preventDefault();
         showToast('Nội dung không được để trống', 'warning');
         return;
@@ -565,6 +608,7 @@ window.ttUploadImage = async (input) => {
     if (!file) return;
     input.value = '';
 
+    const target = window._tt;   // tab đang mở lúc bấm — đổi tab trong lúc upload ảnh vẫn vào đúng bài (12/12/2026)
     const btn = document.getElementById('tt-img-btn');
     btn.disabled = true;
     btn.innerHTML = '<span class="spinner-border spinner-border-sm" style="width:14px;height:14px;"></span>';
@@ -574,7 +618,7 @@ window.ttUploadImage = async (input) => {
         const res = await fetch('@Url.Action("UploadBulletinImage","Image")', { method: 'POST', body: fd });
         const data = await readUploadJson(res);
         if (data.success) {
-            editor.chain().focus().setImage({ src: data.url }).run();
+            target.chain().focus().setImage({ src: data.url }).run();
         } else {
             showToast('Lỗi upload: ' + data.message, 'error');
         }
@@ -635,7 +679,7 @@ window.onAddVideoClick = async () => {
 
 async function autoSaveDraft() {
     val.value = editor.getHTML();
-    if (editor.getText().trim().length === 0) {
+    if (!_ttHasContent(editor)) {
         showToast('Vui lòng nhập nội dung trước khi thêm video', 'warning');
         return false;
     }
@@ -730,6 +774,7 @@ window.deleteVideo = (mediaId) => {
         const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
         const fd = new FormData();
         fd.append('mediaId', mediaId);
+        fd.append('bulletinId', window.CURRENT_BULLETIN_ID || 0);
         fd.append('__RequestVerificationToken', token);
         const res = await fetch('@Url.Action("DeleteVideo","BulletinAdmin")', { method: 'POST', body: fd });
         const data = await res.json();

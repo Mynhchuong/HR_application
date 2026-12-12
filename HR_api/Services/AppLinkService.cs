@@ -13,11 +13,18 @@ public class AppLinkService
     private const int MaxIssuesPerEmpcd = 3;
 
     private readonly OracleService _oracleService;
+    private readonly IConfiguration _config;
 
-    public AppLinkService(OracleService oracleService)
+    public AppLinkService(OracleService oracleService, IConfiguration config)
     {
         _oracleService = oracleService;
+        _config = config;
     }
+
+    // Link đang giữ cấp quá số ngày này thì coi là cũ -> tự đóng (REPLACED) và phát link CHƯA DÙNG, không tính giới hạn
+    // 3 lần (user 12/12/2026: link gán sẵn hàng loạt từ 23/09 nhiều mã App Store không nhận -> NV kẹt vòng lặp popup
+    // nhắc cài app; "update thì cứ lấy link chưa xài"). Chung cấu hình với popup ép cập nhật (AppVersionController).
+    private int FreshLinkDays => Math.Clamp(_config.GetValue<int?>("AppVersion:iOS:FreshLinkDays") ?? 7, 1, 365);
 
     public async Task<(List<AppLinkModel> data, int total)> GetListAsync(string? status, string? search, int page, int pageSize)
     {
@@ -139,6 +146,13 @@ public class AppLinkService
                 assignedDt = r["ASSIGNED_DT"] == DBNull.Value ? null : Convert.ToDateTime(r["ASSIGNED_DT"])
             },
             new OracleParameter("E", empcd));
+
+        // Link cũ -> phát link chưa dùng (popup nhắc cài app, trang Hướng dẫn, trang IosLink đều đi qua đây)
+        if (current.Count > 0 && (current[0].assignedDt ?? DateTime.MinValue) < DateTime.Now.AddDays(-FreshLinkDays))
+        {
+            var fresh = await ReassignAsync(new ReassignAppLinkRequest { EMPCD = empcd }, bypassLimit: true);
+            if (fresh.success) return fresh;
+        }
 
         if (current.Count > 0)
         {

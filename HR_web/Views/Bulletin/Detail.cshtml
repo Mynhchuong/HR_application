@@ -10,7 +10,8 @@
     Func<string, string, Microsoft.AspNetCore.Html.IHtmlContent> DJ = (vi, en) =>
         new Microsoft.AspNetCore.Html.HtmlString(
             System.Text.Json.JsonSerializer.Serialize(HR_web.Helpers.ExpatText.Dual(bLang, vi, en)));
-    ViewData["Title"] = Model.TitleFor(bLang);
+    ViewData["Title"] = Model.TitleFor(bLang);   // vẫn dùng cho tên tab trình duyệt
+    ViewData["HideHeaderTitle"] = true;          // header không lặp tiêu đề bài (đã hiện to ngay dưới ảnh bìa) — user 12/12/2026
     bool isUpdated = Model.UPDT_DT.HasValue && Model.INST_DT.HasValue
                    && (Model.UPDT_DT.Value - Model.INST_DT.Value).TotalMinutes > 1;
     var videos = Model.MEDIA.Where(m => m.MEDIA_TYPE == "VIDEO").OrderBy(m => m.DISPLAY_ORDER).ToList();
@@ -87,17 +88,18 @@
     .video-block video { width: 100%; border-radius: 10px; background: #000; }
 
     /* ─── Reaction bar ─── */
-    /* 1 hàng cuộn ngang — không chiếm 2-3 dòng trên điện thoại */
+    /* 1 hàng, 6 nút CHIA ĐỀU vừa khít màn hình — trước đây cuộn ngang ẩn thanh cuộn nên 😡 bị giấu ngoài mép (12/12/2026) */
     .reaction-bar {
-        display: flex; gap: 6px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+        display: flex; gap: 6px; flex-wrap: nowrap;
         padding: 10px 0; margin: 16px 0;
         border-top: 1px solid #e5e7eb;
         border-bottom: 1px solid #e5e7eb;
     }
     .reaction-bar::-webkit-scrollbar { display: none; }
     .reaction-btn {
-        display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0;
-        padding: 5px 10px; border-radius: 999px;
+        display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+        flex: 1 1 0; min-width: 0; max-width: 92px;
+        padding: 5px 4px; border-radius: 999px;
         border: 1.5px solid #e5e7eb; background: #fff;
         cursor: pointer; font-size: .95rem;
         transition: all .15s;

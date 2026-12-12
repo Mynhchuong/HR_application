@@ -1,7 +1,8 @@
 @model HR_web.Models.Bulletin.BulletinModel
 @{
     ViewData["Title"] = "Xem trước: " + Model.TITLE;
-    bool isDraft = Model.IS_PUBLISHED == 0;
+    bool isExpired = Model.PUBLISH_TO.Date < DateTime.Now.Date;   // job tự rút bài hết hạn -> IS_PUBLISHED = 0 nhưng không phải nháp
+    bool isDraft = Model.IS_PUBLISHED == 0 && !isExpired;
 }
 
 @section Styles {
@@ -38,7 +39,7 @@
 
     <div class="preview-banner">
         <i class="bi bi-eye-fill"></i>
-        Bạn đang xem trước bản tin (@(isDraft ? "đang là nháp — chưa hiển thị cho nhân viên" : "đã đăng — đang hiển thị"))
+        Bạn đang xem trước bản tin (@(isExpired ? "đã hết hạn — không còn hiển thị cho nhân viên; muốn đăng lại thì bấm Quay lại sửa, gia hạn ngày kết thúc" : isDraft ? "đang là nháp — chưa hiển thị cho nhân viên" : "đã đăng — đang hiển thị"))
     </div>
 
     @if (!string.IsNullOrEmpty(Model.COVER_IMG))
@@ -46,6 +47,12 @@
         <img src="@Url.Action("GetBulletinImage", "Image", new { fileName = Model.COVER_IMG })" class="bd-cover" alt="cover" />
     }
 
+    @* 2 tab Tiếng Việt / English — trước đây chỉ xem được bản Việt, HR không duyệt được bản tiếng Anh trước khi đăng (12/12/2026) *@
+    <ul class="nav nav-pills mb-3" id="pvLang">
+        <li class="nav-item"><button type="button" class="nav-link active" data-pv="vi">Tiếng Việt</button></li>
+        <li class="nav-item"><button type="button" class="nav-link" data-pv="en">English@(string.IsNullOrWhiteSpace(Model.TITLE_EN) ? " (chưa có)" : "")</button></li>
+    </ul>
+    <div data-pv-pane="vi">
     <h1 class="bd-title">@Model.TITLE</h1>
     <div class="bd-meta">
         <i class="bi bi-calendar3 me-1"></i>
@@ -56,6 +63,25 @@
     <div class="bd-content">
         @Html.Raw(Model.CONTENT)
     </div>
+    </div>
+    <div data-pv-pane="en" style="display:none">
+        @if (string.IsNullOrWhiteSpace(Model.TITLE_EN))
+        {
+            <div class="alert alert-warning text-sm">Chưa có bản tiếng Anh — bấm Sửa để nhập trước khi đăng.</div>
+        }
+        else
+        {
+            <h1 class="bd-title">@Model.TITLE_EN</h1>
+            <div class="bd-content">@Html.Raw(Model.CONTENT_EN)</div>
+        }
+    </div>
+    <script>
+        document.getElementById('pvLang').addEventListener('click', e => {
+            const b = e.target.closest('[data-pv]'); if (!b) return;
+            document.querySelectorAll('#pvLang .nav-link').forEach(x => x.classList.toggle('active', x === b));
+            document.querySelectorAll('[data-pv-pane]').forEach(p => p.style.display = p.dataset.pvPane === b.dataset.pv ? '' : 'none');
+        });
+    </script>
 
     @{
         var videos = Model.MEDIA.Where(m => m.MEDIA_TYPE == "VIDEO").OrderBy(m => m.DISPLAY_ORDER).ToList();

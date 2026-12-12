@@ -223,6 +223,13 @@ public class BulletinController : ControllerBase
 
             bulletin.CREATED_ROLE = await TrainingScopeHelper.GetCreatorRoleAsync(_oracleService, bulletin.INST_ID);
 
+            // 5 khúc × 2000 ở câu trên chỉ đủ 10.000 ký tự — bài dài hơn (dán từ Word có bảng / style) phải đọc trọn,
+            // không thì trang Sửa mở ra bài cụt và bấm Lưu là mất đuôi bài vĩnh viễn (rà lỗi 12/12/2026).
+            if (bulletin.CONTENT.Length >= 10000)
+                bulletin.CONTENT = await BulletinHtml.ReadClobAsync(_oracleService, "HR_BULLETIN", "CONTENT", "ID = :ID", new OracleParameter("ID", id)) ?? bulletin.CONTENT;
+            if ((bulletin.CONTENT_EN?.Length ?? 0) >= 10000)
+                bulletin.CONTENT_EN = await BulletinHtml.ReadClobAsync(_oracleService, "HR_BULLETIN", "CONTENT_EN", "ID = :ID", new OracleParameter("ID", id)) ?? bulletin.CONTENT_EN;
+
             // Load media
             const string mediaSql = @"
                 SELECT ID, BULLETIN_ID, MEDIA_TYPE, FILE_NAME, DISPLAY_ORDER
@@ -514,12 +521,15 @@ public class BulletinController : ControllerBase
     // 10. MEDIA DELETE
     // ═════════════════════════════════════════════════════════════════════════
     [HttpPost("media/delete")]
-    public async Task<IActionResult> DeleteMedia(int id)
+    public async Task<IActionResult> DeleteMedia(int id, int? bulletinId = null)
     {
         try
         {
-            const string sql = "DELETE FROM HRMS.HR_BULLETIN_MEDIA WHERE ID = :ID";
-            int n = await _oracleService.ExecuteNonQueryAsync(sql, new OracleParameter("ID", id));
+            // bulletinId: web đã kiểm quyền trên bài này -> chỉ xoá khi video đúng là của bài đó (12/12/2026)
+            string sql = "DELETE FROM HRMS.HR_BULLETIN_MEDIA WHERE ID = :ID" + (bulletinId != null ? " AND BULLETIN_ID = :BID" : "");
+            int n = bulletinId != null
+                ? await _oracleService.ExecuteNonQueryAsync(sql, new OracleParameter("ID", id), new OracleParameter("BID", bulletinId.Value))
+                : await _oracleService.ExecuteNonQueryAsync(sql, new OracleParameter("ID", id));
             return Ok(new { success = n > 0 });
         }
         catch (Exception ex)
@@ -1037,9 +1047,17 @@ public class BulletinController : ControllerBase
               INSERT (BULLETIN_ID, EMPCD, FIRST_VIEW)
               VALUES (S.BULLETIN_ID, S.EMPCD, SYSDATE)";
 
-        int rows = await _oracleService.ExecuteNonQueryAsync(mergeSql,
-            new OracleParameter("BID",   bulletinId),
-            new OracleParameter("EMPCD", empcd));
+        int rows;
+        try
+        {
+            rows = await _oracleService.ExecuteNonQueryAsync(mergeSql,
+                new OracleParameter("BID",   bulletinId),
+                new OracleParameter("EMPCD", empcd));
+        }
+        catch (OracleException ex) when (ex.Number == 1)
+        {
+            return;   // 2 lượt mở cùng lúc: lượt kia đã ghi — không báo "Không tìm thấy bản tin" oan
+        }
 
         if (rows > 0)
         {

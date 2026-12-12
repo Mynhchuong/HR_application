@@ -401,7 +401,11 @@
                     <span class="material-symbols-rounded" style="font-size: 1.35rem;">menu</span>
                 </button>
                 <div class="header-title-wrap ms-1">
-                    <span class="header-title" title="@ViewData["Title"]">@ViewData["Title"]</span>
+                    @* Trang đặt ViewData["HideHeaderTitle"] = true (vd đọc bản tin: tiêu đề bài đã to ngay dưới) thì header không lặp lại *@
+                    @if (ViewData["HideHeaderTitle"] is not true)
+                    {
+                        <span class="header-title" title="@ViewData["Title"]">@ViewData["Title"]</span>
+                    }
                 </div>
             </div>
 

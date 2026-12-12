@@ -10,11 +10,13 @@ public class AppVersionController : ControllerBase
 {
     private readonly IConfiguration _config;
     private readonly OracleService  _db;
+    private readonly HR_api.Services.AppLinkService _links;
 
-    public AppVersionController(IConfiguration config, OracleService db)
+    public AppVersionController(IConfiguration config, OracleService db, HR_api.Services.AppLinkService links)
     {
         _config = config;
         _db     = db;
+        _links  = links;
     }
 
     // GET /apiHR/AppVersion/check?platform=android|ios&version=7.0&empcd=12345678
@@ -53,23 +55,39 @@ public class AppVersionController : ControllerBase
             // nhập). App gọi thẳng không key → chỉ link chung, không thì ai gõ mã thẻ cũng lấy được link
             // của người khác (bảo mật 2026-11-21, xem ApiKeyMiddleware).
             bool trusted = HttpContext.Items[HR_api.Middleware.ApiKeyMiddleware.ValidKeyItem] is true;
-            if (isIos && trusted && !string.IsNullOrWhiteSpace(empcd))
-            {
-                var assigned = await _db.ExecuteQueryAsync(@"
-                    SELECT LINK_URL FROM (
-                        SELECT LINK_URL FROM HRMS.HR_APP_LINK
-                        WHERE ASSIGNED_EMPCD = :E AND STATUS = 'ASSIGNED'
-                        ORDER BY ASSIGNED_DT DESC
-                    ) WHERE ROWNUM = 1",
-                    r => r["LINK_URL"]?.ToString() ?? "",
-                    new OracleParameter("E", empcd));
-                if (assigned.Count > 0 && !string.IsNullOrEmpty(assigned[0]))
-                    url = assigned[0];
-            }
-
+            // App iOS bản cũ (trước 21/11/2026) gọi thẳng đây, không key -> không biết NV. Link chung apps.apple.com/app/id...
+            // của Custom App luôn báo "not available in your country or region" -> đưa sang trang HR_web /AppVersion/IosLink
+            // (đăng nhập trên Safari rồi chuyển tới link redeem riêng). Cấu hình AppVersion:iOS:LinkPageUrl (12/12/2026).
+            if (isIos && !trusted && !string.IsNullOrWhiteSpace(section["LinkPageUrl"])) url = section["LinkPageUrl"]!;
             bool forceUpdate = false;
             if (!string.IsNullOrEmpty(version))
                 forceUpdate = CompareVersion(version, min) < 0;
+
+            if (isIos && trusted && !string.IsNullOrWhiteSpace(empcd))
+            {
+                empcd = empcd.Trim();
+                var assigned = await _db.ExecuteQueryAsync(@"
+                    SELECT LINK_URL, ASSIGNED_DT FROM (
+                        SELECT LINK_URL, ASSIGNED_DT FROM HRMS.HR_APP_LINK
+                        WHERE ASSIGNED_EMPCD = :E AND STATUS = 'ASSIGNED'
+                        ORDER BY ASSIGNED_DT DESC
+                    ) WHERE ROWNUM = 1",
+                    r => (Url: r["LINK_URL"]?.ToString() ?? "", At: r["ASSIGNED_DT"] == DBNull.Value ? DateTime.MinValue : Convert.ToDateTime(r["ASSIGNED_DT"])),
+                    new OracleParameter("E", empcd));
+                var cur = assigned.FirstOrDefault();
+                if (!string.IsNullOrEmpty(cur.Url)) url = cur.Url;
+
+                // Bị ép cập nhật: phát link redeem CHƯA DÙNG (user cho phép tốn mã, 12/12/2026 — link cũ có khi App Store
+                // báo không mở được). Chỉ phát khi chưa có link hoặc link đang giữ đã cấp quá FreshLinkDays ngày (mặc định 7)
+                // -> mở app nhiều lần trong lúc chờ cập nhật không tốn thêm mã. Bỏ giới hạn 3 lần (giống HR cấp tay);
+                // link cũ chuyển REPLACED như "Đổi máy mới".
+                int freshDays = Math.Clamp(section.GetValue<int?>("FreshLinkDays") ?? 7, 1, 365);
+                if (forceUpdate && (string.IsNullOrEmpty(cur.Url) || cur.At < DateTime.Now.AddDays(-freshDays)))
+                {
+                    var r = await _links.ReassignAsync(new HR_api.Models.AppLink.ReassignAppLinkRequest { EMPCD = empcd }, bypassLimit: true);
+                    if (r.success && !string.IsNullOrEmpty(r.linkUrl)) url = r.linkUrl;
+                }
+            }
 
             return Ok(new
             {

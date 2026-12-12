@@ -53,6 +53,8 @@ public class AccountController : Controller
             ? "Login"
             : "LoginMobile";
 
+    private const string AfterLoginKey = "AfterLoginUrl";
+
     // ─────────────────────────────────────────────
     // GET: /Account/Login
     // ─────────────────────────────────────────────
@@ -60,8 +62,13 @@ public class AccountController : Controller
     [AllowAnonymous]
     public IActionResult Login()
     {
+        // Chỉ trang lấy link cài app iOS (AppVersionController.IosLink) được "đăng nhập xong quay lại" — các trang khác giữ
+        // như cũ (về Trang chủ). App iOS bản cũ mở trang đó bằng Safari, chưa có phiên đăng nhập (12/12/2026).
+        var ru = Request.Query["ReturnUrl"].ToString();
+        bool toIosLink = !string.IsNullOrEmpty(ru) && Url.IsLocalUrl(ru) && ru.Contains(AppVersionController.IosLinkPath, StringComparison.OrdinalIgnoreCase);
         if (User.Identity?.IsAuthenticated == true)
-            return RedirectToAction("Index", "Home");
+            return toIosLink ? LocalRedirect(ru) : RedirectToAction("Index", "Home");
+        if (toIosLink) HttpContext.Session.SetString(AfterLoginKey, ru);
 
         var model = new LoginModel();
 
@@ -122,6 +129,13 @@ public class AccountController : Controller
         }
 
         await AuthHelper.SignInAsync(HttpContext, user);
+
+        var after = HttpContext.Session.GetString(AfterLoginKey);
+        if (!string.IsNullOrEmpty(after))
+        {
+            HttpContext.Session.Remove(AfterLoginKey);
+            if (Url.IsLocalUrl(after)) return LocalRedirect(after);   // lấy link cài app iOS — xem Login GET
+        }
 
         if (user.RequirePasswordChange)
         {

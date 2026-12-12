@@ -1,0 +1,135 @@
+@model string
+@{
+    // "Phạm vi của tôi" (12/12/2026) — gắn dưới thanh lọc của DS nhân viên (Employee/MyTeam) và bản Expat.
+    // Bảng giống trang Phân Quyền Phạm Vi (UserDept) nhưng CHỈ các dòng của chính người đang xem, CHỈ XEM:
+    // Bộ phận / Line / Nhóm việc + số NV đang làm. Để quản lý / thư ký tự phát hiện thiếu nhóm (vụ 11/12: thiếu
+    // nhóm P1 nên không thấy đơn công tác của tổ trưởng). Sửa phạm vi vẫn do HR.
+    // Dữ liệu: Employee/GetMyScope (HR_USERS_DEPT) + số NV từ scopeTuples (trang gọi renderScopeBar sau khi tải bộ lọc).
+    // Model = ngôn ngữ: "vi" | "en" | "ko".
+    var sbLang = Model is "en" or "ko" ? Model : "vi";
+    string S(string vi, string en, string ko) => sbLang == "ko" ? ko : sbLang == "en" ? en : vi;
+    var sbTx = new Dictionary<string, string>
+    {
+        ["btn"]     = S("Phạm vi của tôi", "My scope", "내 관리 범위"),
+        ["sum"]     = S("{g} nhóm · {n} nhân viên", "{g} groups · {n} employees", "그룹 {g}개 · 직원 {n}명"),
+        ["intro"]   = S("Bạn xem và duyệt được đơn của nhân viên thuộc các nhóm dưới đây (HR phân quyền). Bấm vào một dòng để lọc danh sách.",
+                        "You can see and approve requests of employees in the groups below (set by HR). Tap a row to filter the list.",
+                        "아래 그룹 직원의 신청을 보고 승인할 수 있습니다 (인사팀 설정). 행을 누르면 목록이 필터링됩니다."),
+        ["dept"]    = S("Bộ phận", "Department", "부서"),
+        ["line"]    = S("Line", "Line", "라인"),
+        ["work"]    = S("Nhóm việc", "Work group", "작업 그룹"),
+        ["emp"]     = S("Số NV", "Employees", "직원 수"),
+        ["all"]     = S("Tất cả", "All", "전체"),
+        ["missing"] = S("Thiếu nhóm nào thì nhắn HR để thêm.", "Missing a group? Message HR to add it.", "빠진 그룹이 있으면 인사팀에 추가를 요청하세요."),
+        ["report"]  = S("Nhắn HR", "Message HR", "인사팀에 문의"),
+        ["none"]    = S("Bạn chưa được phân quyền nhóm nào — nhắn HR.", "No groups assigned yet — message HR.", "배정된 그룹이 없습니다 — 인사팀에 문의하세요."),
+        ["loading"] = S("Đang tải...", "Loading...", "불러오는 중...")
+    };
+}
+<style>
+    .sb-wrap { margin: 0 1.5rem .6rem; }
+    .sb-btn { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid #c7d2fe; background: #eef2ff; color: #3730a3;
+              border-radius: 10px; padding: 5px 12px; font-size: .8rem; font-weight: 700; cursor: pointer; }
+    .sb-btn .sb-sum { font-weight: 500; color: #4f46e5; }
+    .sb-btn .sb-caret { transition: transform .15s; }
+    .sb-wrap.open .sb-caret { transform: rotate(180deg); }
+    .sb-panel { display: none; margin-top: .5rem; border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; overflow: hidden; }
+    .sb-wrap.open .sb-panel { display: block; }
+    .sb-intro { font-size: .78rem; color: #475569; padding: .6rem .8rem; background: #f8fafc; border-bottom: 1px solid #e2e8f0; }
+    .sb-scroll { max-height: 360px; overflow: auto; }
+    .sb-table { width: 100%; border-collapse: collapse; font-size: .8rem; }
+    .sb-table th { position: sticky; top: 0; background: #f1f5f9; color: #64748b; font-size: .68rem; text-transform: uppercase; letter-spacing: .03em;
+                   text-align: left; padding: .45rem .6rem; font-weight: 800; }
+    .sb-table td { padding: .45rem .6rem; border-top: 1px solid #f1f5f9; color: #1e293b; vertical-align: middle; }
+    .sb-table tr.sb-row { cursor: pointer; }
+    .sb-table tr.sb-row:hover td { background: #f5f7ff; }
+    .sb-table .cd { display: block; font-size: .68rem; color: #94a3b8; }
+    .sb-table .num { text-align: right; font-weight: 700; white-space: nowrap; }
+    .sb-table .zero { color: #cbd5e1; font-weight: 500; }
+    .sb-foot { font-size: .78rem; color: #64748b; padding: .55rem .8rem; border-top: 1px solid #e2e8f0; background: #f8fafc; }
+    .sb-foot a { font-weight: 700; margin-left: .3rem; }
+    /* Điện thoại: bỏ cột #, chữ nhỏ hơn, chia cột cố định để cột Số NV không bị cắt */
+    @@media (max-width: 575.98px) {
+        .sb-wrap { margin: 0 .75rem .6rem; }
+        .sb-table { table-layout: fixed; font-size: .74rem; }
+        .sb-table th:first-child, .sb-table td:first-child { display: none; }
+        .sb-table th, .sb-table td { padding: .4rem .35rem; word-break: break-word; }
+        .sb-table th:nth-child(2) { width: 30%; } .sb-table th:nth-child(3) { width: 26%; }
+        .sb-table th:nth-child(4) { width: 30%; } .sb-table th:nth-child(5) { width: 14%; }
+        .sb-table th { font-size: .62rem; }
+    }
+</style>
+
+<div class="sb-wrap" id="sbWrap">
+    <button type="button" class="sb-btn" onclick="toggleScopeBar()">
+        <i class="bi bi-shield-check"></i><span id="sbBtnTx"></span><span class="sb-sum" id="sbSum"></span>
+        <i class="bi bi-chevron-down sb-caret"></i>
+    </button>
+    <div class="sb-panel">
+        <div class="sb-intro" id="sbIntro"></div>
+        <div class="sb-scroll"><table class="sb-table"><thead><tr><th>#</th><th id="sbThDept"></th><th id="sbThLine"></th><th id="sbThWork"></th><th class="num" id="sbThEmp"></th></tr></thead>
+            <tbody id="sbBody"></tbody></table></div>
+        <div class="sb-foot"><span id="sbMissing"></span><a href="@Url.Action("Index", "EmployeeInquiry")" id="sbReport"></a></div>
+    </div>
+</div>
+
+<script>
+(function () {
+    // JSON (\uXXXX) để chữ có dấu / tiếng Hàn không bị Razor mã hoá thành &#x..;
+    const TX = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(sbTx));
+    const LOC = "@(sbLang == "ko" ? "ko-KR" : sbLang == "en" ? "en-US" : "vi-VN")";
+    const SCOPE_URL = "@Url.Action("GetMyScope", "Employee")";
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const $ = id => document.getElementById(id);
+    let rows = [], counts = [];
+
+    $('sbBtnTx').textContent = TX.btn;
+    $('sbIntro').textContent = TX.intro;
+    $('sbThDept').textContent = TX.dept; $('sbThLine').textContent = TX.line; $('sbThWork').textContent = TX.work; $('sbThEmp').textContent = TX.emp;
+    $('sbMissing').textContent = TX.missing; $('sbReport').textContent = TX.report;
+    $('sbBody').innerHTML = `<tr><td colspan="5" style="color:#94a3b8">${TX.loading}</td></tr>`;
+
+    window.toggleScopeBar = () => $('sbWrap').classList.toggle('open');
+
+    // Số NV của 1 dòng phạm vi: dòng để trống line / nhóm việc = cả bộ phận / cả line -> cộng các nhóm con
+    const countOf = r => counts.filter(t => t.DEPTCD === r.DEPTCD && (!r.LINECD || t.LINECD === r.LINECD) && (!r.WORKCD || t.WORKCD === r.WORKCD))
+                               .reduce((s, t) => s + (t.EMP_COUNT || 0), 0);
+    const cell = (cd, name) => cd ? `${esc(name || cd)}<span class="cd">${esc(cd)}</span>` : `<span class="zero">${TX.all}</span>`;
+
+    function render() {
+        if (!rows.length) { $('sbBody').innerHTML = `<tr><td colspan="5">${TX.none}</td></tr>`; $('sbSum').textContent = ''; return; }
+        const total = counts.reduce((s, t) => s + (t.EMP_COUNT || 0), 0);
+        $('sbSum').textContent = '· ' + TX.sum.replace('{g}', rows.length.toLocaleString(LOC)).replace('{n}', total.toLocaleString(LOC));
+        $('sbBody').innerHTML = rows.map((r, i) => {
+            const n = countOf(r);
+            return `<tr class="sb-row" data-i="${i}"><td style="color:#94a3b8">${i + 1}</td><td>${cell(r.DEPTCD, r.DEPT_NAME)}</td><td>${cell(r.LINECD, r.LINE_NAME)}</td>` +
+                   `<td>${cell(r.WORKCD, r.WORK_NAME)}</td><td class="num ${n ? '' : 'zero'}">${n.toLocaleString(LOC)}</td></tr>`;
+        }).join('');
+    }
+
+    // Trang gọi sau khi tải bộ lọc (scopeTuples có EMP_COUNT)
+    window.renderScopeBar = t => { counts = t || []; render(); };
+
+    fetch(SCOPE_URL, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }).then(r => r.json()).then(d => {
+        rows = (d && d.success && d.data) || [];
+        rows.sort((a, b) => (a.DEPTCD + (a.LINECD || '') + (a.WORKCD || '')).localeCompare(b.DEPTCD + (b.LINECD || '') + (b.WORKCD || '')));
+        render();
+    }).catch(() => { $('sbBody').innerHTML = `<tr><td colspan="5">—</td></tr>`; });
+
+    // Bấm 1 dòng -> gán 3 ô lọc bộ phận / line / nhóm việc của trang rồi tải lại bảng
+    $('sbBody').addEventListener('click', e => {
+        const tr = e.target.closest('.sb-row'); if (!tr) return;
+        const r = rows[+tr.dataset.i]; if (!r) return;
+        const d = $('deptFilter'), l = $('lineFilter'), w = $('workFilter');
+        if (!d || !l || !w) return;
+        d.value = r.DEPTCD || '';
+        if (typeof buildLineDropdown === 'function') buildLineDropdown(d.value);
+        l.value = r.LINECD || '';
+        if (typeof buildWorkDropdown === 'function') buildWorkDropdown(d.value, l.value);
+        w.value = r.WORKCD || '';
+        if (typeof page !== 'undefined') page = 1;
+        if (typeof loadData === 'function') loadData();
+        document.querySelector('.table-responsive')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+})();
+</script>

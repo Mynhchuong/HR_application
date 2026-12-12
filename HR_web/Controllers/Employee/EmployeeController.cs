@@ -36,6 +36,14 @@ public class EmployeeController : BaseController
         return Json(result);
     }
 
+    // GET /Employee/GetMyScope — bảng "Phạm vi của tôi" (chỉ phạm vi của chính mình, chỉ xem)
+    [HttpGet]
+    public async Task<IActionResult> GetMyScope()
+    {
+        if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false });
+        return Content(await _svc.GetMyScopeRawAsync(CurrentUser.EmpCd), "application/json");
+    }
+
     [HttpGet]
     public async Task<IActionResult> GetMyTeamFilters()
     {

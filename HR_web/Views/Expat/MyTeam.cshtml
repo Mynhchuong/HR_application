@@ -143,6 +143,9 @@
             <span id="totalBadge" class="total-badge ms-1" style="display:none;"></span>
         </div>
 
+        @* Nhóm bạn đang quản lý (12/12/2026) — quản lý / thư ký tự thấy phạm vi, phát hiện thiếu nhóm *@
+        <partial name="_ScopeGroupsBar" model="vLang" />
+
         <!-- Table -->
         <div class="table-responsive px-4">
             <table class="table align-items-center mb-0 w-100 table-hover table-striped">
@@ -212,6 +215,7 @@ function loadFilters() {
         success: function(res) {
             if (!res.success) return;
             scopeTuples     = res.data      || [];
+            if (typeof renderScopeBar === 'function') renderScopeBar(scopeTuples);
             shiftOptions    = res.shifts    || [];
             positionOptions = res.positions || [];
             hardworkOptions = res.hardworks || [];

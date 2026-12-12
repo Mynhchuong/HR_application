@@ -42,6 +42,7 @@ public class TeamScopeTupleModel
     public string LINE_NAME { get; set; } = "";
     public string WORKCD    { get; set; } = "";
     public string WORK_NAME { get; set; } = "";
+    public int    EMP_COUNT { get; set; }   // số NV đang làm trong nhóm (dải "Nhóm bạn đang quản lý", 12/12/2026)
 }
 
 public class TeamShiftOptionModel

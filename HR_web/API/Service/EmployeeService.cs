@@ -8,6 +8,18 @@ public class EmployeeService
     private readonly ApiService _api;
     public EmployeeService(ApiService api) { _api = api; }
 
+    // Phạm vi được phân quyền của CHÍNH người đang xem (HR_USERS_DEPT, cùng nguồn trang Phân Quyền Phạm Vi) —
+    // bảng "Phạm vi của tôi" trên DS nhân viên (12/12/2026). API lọc LIKE %empcd% nên lọc lại đúng mã ở phía web.
+    public async Task<string> GetMyScopeRawAsync(string empcd)
+    {
+        var res = await _api.GetAsync_Raw("UserDept", $"empcd={Uri.EscapeDataString(empcd)}&page=1&page_size=1000");
+        if (res == null || !res.IsSuccessStatusCode) return "{\"success\":false,\"message\":\"Không kết nối được máy chủ\"}";
+        var o = Newtonsoft.Json.Linq.JObject.Parse(await res.Content.ReadAsStringAsync());
+        if (o["data"] is Newtonsoft.Json.Linq.JArray arr)
+            o["data"] = new Newtonsoft.Json.Linq.JArray(arr.Where(x => string.Equals(x["EMPCD"]?.ToString(), empcd, StringComparison.OrdinalIgnoreCase)));
+        return o.ToString(Newtonsoft.Json.Formatting.None);
+    }
+
     public async Task<TeamMemberResponse> GetMyTeamAsync(
         string  approverEmpcd,
         string? search    = null,

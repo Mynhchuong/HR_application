@@ -367,12 +367,16 @@ public class EmployeeController : ControllerBase
 
     private async Task<object> BuildFiltersResultAsync(string scopeSql, List<OracleParameter> scopeParams)
     {
+        // EMP_COUNT: số NV đang làm mỗi nhóm — dải "Nhóm bạn đang quản lý" trên trang DS nhân viên (12/12/2026:
+        // quản lý / thư ký tự thấy thiếu nhóm nào trong phạm vi). COUNT(DISTINCT) vì EAM410 có thể trùng dòng.
         string sql = $@"
-            SELECT DISTINCT EC.DEPTCD, B.DEPTNM DEPT_NAME, EC.LINECD, B.TEAMNM LINE_NAME, EC.WORKCD, B.WORKNM WORK_NAME
+            SELECT EC.DEPTCD, B.DEPTNM DEPT_NAME, EC.LINECD, B.TEAMNM LINE_NAME, EC.WORKCD, B.WORKNM WORK_NAME,
+                   COUNT(DISTINCT EC.EMPCD) EMP_COUNT
             FROM HRMS.ECM100 EC
             LEFT JOIN HRMS.EAM410 B ON B.DEPTCD = EC.DEPTCD AND B.LINECD = EC.LINECD AND B.WORKCD = EC.WORKCD
             WHERE (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
               {scopeSql}
+            GROUP BY EC.DEPTCD, B.DEPTNM, EC.LINECD, B.TEAMNM, EC.WORKCD, B.WORKNM
             ORDER BY EC.DEPTCD, EC.LINECD, EC.WORKCD";
 
         var data = await _oracleService.ExecuteQueryAsync(sql, r => new
@@ -383,6 +387,7 @@ public class EmployeeController : ControllerBase
             LINE_NAME = r["LINE_NAME"]?.ToString() ?? "",
             WORKCD    = r["WORKCD"]?.ToString()    ?? "",
             WORK_NAME = r["WORK_NAME"]?.ToString() ?? "",
+            EMP_COUNT = Convert.ToInt32(r["EMP_COUNT"]),
         }, scopeParams.Select(x => (OracleParameter)x.Clone()).ToArray());
 
         // Danh sách ca làm việc (master EBM100) — KHÔNG phụ thuộc scope, chung cho toàn công ty,

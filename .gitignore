@@ -190,3 +190,7 @@ HR_api/Scripts/create_training_setting.sql
 HR_api/Scripts/add_training_class_cancelled_template.sql
 codes.xls
 HR_api/Scripts/create_app_nudge.sql
+PRODUCTION ORG CHART NOV 2026.xlsx
+.gitignore
+FTY ORG CHART NOV 2026.xls
+OFFICE ORG CHART NOV 2026.xlsx

@@ -11,6 +11,9 @@
     /* Đồng bộ giao diện chung hệ thống (05/12/2026): thẻ thống kê + khung card header gradient + thanh lọc có nhãn,
        giống Danh sách nghỉ phép / Quản lý OT / Phân công đánh giá. */
     .stats-card .icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: 12px; }
+    /* ô chọn: to hơn + bấm cả ô = tích (12/12/2026: bấm hụt bị mở popup chi tiết) */
+    .ec-sel, #ecAll { width: 18px; height: 18px; cursor: pointer; vertical-align: middle; }
+    td.ec-selcell { cursor: pointer; width: 40px; text-align: center; }
     .ec-chip.stats-card { cursor: pointer; border: 2px solid transparent; transition: all .15s; }
     .ec-chip.stats-card:hover { transform: translateY(-2px); }
     .ec-chip.stats-card.active { border-color: #43a047; box-shadow: 0 4px 14px rgba(67,160,71,.25); }
@@ -163,7 +166,7 @@
                 <div id="ecResult"></div>
                 <div class="ec-actions" id="ecBulk">
                     <input type="checkbox" id="ecAll" title="Chọn tất cả hồ sơ chọn được trong trang">
-                    <span class="txt" id="ecSelTxt">Tick hồ sơ để gửi / chốt</span>
+                    <span class="txt" id="ecSelTxt">Tick hồ sơ để gửi / chốt / in phiếu</span>
                     <button type="button" class="btn btn-link btn-sm px-1 d-none" id="ecSelAllBtn"></button>
                     <span class="ms-auto d-flex gap-2 flex-wrap">
                         <button type="button" class="btn btn-sm btn-success" id="ecSend" disabled><i class="bi bi-send me-1"></i>Gửi đánh giá <b id="ecSendN"></b></button>
@@ -171,6 +174,7 @@
                         <button type="button" class="btn btn-sm btn-outline-info d-none" id="ecWkResend" disabled><i class="bi bi-bell me-1"></i>Gửi lại xác nhận NV <b id="ecWkN"></b></button>
                         <button type="button" class="btn btn-sm btn-outline-primary" id="ecRecalcAll" disabled><i class="bi bi-arrow-clockwise me-1"></i>Cập nhật điểm NS</button>
                         <button type="button" class="btn btn-sm btn-outline-danger" id="ecCancel" disabled><i class="bi bi-x-circle me-1"></i>Loại khỏi DS</button>
+                        <button type="button" class="btn btn-sm btn-outline-dark" id="ecPrint" disabled><i class="bi bi-printer me-1"></i>In phiếu <b id="ecPrintN"></b></button>
                         <button type="button" class="btn btn-sm btn-link text-secondary px-1 d-none" id="ecClear">Bỏ chọn</button>
                     </span>
                 </div>
@@ -243,7 +247,7 @@
         cancel: "@Url.Action("Cancel", "EmpEval")", recalc: "@Url.Action("Recalc", "EmpEval")",
         toggle: "@Url.Action("DayToggle", "EmpEval")", add: "@Url.Action("DayAdd", "EmpEval")", del: "@Url.Action("DayDelete", "EmpEval")",
         redo: "@Url.Action("Redo", "EmpEval")", final: "@Url.Action("Finalize", "EmpEval")", excel: "@Url.Action("ExportExcel", "EmpEval")",
-        wkResend: "@Url.Action("WorkerResend", "EmpEval")",
+        wkResend: "@Url.Action("WorkerResend", "EmpEval")", print: "@Url.Action("PrintForms", "EmpEval")",
         // Bộ phận / Line / Tổ — dùng chung danh mục với trang Phân công đánh giá (EvalAssign)
         dept: "@Url.Action("GetDeptOptions", "UserDept")", line: "@Url.Action("GetLineOptions", "UserDept")", work: "@Url.Action("GetWorkOptions", "UserDept")"
     };
@@ -298,6 +302,8 @@
         }
         if (r.STATUS === 'CANCELLED') return '<span class="ec-sub">—</span>';
         if (r.FINAL_RESULT === 'NOT_RENEW') return tag('none', 'bi-dash-circle', 'Không gửi') + sub('đã chốt Không tái ký');
+        // điểm nhân sự dưới ngưỡng (60đ): hệ thống không tự gửi, HR xem xét rồi bấm Gửi (12/12/2026)
+        if (r.WK_HOLD) return tag('warn', 'bi-person-check', 'Chờ HR duyệt') + sub(`điểm nhân sự dưới 60 — không tự gửi${link('Gửi')}`);
         return r.WK_PAST ? tag('none', 'bi-send', 'Chưa gửi') + sub(`<span class="late">đã qua mốc tự gửi</span>${link('Gửi')}`)
                          : tag('none', 'bi-calendar-event', 'Chưa gửi') + sub(`tự gửi ngày <b>${dm(r.WK_SEND_ON)}</b>`);
     }
@@ -364,7 +370,7 @@
                         + (wkOn() && r.WK_STATUS === 'DISAGREE' ? '<span class="ec-flag conflict" title="NV chọn Không đồng ý tái ký — hệ thống không chốt theo đề xuất, HR chốt riêng">NV không đồng ý</span>' : '');
             const canWk = wkOn() && r.WK_CAN_RESEND;
             return `<tr data-id="${r.ID}" class="${selected.has(r.ID) ? 'sel' : ''}">
-                <td class="px-2">${oldSel(r.STATUS) || canWk ? `<input type="checkbox" class="ec-sel" value="${r.ID}" data-st="${r.STATUS}" data-wk="${canWk ? 1 : 0}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}</td>
+                <td class="px-2 ec-selcell">${r.STATUS !== 'CANCELLED' ? `<input type="checkbox" class="ec-sel" value="${r.ID}" data-st="${r.STATUS}" data-wk="${canWk ? 1 : 0}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}</td>
                 <td class="px-2 ec-emp"><b>${esc(r.EMPCD)}</b> <span class="ec-sub">${r.IS_STAFF ? 'Văn phòng' : 'Công nhân'}</span><span class="nm vni-font">${esc(r.CNAME)}</span>${flags}</td>
                 <td class="px-2" title="${esc(r.DEPTCD)} · ${esc(r.LINECD)} · ${esc(r.WORKCD)}"><div class="ec-team-code">${esc(r.DEPT_NAME || r.DEPTCD)} · ${esc(r.LINE_NAME || r.LINECD)}</div><div class="ec-sub">${esc(r.WORK_NAME || r.WORKCD)}</div></td>
                 <td class="px-2 text-nowrap" title="${r.CONTRACT_ST ? 'HĐ từ ' + dmy(r.CONTRACT_ST) + (r.CONTRACT_SEQ ? ' (lần ' + r.CONTRACT_SEQ + ')' : '') : 'Hết thử việc'}"><b>${dmy(r.END_DATE)}</b><div class="ec-sub">→ ${esc((r.FORM_TYPE === 'PROBATION' ? 'Nếu đạt: ' : '') + (TERM[r.NEXT_TERM] || ''))}</div></td>
@@ -410,7 +416,9 @@
     const oldIds = () => [...selected].filter(([, v]) => oldSel(v)).map(([k]) => k);   // bỏ hồ sơ chỉ chọn để gửi lại xác nhận NV
     function updateBulk() {
         const nSend = idsOf('LISTED').length, nFinal = idsOf('WAITING_HR').length, n = selected.size, nOld = oldIds().length;
-        document.getElementById('ecSelTxt').textContent = n ? `Đã chọn ${n} hồ sơ` : 'Tick hồ sơ để gửi / chốt';
+        document.getElementById('ecSelTxt').textContent = n ? `Đã chọn ${n} hồ sơ` : 'Tick hồ sơ để gửi / chốt / in phiếu';
+        document.getElementById('ecPrint').disabled = !n;
+        document.getElementById('ecPrintN').textContent = n ? '(' + n + ')' : '';
         document.getElementById('ecSendN').textContent = nSend ? '(' + nSend + ')' : '';
         document.getElementById('ecFinalN').textContent = nFinal ? '(' + nFinal + ')' : '';
         document.getElementById('ecSend').disabled = !nSend;
@@ -548,6 +556,13 @@
             reloadAll();
         }, { okText: 'Chốt', html: true, ...OK_GREEN });
     });
+    // In phiếu đánh giá: mở trang xem trước (tab mới) các phiếu đã tick -> HR xem rồi bấm In / Lưu PDF
+    document.getElementById('ecPrint').addEventListener('click', () => {
+        const ids = [...selected.keys()];
+        if (!ids.length) return;
+        if (ids.length > 300) { window.showToast?.('Chọn tối đa 300 phiếu mỗi lần in', 'warning'); return; }
+        window.open(URL.print + '?ids=' + ids.join(','), '_blank');
+    });
     document.getElementById('ecExport').addEventListener('click', () => {
         const m = document.getElementById('ecMonth').value.replace('-', '');
         if (!m) { window.showToast?.('Chọn 1 tháng để xuất Excel', 'warning'); return; }
@@ -623,6 +638,15 @@
                     <input type="text" class="form-control form-control-sm" style="width:220px" placeholder="Lý do (bắt buộc)" maxlength="500">
                     <button type="button" class="btn btn-sm btn-primary mb-0" data-act="add" data-item="BONUS">Cộng</button></div>` : ''}</td></tr>`;
     }
+    // Chữ ký cấp đã chấm: ảnh chữ ký có sẵn (như ký đơn nghỉ); chưa có ảnh -> "Đã xác nhận trên hệ thống lúc ..." (HR 12/12/2026)
+    const SIGN = "@Url.Action("GetSignature", "Image")";
+    function signCell(l) {
+        if (l.STATUS !== 'DONE') return '';
+        const fb = `Đã xác nhận trên hệ thống${l.DONE_DT ? ' lúc ' + dmy(l.DONE_DT) + ' ' + hm(l.DONE_DT) : ''}`;
+        return `<img src="${SIGN}?empCd=${encodeURIComponent(l.EMPCD)}" alt="" style="max-width:110px;max-height:44px"
+                     onerror="this.replaceWith(Object.assign(document.createElement('span'), { className: 'ec-sub', textContent: ${esc(JSON.stringify(fb))} }))">`;
+    }
+
     async function openDetail(id) {
         const body = document.getElementById('ecDtBody');
         body.innerHTML = '<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>';
@@ -696,12 +720,14 @@
 
         html += `<div class="dt-sec">Các cấp đánh giá</div>`;
         const mxLv = x.levels.filter(l => x.answers.some(a => a.LEVEL_SEQ === l.SEQ));   // cấp đã có điểm
-        html += x.levels.length ? `<table class="dt-table"><thead><tr class="text-secondary"><th>Cấp</th><th>Người chấm</th><th>Trạng thái</th><th>Hạn</th><th>Kết luận</th><th>Ghi chú</th></tr></thead><tbody>
+        html += x.levels.length ? `<table class="dt-table"><thead><tr class="text-secondary"><th>Cấp</th><th>Người chấm</th><th>Trạng thái</th><th>Hạn</th><th>Chấm lúc</th><th>Kết luận</th><th>Chữ ký</th><th>Ghi chú</th></tr></thead><tbody>
             ${x.levels.map(l => {
                 return `<tr><td><b>${esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</b></td><td>${esc(l.EMPCD)} <span class="vni-font">${esc(l.CNAME || '')}</span></td>
                     <td><span class="ec-lv lv-${l.STATUS}${l.STATUS === 'DONE' ? '-' + (l.AGREE || '') : ''}">${LV_ST[l.STATUS] || l.STATUS}</span>${l.CONFIRM_ALL ? '<div class="ec-sub">đồng ý cấp trước</div>' : ''}</td>
                     <td class="text-nowrap">${dmy(l.DUE_DT)}</td>
+                    <td class="text-nowrap">${l.STATUS === 'DONE' && l.DONE_DT ? dmy(l.DONE_DT) + ' ' + hm(l.DONE_DT) : ''}</td>
                     <td>${l.AGREE === 'Y' ? '<b class="ec-pass">Đồng ý</b>' : l.AGREE === 'N' ? '<b class="ec-fail">Không đồng ý</b>' : ''}${l.MGR_SCORE != null ? ' · ' + l.MGR_SCORE : ''}</td>
+                    <td>${signCell(l)}</td>
                     <td class="ec-sub">${esc(l.AUTO_NOTE || '')}${l.REMARK ? '<div>' + esc(l.REMARK) + '</div>' : ''}</td></tr>`;
             }).join('')}</tbody></table>`
             // Tiêu chí (tên đầy đủ) x cấp đã chấm — thay cột "1 2 3 4 5" khó đọc
@@ -819,6 +845,8 @@
     }
     document.getElementById('ecBody').addEventListener('click', e => {
         if (e.target.closest('input, button, a')) return;
+        const cell = e.target.closest('td.ec-selcell');
+        if (cell) { cell.querySelector('.ec-sel')?.click(); return; }   // bấm hụt quanh ô chọn -> tích, không mở chi tiết
         const tr = e.target.closest('tr[data-id]'); if (tr) openDetail(+tr.dataset.id);
     });
 

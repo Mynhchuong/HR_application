@@ -51,6 +51,9 @@ public class EmpEvalWorkerConfirmService
 
     // NV còn làm việc (HR 10/12): JEAJIKGB = 'Y' và chưa tới ngày nghỉ (RETDAT YYYYMMDD) — so theo SYSDATE của DB
     internal const string ActiveSql = "E.JEAJIKGB = 'Y' AND (E.RETDAT IS NULL OR E.RETDAT > TO_CHAR(SYSDATE, 'YYYYMMDD'))";
+    // Điểm nhân sự dưới ngưỡng (HR_PASS = 'N', hiện 60đ) mà HR chưa chốt Tái ký -> KHÔNG tự gửi NV xác nhận; HR xem riêng,
+    // quyết tái ký thì bấm "Gửi" tay (được gửi sớm, không chờ mốc END-ASK). User 12/12/2026.
+    internal const string HoldSql = "K.HR_PASS = 'N' AND NVL(K.FINAL_RESULT, '-') <> 'RENEW'";
     // Công việc thực hiện: ECM100.INTEREST -> EAM420.TEN (VNI) — cùng cách DetailAsync
     private const string JobJoin = @"
               LEFT JOIN (SELECT STT, TEN, ROW_NUMBER() OVER (PARTITION BY STT ORDER BY MONTHID DESC) RN
@@ -164,6 +167,7 @@ public class EmpEvalWorkerConfirmService
               JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD AND {ActiveSql} {JobJoin}
              WHERE K.FORM_TYPE = 'RENEW' AND K.STATUS <> 'CANCELLED' AND K.WK_STATUS IS NULL
                AND NVL(K.FINAL_RESULT, '-') <> 'NOT_RENEW'
+               AND NOT ({HoldSql})
                AND TRUNC(SYSDATE) >= K.END_DATE - :ASK
                AND TRUNC(SYSDATE) <= K.END_DATE - :DUE",
             MapInfo, new OracleParameter("ASK", ask), new OracleParameter("DUE", due));
@@ -446,7 +450,7 @@ public class EmpEvalWorkerConfirmService
                 var c = (await _db.ExecuteQueryAsync(tx, $@"
                     SELECT K.EMPCD, K.FORM_TYPE, K.STATUS, K.WK_STATUS, NVL(K.WK_ROUND, 0) WK_ROUND, K.FINAL_RESULT,
                            CASE WHEN {ActiveSql} THEN 'Y' ELSE 'N' END ACT,
-                           CASE WHEN TRUNC(SYSDATE) < K.END_DATE - :ASK THEN 'Y' ELSE 'N' END EARLY
+                           CASE WHEN TRUNC(SYSDATE) < K.END_DATE - :ASK AND NOT ({HoldSql}) THEN 'Y' ELSE 'N' END EARLY
                       FROM HRMS.HR_EVAL_CASE K
                       JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD
                      WHERE K.ID = :C

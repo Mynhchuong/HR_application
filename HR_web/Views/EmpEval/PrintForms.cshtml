@@ -1,0 +1,185 @@
+@{
+    // Phiếu đánh giá tái ký / thử việc (12/12/2026) — HR tick nhiều hồ sơ ở trang Cases -> trang này XEM TRƯỚC từng phiếu,
+    // xem xong mới bấm "In / Lưu PDF" (hộp in của trình duyệt -> chọn "Lưu dưới dạng PDF"). Mỗi NV 1 trang A4.
+    // Dữ liệu y như popup chi tiết (EmpEval/GetCase): ảnh NV, điểm nhân sự, tiêu chí × cấp, các cấp ký (thời gian + ảnh chữ ký),
+    // NV xác nhận tái ký, kết luận HR. Cấp chưa có ảnh chữ ký -> "Đã xác nhận trên hệ thống lúc ...".
+    Layout = null;
+}
+<!doctype html>
+<html lang="vi">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Phiếu đánh giá</title>
+    <style>
+        @@font-face { font-family: 'Vnitbi__'; src: url('@Url.Content("~/fonts/Vnitbi__.ttf")') format('truetype'); font-display: block; }
+        .vni-font, .vni-font * { font-family: 'Vnitbi__', Arial, sans-serif !important; }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: #e5e7eb; font-family: Arial, "Segoe UI", sans-serif; color: #111827; font-size: 11.5px; }
+        .bar { position: sticky; top: 0; z-index: 5; background: #1f2937; color: #fff; padding: 10px 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+        .bar b { font-size: 14px; } .bar .sp { flex: 1; } .bar .note { color: #cbd5e1; font-size: 12px; }
+        .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font-weight: 700; font-size: 13px; cursor: pointer; }
+        .bar .pri { background: #e91e63; color: #fff; } .bar .pri:disabled { opacity: .5; cursor: wait; } .bar .sec { background: #fff; color: #111827; }
+        .pages { padding: 20px 0 40px; }
+        .page { width: 210mm; min-height: 297mm; margin: 0 auto 20px; background: #fff; padding: 12mm 13mm; box-shadow: 0 2px 10px rgba(0,0,0,.15); }
+        .hd { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #111827; padding-bottom: 6px; margin-bottom: 10px; }
+        .hd .co { font-weight: 800; font-size: 12px; display: flex; align-items: center; gap: 8px; }
+        .hd .co .logo { height: 13mm; width: auto; -webkit-print-color-adjust: exact; print-color-adjust: exact; } .hd .co small { display: block; font-weight: 400; color: #6b7280; font-size: 10px; }
+        .hd .tt { text-align: right; } .hd .tt h1 { margin: 0; font-size: 17px; letter-spacing: .5px; } .hd .tt div { color: #6b7280; font-size: 10.5px; }
+        .emp { display: flex; gap: 12px; margin-bottom: 8px; }
+        .emp img.ph { width: 26mm; height: 32mm; object-fit: cover; border: 1px solid #d1d5db; border-radius: 4px; background: #f3f4f6; }
+        .emp .ph.none { width: 26mm; height: 32mm; border: 1px dashed #d1d5db; border-radius: 4px; display: flex; align-items: center; justify-content: center; color: #9ca3af; font-size: 10px; }
+        .info { flex: 1; display: grid; grid-template-columns: 30mm 1fr; gap: 2px 8px; align-content: start; }
+        .info .k { color: #6b7280; } .info .v { font-weight: 600; }
+        .sec { font-weight: 800; font-size: 12px; margin: 10px 0 4px; padding: 3px 6px; background: #f3f4f6; border-left: 3px solid #e91e63; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #d1d5db; padding: 3px 5px; vertical-align: top; text-align: left; }
+        th { background: #f9fafb; font-size: 10.5px; color: #374151; }
+        td.c, th.c { text-align: center; } td.n { white-space: nowrap; }
+        .sub { color: #6b7280; font-size: 10px; }
+        .pass { color: #15803d; font-weight: 800; } .fail { color: #b91c1c; font-weight: 800; }
+        .score { font-size: 15px; font-weight: 800; }
+        .sign img { max-width: 34mm; max-height: 14mm; display: block; margin: 0 auto; }
+        .sign .fb { font-size: 9.5px; color: #374151; font-style: italic; text-align: center; }
+        .final { margin-top: 10px; border: 1.5px solid #111827; padding: 6px 8px; display: flex; justify-content: space-between; gap: 10px; }
+        .hrsign { min-width: 55mm; text-align: center; }
+        .hrsign .lbl { font-weight: 700; } .hrsign .sign { min-height: 15mm; display: flex; align-items: center; justify-content: center; padding: 2px 0; }
+        .hrsign .nm { font-weight: 700; font-size: 12.5px; }
+        .err { color: #b91c1c; padding: 20px; }
+        .loading { text-align: center; color: #374151; padding: 40px; font-size: 14px; }
+        @@page { size: A4 portrait; margin: 0; }
+        @@media print {
+            body { background: #fff; }
+            .bar { display: none; }
+            .pages { padding: 0; }
+            .page { margin: 0; box-shadow: none; page-break-after: always; break-after: page; min-height: auto; }
+            .page:last-child { page-break-after: auto; break-after: auto; }
+            .sec { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+            th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bar">
+        <b>Xem trước phiếu đánh giá</b><span class="note" id="pfCount">Đang tải...</span>
+        <span class="sp"></span>
+        <span class="note">Kiểm tra từng phiếu rồi bấm In — muốn lưu PDF thì chọn máy in "Lưu dưới dạng PDF".</span>
+        <button type="button" class="pri" id="pfPrint" disabled onclick="window.print()">In / Lưu PDF</button>
+        <button type="button" class="sec" onclick="window.close()">Đóng</button>
+    </div>
+    <div class="pages" id="pfPages"><div class="loading">Đang tải phiếu...</div></div>
+
+<script>
+(function () {
+    const LOGO = "@Url.Content("~/assets/img/samho-logo.png")";
+    const ONE = "@Url.Action("GetCase", "EmpEval")", THUMB = "@Url.Action("GetEmployeeThumb", "Image")", SIGN = "@Url.Action("GetSignature", "Image")";
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const dmy = s => s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
+    const hm = s => s && String(s).length >= 16 ? String(s).slice(11, 16) : '';
+    const LV = { TEAMLEAD: 'Team Lead', SUP: 'Sup', DEPUTY: 'Deputy', MANAGER: 'Manager', EXPAT: 'Expat' };
+    const LV_ST = { WAITING: 'Chờ tới lượt', ACTIVE: 'Đang chấm', DONE: 'Đã chấm', TIMEOUT: 'Quá hạn' };
+    const TERM = { '1Y': 'HĐ 1 năm', '2Y': 'HĐ 2 năm', '3Y': 'HĐ 3 năm', '4Y': 'HĐ 4 năm', '5Y': 'HĐ 5 năm', KXD: 'HĐ không thời hạn' };
+    const STATUS = { LISTED: 'Chờ HR gửi', IN_PROGRESS: 'Đang đánh giá', WAITING_HR: 'Chờ HR chốt', FINAL: 'Đã chốt', CANCELLED: 'Đã huỷ' };
+    const RES = { RENEW: 'Tái ký', NOT_RENEW: 'Không tái ký', PASS: 'Đạt', FAIL: 'Không đạt' };
+    const WK = { PENDING: 'Chờ NV trả lời', AGREE: 'NV đồng ý tái ký', DISAGREE: 'NV không đồng ý tái ký', NORESP: 'NV không phản hồi' };
+    const ids = (new URLSearchParams(location.search).get('ids') || '').split(',').map(Number).filter(n => n > 0).slice(0, 300);
+
+    // ảnh lỗi -> thay bằng chữ (chữ ký: "Đã xác nhận trên hệ thống lúc ...")
+    window.pfImgErr = (img, text, cls) => { const s = document.createElement('div'); s.className = cls; s.textContent = text; img.replaceWith(s); };
+
+    function sign(l) {
+        if (l.STATUS !== 'DONE') return '';
+        const fb = 'Đã xác nhận trên hệ thống' + (l.DONE_DT ? ' lúc ' + dmy(l.DONE_DT) + ' ' + hm(l.DONE_DT) : '');
+        return `<img src="${SIGN}?empCd=${encodeURIComponent(l.EMPCD)}" alt="" onerror="pfImgErr(this, ${esc(JSON.stringify(fb))}, 'fb')">`;
+    }
+
+    function form(x) {
+        const h = x.head, renew = h.FORM_TYPE === 'RENEW', crit = x.criteria || [];
+        const final = h.FINAL_RESULT ? `<span class="${['RENEW', 'PASS'].includes(h.FINAL_RESULT) ? 'pass' : 'fail'}">${RES[h.FINAL_RESULT] || h.FINAL_RESULT}</span>` : '<span class="sub">Chưa chốt</span>';
+        const finLog = (x.logs || []).find(g => g.ACTION === 'FINAL');
+        let s = `<div class="page">
+            <div class="hd"><div class="co"><img class="logo" src="${LOGO}" alt=""><div>VIETNAM SAMHO CO., LTD<small>Phòng Nhân sự</small></div></div>
+                <div class="tt"><h1>${renew ? 'PHIẾU ĐÁNH GIÁ TÁI KÝ HỢP ĐỒNG' : 'PHIẾU ĐÁNH GIÁ THỬ VIỆC'}</h1><div>Mã phiếu #${h.ID} · Trạng thái: ${esc(STATUS[h.STATUS] || h.STATUS)}</div></div></div>
+            <div class="emp">
+                <img class="ph" src="${THUMB}?empCd=${encodeURIComponent(h.EMPCD)}&s=640" alt="" onerror="pfImgErr(this, 'Chưa có ảnh', 'ph none')">
+                <div class="info">
+                    <span class="k">Mã NV</span><span class="v">${esc(h.EMPCD)}</span>
+                    <span class="k">Họ tên</span><span class="v vni-font" style="font-size:13px">${esc(h.CNAME)}</span>
+                    <span class="k">Bộ phận</span><span class="v">${esc(h.DEPT_NAME || h.DEPTCD || '')}</span>
+                    <span class="k">Tổ / nhóm việc</span><span class="v">${esc(h.LINE_NAME || h.LINECD || '')} / ${esc(h.WORK_NAME || h.WORKCD || '')}</span>
+                    <span class="k">Công việc</span><span class="v">${h.JOB_NAME ? `<span class="vni-font">${esc(h.JOB_NAME)}</span>` : esc(h.JOB_CD || '—')}</span>
+                    <span class="k">${renew ? 'Hết hạn HĐ' : 'Hết thử việc'}</span><span class="v">${dmy(h.END_DATE)} → ${renew ? '' : 'Nếu đạt: '}${esc(TERM[h.NEXT_TERM] || '')}</span>
+                    ${h.LONG_LEAVE === 'Y' ? '<span class="k">Ghi chú</span><span class="v fail">Nghỉ dài / thai sản</span>' : ''}
+                </div>
+            </div>`;
+        if (h.JOB_DESC_VI || h.JOB_DESC_EN)
+            s += `<div class="sec">Mô tả công việc</div><div style="white-space:pre-line">${esc(h.JOB_DESC_VI || '')}${h.JOB_DESC_EN ? '<div class="sub">' + esc(h.JOB_DESC_EN) + '</div>' : ''}</div>`;
+        if (renew) {
+            const items = (x.items || []).filter(it => it.ITEM_CD !== 'BONUS'), bonus = (x.items || []).find(it => it.ITEM_CD === 'BONUS');
+            if (bonus) items.push(bonus);
+            s += `<div class="sec">Điểm nhân sự: <span class="score ${h.HR_PASS === 'Y' ? 'pass' : 'fail'}">${h.HR_SCORE ?? '—'}</span>${bonus?.SCORE > 0 ? ` <span class="sub">(gồm +${bonus.SCORE} điểm cộng)</span>` : ''}</div>
+                <table><thead><tr><th>Chỉ số</th><th style="width:28%">Kỳ</th><th class="c" style="width:12%">Số lần</th><th class="c" style="width:12%">Điểm</th></tr></thead><tbody>
+                ${items.map(it => `<tr><td><b>${esc(it.ITEM_NAME)}</b></td>
+                    <td class="n">${it.PERIOD_FROM ? dmy(it.PERIOD_FROM) + ' → ' + dmy(it.PERIOD_TO) : ''}</td><td class="c">${it.CNT ?? ''}</td><td class="c"><b>${it.SCORE}</b></td></tr>`).join('')}</tbody></table>`;
+        }
+        // các cấp đánh giá: ai chấm, kết luận, điểm, lúc nào, chữ ký
+        s += `<div class="sec">Các cấp đánh giá</div>`;
+        s += (x.levels || []).length ? `<table><thead><tr><th style="width:11%">Cấp</th><th style="width:24%">Người chấm</th><th style="width:11%">Trạng thái</th><th style="width:15%">Kết luận</th><th style="width:13%">Thời gian chấm</th><th class="c" style="width:16%">Chữ ký</th><th>Ghi chú</th></tr></thead><tbody>
+            ${x.levels.map(l => `<tr><td><b>${esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</b></td><td>${esc(l.EMPCD)}<div class="vni-font">${esc(l.CNAME || '')}</div></td>
+                <td>${esc(LV_ST[l.STATUS] || l.STATUS)}${l.CONFIRM_ALL ? '<div class="sub">đồng ý cấp trước</div>' : ''}</td>
+                <td>${l.AGREE === 'Y' ? '<span class="pass">Đồng ý</span>' : l.AGREE === 'N' ? '<span class="fail">Không đồng ý</span>' : ''}${l.MGR_SCORE != null ? `<div>Điểm: <b>${l.MGR_SCORE}</b></div>` : ''}</td>
+                <td class="n">${l.STATUS === 'DONE' && l.DONE_DT ? dmy(l.DONE_DT) + ' ' + hm(l.DONE_DT) : ''}</td>
+                <td class="sign">${sign(l)}</td><td class="sub">${esc(l.REMARK || '')}${l.AUTO_NOTE ? '<div>' + esc(l.AUTO_NOTE) + '</div>' : ''}</td></tr>`).join('')}</tbody></table>`
+            : '<div class="sub">Chưa gửi đánh giá.</div>';
+        const mxLv = (x.levels || []).filter(l => (x.answers || []).some(a => a.LEVEL_SEQ === l.SEQ));
+        if (mxLv.length && crit.length)
+            s += `<div class="sec">Tiêu chí đánh giá</div><table><thead><tr><th>Tiêu chí</th>${mxLv.map(l => `<th class="c" style="width:12%">${esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</th>`).join('')}</tr></thead><tbody>
+                ${crit.map(c => `<tr><td>${c.SEQ}. ${esc(c.NAME_VI)}${renew ? ` <span class="sub">(${crit.every(z => !Number(z.WEIGHT)) ? Math.round(10000 / crit.length) / 100 : Number(c.WEIGHT)} điểm)</span>` : ''}</td>${mxLv.map(l => {
+                    const a = x.answers.find(z => z.LEVEL_SEQ === l.SEQ && z.CRIT_SEQ === c.SEQ);
+                    return `<td class="c">${a == null ? '—' : renew ? (a.VAL >= 1 ? '<span class="pass">Có</span>' : '<span class="fail">Không</span>') : `<b>${a.VAL}</b> / ${c.WEIGHT}`}</td>`;
+                }).join('')}</tr>`).join('')}</tbody></table>`;
+        if ((x.tasks || []).length)
+            s += `<div class="sec">Công việc hiện tại</div>` + x.tasks.map(t => `<div><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');
+        if (renew && x.wkReady && h.WK_STATUS)
+            s += `<div class="sec">Nhân viên xác nhận tái ký</div><div>${esc(WK[h.WK_STATUS] || h.WK_STATUS)}${h.WK_ANSWER_DT ? ' — lúc ' + dmy(h.WK_ANSWER_DT) + ' ' + hm(h.WK_ANSWER_DT) : ''}</div>`;
+        // Kết luận HR + khối ký của người chốt: họ tên, mã NV, thời gian, ảnh chữ ký (thiếu ảnh -> "Đã xác nhận trên hệ thống lúc …")
+        const finFb = finLog ? 'Đã xác nhận trên hệ thống lúc ' + dmy(finLog.INST_DT) + ' ' + hm(finLog.INST_DT) : '';
+        s += `<div class="final">
+                <div><b>Kết luận HR:</b> ${final}<div class="sub" style="margin-top:4px">In ngày ${new Date().toLocaleDateString('vi-VN')}</div></div>
+                <div class="hrsign">
+                    <div class="lbl">Người chốt (HR)</div>
+                    ${finLog ? `<div class="sign">${finLog.ACTOR_EMPCD ? `<img src="${SIGN}?empCd=${encodeURIComponent(finLog.ACTOR_EMPCD)}" alt="" onerror="pfImgErr(this, ${esc(JSON.stringify(finFb))}, 'fb')">` : `<div class="fb">${esc(finFb)}</div>`}</div>
+                        <div class="nm vni-font">${esc(finLog.ACTOR_NAME || '')}</div>
+                        <div class="sub">${esc(finLog.ACTOR_EMPCD || '')} · ${dmy(finLog.INST_DT)} ${hm(finLog.INST_DT)}</div>`
+                             : '<div class="sub" style="padding-top:16mm">(chưa chốt)</div>'}
+                </div>
+            </div>
+            </div>`;
+        return s;
+    }
+
+    async function run() {
+        if (!ids.length) { document.getElementById('pfPages').innerHTML = '<div class="err">Chưa chọn hồ sơ nào.</div>'; document.getElementById('pfCount').textContent = ''; return; }
+        const out = new Array(ids.length); let done = 0;
+        // tải song song 4 phiếu một lúc, giữ đúng thứ tự đã chọn
+        let next = 0;
+        async function worker() {
+            while (next < ids.length) {
+                const i = next++;
+                try {
+                    const d = await (await fetch(ONE + '?id=' + ids[i], { headers: { 'X-Requested-With': 'XMLHttpRequest' } })).json();
+                    out[i] = d.success ? form(d.data) : `<div class="page err">Phiếu #${ids[i]}: ${esc(d.message || 'Lỗi')}</div>`;
+                } catch { out[i] = `<div class="page err">Phiếu #${ids[i]}: lỗi kết nối</div>`; }
+                document.getElementById('pfCount').textContent = `Đang tải ${++done}/${ids.length}...`;
+            }
+        }
+        await Promise.all([worker(), worker(), worker(), worker()]);
+        document.getElementById('pfPages').innerHTML = out.join('');
+        document.getElementById('pfCount').textContent = `${ids.length} phiếu`;
+        document.getElementById('pfPrint').disabled = false;
+    }
+    run();
+})();
+</script>
+</body>
+</html>

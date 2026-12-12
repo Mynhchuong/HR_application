@@ -723,8 +723,10 @@ public class EmpEvalCaseService
                            K.WK_STATUS, K.WK_DUE, K.WK_ANSWER_DT, K.WK_SENT_DT, K.WK_ROUND, K.END_DATE - :ASK WK_SEND_ON,
                            (SELECT COUNT(*) FROM HRMS.HR_EVAL_CASE_LOG G WHERE G.CASE_ID = K.ID AND G.ACTION IN ('WK_AGREE','WK_DISAGREE')) WK_ANSWERS,
                            CASE WHEN K.WK_STATUS IS NULL AND TRUNC(SYSDATE) > K.END_DATE - :DUE THEN 'Y' ELSE 'N' END WK_PAST,
+                           CASE WHEN K.WK_STATUS IS NULL AND {EmpEvalWorkerConfirmService.HoldSql} THEN 'Y' ELSE 'N' END WK_HOLD,
                            CASE WHEN K.FORM_TYPE = 'RENEW' AND K.STATUS <> 'CANCELLED' AND {EmpEvalWorkerConfirmService.ActiveSql}
-                                 AND (K.WK_STATUS IN ('PENDING','NORESP') OR (K.WK_STATUS IS NULL AND TRUNC(SYSDATE) >= K.END_DATE - :ASK AND NVL(K.FINAL_RESULT, '-') <> 'NOT_RENEW'))
+                                 AND (K.WK_STATUS IN ('PENDING','NORESP') OR (K.WK_STATUS IS NULL AND NVL(K.FINAL_RESULT, '-') <> 'NOT_RENEW'
+                                      AND (TRUNC(SYSDATE) >= K.END_DATE - :ASK OR {EmpEvalWorkerConfirmService.HoldSql})))
                                 THEN 'Y' ELSE 'N' END WK_CAN_RESEND";
 
         var ps = PsW();
@@ -784,6 +786,7 @@ public class EmpEvalCaseService
                   row["WK_SEND_ON"] = DateStr(r["WK_SEND_ON"]);
                   row["WK_ANSWERS"] = Convert.ToInt32(r["WK_ANSWERS"]);
                   row["WK_PAST"] = r["WK_PAST"].ToString() == "Y";
+                  row["WK_HOLD"] = r["WK_HOLD"].ToString() == "Y";
                   row["WK_CAN_RESEND"] = r["WK_CAN_RESEND"].ToString() == "Y";
               }
               return row;
@@ -894,9 +897,13 @@ public class EmpEvalCaseService
                 new OracleParameter("C", caseId))).FirstOrDefault();
             head["WK_SEND_ON"] = mk.On;
             head["WK_PAST"] = mk.Past;
+            head["WK_HOLD"] = (await _db.ExecuteQueryAsync($@"
+                SELECT CASE WHEN K.WK_STATUS IS NULL AND {EmpEvalWorkerConfirmService.HoldSql} THEN 'Y' ELSE 'N' END F FROM HRMS.HR_EVAL_CASE K WHERE K.ID = :C",
+                r => r["F"].ToString(), new OracleParameter("C", caseId))).FirstOrDefault() == "Y";
             head["WK_CAN_RESEND"] = (await _db.ExecuteQueryAsync($@"
                 SELECT CASE WHEN K.STATUS <> 'CANCELLED' AND {EmpEvalWorkerConfirmService.ActiveSql}
-                             AND (K.WK_STATUS IN ('PENDING','NORESP') OR (K.WK_STATUS IS NULL AND TRUNC(SYSDATE) >= K.END_DATE - :ASK AND NVL(K.FINAL_RESULT, '-') <> 'NOT_RENEW'))
+                             AND (K.WK_STATUS IN ('PENDING','NORESP') OR (K.WK_STATUS IS NULL AND NVL(K.FINAL_RESULT, '-') <> 'NOT_RENEW'
+                                  AND (TRUNC(SYSDATE) >= K.END_DATE - :ASK OR {EmpEvalWorkerConfirmService.HoldSql})))
                             THEN 'Y' ELSE 'N' END F
                   FROM HRMS.HR_EVAL_CASE K JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD WHERE K.ID = :C",
                 r => r["F"].ToString(), new OracleParameter("ASK", EmpEvalWorkerConfirmService.AskDaysOf(_config)),
@@ -943,11 +950,14 @@ public class EmpEvalCaseService
             "SELECT SEQ, TASK_NAME, TASK_DETAIL FROM HRMS.HR_EVAL_CASE_TASK WHERE CASE_ID = :C ORDER BY SEQ",
             r => new { SEQ = Convert.ToInt32(r["SEQ"]), TASK_NAME = Str(r["TASK_NAME"]), TASK_DETAIL = Str(r["TASK_DETAIL"]) }, p());
         var logs = await _db.ExecuteQueryAsync(@"
-            SELECT ACTION, LEVEL_SEQ, DETAIL, ACTOR_EMPCD, INST_DT FROM HRMS.HR_EVAL_CASE_LOG WHERE CASE_ID = :C ORDER BY ID DESC",
+            SELECT G.ACTION, G.LEVEL_SEQ, G.DETAIL, G.ACTOR_EMPCD, G.INST_DT, E.CNAME ACTOR_NAME
+              FROM HRMS.HR_EVAL_CASE_LOG G LEFT JOIN HRMS.ECM100 E ON E.EMPCD = G.ACTOR_EMPCD
+             WHERE G.CASE_ID = :C ORDER BY G.ID DESC",
             r => new
             {
                 ACTION = r["ACTION"].ToString(), LEVEL_SEQ = r["LEVEL_SEQ"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["LEVEL_SEQ"]),
-                DETAIL = Str(r["DETAIL"]), ACTOR_EMPCD = Str(r["ACTOR_EMPCD"]), INST_DT = DateTimeStr(r["INST_DT"])
+                DETAIL = Str(r["DETAIL"]), ACTOR_EMPCD = Str(r["ACTOR_EMPCD"]), INST_DT = DateTimeStr(r["INST_DT"]),
+                ACTOR_NAME = Str(r["ACTOR_NAME"])   // VNI — phiếu in ghi rõ họ tên HR chốt (12/12/2026)
             }, p());
         var rules = await _rules.GetByIdAsync(Convert.ToInt32(head["RULESET_ID"]));
 

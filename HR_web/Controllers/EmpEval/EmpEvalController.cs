@@ -54,6 +54,9 @@ public class EmpEvalController : BaseController
 
     public IActionResult Cases() => View();
 
+    // Xem trước + in / lưu PDF phiếu đánh giá các hồ sơ HR tick (?ids=1,2,3) — dữ liệu lấy qua GetCase như popup chi tiết
+    public IActionResult PrintForms() => View();
+
     [HttpGet]
     public async Task<IActionResult> GetCases(string? month, string form = "RENEW", string? group = null, string? status = null,
                                               string? deptcd = null, string? search = null, int page = 1, int page_size = 50, string? wk = null,

@@ -9,32 +9,32 @@
     // Phần lấy link tải app: 1 ngôn ngữ theo tài khoản (NV Việt "vi", Expat "en"/"ko") — 11/12/2026 công nhân than song ngữ khó hiểu
     var alUser = HR_web.Helpers.AuthHelper.GetCurrentUser(User);
     var alLang = alUser?.Lang is "en" or "ko" ? alUser.Lang : "vi";
-    string AL(string vi, string en, string ko) => alLang == "ko" ? ko : alLang == "en" ? en : vi;
+    string AL(string vi, string en) => alLang == "vi" ? vi : HR_web.Helpers.ExpatText.T(alLang, en);   // tiếng Hàn: HR_web/Helpers/ExpatText.cs (Ko)
     var alTx = new Dictionary<string, string>
     {
-        ["checking"] = AL("Đang lấy link...", "Getting your link...", "링크를 가져오는 중..."),
-        ["netErr"] = AL("Không kết nối được, vui lòng thử lại", "Connection failed, please try again", "연결에 실패했습니다. 다시 시도하세요"),
-        ["err"] = AL("Có lỗi xảy ra", "Something went wrong", "오류가 발생했습니다"),
-        ["noEmp"] = AL("Bạn cần đăng nhập để lấy link", "Please sign in to get your link", "링크를 받으려면 로그인하세요"),
-        ["yourLink"] = AL("Link cài app của bạn", "Your install link", "내 설치 링크"),
-        ["open"] = AL("Mở link cài đặt", "Open install link", "설치 링크 열기"),
-        ["copy"] = AL("Sao chép link", "Copy link", "링크 복사"),
-        ["copied"] = AL("Đã sao chép link", "Link copied", "링크를 복사했습니다"),
-        ["copyFail"] = AL("Không tự sao chép được — giữ tay vào link để sao chép", "Could not copy — press and hold the link to copy", "자동 복사 실패 — 링크를 길게 눌러 복사하세요"),
-        ["afterOpen"] = AL("App Store mở ra thì bấm Đổi (Redeem) để cài.", "When the App Store opens, tap Redeem to install.", "App Store가 열리면 코드 사용(Redeem)을 눌러 설치하세요."),
-        ["haveApp"] = AL("Đã cài app rồi?", "Already installed?", "이미 설치했나요?"),
-        ["updateApp"] = AL("Cập nhật app", "Update the app", "앱 업데이트"),
-        ["newPhone"] = AL("Đổi máy mới / link không dùng được?", "New phone / link not working?", "새 휴대폰 / 링크가 안 되나요?"),
-        ["newLink"] = AL("Xin link mới", "Get a new link", "새 링크 받기"),
-        ["remain"] = AL("còn {n} lần", "{n} left", "{n}회 남음"),
-        ["noMore"] = AL("Bạn đã lấy đủ {n} link. Vui lòng nhắn Nhân sự để được hỗ trợ.", "You have used all {n} links. Please message HR for help.", "링크 {n}개를 모두 사용했습니다. 인사팀에 문의하세요."),
-        ["oldLinks"] = AL("Xem link cũ ({n})", "Previous links ({n})", "이전 링크 ({n})"),
-        ["oldTag"] = AL("link cũ", "old link", "이전 링크"),
-        ["tryLink"] = AL("Thử link này", "Try this link", "이 링크 시도"),
-        ["confirmNew"] = AL("Xin link mới sẽ thay link đang dùng. Bạn chắc chứ?", "A new link will replace your current one. Continue?", "새 링크가 현재 링크를 대체합니다. 계속할까요?"),
-        ["confirmOk"] = AL("Xin link mới", "Get new link", "새 링크 받기"),
-        ["cancel"] = AL("Huỷ", "Cancel", "취소"),
-        ["getLink"] = AL("Lấy link cài app", "Get install link", "설치 링크 받기")
+        ["checking"] = AL("Đang lấy link...", "Getting your link..."),
+        ["netErr"] = AL("Không kết nối được, vui lòng thử lại", "Connection failed, please try again"),
+        ["err"] = AL("Có lỗi xảy ra", "Something went wrong"),
+        ["noEmp"] = AL("Bạn cần đăng nhập để lấy link", "Please sign in to get your link"),
+        ["yourLink"] = AL("Link cài app của bạn", "Your install link"),
+        ["open"] = AL("Mở link cài đặt", "Open install link"),
+        ["copy"] = AL("Sao chép link", "Copy link"),
+        ["copied"] = AL("Đã sao chép link", "Link copied"),
+        ["copyFail"] = AL("Không tự sao chép được — giữ tay vào link để sao chép", "Could not copy — press and hold the link to copy"),
+        ["afterOpen"] = AL("App Store mở ra thì bấm Đổi (Redeem) để cài.", "When the App Store opens, tap Redeem to install."),
+        ["haveApp"] = AL("Đã cài app rồi?", "Already installed?"),
+        ["updateApp"] = AL("Cập nhật app", "Update the app"),
+        ["newPhone"] = AL("Đổi máy mới / link không dùng được?", "New phone / link not working?"),
+        ["newLink"] = AL("Xin link mới", "Get a new link"),
+        ["remain"] = AL("còn {n} lần", "{n} left"),
+        ["noMore"] = AL("Bạn đã lấy đủ {n} link. Vui lòng nhắn Nhân sự để được hỗ trợ.", "You have used all {n} links. Please message HR for help."),
+        ["oldLinks"] = AL("Xem link cũ ({n})", "Previous links ({n})"),
+        ["oldTag"] = AL("link cũ", "old link"),
+        ["tryLink"] = AL("Thử link này", "Try this link"),
+        ["confirmNew"] = AL("Xin link mới sẽ thay link đang dùng. Bạn chắc chứ?", "A new link will replace your current one. Continue?"),
+        ["confirmOk"] = AL("Xin link mới", "Get new link"),
+        ["cancel"] = AL("Huỷ", "Cancel"),
+        ["getLink"] = AL("Lấy link cài app", "Get install link")
     };
 }
 
@@ -360,29 +360,23 @@
         <div class="applink-head">
             <div class="applink-icon"><i class="bi bi-apple"></i></div>
             <div class="applink-head-text">
-                <h6>@AL("Cài app My Samho cho iPhone", "Install My Samho on iPhone", "iPhone에 My Samho 설치")</h6>
+                <h6>@AL("Cài app My Samho cho iPhone", "Install My Samho on iPhone")</h6>
             </div>
         </div>
         <ol class="applink-steps">
-            <li><span class="n">1</span><span>@Html.Raw(AL("Dùng <b>4G hoặc Wi-Fi nhà</b>. Wi-Fi công ty <b>không cài được</b>.",
-                                                         "Use <b>mobile data or home Wi-Fi</b>. Company Wi-Fi <b>will not work</b>.",
-                                                         "<b>모바일 데이터 또는 집 Wi-Fi</b>를 사용하세요. 회사 Wi-Fi로는 <b>설치되지 않습니다</b>."))</span></li>
-            <li><span class="n">2</span><span>@Html.Raw(AL("Bấm nút <b>Lấy link cài app</b> bên dưới.",
-                                                         "Tap <b>Get install link</b> below.",
-                                                         "아래 <b>설치 링크 받기</b>를 누르세요."))</span></li>
-            <li><span class="n">3</span><span>@Html.Raw(AL("Bấm <b>Mở link cài đặt</b> → App Store mở ra → bấm <b>Đổi</b> (Redeem) → chờ app cài xong.",
-                                                         "Tap <b>Open install link</b> → App Store opens → tap <b>Redeem</b> → wait for the app to install.",
-                                                         "<b>설치 링크 열기</b> → App Store가 열리면 <b>코드 사용</b>(Redeem) → 설치가 끝날 때까지 기다리세요."))</span></li>
+            <li><span class="n">1</span><span>@Html.Raw(AL("Dùng <b>4G hoặc Wi-Fi nhà</b>. Wi-Fi công ty <b>không cài được</b>.", "Use <b>mobile data or home Wi-Fi</b>. Company Wi-Fi <b>will not work</b>."))</span></li>
+            <li><span class="n">2</span><span>@Html.Raw(AL("Bấm nút <b>Lấy link cài app</b> bên dưới.", "Tap <b>Get install link</b> below."))</span></li>
+            <li><span class="n">3</span><span>@Html.Raw(AL("Bấm <b>Mở link cài đặt</b> → App Store mở ra → bấm <b>Đổi</b> (Redeem) → chờ app cài xong.", "Tap <b>Open install link</b> → App Store opens → tap <b>Redeem</b> → wait for the app to install."))</span></li>
         </ol>
         @Html.AntiForgeryToken()
         <input type="hidden" id="applinkEmpcd" value="@(alUser?.EmpCd)" />
         <div class="applink-result" id="applinkResult" style="margin-top:0;">
             <button type="button" class="applink-big" id="applinkBtn" onclick="requestAppLink()">
-                <span class="material-symbols-rounded">download</span>@AL("Lấy link cài app", "Get install link", "설치 링크 받기")
+                <span class="material-symbols-rounded">download</span>@AL("Lấy link cài app", "Get install link")
             </button>
             @if (!string.IsNullOrEmpty(alUser?.EmpCd))
             {
-                <p class="applink-who">@AL("Mã thẻ", "Employee code", "사번"): <b>@alUser!.EmpCd</b></p>
+                <p class="applink-who">@AL("Mã thẻ", "Employee code"): <b>@alUser!.EmpCd</b></p>
             }
         </div>
     </div>
@@ -395,8 +389,8 @@
                 <i class="bi bi-android2"></i>
             </div>
             <div class="applink-head-text">
-                <h6>@AL("Điện thoại Android: tải trên CH Play", "Android phone: download on Google Play", "Android 휴대폰: Google Play에서 다운로드")</h6>
-                <small>@AL("Bấm vào đây để tải, không cần mã thẻ", "Tap here to download — no employee code needed", "여기를 눌러 다운로드 — 사번 필요 없음")</small>
+                <h6>@AL("Điện thoại Android: tải trên CH Play", "Android phone: download on Google Play")</h6>
+                <small>@AL("Bấm vào đây để tải, không cần mã thẻ", "Tap here to download — no employee code needed")</small>
             </div>
             <i class="bi bi-box-arrow-up-right ms-auto text-secondary"></i>
         </div>

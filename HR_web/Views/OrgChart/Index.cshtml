@@ -1,0 +1,691 @@
+@{
+    // Sơ đồ tổ chức (12/12/2026) — thay 3 file Excel vẽ tay. Quản lý / thư ký / HR / Expat (và công nhân khi HR bật công tắc).
+    // Ai xem sơ đồ nào do HR_api quyết (bộ phận / line / nhóm việc + phạm vi phân quyền; FTY chỉ HR / Admin / Expat).
+    // Bấm 1 hộp: xem + "Đề xuất sửa" (quản lý / thư ký) -> HR duyệt ở "Hàng chờ". HR có thêm công tắc + sửa trực tiếp.
+    // Tên lấy từ hồ sơ (Unicode, nameU) nên không cần font VNI; ảnh lấy thẳng ảnh thẻ (data-ep-thumb) — sơ đồ luôn cần ảnh,
+    // không theo công tắc "hiện ảnh NV" của trang duyệt.
+    bool isHr = ViewBag.IsHr is true;
+    string lang = ViewBag.Lang as string ?? "vi";
+    lang = lang is "en" or "ko" ? lang : "vi";
+    string L(string vi, string en) => lang == "vi" ? vi : HR_web.Helpers.ExpatText.T(lang, en);   // tiếng Hàn: HR_web/Helpers/ExpatText.cs (Ko)
+    ViewData["Title"] = L("Sơ đồ tổ chức", "Organization chart");
+    var tx = new Dictionary<string, string>
+    {
+        ["title"] = L("Sơ đồ tổ chức", "Organization chart"),
+        ["rev"] = L("Lần sửa {n} · {d}", "Revision {n} · {d}"),
+        ["vacant"] = L("VỊ TRÍ TRỐNG", "VACANT"),
+        ["resigned"] = L("Đã nghỉ", "Resigned"),
+        ["pending"] = L("Chờ HR duyệt", "Pending HR"),
+        ["noChart"] = L("Chưa có sơ đồ nào bạn được xem.", "No chart available for you."),
+        ["workerOff"] = L("HR chưa mở sơ đồ tổ chức cho nhân viên xem.", "Organization chart is not open yet."),
+        ["loading"] = L("Đang tải...", "Loading..."),
+        ["expandAll"] = L("Mở hết", "Expand all"),
+        ["collapse"] = L("Thu gọn", "Collapse"),
+        ["propose"] = L("Đề xuất sửa", "Suggest a change"),
+        ["send"] = L("Gửi đề xuất", "Send"),
+        ["sent"] = L("Đã gửi đề xuất, chờ HR duyệt", "Sent — waiting for HR"),
+        ["code"] = L("Mã NV", "Employee code"),
+        ["level"] = L("Cấp bậc", "Level"),
+        ["fn"] = L("Chức năng / khu vực", "Function / area"),
+        ["note"] = L("Ghi chú cho HR", "Note to HR"),
+        ["close"] = L("Đóng", "Close"),
+        ["noChange"] = L("Chưa thay đổi gì", "Nothing changed"),
+        ["a_CHANGE_EMP"] = L("Đổi người", "Change person"),
+        ["a_SET_VACANT"] = L("Để trống vị trí", "Mark as vacant"),
+        ["a_EDIT_TITLE"] = L("Sửa cấp bậc / chức năng", "Edit level / function"),
+        ["a_ADD"] = L("Thêm vị trí bên dưới", "Add a position below"),
+        ["a_REMOVE"] = L("Bỏ vị trí này", "Remove this position"),
+        ["a_OTHER"] = L("Khác (ghi chú)", "Other (note)"),
+        ["myReq"] = L("Đề xuất của tôi", "My suggestions"),
+        ["search"] = L("Tìm tên, mã NV, chức năng...", "Search name, code, function..."),
+        ["notFound"] = L("Không tìm thấy", "Not found"),
+        ["nResigned"] = L("{n} đã nghỉ", "{n} resigned"),
+        ["nextRed"] = L("Tới hộp đã nghỉ kế tiếp", "Next resigned box"),
+        ["st_PENDING"] = L("Chờ duyệt", "Pending"), ["st_APPLIED"] = L("Đã áp dụng", "Applied"), ["st_REJECTED"] = L("Từ chối", "Rejected")
+    };
+}
+@Html.AntiForgeryToken()
+<style>
+    .oc-page { padding: 1.5rem 1rem 3rem; }
+    .oc-top { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .8rem; }
+    .oc-top select { border: 1.5px solid #e2e8f0; border-radius: 10px; padding: .45rem .7rem; font-size: .88rem; background: #fff; min-width: 240px; max-width: 100%; }
+    .oc-rev { font-size: .78rem; color: #64748b; }
+    .oc-btn { border: 1.5px solid #e2e8f0; background: #fff; border-radius: 10px; padding: .4rem .75rem; font-size: .8rem; font-weight: 700; color: #334155; cursor: pointer; }
+    .oc-btn:hover { border-color: #94a3b8; }
+    .oc-btn.pri { background: #e91e63; border-color: #e91e63; color: #fff; }
+    .oc-btn .bdg { background: #ef4444; color: #fff; border-radius: 999px; padding: 0 6px; font-size: .7rem; margin-left: 4px; }
+    .oc-legend { display: flex; gap: .8rem; flex-wrap: wrap; font-size: .74rem; color: #64748b; margin-bottom: .6rem; }
+    .oc-legend span::before { content: ''; display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 4px; vertical-align: -1px; }
+    .oc-legend .lv::before { border: 1.5px dashed #94a3b8; } .oc-legend .lr::before { border: 1.5px solid #ef4444; background: #fef2f2; }
+    .oc-legend .lp::before { border: 1.5px solid #f59e0b; background: #fffbeb; }
+    .oc-panel { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.07); padding: .9rem 1rem; margin-bottom: .9rem; }
+    .oc-panel h6 { font-size: .9rem; font-weight: 800; margin: 0 0 .6rem; }
+    .oc-wrap { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: auto; position: relative; min-height: 300px; }
+    /* máy tính: sơ đồ cuộn TRONG khung -> thanh chọn / tìm / nút luôn nhìn thấy khi nhảy tới kết quả */
+    @@media (min-width: 768px) { .oc-wrap { max-height: calc(100vh - 230px); } }
+    .oc-zoom { position: sticky; top: 8px; left: 8px; z-index: 3; display: inline-flex; gap: 4px; margin: 8px; }
+    .oc-canvas { padding: 10px 24px 40px; transform-origin: 0 0; display: inline-block; min-width: 100%; }
+    .oc-empty { padding: 3rem 1rem; text-align: center; color: #94a3b8; }
+
+    /* ── Cây ngang (máy tính) ── */
+    .oc-tree, .oc-tree ul { display: flex; justify-content: center; padding: 0; margin: 0; }
+    .oc-tree ul { padding-top: 18px; position: relative; }
+    .oc-tree li { list-style: none; position: relative; padding: 18px 5px 0; display: flex; flex-direction: column; align-items: center; }
+    .oc-tree li::before, .oc-tree li::after { content: ''; position: absolute; top: 0; right: 50%; width: 50%; height: 18px; border-top: 1.5px solid #cbd5e1; }
+    .oc-tree li::after { right: auto; left: 50%; border-left: 1.5px solid #cbd5e1; }
+    .oc-tree li:only-child::before, .oc-tree li:only-child::after { display: none; }
+    .oc-tree li:only-child { padding-top: 0; }
+    .oc-tree li:first-child::before, .oc-tree li:last-child::after { border: 0 none; }
+    .oc-tree li:last-child::before { border-right: 1.5px solid #cbd5e1; border-radius: 0 6px 0 0; }
+    .oc-tree li:first-child::after { border-radius: 6px 0 0 0; }
+    .oc-tree ul ul::before, .oc-tree > li > ul::before { content: ''; position: absolute; top: 0; left: 50%; height: 18px; border-left: 1.5px solid #cbd5e1; }
+    .oc-tree > li { padding-top: 0; } .oc-tree > li::before, .oc-tree > li::after { display: none; }
+
+    .oc-node { width: 150px; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 8px 6px 6px; cursor: pointer; position: relative;
+               box-shadow: 0 1px 3px rgba(0,0,0,.06); transition: box-shadow .12s, border-color .12s; text-align: center; }
+    .oc-node:hover { box-shadow: 0 4px 14px rgba(0,0,0,.12); border-color: #94a3b8; }
+    .oc-av { width: 52px; height: 52px; border-radius: 50%; margin: 0 auto 4px; background: #e2e8f0; overflow: hidden; display: flex; align-items: center; justify-content: center;
+             color: #64748b; font-weight: 800; font-size: 1rem; }
+    .oc-av img { width: 100%; height: 100%; object-fit: cover; }
+    .oc-name { font-weight: 800; font-size: .76rem; color: #0f172a; line-height: 1.25; text-transform: uppercase; }
+    .oc-sub { font-size: .68rem; color: #64748b; line-height: 1.3; margin-top: 2px; }
+    .oc-fn { font-size: .68rem; color: #be185d; font-weight: 700; line-height: 1.25; margin-top: 2px; }
+    .oc-code { font-size: .64rem; color: #94a3b8; font-family: monospace; }
+    .oc-node.vacant { border-style: dashed; border-color: #94a3b8; background: #f8fafc; }
+    .oc-node.vacant .oc-name { color: #94a3b8; }
+    .oc-node.resigned { border-color: #ef4444; background: #fef2f2; }
+    .oc-node.pend { border-color: #f59e0b; background: #fffbeb; }
+    .oc-node.group { width: auto; min-width: 120px; max-width: 200px; padding: 6px 12px; background: linear-gradient(135deg,#334155,#475569); border: 0; color: #fff; }
+    .oc-node.group .oc-name { color: #fff; font-size: .76rem; } .oc-node.group .oc-sub { color: #cbd5e1; }
+    .oc-tag { position: absolute; top: -8px; right: -6px; font-size: .58rem; font-weight: 800; border-radius: 999px; padding: 1px 6px; color: #fff; }
+    .oc-tag.r { background: #ef4444; } .oc-tag.p { background: #f59e0b; }
+    .oc-tgl { margin-top: 4px; border: 1px solid #cbd5e1; background: #fff; border-radius: 999px; font-size: .64rem; padding: 0 8px; color: #475569; cursor: pointer; }
+
+    /* ── Cây dọc (điện thoại) ── */
+    .oc-list { padding: 8px 10px 20px; }
+    .oc-row { display: flex; align-items: center; gap: 8px; padding: 6px 6px; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
+    .oc-row .oc-av { width: 38px; height: 38px; margin: 0; flex-shrink: 0; font-size: .8rem; }
+    .oc-row .oc-txt { flex: 1; min-width: 0; text-align: left; }
+    .oc-row .oc-arrow { border: 0; background: none; width: 26px; color: #64748b; font-size: 1rem; flex-shrink: 0; }
+    .oc-row.vacant .oc-name { color: #94a3b8; } .oc-row.resigned { background: #fef2f2; } .oc-row.pend { background: #fffbeb; }
+    .oc-row.group { background: #f1f5f9; }
+
+    .oc-chg { border: 1px solid #e2e8f0; border-radius: 10px; padding: .55rem .7rem; margin-bottom: .5rem; font-size: .8rem; }
+    .oc-chg .h { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; color: #64748b; font-size: .74rem; }
+    .oc-chg .b { margin: .3rem 0; color: #0f172a; }
+    .oc-chg .acts { display: flex; gap: .4rem; }
+    .oc-st { font-weight: 800; font-size: .7rem; border-radius: 999px; padding: 1px 8px; }
+    .oc-st.PENDING { background: #fef3c7; color: #92400e; } .oc-st.APPLIED { background: #dcfce7; color: #166534; } .oc-st.REJECTED { background: #fee2e2; color: #991b1b; }
+    .oc-form label { font-size: .74rem; font-weight: 700; color: #475569; margin: .4rem 0 .15rem; display: block; }
+    .oc-form input, .oc-form select, .oc-form textarea { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 9px; padding: .4rem .6rem; font-size: .85rem; }
+    .oc-hint { font-size: .74rem; color: #16a34a; margin-top: 2px; min-height: 1em; }
+    /* tìm người / hộp đỏ / hộp vừa sửa: viền tím nổi bật */
+    .oc-node.hit { outline: 3px solid #6366f1; outline-offset: 3px; box-shadow: 0 0 0 8px rgba(99,102,241,.18); }
+    .oc-row.hit { background: #eef2ff !important; box-shadow: inset 4px 0 0 #6366f1; }
+    .oc-search { display: inline-flex; align-items: center; gap: 4px; border: 1.5px solid #e2e8f0; border-radius: 10px; background: #fff; padding: 2px 4px 2px 10px; }
+    .oc-search input { border: 0; outline: 0; font-size: .85rem; width: 210px; background: transparent; }
+    .oc-search .n { font-size: .72rem; color: #64748b; white-space: nowrap; }
+    .oc-search button { border: 0; background: #f1f5f9; border-radius: 7px; width: 26px; height: 26px; color: #334155; }
+    .oc-btn.red { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
+    /* HR chọn cấp trên ngay trên sơ đồ */
+    .oc-pickbar { position: sticky; top: 0; z-index: 5; background: #fdf2f8; border: 1.5px solid #f9a8d4; color: #9d174d; border-radius: 12px;
+                  padding: .55rem .8rem; margin-bottom: .6rem; font-size: .85rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+    .oc-picking .oc-node:hover, .oc-picking .oc-row:hover { outline: 3px dashed #e91e63; outline-offset: 2px; }
+    .oc-picking .oc-node.self, .oc-picking .oc-row.self { opacity: .35; }
+    /* Cài đặt sơ đồ (HR, máy tính) */
+    .os-tbl { width: 100%; font-size: .82rem; border-collapse: collapse; }
+    .os-tbl th { background: #f1f5f9; color: #64748b; font-size: .7rem; text-transform: uppercase; padding: .45rem .5rem; text-align: left; }
+    .os-tbl td { border-top: 1px solid #f1f5f9; padding: .4rem .5rem; vertical-align: middle; }
+    .os-tbl tr.off td { color: #94a3b8; }
+    .os-scope { display: grid; grid-template-columns: 2fr 2fr 2fr auto; gap: 6px; margin-bottom: 6px; }
+    .os-scope select { border: 1.5px solid #e2e8f0; border-radius: 8px; padding: .35rem .5rem; font-size: .82rem; }
+    @@media (max-width: 575.98px) { .oc-search { flex: 1 1 100%; } .oc-search input { width: 100%; flex: 1; } }
+    @@media (max-width: 575.98px) { .oc-page { padding: 1rem .5rem 3rem; } .oc-top select { min-width: 0; flex: 1 1 100%; } }
+</style>
+
+<div class="oc-page">
+    <div class="oc-top">
+        <h5 class="mb-0 me-2" style="font-weight:800"><i class="bi bi-diagram-3 me-1"></i>@tx["title"]</h5>
+        <select id="ocSel" onchange="loadChart(+this.value)"></select>
+        <span class="oc-rev" id="ocRev"></span>
+        <span class="oc-search" id="ocSearch"><i class="bi bi-search" style="color:#94a3b8"></i><input id="ocQ" type="search" placeholder="@tx["search"]" autocomplete="off">
+            <span class="n" id="ocQN"></span><button type="button" onclick="stepHit(-1)" title="▲">‹</button><button type="button" onclick="stepHit(1)" title="▼">›</button></span>
+        <button type="button" class="oc-btn red" id="ocRedBtn" style="display:none" onclick="nextRed()" title="@tx["nextRed"]"><i class="bi bi-person-x me-1"></i><span id="ocRedTx"></span></button>
+        <span style="flex:1"></span>
+        <button type="button" class="oc-btn" id="ocMyBtn" style="display:none" onclick="toggleMine()"><i class="bi bi-list-check me-1"></i>@tx["myReq"]<span class="bdg" id="ocMyBdg" style="display:none"></span></button>
+        @if (isHr)
+        {
+            <label class="oc-btn mb-0" style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="ocWorker" onchange="setWorker(this.checked)"> Cho công nhân xem</label>
+            <button type="button" class="oc-btn" onclick="toggleQueue()"><i class="bi bi-inbox me-1"></i>Hàng chờ đề xuất<span class="bdg" id="ocQBdg" style="display:none"></span></button>
+            <button type="button" class="oc-btn" onclick="openSettings()"><i class="bi bi-gear me-1"></i>Cài đặt sơ đồ</button>
+            <a class="oc-btn text-decoration-none" id="ocXls" href="@Url.Action("ExportExcel", "OrgChart")" onclick="xlsBusy(this)" title="1 file, mỗi sơ đồ 1 sheet, có ảnh"><i class="bi bi-file-earmark-excel me-1" style="color:#16a34a"></i>Xuất Excel (tất cả)</a>
+        }
+    </div>
+    <div class="oc-legend"><span class="lv">@tx["vacant"]</span><span class="lr">@tx["resigned"]</span><span class="lp">@tx["pending"]</span></div>
+
+    @if (isHr)
+    {
+        <div class="oc-panel" id="ocQueue" style="display:none"><h6>Hàng chờ đề xuất sửa sơ đồ</h6><div id="ocQList"></div></div>
+    }
+    <div class="oc-pickbar" id="ocPick" style="display:none"><i class="bi bi-hand-index"></i>
+        <span>Bấm vào hộp sẽ làm <b>cấp trên</b> của “<b id="ocPickName"></b>”</span><span style="flex:1"></span>
+        <button type="button" class="oc-btn" onclick="cancelPick()">Huỷ</button></div>
+    <datalist id="ocLevels"></datalist>
+    <div class="oc-panel" id="ocMine" style="display:none"><h6>@tx["myReq"]</h6><div id="ocMineList"></div></div>
+
+    <div class="oc-wrap" id="ocWrap">
+        <div class="oc-zoom" id="ocZoom">
+            <button type="button" class="oc-btn" onclick="zoom(-0.1)">−</button><button type="button" class="oc-btn" onclick="zoom(0.1)">+</button>
+            <button type="button" class="oc-btn" onclick="expandAll(true)">@tx["expandAll"]</button><button type="button" class="oc-btn" onclick="expandAll(false)">@tx["collapse"]</button>
+        </div>
+        <div class="oc-canvas" id="ocCanvas"><div class="oc-empty">@tx["loading"]</div></div>
+    </div>
+</div>
+
+<!-- Chi tiết hộp + đề xuất / sửa trực tiếp -->
+<div class="modal fade" id="ocModal" tabindex="-1"><div class="modal-dialog modal-dialog-centered modal-dialog-scrollable"><div class="modal-content" style="border-radius:16px">
+    <div class="modal-header py-2"><h6 class="modal-title" id="ocMTitle" style="font-weight:800"></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body" id="ocMBody"></div>
+</div></div></div>
+
+@if (isHr)
+{
+<!-- Cài đặt sơ đồ (HR): tên / loại / ẩn hiện / thứ tự / ai được xem -->
+<div class="modal fade" id="ocSet" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" style="border-radius:16px">
+    <div class="modal-header py-2"><h6 class="modal-title" style="font-weight:800"><i class="bi bi-gear me-1"></i>Cài đặt sơ đồ</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body" id="osBody"></div>
+</div></div></div>
+}
+
+@section Scripts {
+<script>
+(function () {
+    const TX = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(tx));
+    const IS_HR = @(isHr ? "true" : "false");
+    const LOC = "@(lang == "ko" ? "ko-KR" : lang == "en" ? "en-GB" : "vi-VN")";
+    const URL = { charts: '@Url.Action("Charts", "OrgChart")', chart: '@Url.Action("Chart", "OrgChart")', changes: '@Url.Action("Changes", "OrgChart")',
+                  propose: '@Url.Action("Propose", "OrgChart")', decide: '@Url.Action("Decide", "OrgChart")', node: '@Url.Action("SaveNode", "OrgChart")',
+                  config: '@Url.Action("SetConfig", "OrgChart")', move: '@Url.Action("MoveNode", "OrgChart")', emp: '@Url.Action("GetEmp", "Dropdown")',
+                  settings: '@Url.Action("ChartSettings", "OrgChart")', chartSave: '@Url.Action("SaveChart", "OrgChart")', chartMove: '@Url.Action("MoveChart", "OrgChart")' };
+    const THUMB = document.documentElement.getAttribute('data-ep-thumb') || '';
+    const TOKEN = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
+    const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const $ = id => document.getElementById(id);
+    const toast = (m, t) => window.showToast ? showToast(m, t || 'info') : null;
+    let charts = [], chart = null, nodes = [], byId = {}, kids = {}, open = new Set(), canPropose = false, scale = 1;
+    let hitId = null, hits = [], hitIdx = -1, redIdx = -1, pick = null;
+
+    async function getJson(u) { const r = await fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }); return r.json(); }
+    async function postJson(u, body) {
+        const r = await fetch(u, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': TOKEN() }, body: JSON.stringify(body) });
+        return r.json();
+    }
+
+    // ── Danh sách sơ đồ ──
+    async function loadCharts() {
+        const d = await getJson(URL.charts);
+        if (!d.success) { $('ocCanvas').innerHTML = `<div class="oc-empty">${esc(d.message || '')}</div>`; return; }
+        canPropose = !!d.canPropose;
+        $('ocMyBtn').style.display = canPropose && !IS_HR ? '' : 'none';
+        charts = d.data || [];
+        if (!charts.length) { $('ocCanvas').innerHTML = `<div class="oc-empty">${d.workerOff ? TX.workerOff : TX.noChart}</div>`; $('ocSel').style.display = 'none'; $('ocZoom').style.display = 'none'; return; }
+        fillSel();
+        const want = +(new URLSearchParams(location.search).get('id') || 0);
+        const first = charts.find(c => c.id === want) || charts.find(c => c.id === d.mineId) || charts[0];
+        $('ocSel').value = first.id;
+        loadChart(first.id);
+        if (IS_HR) loadQueue();
+        if (canPropose) loadMine();
+    }
+
+    // tên trong ô chọn: (đang ẩn) cho HR, số hộp đã nghỉ, số đề xuất chờ
+    function fillSel() {
+        $('ocSel').innerHTML = charts.map(c => `<option value="${c.id}">${esc(c.name)}${c.active === false ? ' (đang ẩn)' : ''}` +
+            `${c.resigned ? ' · ' + TX.nResigned.replace('{n}', c.resigned) : ''}${c.pending ? ' · ' + c.pending + ' ⏳' : ''}</option>`).join('');
+        if (chart) $('ocSel').value = chart.id;
+    }
+    // sau khi sửa / duyệt: cập nhật số đếm trong ô chọn (giữ sơ đồ đang xem)
+    async function refreshCharts() {
+        try { const d = await getJson(URL.charts); if (d.success && d.data) { charts = d.data; fillSel(); } } catch { }
+    }
+
+    // ── 1 sơ đồ ──
+    // opt.focus: hộp cần đưa ra giữa màn hình (+ viền tím) sau khi vẽ
+    window.loadChart = async function (id, opt) {
+        $('ocCanvas').innerHTML = `<div class="oc-empty">${TX.loading}</div>`;
+        const d = await getJson(`${URL.chart}?id=${id}`);
+        if (!d.success) { $('ocCanvas').innerHTML = `<div class="oc-empty">${esc(d.message || '')}</div>`; return; }
+        chart = d.chart; nodes = d.nodes || []; canPropose = !!d.canPropose;
+        if ([...$('ocSel').options].some(o => +o.value === id)) $('ocSel').value = id;   // mở từ hàng chờ / sơ đồ mới -> ô chọn khớp
+        $('ocLevels').innerHTML = (d.levels || []).map(l => `<option value="${esc(l)}"></option>`).join('');
+        hits = []; hitIdx = -1; redIdx = -1; hitId = null; $('ocQN').textContent = '';
+        if (!opt || !opt.keepQuery) $('ocQ').value = '';
+        byId = {}; kids = {}; nodes.forEach(n => { byId[n.id] = n; (kids[n.parentId || 0] = kids[n.parentId || 0] || []).push(n); });
+        Object.values(kids).forEach(a => a.sort((x, y) => x.sort - y.sort || x.id - y.id));
+        // mặc định MỞ HẾT các nhánh (user 12/12/2026); muốn gọn thì bấm "Thu gọn" hoặc dấu − ở từng hộp
+        open = new Set(nodes.filter(n => (kids[n.id] || []).length).map(n => n.id));
+        $('ocRev').textContent = TX.rev.replace('{n}', chart.revision).replace('{d}', chart.revisedDt ? new Date(chart.revisedDt).toLocaleDateString(LOC) : '—');
+        history.replaceState(null, '', `?id=${id}`);
+        const reds = nodes.filter(n => n.resigned).length;
+        $('ocRedBtn').style.display = reds ? '' : 'none'; $('ocRedTx').textContent = TX.nResigned.replace('{n}', reds);
+        if (opt && opt.focus && byId[opt.focus]) focusOn(opt.focus); else render();
+        if (opt && opt.keepQuery && $('ocQ').value.trim()) runSearch(false);
+    };
+
+    const initials = n => (n.nameU || n.title || '?').trim().split(/\s+/).slice(-1)[0].charAt(0).toUpperCase();
+    function avatar(n) {
+        if (n.type === 'GROUP') return '';
+        if (n.type === 'VACANT' || !n.empcd) return `<div class="oc-av"><i class="bi bi-person-dash"></i></div>`;
+        const src = THUMB ? THUMB + (THUMB.includes('?') ? '&' : '?') + 'empCd=' + encodeURIComponent(n.empcd) : '';
+        return `<div class="oc-av">${src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(initials(n)).replace(/'/g, '&#39;')}'))">` : esc(initials(n))}</div>`;
+    }
+    const cls = n => (n.type === 'GROUP' ? 'group' : n.type === 'VACANT' ? 'vacant' : '') + (n.resigned ? ' resigned' : '') + (n.pending ? ' pend' : '') +
+                     (n.id === hitId ? ' hit' : '') + (pick && (n.id === pick.id || isUnder(n.id, pick.id)) ? ' self' : '');
+    // a nằm dưới b (con / cháu)?
+    function isUnder(a, b) { for (let x = byId[a], i = 0; x && x.parentId && i < 60; x = byId[x.parentId], i++) if (x.parentId === b) return true; return false; }
+    function inner(n) {
+        if (n.type === 'GROUP') return `<div class="oc-name">${esc(n.title || n.level || '')}</div>${n.title && n.level ? `<div class="oc-sub">${esc(n.level)}</div>` : ''}`;
+        const name = n.type === 'VACANT' ? TX.vacant : (n.nameU || n.title || n.empcd || '');
+        const fn = n.type === 'VACANT' || !n.nameU ? (n.type === 'VACANT' ? n.title : '') : n.title;
+        return `${avatar(n)}<div class="oc-name">${esc(name)}</div>` +
+               (n.level ? `<div class="oc-sub">${esc(n.level)}</div>` : '') + (fn ? `<div class="oc-fn">${esc(fn)}</div>` : '') +
+               (n.position && n.type !== 'VACANT' ? `<div class="oc-sub">${esc(n.position)}</div>` : '') +
+               (n.empcd ? `<div class="oc-code">${esc(n.empcd)}</div>` : '') +
+               (n.resigned ? `<span class="oc-tag r">${TX.resigned}</span>` : n.pending ? `<span class="oc-tag p">${TX.pending}</span>` : '');
+    }
+    const isMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
+
+    function render() {
+        const roots = kids[0] || [];
+        $('ocCanvas').parentElement.classList.toggle('oc-picking', !!pick);
+        if (!roots.length) {
+            $('ocCanvas').innerHTML = IS_HR ? `<div class="oc-empty">Sơ đồ chưa có hộp nào.<div class="mt-2"><button type="button" class="oc-btn pri" id="ocFirst">+ Tạo hộp đầu tiên</button></div></div>`
+                                            : `<div class="oc-empty">${TX.noChart}</div>`;
+            if (IS_HR) $('ocFirst').onclick = () => saveNode({ ParentId: null, Type: 'PERSON', Level: '', Title: '' }, { openNew: true });
+            return;
+        }
+        if (isMobile()) {
+            $('ocZoom').style.display = 'none';
+            const row = (n, depth) => {
+                const ch = kids[n.id] || [], isOpen = open.has(n.id);
+                const name = n.type === 'GROUP' ? (n.title || n.level) : n.type === 'VACANT' ? TX.vacant : (n.nameU || n.title || n.empcd);
+                const sub = [n.type !== 'GROUP' ? n.level : '', n.type !== 'GROUP' ? n.title : '', n.position].filter(Boolean).join(' · ');
+                return `<div class="oc-row ${cls(n)}" style="padding-left:${6 + depth * 16}px" data-id="${n.id}">
+                        <button type="button" class="oc-arrow" data-tgl="${n.id}">${ch.length ? (isOpen ? '▾' : '▸') : ''}</button>
+                        ${avatar(n)}<div class="oc-txt"><div class="oc-name">${esc(name)}</div>${sub ? `<div class="oc-sub">${esc(sub)}</div>` : ''}
+                        ${n.resigned ? `<span class="oc-st REJECTED">${TX.resigned}</span>` : n.pending ? `<span class="oc-st PENDING">${TX.pending}</span>` : ''}</div>
+                        ${ch.length ? `<span class="oc-code">${ch.length}</span>` : ''}</div>` +
+                       (isOpen ? ch.map(c => row(c, depth + 1)).join('') : '');
+            };
+            $('ocCanvas').style.transform = '';
+            $('ocCanvas').innerHTML = `<div class="oc-list">${roots.map(r => row(r, 0)).join('')}</div>`;
+            if (focusId) { const el = $('ocCanvas').querySelector(`.oc-row[data-id="${focusId}"]`); if (el) el.scrollIntoView({ block: 'center' }); }
+            focusId = null;
+            return;
+        }
+        $('ocZoom').style.display = '';
+        const li = n => {
+            const ch = kids[n.id] || [], isOpen = open.has(n.id);
+            return `<li><div class="oc-node ${cls(n)}" data-id="${n.id}">${inner(n)}</div>` +
+                   (ch.length ? `<button type="button" class="oc-tgl" data-tgl="${n.id}">${isOpen ? '−' : '+ ' + ch.length}</button>` : '') +
+                   (ch.length && isOpen ? `<ul>${ch.map(li).join('')}</ul>` : '') + `</li>`;
+        };
+        $('ocCanvas').innerHTML = `<ul class="oc-tree">${roots.map(li).join('')}</ul>`;
+        $('ocCanvas').style.transform = `scale(${scale})`;
+        centerOn(focusId || roots[0].id);
+        focusId = null;
+    }
+    // Đưa 1 hộp ra giữa: mở các nhánh cha, viền tím, cuộn tới (cả ngang lẫn dọc)
+    function focusOn(id) {
+        if (!byId[id]) return;
+        for (let x = byId[id]; x && x.parentId; x = byId[x.parentId]) open.add(x.parentId);
+        hitId = id; focusId = id; render();
+        const el = $('ocCanvas').querySelector(`[data-id="${id}"]`); if (!el) return;
+        if (isMobile()) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+        // máy tính: chỉ cuộn trong khung sơ đồ (trang đứng yên -> ô tìm / nút ‹ › không trôi mất)
+        const w = $('ocWrap'), wr = w.getBoundingClientRect(), r = el.getBoundingClientRect();
+        w.scrollTo({ left: w.scrollLeft + r.left - wr.left - (wr.width - r.width) / 2,
+                     top: w.scrollTop + r.top - wr.top - (wr.height - r.height) / 2, behavior: 'smooth' });
+    }
+    // thứ tự duyệt cây (trên xuống, trái sang) — "kế tiếp" đi đúng thứ tự nhìn thấy
+    function treeOrder() { const out = [], walk = n => { out.push(n); (kids[n.id] || []).forEach(walk); }; (kids[0] || []).forEach(walk); return out; }
+
+    // ── Tìm người (tên / mã / chức năng / cấp bậc, không dấu) ──
+    const norm = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+    function runSearch(jump) {
+        const q = norm($('ocQ').value).trim();
+        if (!q) { hits = []; hitIdx = -1; hitId = null; $('ocQN').textContent = ''; render(); return; }
+        hits = treeOrder().filter(n => norm([n.nameU, n.empcd, n.title, n.level, n.position].join(' ')).includes(q)).map(n => n.id);
+        if (!hits.length) { hitIdx = -1; hitId = null; $('ocQN').textContent = TX.notFound; render(); return; }
+        hitIdx = 0; $('ocQN').textContent = `1/${hits.length}`;
+        if (jump !== false) focusOn(hits[0]);
+    }
+    window.stepHit = d => {
+        if (!hits.length) { runSearch(); return; }
+        hitIdx = (hitIdx + d + hits.length) % hits.length; $('ocQN').textContent = `${hitIdx + 1}/${hits.length}`; focusOn(hits[hitIdx]);
+    };
+    let qT; $('ocQ').addEventListener('input', () => { clearTimeout(qT); qT = setTimeout(runSearch, 300); });
+    $('ocQ').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(qT); hits.length ? stepHit(e.shiftKey ? -1 : 1) : runSearch(); } });
+    // ── Hộp đỏ (mã đã nghỉ / không có trong hồ sơ) kế tiếp ──
+    window.nextRed = () => {
+        const reds = treeOrder().filter(n => n.resigned).map(n => n.id); if (!reds.length) return;
+        redIdx = (redIdx + 1) % reds.length; $('ocRedTx').textContent = `${TX.nResigned.replace('{n}', reds.length)} · ${redIdx + 1}/${reds.length}`;
+        focusOn(reds[redIdx]);
+    };
+    // Cây rộng hơn khung -> cuộn ngang cho hộp đang xem (mặc định hộp gốc) nằm giữa màn hình
+    let focusId = null;
+    function centerOn(id) {
+        const el = $('ocCanvas').querySelector(`.oc-node[data-id="${id}"]`), wrap = $('ocWrap');
+        if (!el) return;
+        let x = 0; for (let e = el; e && e !== wrap; e = e.offsetParent) x += e.offsetLeft;
+        wrap.scrollLeft = Math.max(0, x * scale + el.offsetWidth * scale / 2 - wrap.clientWidth / 2);
+    }
+    window.zoom = d => { scale = Math.min(1.4, Math.max(0.4, +(scale + d).toFixed(2))); $('ocCanvas').style.transform = `scale(${scale})`; };
+    window.expandAll = on => { open = new Set(on ? nodes.filter(n => (kids[n.id] || []).length).map(n => n.id) : (kids[0] || []).map(n => n.id)); render(); };
+    let lastMobile = isMobile();
+    window.addEventListener('resize', () => { if (isMobile() !== lastMobile) { lastMobile = isMobile(); if (chart) render(); } });
+
+    $('ocCanvas').addEventListener('click', e => {
+        const t = e.target.closest('[data-tgl]');
+        if (t) { e.stopPropagation(); const id = +t.dataset.tgl; open.has(id) ? open.delete(id) : open.add(id); focusId = id; render(); return; }
+        const n = e.target.closest('[data-id]'); if (!n) return;
+        const id = +n.dataset.id;
+        if (pick) {
+            if (id === pick.id || isUnder(id, pick.id)) { toast('Không chọn được chính hộp này hoặc hộp bên dưới nó', 'warning'); return; }
+            const d = pick; d.par = id; endPick(); showNode(d.id, d); return;
+        }
+        showNode(id);
+    });
+    function endPick() { pick = null; $('ocPick').style.display = 'none'; render(); }
+    window.cancelPick = () => { const d = pick; endPick(); if (d) showNode(d.id, d); };
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && pick) cancelPick(); });
+
+    // ── Chi tiết hộp ──
+    // draft: giá trị HR đang sửa dở (khi quay lại từ "Chọn trên sơ đồ")
+    function showNode(id, draft) {
+        const n = byId[id]; if (!n) return;
+        const parent = n.parentId ? byId[n.parentId] : null;
+        const nm = x => x ? (x.type === 'GROUP' ? (x.title || x.level) : x.type === 'VACANT' ? TX.vacant : (x.nameU || x.title || x.empcd)) : '—';
+        $('ocMTitle').textContent = nm(n);
+        let html = `<div class="d-flex gap-3 align-items-center mb-2">${avatar(n)}<div style="font-size:.85rem">
+                ${n.level ? `<div><b>${TX.level}:</b> ${esc(n.level)}</div>` : ''}${n.title ? `<div><b>${TX.fn}:</b> ${esc(n.title)}</div>` : ''}
+                ${n.position ? `<div>${esc(n.position)}</div>` : ''}${n.empcd ? `<div class="oc-code">${esc(n.empcd)}</div>` : ''}
+                ${parent ? `<div class="oc-sub">↑ ${esc(nm(parent))}</div>` : ''}
+                ${n.resigned ? `<div class="text-danger fw-bold">${TX.resigned}</div>` : ''}${n.pending ? `<div class="text-warning fw-bold">${TX.pending}</div>` : ''}</div></div>`;
+        // HR sửa trực tiếp ở phần dưới -> không hiện phần "Đề xuất sửa" (tự đề xuất rồi tự duyệt là thừa, rối)
+        if (canPropose && !IS_HR) {
+            const acts = ['CHANGE_EMP', 'SET_VACANT', 'EDIT_TITLE', 'ADD', 'REMOVE', 'OTHER'].filter(a => !(n.type === 'GROUP' && (a === 'CHANGE_EMP' || a === 'SET_VACANT')));
+            html += `<hr class="my-2"><div class="oc-form"><b style="font-size:.85rem">${TX.propose}</b>
+                <select id="pAct">${acts.map(a => `<option value="${a}">${TX['a_' + a]}</option>`).join('')}</select>
+                <div id="pEmpW"><label>${TX.code}</label><input id="pEmp" inputmode="numeric" maxlength="8" placeholder="vd 18042301"><div class="oc-hint vni-font" id="pEmpHint"></div></div>
+                <div id="pTitW"><label>${TX.level}</label><input id="pLvl" list="ocLevels" maxlength="60" value="${esc(n.level || '')}"><label>${TX.fn}</label><input id="pTit" maxlength="200" value="${esc(n.title || '')}"></div>
+                <label>${TX.note}</label><textarea id="pNote" rows="2" maxlength="1000"></textarea>
+                <div class="text-end mt-2"><button type="button" class="oc-btn pri" id="pSend">${TX.send}</button></div></div>`;
+        }
+        if (IS_HR) {
+            html += `<hr class="my-2"><div class="oc-form"><b style="font-size:.85rem">Sửa trực tiếp (HR)</b>
+                <label>Loại hộp</label><select id="hType"><option value="PERSON">Người</option><option value="VACANT">Vị trí trống</option><option value="GROUP">Nhóm (khối / phòng / khu vực)</option></select>
+                <label>Mã NV</label><input id="hEmp" maxlength="8" value="${esc(n.empcd || '')}"><div class="oc-hint vni-font" id="hEmpHint"></div>
+                <label>Cấp bậc</label><input id="hLvl" list="ocLevels" maxlength="60" value="${esc(n.level || '')}" placeholder="gõ hoặc chọn gợi ý">
+                <label>Chức năng / khu vực</label><input id="hTit" maxlength="200" value="${esc(n.title || '')}">
+                <label>Cấp trên</label><input type="hidden" id="hPar" value="${n.parentId || ''}">
+                <div class="d-flex gap-2 align-items-center"><span id="hParName" class="flex-fill" style="font-size:.85rem;font-weight:700"></span>
+                    <button type="button" class="oc-btn" id="hPick"><i class="bi bi-hand-index me-1"></i>Chọn trên sơ đồ</button>
+                    <button type="button" class="oc-btn" id="hRoot" title="Hộp trên cùng của sơ đồ">Đưa lên gốc</button></div>
+                <label>Vị trí so với các hộp cùng cấp trên</label>
+                <div class="d-flex gap-2"><button type="button" class="oc-btn" id="hLeft">← Sang trái</button><button type="button" class="oc-btn" id="hRight">Sang phải →</button></div>
+                <div class="d-flex gap-2 justify-content-end mt-2 flex-wrap">
+                    <button type="button" class="oc-btn" id="hDel" style="color:#b91c1c">Xoá hộp</button>
+                    <button type="button" class="oc-btn" id="hAdd">+ Thêm hộp con</button>
+                    <button type="button" class="oc-btn pri" id="hSave">Lưu</button></div></div>`;
+        }
+        $('ocMBody').innerHTML = html;
+        if (canPropose && !IS_HR) {
+            const sync = () => {
+                const a = $('pAct').value;
+                $('pEmpW').style.display = (a === 'CHANGE_EMP' || a === 'ADD') ? '' : 'none';
+                $('pTitW').style.display = (a === 'EDIT_TITLE' || a === 'ADD' || a === 'CHANGE_EMP') ? '' : 'none';
+                // vị trí MỚI không lấy chức danh của hộp hiện tại; các thao tác khác điền sẵn giá trị đang có
+                $('pLvl').value = a === 'ADD' ? '' : (n.level || ''); $('pTit').value = a === 'ADD' ? '' : (n.title || '');
+            };
+            $('pAct').onchange = sync; sync();
+            hookEmp('pEmp', 'pEmpHint');
+            $('pSend').onclick = () => sendPropose(n);
+        }
+        if (IS_HR) {
+            $('hType').value = n.type; hookEmp('hEmp', 'hEmpHint');
+            if (draft) {
+                $('hType').value = draft.type; $('hEmp').value = draft.emp; $('hLvl').value = draft.lvl; $('hTit').value = draft.tit; $('hPar').value = draft.par || '';
+                if (draft.emp) $('hEmp').dispatchEvent(new Event('input'));
+            }
+            const showPar = () => { const p = byId[+$('hPar').value]; $('hParName').innerHTML = p ? '↑ ' + esc(nm(p)) + (p.title && p.type !== 'GROUP' && p.title !== nm(p) ? ` <span class="oc-sub">· ${esc(p.title)}</span>` : '') : '— (gốc sơ đồ)';
+                                    if (draft && (draft.par || null) !== (n.parentId || null)) $('hParName').innerHTML += ' <span class="oc-st PENDING">chưa lưu</span>'; };
+            showPar();
+            const draftNow = () => ({ id: n.id, type: $('hType').value, emp: $('hEmp').value, lvl: $('hLvl').value, tit: $('hTit').value, par: $('hPar').value ? +$('hPar').value : null });
+            $('hPick').onclick = () => {
+                pick = draftNow(); $('ocPickName').textContent = nm(n); $('ocPick').style.display = '';
+                bootstrap.Modal.getInstance($('ocModal'))?.hide(); render();
+                $('ocPick').scrollIntoView({ block: 'nearest' });
+            };
+            $('hRoot').onclick = () => { draft = { ...draftNow(), par: null }; $('hPar').value = ''; showPar(); };
+            $('hSave').onclick = () => saveNode({ Id: n.id, ParentId: $('hPar').value ? +$('hPar').value : null, Type: $('hType').value, Empcd: $('hEmp').value, Level: $('hLvl').value, Title: $('hTit').value });
+            $('hLeft').onclick = () => moveNode(n.id, -1);
+            $('hRight').onclick = () => moveNode(n.id, 1);
+            $('hAdd').onclick = () => saveNode({ ParentId: n.id, Type: 'VACANT', Level: '', Title: '', Sort: 999 }, { openNew: true });
+            $('hDel').onclick = async () => { if (await window.askConfirm?.('Xoá hộp này? Các hộp bên dưới sẽ chuyển lên cấp trên của nó.', { okText: 'Xoá' })) saveNode({ Id: n.id, Delete: true }); };
+        }
+        bootstrap.Modal.getOrCreateInstance($('ocModal')).show();
+    }
+
+    // gõ mã NV -> hiện tên để chắc đúng người
+    function hookEmp(inp, hint) {
+        let t; $(inp).addEventListener('input', () => {
+            clearTimeout(t); const v = $(inp).value.trim(); $(hint).textContent = '';
+            if (v.length < 6) return;
+            t = setTimeout(async () => { try { const d = await getJson(`${URL.emp}?term=${encodeURIComponent(v)}`); const m = (d || []).find(x => String(x.id) === v) || (d || [])[0]; $(hint).textContent = m ? '✓ ' + m.text : '✗'; } catch { } }, 350);
+        });
+    }
+
+    async function sendPropose(n) {
+        const body = { ChartId: chart.id, NodeId: n.id, Action: $('pAct').value, NewEmpcd: $('pEmp').value.trim() || null,
+                       NewLevel: $('pLvl').value.trim() || null, NewTitle: $('pTit').value.trim() || null, Note: $('pNote').value.trim() || null };
+        if (body.Action === 'EDIT_TITLE' && body.NewLevel === (n.level || null) && body.NewTitle === (n.title || null)) { toast(TX.noChange, 'warning'); return; }
+        // đổi người: chỉ gửi cấp bậc / chức năng nếu có sửa (tránh hàng chờ hiện "→" giá trị y như cũ)
+        if (body.Action === 'CHANGE_EMP') { if (body.NewLevel === (n.level || null)) body.NewLevel = null; if (body.NewTitle === (n.title || null)) body.NewTitle = null; }
+        $('pSend').disabled = true;
+        const d = await postJson(URL.propose, body);
+        $('pSend').disabled = false;
+        if (!d.success) { toast(d.message || 'Error', 'error'); return; }
+        toast(TX.sent, 'success');
+        bootstrap.Modal.getInstance($('ocModal'))?.hide();
+        loadChart(chart.id); loadMine(); if (IS_HR) loadQueue();
+    }
+
+    // ← / → : đổi chỗ với hộp bên cạnh; giữ cửa sổ mở để bấm tiếp, sơ đồ vẽ lại phía sau
+    async function moveNode(id, dir) {
+        const d = await postJson(URL.move, { ChartId: chart.id, Id: id, Dir: dir });
+        if (!d.success) { toast(d.message || 'Lỗi', 'warning'); return; }
+        await loadChart(chart.id, { focus: id, keepQuery: true });
+    }
+
+    // Lưu xong: sơ đồ giữ đúng chỗ hộp vừa sửa (viền tím). "+ Thêm hộp con": mở luôn hộp mới để điền
+    async function saveNode(b, o) {
+        b.ChartId = chart.id;
+        const d = await postJson(URL.node, b);
+        if (!d.success) { toast(d.message || 'Lỗi', 'error'); return; }
+        bootstrap.Modal.getInstance($('ocModal'))?.hide();
+        const focus = b.Delete ? (byId[b.Id] || {}).parentId : (d.id || b.Id);
+        await loadChart(chart.id, { focus, keepQuery: true });
+        refreshCharts();
+        if (o && o.openNew && d.id && byId[d.id]) { toast('Đã thêm hộp mới — điền thông tin rồi bấm Lưu', 'success'); setTimeout(() => showNode(d.id), 250); }
+        else toast(b.Delete ? 'Đã xoá hộp' : 'Đã lưu', 'success');
+    }
+
+    // ── Đề xuất (của tôi / hàng chờ HR) ──
+    const ACT = a => TX['a_' + a] || a;
+    function chgHtml(c, withActs) {
+        const cur = c.curType === 'VACANT' ? TX.vacant : (c.curName ? c.curName : (c.curEmpcd || ''));
+        const target = [c.curLevel, c.curTitle].filter(Boolean).join(' · ');
+        const want = [c.newEmpcd ? `${c.newEmpcd}${c.newName ? ' (' + c.newName + ')' : ''}` : '', c.newLevel, c.newTitle].filter(Boolean).join(' · ');
+        return `<div class="oc-chg"><div class="h"><span>${esc(c.chartName)} · ${new Date(c.reqDt).toLocaleString(LOC)} · ${esc(c.reqBy)} ${esc(c.reqName || '')}</span>
+                <span class="oc-st ${c.status}">${TX['st_' + c.status] || c.status}</span></div>
+                <div class="b"><b>${esc(ACT(c.action))}</b>${c.nodeId ? ` — ${esc(cur)}${target ? ' · ' + esc(target) : ''}` : ''}${want ? ` → <b>${esc(want)}</b>` : ''}</div>
+                ${c.note ? `<div class="oc-sub">“${esc(c.note)}”</div>` : ''}${c.hrNote ? `<div class="oc-sub">HR: ${esc(c.hrNote)}</div>` : ''}
+                ${withActs ? `<div class="acts mt-1"><button type="button" class="oc-btn pri" data-ok="${c.id}">Duyệt</button><button type="button" class="oc-btn" data-no="${c.id}">Từ chối</button>
+                <button type="button" class="oc-btn" data-go="${c.chartId}" data-node="${c.nodeId || ''}">Xem trên sơ đồ</button></div>` : ''}</div>`;
+    }
+    async function loadMine() {
+        if (!canPropose || IS_HR) return;
+        const d = await getJson(`${URL.changes}?status=`);
+        const list = (d.data || []).slice(0, 30), pend = list.filter(c => c.status === 'PENDING').length;
+        $('ocMyBdg').style.display = pend ? '' : 'none'; $('ocMyBdg').textContent = pend;
+        $('ocMineList').innerHTML = list.length ? list.map(c => chgHtml(c, false)).join('') : '<div class="oc-sub">—</div>';
+    }
+    window.toggleMine = () => { const p = $('ocMine'); p.style.display = p.style.display === 'none' ? '' : 'none'; };
+    async function loadQueue() {
+        const d = await getJson(`${URL.changes}?status=PENDING`);
+        const list = d.data || [];
+        $('ocQBdg').style.display = list.length ? '' : 'none'; $('ocQBdg').textContent = list.length;
+        $('ocQList').innerHTML = list.length ? list.map(c => chgHtml(c, true)).join('') : '<div class="oc-sub">Không có đề xuất nào đang chờ.</div>';
+    }
+    window.toggleQueue = () => { const p = $('ocQueue'); p.style.display = p.style.display === 'none' ? '' : 'none'; };
+    document.addEventListener('click', async e => {
+        const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]'), go = e.target.closest('[data-go]');
+        if (go) {
+            $('ocSel').value = go.dataset.go;
+            await loadChart(+go.dataset.go, { focus: +go.dataset.node || null });
+            $('ocWrap').scrollIntoView({ block: 'start', behavior: 'smooth' });
+            return;
+        }
+        if (!ok && !no) return;
+        let note = null;
+        if (no) { note = await window.askPrompt?.('Lý do từ chối (người đề xuất sẽ thấy):', { okText: 'Từ chối' }); if (note === null || note === undefined) return; }
+        const d = await postJson(URL.decide, { Id: +(ok || no).dataset[ok ? 'ok' : 'no'], Approve: !!ok, HrNote: note });
+        if (!d.success) { toast(d.message || 'Lỗi', 'error'); return; }
+        toast(ok ? 'Đã duyệt và cập nhật sơ đồ' : 'Đã từ chối', 'success');
+        loadQueue(); refreshCharts(); if (chart) loadChart(chart.id, { keepQuery: true });
+    });
+
+    // ── Cài đặt sơ đồ (HR): danh sách -> sửa 1 sơ đồ (tên, loại, ẩn hiện, ai được xem) ──
+    const KIND = { OFFICE: 'Văn phòng', PRODUCTION: 'Sản xuất', FTY: 'Toàn nhà máy (chỉ HR + Expat xem)' };
+    let os = null;   // { charts, scopes, org }
+    window.openSettings = async () => {
+        $('osBody').innerHTML = `<div class="oc-empty">${TX.loading}</div>`;
+        bootstrap.Modal.getOrCreateInstance($('ocSet')).show();
+        await loadSettings(); osList();
+    };
+    async function loadSettings() {
+        const d = await getJson(URL.settings);
+        if (!d.success) { $('osBody').innerHTML = `<div class="oc-empty">${esc(d.message || 'Lỗi')}</div>`; throw new Error(d.message); }
+        os = d;
+    }
+    const uniq = (arr, key) => { const m = new Map(); arr.forEach(x => { if (x[key] && !m.has(x[key])) m.set(x[key], x); }); return [...m.values()]; };
+    const deptName = c => (os.org.find(o => o.d === c) || {}).dn || c;
+    const lineName = (d, l) => (os.org.find(o => o.d === d && o.l === l) || {}).ln || l;
+    const workName = (d, l, w) => (os.org.find(o => o.d === d && o.l === l && o.w === w) || {}).wn || w;
+    const scopeTx = s => [deptName(s.dept), s.line ? lineName(s.dept, s.line) : '', s.work ? workName(s.dept, s.line, s.work) : ''].filter(Boolean).join(' / ');
+
+    function osList() {
+        const rows = os.charts.map((c, i) => {
+            const sc = os.scopes.filter(s => s.chartId === c.id);
+            const scTx = c.kind === 'FTY' ? '<span class="oc-sub">HR + Expat</span>' : sc.length
+                ? esc(sc.slice(0, 3).map(scopeTx).join('; ')) + (sc.length > 3 ? ` <span class="oc-sub">+${sc.length - 3}</span>` : '')
+                : '<span class="text-danger">Chưa có ai được xem</span>';
+            return `<tr class="${c.active ? '' : 'off'}"><td style="white-space:nowrap">
+                    <button type="button" class="oc-btn" style="padding:.1rem .45rem" data-osmv="${c.id}" data-dir="-1" ${i ? '' : 'disabled'}>↑</button>
+                    <button type="button" class="oc-btn" style="padding:.1rem .45rem" data-osmv="${c.id}" data-dir="1" ${i < os.charts.length - 1 ? '' : 'disabled'}>↓</button></td>
+                <td><b>${esc(c.name)}</b></td><td>${esc(KIND[c.kind] || c.kind)}</td>
+                <td>${c.active ? '<span class="oc-st APPLIED">Đang hiện</span>' : '<span class="oc-st REJECTED">Đang ẩn</span>'}</td>
+                <td>${scTx}</td><td class="text-end">${c.nodes}</td>
+                <td class="text-end"><button type="button" class="oc-btn" data-osed="${c.id}">Sửa</button></td></tr>`;
+        }).join('');
+        $('osBody').innerHTML = `<div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="oc-sub">↑ ↓ đổi thứ tự trong ô chọn sơ đồ. Sơ đồ <b>đang ẩn</b>: chỉ HR thấy (để soạn trước rồi mới mở).</span>
+                <button type="button" class="oc-btn pri" data-osed="0">+ Sơ đồ mới</button></div>
+            <table class="os-tbl"><thead><tr><th></th><th>Tên sơ đồ</th><th>Loại</th><th>Trạng thái</th><th>Ai được xem (bộ phận / line / nhóm việc)</th><th class="text-end">Số hộp</th><th></th></tr></thead>
+            <tbody>${rows}</tbody></table>`;
+    }
+
+    function osEdit(id) {
+        const c = id ? os.charts.find(x => x.id === id) : { id: null, name: '', kind: 'OFFICE', active: true, sort: (os.charts.reduce((m, x) => Math.max(m, x.sort), 0) + 10) };
+        let sc = id ? os.scopes.filter(s => s.chartId === id).map(s => ({ ...s })) : [];
+        const depts = uniq(os.org, 'd');
+        const draw = () => {
+            const isFty = $('osKind').value === 'FTY';
+            $('osScopeW').style.display = isFty ? 'none' : '';
+            $('osScopes').innerHTML = sc.map((s, i) => {
+                const lines = uniq(os.org.filter(o => o.d === s.dept), 'l');
+                const works = s.line ? uniq(os.org.filter(o => o.d === s.dept && o.l === s.line), 'w') : [];
+                return `<div class="os-scope" data-i="${i}">
+                    <select data-f="dept"><option value="">— chọn bộ phận —</option>${depts.map(o => `<option value="${o.d}" ${o.d === s.dept ? 'selected' : ''}>${esc(o.dn || o.d)} (${o.d})</option>`).join('')}</select>
+                    <select data-f="line" ${s.dept ? '' : 'disabled'}><option value="">Tất cả line</option>${lines.map(o => `<option value="${o.l}" ${o.l === s.line ? 'selected' : ''}>${esc(o.ln || o.l)} (${o.l})</option>`).join('')}</select>
+                    <select data-f="work" ${s.line ? '' : 'disabled'}><option value="">Tất cả nhóm việc</option>${works.map(o => `<option value="${o.w}" ${o.w === s.work ? 'selected' : ''}>${esc(o.wn || o.w)} (${o.w})</option>`).join('')}</select>
+                    <button type="button" class="oc-btn" data-osdel="${i}" title="Bỏ dòng này">✕</button></div>`;
+            }).join('') || '<div class="oc-sub mb-2">Chưa có dòng nào — chỉ HR thấy sơ đồ này.</div>';
+        };
+        $('osBody').innerHTML = `<div class="oc-form" style="max-width:860px">
+            <button type="button" class="oc-btn mb-2" id="osBack">← Danh sách sơ đồ</button>
+            <label>Tên sơ đồ</label><input id="osName" maxlength="200" value="${esc(c.name)}" placeholder="vd Sản xuất · P1">
+            <label>Loại</label><select id="osKind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === c.kind ? 'selected' : ''}>${v}</option>`).join('')}</select>
+            <label class="d-flex align-items-center gap-2 mt-2" style="font-size:.85rem"><input type="checkbox" id="osActive" style="width:auto" ${c.active ? 'checked' : ''}>
+                Đang hiện <span class="oc-sub">(bỏ chọn = ẩn với mọi người, chỉ HR thấy)</span></label>
+            <div id="osScopeW"><label class="mt-3">Ai được xem sơ đồ này</label>
+                <div class="oc-sub mb-2">Nhân viên thuộc bộ phận / line / nhóm việc dưới đây (theo hồ sơ hoặc phạm vi phân quyền) sẽ thấy sơ đồ. Để “Tất cả line” = cả bộ phận.</div>
+                <div id="osScopes"></div><button type="button" class="oc-btn" id="osAddScope">+ Thêm bộ phận</button></div>
+            <div class="text-end mt-3"><button type="button" class="oc-btn pri" id="osSave">Lưu sơ đồ</button></div></div>`;
+        draw();
+        $('osBack').onclick = osList;
+        $('osKind').onchange = draw;
+        $('osAddScope').onclick = () => { sc.push({ dept: '', line: null, work: null }); draw(); };
+        $('osScopes').addEventListener('change', e => {
+            const row = e.target.closest('.os-scope'); if (!row) return;
+            const s = sc[+row.dataset.i], f = e.target.dataset.f, v = e.target.value || null;
+            if (f === 'dept') { s.dept = v || ''; s.line = null; s.work = null; } else if (f === 'line') { s.line = v; s.work = null; } else s.work = v;
+            draw();
+        });
+        $('osScopes').addEventListener('click', e => { const b = e.target.closest('[data-osdel]'); if (b) { sc.splice(+b.dataset.osdel, 1); draw(); } });
+        $('osSave').onclick = async () => {
+            const body = { Id: c.id, Name: $('osName').value.trim(), Kind: $('osKind').value, Active: $('osActive').checked, Sort: c.sort,
+                           Scopes: $('osKind').value === 'FTY' ? [] : sc.filter(s => s.dept).map(s => ({ Dept: s.dept, Line: s.line, Work: s.work })) };
+            $('osSave').disabled = true;
+            const d = await postJson(URL.chartSave, body);
+            $('osSave').disabled = false;
+            if (!d.success) { toast(d.message || 'Lỗi', 'error'); return; }
+            toast('Đã lưu sơ đồ', 'success');
+            await refreshCharts();
+            if (!c.id) {   // sơ đồ mới: đóng cài đặt, mở sơ đồ để tạo hộp đầu tiên
+                bootstrap.Modal.getInstance($('ocSet'))?.hide();
+                $('ocSel').value = d.id; loadChart(d.id); return;
+            }
+            if (chart && chart.id === c.id) loadChart(c.id, { keepQuery: true });
+            await loadSettings(); osList();
+        };
+    }
+    if (IS_HR) $('osBody').addEventListener('click', async e => {
+        const ed = e.target.closest('[data-osed]'), mv = e.target.closest('[data-osmv]');
+        if (ed) { osEdit(+ed.dataset.osed || null); return; }
+        if (mv) {
+            const d = await postJson(URL.chartMove, { Id: +mv.dataset.osmv, Dir: +mv.dataset.dir });
+            if (!d.success) { toast(d.message || 'Lỗi', 'warning'); return; }
+            await loadSettings(); osList(); refreshCharts();
+        }
+    });
+
+    // file có ảnh của ~900 người -> mất vài giây; đổi chữ nút cho HR biết đang chạy (không bấm lại)
+    window.xlsBusy = a => {
+        if (a.dataset.busy) return; a.dataset.busy = '1'; const old = a.innerHTML;
+        a.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tạo file...'; a.style.pointerEvents = 'none';
+        setTimeout(() => { a.innerHTML = old; a.style.pointerEvents = ''; delete a.dataset.busy; }, 15000);
+    };
+
+    // ── Công tắc công nhân xem (HR) ──
+    window.setWorker = async on => {
+        const d = await postJson(URL.config, { WorkerView: on });
+        toast(d.success ? (on ? 'Đã mở cho công nhân xem' : 'Đã tắt cho công nhân xem') : (d.message || 'Lỗi'), d.success ? 'success' : 'error');
+    };
+    if (IS_HR) getJson('@Url.Action("Config", "OrgChart")').then(d => { if (d && d.success) $('ocWorker').checked = !!d.workerView; }).catch(() => { });
+
+    loadCharts();
+})();
+</script>
+}

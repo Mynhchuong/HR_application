@@ -110,9 +110,23 @@ public class ImageController : BaseController
         if (string.IsNullOrWhiteSpace(empCd) || empCd.Length > 20 || !empCd.All(char.IsLetterOrDigit))
             return BadRequest();
         int size = s <= 200 ? 160 : 640;
+        var bytes = await LoadThumbAsync(empCd, size, _cache, HttpContext.RequestServices.GetService<IConfiguration>());
+
+        if (bytes.Length == 0)
+        {
+            Response.Headers.CacheControl = "private, max-age=60";   // không có ảnh / ổ mạng lỗi: đừng nhớ lâu
+            return NotFound();
+        }
+        return File(bytes, "image/jpeg");
+    }
+
+    /// <summary>Ảnh NV thu nhỏ (byte rỗng = không có ảnh / ổ mạng lỗi) — dùng chung cho GetEmployeeThumb và xuất Excel
+    /// Sơ đồ tổ chức (12/12/2026). Cùng cache, cùng chặn ổ mạng 60 giây khi lỗi, cùng FallbackUrl máy dev.</summary>
+    internal static async Task<byte[]> LoadThumbAsync(string empCd, int size, IMemoryCache cache, IConfiguration? cfg)
+    {
         string key = "empthumb:" + empCd + ":" + size;
 
-        if (!_cache.TryGetValue(key, out byte[]? bytes) || bytes == null)
+        if (!cache.TryGetValue(key, out byte[]? bytes) || bytes == null)
         {
             bool shareFailed = false;
             byte[]? raw = null;
@@ -141,21 +155,16 @@ public class ImageController : BaseController
             else shareFailed = true;
 
             if (raw == null && shareFailed)
-                raw = await FetchFallbackPhotoAsync(empCd);
+                raw = await FetchFallbackPhotoAsync(empCd, cfg);
 
             bytes = raw == null ? Array.Empty<byte>() : (ShrinkJpeg(raw, size) ?? Array.Empty<byte>());
-            _cache.Set(key, bytes,
+            cache.Set(key, bytes,
                 bytes.Length > 0 ? TimeSpan.FromHours(12)
                 : shareFailed    ? TimeSpan.FromMinutes(1)
                                  : TimeSpan.FromMinutes(20));
         }
 
-        if (bytes.Length == 0)
-        {
-            Response.Headers.CacheControl = "private, max-age=60";   // không có ảnh / ổ mạng lỗi: đừng nhớ lâu
-            return NotFound();
-        }
-        return File(bytes, "image/jpeg");
+        return bytes;
     }
 
     /// <summary>Thu nhỏ về chiều ngang <paramref name="size"/> (không phóng ảnh nhỏ lên). null nếu file hỏng.</summary>
@@ -173,9 +182,9 @@ public class ImageController : BaseController
         catch { return null; }
     }
 
-    private async Task<byte[]?> FetchFallbackPhotoAsync(string empCd)
+    private static async Task<byte[]?> FetchFallbackPhotoAsync(string empCd, IConfiguration? cfg)
     {
-        var baseUrl = HttpContext.RequestServices.GetService<IConfiguration>()?["EmpPhoto:FallbackUrl"];
+        var baseUrl = cfg?["EmpPhoto:FallbackUrl"];
         if (string.IsNullOrWhiteSpace(baseUrl)) return null;
         try
         {

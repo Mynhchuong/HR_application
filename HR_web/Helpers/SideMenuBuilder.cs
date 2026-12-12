@@ -8,6 +8,9 @@ public static class SideMenuBuilder
     // Menu đánh giá HĐ (tái ký/thử việc) — go-live 10/12/2026, bỏ cờ MenuEnabled 11/12/2026: luôn hiện.
     public static bool EvalMenuOn { get; set; } = true;
 
+    // Sơ đồ tổ chức (12/12/2026): công nhân thấy menu khi HR bật công tắc (OrgChartService.RefreshWorkerFlagAsync cập nhật)
+    public static bool OrgWorkerOn { get; set; }
+
     public static List<SideMenuItem> Build(UserInfoModel? user, bool isMobileApp = false, bool isActiveTeacher = false)
     {
         if (user == null) return new List<SideMenuItem>();
@@ -65,6 +68,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Kaizen",              Url = "~/Kaizen/Index",                    Icon = "tips_and_updates",   Group = "training" },
 
                     new SideMenuItem { Title = "Phiếu lương",         Url = "~/Payslip/Index",                   Icon = "payments"      },
+                    new SideMenuItem { Title = "Sơ đồ tổ chức",       Url = "~/OrgChart/Index",                  Icon = "account_tree", VisibleWhen = () => OrgWorkerOn && !isClerk && !isSupervisor && !isDeputyManager && !isManager && !isExpat && !isHR && !isAdmin },
                     // "AI SAMHO - CSR" đã gộp vào trong Hộp thư phản ánh (yêu cầu 2026-09-16, gọn menu) —
                     // bỏ mục menu riêng, lối tắt AI giờ nằm ngay trong trang EmployeeInquiry/Index.
                     new SideMenuItem { Title = "Hộp thư phản ánh",             Url = "~/EmployeeInquiry/Index",           Icon = "forum",        BadgeId = "sideInqBadge" },
@@ -116,6 +120,7 @@ public static class SideMenuBuilder
 
                     new SideMenuItem { Title = "Employee Evaluation",       TitleKo = "직원 평가",  Url = "~/EvalReview/Index",        Icon = "fact_check",       Group = "leave", BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
                     new SideMenuItem { Title = "My Team",                   TitleKo = "우리 팀",    Url = "~/Employee/MyTeamForExpat", Icon = "groups",           Group = "system" },
+                    new SideMenuItem { Title = "Org Chart",                 TitleKo = "조직도",     Url = "~/OrgChart/Index",          Icon = "account_tree",     Group = "system" },
                     new SideMenuItem { Title = "Scan / Check Employee Info", TitleKo = "직원 정보 조회", Url = "~/Directory/Index",        Icon = "qr_code_scanner",  Group = "system" },
                     // Hộp thư cho Expat (GM yêu cầu 05/12/2026) — cùng luồng công nhân, trang Anh/Hàn ở Views/Expat/Inquiry*
                     new SideMenuItem { Title = "Inbox",                     TitleKo = "문의함",     Url = "~/EmployeeInquiry/Index",   Icon = "forum",             Group = "system" },
@@ -143,6 +148,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Danh sách Nghỉ Phép",  Url = "~/Leave/LeaveListForClerk",   Icon = "event_busy"    },
                     new SideMenuItem { Title = "Lịch nghỉ & Cổng",    Url = "~/Leave/TeamCalendar",         Icon = "calendar_month" },
                     new SideMenuItem { Title = "DS nhân viên",          Url = "~/Employee/MyTeam",           Icon = "groups"         },
+                    new SideMenuItem { Title = "Sơ đồ tổ chức",        Url = "~/OrgChart/Index",            Icon = "account_tree"   },
                     new SideMenuItem { Title = "Log Đổi Món",          Url = "~/CanteenBread/ChangeLog",     Icon = "history"        },
                 }
             },
@@ -162,6 +168,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Duyệt lịch nghỉ",     Url = "~/Leave/TeamSchedule",            Icon = "event_available" },
                     new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",              Icon = "fact_check", BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
                     new SideMenuItem { Title = "DS nhân viên",          Url = "~/Employee/MyTeam",               Icon = "groups"          },
+                    new SideMenuItem { Title = "Sơ đồ tổ chức",        Url = "~/OrgChart/Index",            Icon = "account_tree"   },
                 }
             },
 
@@ -180,6 +187,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Duyệt lịch nghỉ",     Url = "~/Leave/TeamSchedule",            Icon = "event_available" },
                     new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",              Icon = "fact_check", BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
                     new SideMenuItem { Title = "DS nhân viên",          Url = "~/Employee/MyTeam",               Icon = "groups"          },
+                    new SideMenuItem { Title = "Sơ đồ tổ chức",        Url = "~/OrgChart/Index",            Icon = "account_tree"   },
                 }
             },
 
@@ -252,6 +260,7 @@ public static class SideMenuBuilder
                 {
                     new SideMenuItem { Title = "Quản lý Tài khoản",   Url = "~/User/UserManager",            Icon = "manage_accounts",          Group = "account" },
                     new SideMenuItem { Title = "Toàn bộ nhân viên",   Url = "~/Employee/AllEmployees",       Icon = "groups",                   Group = "account" },
+                    new SideMenuItem { Title = "Sơ đồ tổ chức",       Url = "~/OrgChart/Index",              Icon = "account_tree",             Group = "account" },
                     new SideMenuItem { Title = "Phân Quyền Phạm Vi",   Url = "~/UserDept/Index",              Icon = "shield",                  Group = "account" },
                     new SideMenuItem { Title = "Quản lý Phiếu lương",  Url = "~/Payslip/Admin",              Icon = "account_balance_wallet",   Group = "account" },
                     new SideMenuItem { Title = "Quy định công ty",      Url = "~/Policy/Manage",              Icon = "policy",                 Group = "account" },

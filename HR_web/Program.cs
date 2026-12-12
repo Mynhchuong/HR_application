@@ -141,7 +141,8 @@ builder.Services.AddScoped<HR_web.API.Service.NotificationService>();
 builder.Services.AddScoped<HR_web.API.Service.NotiTemplateService>();
 builder.Services.AddScoped<HR_web.API.Service.InquiryService>();
 builder.Services.AddScoped<HR_web.API.Service.AiCsrService>();
-builder.Services.AddScoped<HR_web.API.Service.AppNudgeService>();   // nhắc cài app khi dùng web trên điện thoại
+builder.Services.AddScoped<HR_web.API.Service.AppNudgeService>();
+builder.Services.AddScoped<HR_web.API.Service.OrgChartService>();   // sơ đồ tổ chức (12/12/2026)   // nhắc cài app khi dùng web trên điện thoại
 builder.Services.AddScoped<HR_web.API.Service.TpmService>(); // Báo máy hư (TPM) cho công nhân sản xuất
 builder.Services.AddScoped<HR_web.API.Service.DirectoryService>();
 builder.Services.AddScoped<HR_web.API.Service.HomeApiService>();
@@ -159,6 +160,13 @@ builder.Services.AddHostedService<HR_web.Services.InquiryTempCleanupService>();
 // ============================================================
 
 var app = builder.Build();
+
+// Sơ đồ tổ chức: công nhân có thấy menu không (công tắc HR) — đọc 1 lần lúc khởi động, không chặn app lên
+_ = Task.Run(async () =>
+{
+    try { using var sc = app.Services.CreateScope(); await sc.ServiceProvider.GetRequiredService<HR_web.API.Service.OrgChartService>().RefreshWorkerFlagAsync(); }
+    catch { }
+});
 // ============================================================
 
 if (!app.Environment.IsDevelopment())

@@ -194,3 +194,4 @@ PRODUCTION ORG CHART NOV 2026.xlsx
 .gitignore
 FTY ORG CHART NOV 2026.xls
 OFFICE ORG CHART NOV 2026.xlsx
+HR_api/Scripts/create_org_chart.sql

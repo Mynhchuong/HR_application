@@ -7,23 +7,21 @@
     // Dữ liệu: Employee/GetMyScope (HR_USERS_DEPT) + số NV từ scopeTuples (trang gọi renderScopeBar sau khi tải bộ lọc).
     // Model = ngôn ngữ: "vi" | "en" | "ko".
     var sbLang = Model is "en" or "ko" ? Model : "vi";
-    string S(string vi, string en, string ko) => sbLang == "ko" ? ko : sbLang == "en" ? en : vi;
+    string S(string vi, string en) => sbLang == "vi" ? vi : HR_web.Helpers.ExpatText.T(sbLang, en);   // tiếng Hàn: HR_web/Helpers/ExpatText.cs (Ko)
     var sbTx = new Dictionary<string, string>
     {
-        ["btn"]     = S("Phạm vi của tôi", "My scope", "내 관리 범위"),
-        ["sum"]     = S("{g} nhóm · {n} nhân viên", "{g} groups · {n} employees", "그룹 {g}개 · 직원 {n}명"),
-        ["intro"]   = S("Bạn xem và duyệt được đơn của nhân viên thuộc các nhóm dưới đây (HR phân quyền). Bấm vào một dòng để lọc danh sách.",
-                        "You can see and approve requests of employees in the groups below (set by HR). Tap a row to filter the list.",
-                        "아래 그룹 직원의 신청을 보고 승인할 수 있습니다 (인사팀 설정). 행을 누르면 목록이 필터링됩니다."),
-        ["dept"]    = S("Bộ phận", "Department", "부서"),
-        ["line"]    = S("Line", "Line", "라인"),
-        ["work"]    = S("Nhóm việc", "Work group", "작업 그룹"),
-        ["emp"]     = S("Số NV", "Employees", "직원 수"),
-        ["all"]     = S("Tất cả", "All", "전체"),
-        ["missing"] = S("Thiếu nhóm nào thì nhắn HR để thêm.", "Missing a group? Message HR to add it.", "빠진 그룹이 있으면 인사팀에 추가를 요청하세요."),
-        ["report"]  = S("Nhắn HR", "Message HR", "인사팀에 문의"),
-        ["none"]    = S("Bạn chưa được phân quyền nhóm nào — nhắn HR.", "No groups assigned yet — message HR.", "배정된 그룹이 없습니다 — 인사팀에 문의하세요."),
-        ["loading"] = S("Đang tải...", "Loading...", "불러오는 중...")
+        ["btn"]     = S("Phạm vi của tôi", "My scope"),
+        ["sum"]     = S("{g} nhóm · {n} nhân viên", "{g} groups · {n} employees"),
+        ["intro"]   = S("Bạn xem và duyệt được đơn của nhân viên thuộc các nhóm dưới đây (HR phân quyền). Bấm vào một dòng để lọc danh sách.", "You can see and approve requests of employees in the groups below (set by HR). Tap a row to filter the list."),
+        ["dept"]    = S("Bộ phận", "Department"),
+        ["line"]    = S("Line", "Line"),
+        ["work"]    = S("Nhóm việc", "Work group"),
+        ["emp"]     = S("Số NV", "Employees"),
+        ["all"]     = S("Tất cả", "All"),
+        ["missing"] = S("Thiếu nhóm nào thì nhắn HR để thêm.", "Missing a group? Message HR to add it."),
+        ["report"]  = S("Nhắn HR", "Message HR"),
+        ["none"]    = S("Bạn chưa được phân quyền nhóm nào — nhắn HR.", "No groups assigned yet — message HR."),
+        ["loading"] = S("Đang tải...", "Loading...")
     };
 }
 <style>

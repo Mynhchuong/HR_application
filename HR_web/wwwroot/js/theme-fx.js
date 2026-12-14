@@ -82,6 +82,8 @@
         WOMEN:     { n: 7, draw: function (p) { flower(p.x, p.y, p.r, p.c, '#fdf2f8', p.a); }, c: ['#f9a8d4', '#f472b6', '#fda4af', '#fbcfe8'], r: [3, 5], vy: [.4, .9] },
         REUNIFY:   { n: 14, draw: function (p, t) { p.k ? star(p.x, p.y, p.r * 1.6, '#ffde00', p.a) : sparkle(p, t); }, c: ['#ffde00', '#fde68a'], r: [1.4, 2.6], vy: [.3, .75] },
         NATIONAL:  { n: 12, draw: function (p, t) { p.k ? star(p.x, p.y, p.r * 1.6, '#f5c542', p.a) : sparkle(p, t); }, c: ['#f5c542', '#fde9b0'], r: [1.4, 2.6], vy: [.3, .75] },
+        HUNGVUONG: { n: 14, draw: SP, c: ['#f0c36a', '#fde68a', '#d4a24c'], r: [1.3, 2.6], vy: [.3, .75] },   // bụi vàng đồng (MARTYRS cố ý không có: trang nghiêm)
+        CULTURE:   { n: 7, draw: function (p) { flower(p.x, p.y, p.r, p.c, '#fde68a', p.a); }, c: ['#f9a8d4', '#fbcfe8', '#f472b6'], r: [3, 4.6], vy: [.4, .9] },   // cánh sen hồng
         MIDAUTUMN: { n: 5, up: true, amax: .6, draw: function (p, t) { p.k ? sparkle(p, t) : lantern(p.x, p.y, p.r, p.c); }, c: ['#f97316', '#ef4444', '#f59e0b'], r: [4, 6], vy: [.3, .7] }   // đèn lồng bay lên + đom đóm mờ
     }[theme];
     if (!KIND) return;

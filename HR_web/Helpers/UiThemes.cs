@@ -18,6 +18,8 @@ public static class UiThemes
             "WINTER" => "linear-gradient(135deg,#60a5fa,#1d4ed8)", "XMAS" => "linear-gradient(135deg,#dc2626,#166534)",
             "NEWYEAR" => "linear-gradient(135deg,#1e1b4b,#b45309)", "TET" => "linear-gradient(135deg,#c8102e,#e8a317)",
             "WOMEN" => "linear-gradient(135deg,#ec4899,#9333ea)", "MIDAUTUMN" => "linear-gradient(135deg,#1e1b4b,#ea580c)",
+            "HUNGVUONG" => "linear-gradient(135deg,#7c2d12,#d4a24c)", "MARTYRS" => "linear-gradient(135deg,#0b1220,#b91c1c)",
+            "CULTURE" => "linear-gradient(135deg,#0f5f59,#f472b6)",
             _ => "linear-gradient(135deg,#da251d,#b91c1c)"
         };
     }
@@ -33,6 +35,10 @@ public static class UiThemes
         new("REUNIFY",   "30/4 – 1/5",          "⭐", "Chào mừng ngày Thống nhất 30/4 & Quốc tế Lao động 1/5!", "Happy Reunification Day & Labour Day!", "통일의 날(4/30)과 노동절(5/1)을 축하합니다!"),
         new("MIDAUTUMN", "Trung thu",           "🏮", "Trung thu vui vẻ, đoàn viên ấm áp!",                "Happy Mid-Autumn Festival!",                  "즐거운 중추절 보내세요!"),
         new("NATIONAL",  "2/9 Quốc khánh",      "⭐", "Chào mừng Quốc khánh 2/9!",                         "Happy Vietnam National Day!",                 "베트남 국경일을 축하합니다!"),
+        // 3 lễ nhỏ (14/12/2026) — mỗi lễ 7 ngày: 3 ngày trước, ngày lễ, 3 ngày sau. Giỗ Tổ theo âm lịch (10/3), tự lặp mỗi năm
+        new("HUNGVUONG", "Giỗ Tổ Hùng Vương (10/3 âm)", "🥁", "Uống nước nhớ nguồn — tưởng nhớ các Vua Hùng!", "Remembering the Hung Kings, founders of Vietnam.", "베트남 건국 시조 훙왕을 기립니다."),
+        new("MARTYRS",   "27/7 Thương binh – Liệt sĩ", "🕯️", "Đời đời nhớ ơn các anh hùng liệt sĩ.",         "Honouring Vietnam's war invalids and martyrs.", "나라를 위해 희생한 영웅들을 기억합니다."),
+        new("CULTURE",   "24/11 Ngày Văn hoá Việt Nam", "🪷", "Tự hào văn hoá Việt — đậm đà bản sắc dân tộc!", "Celebrating the rich culture of Vietnam!",   "베트남 문화의 날을 축하합니다!"),
     };
 
     public static Preset? Get(string? code) => All.FirstOrDefault(p => p.Code == code);
@@ -51,6 +57,9 @@ public static class UiThemes
         ["REUNIFY"]   = new[] { ("Mừng Đại Lễ 30/4", "THỐNG NHẤT ĐẤT NƯỚC · 1/5"),       ("Happy Reunification Day", "APRIL 30 · LABOUR DAY MAY 1"), ("통일의 날", "4월 30일 · 노동절 5월 1일") },
         ["NATIONAL"]  = new[] { ("Mừng Quốc Khánh", "VIỆT NAM 2/9"),                     ("Happy National Day", "VIETNAM · SEPTEMBER 2"),       ("베트남 국경일", "9월 2일") },
         ["MIDAUTUMN"] = new[] { ("Trung Thu Vui Vẻ", "RẰM THÁNG TÁM"),                   ("Happy Mid-Autumn", "FULL MOON FESTIVAL"),            ("즐거운 중추절", "한가위") },
+        ["HUNGVUONG"] = new[] { ("Giỗ Tổ Hùng Vương", "MÙNG 10 THÁNG 3 ÂM LỊCH"),       ("Hung Kings' Festival", "10TH DAY OF THE 3RD LUNAR MONTH"), ("훙왕 기념일", "음력 3월 10일") },
+        ["MARTYRS"]   = new[] { ("Tri Ân Anh Hùng Liệt Sĩ", "27/7 · NGÀY THƯƠNG BINH LIỆT SĨ"), ("Remembrance Day", "JULY 27 · WAR INVALIDS & MARTYRS"), ("보훈의 날", "7월 27일 · 상이군인·열사의 날") },
+        ["CULTURE"]   = new[] { ("Ngày Văn Hoá Việt Nam", "24/11"),                      ("Vietnam Culture Day", "NOVEMBER 24"),                ("베트남 문화의 날", "11월 24일") },
     };
 
     // Năm âm lịch theo can chi (năm dương của Tết): 2027 -> Đinh Mùi / 정미 / Goat

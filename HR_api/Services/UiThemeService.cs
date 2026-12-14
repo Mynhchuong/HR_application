@@ -1,19 +1,51 @@
 using HR_api.Data;
 using Oracle.ManagedDataAccess.Client;
+using HR_api.Helpers;
 
 namespace HR_api.Services;
 
 // Giao diện theo mùa (09/12/2026, GM yêu cầu) — HR / CSR đặt lịch theme trong trang Cấu hình Trang chủ.
-// HR_UI_THEME: mỗi dòng = 1 theme + khoảng ngày. YEARLY = 'Y' lặp mỗi năm theo ngày/tháng (30/4, 2/9, Giáng sinh...);
-// Tết / Trung thu theo âm lịch -> YEARLY = 'N', HR đặt ngày từng năm. Nhiều dòng trùng ngày: dòng NGẮN hơn thắng
-// (cụ thể hơn — vd Giáng sinh 15–25/12 nằm trong "Mùa đông" 01/12–31/01 thì hiện Giáng sinh), rồi dòng không lặp,
-// rồi dòng bắt đầu muộn hơn, rồi ID lớn hơn.
+// HR_UI_THEME: mỗi dòng = 1 theme + khoảng ngày. YEARLY = 'Y' lặp mỗi năm:
+//   - lễ dương lịch (30/4, 2/9, Giáng sinh, 27/7, 24/11...) lặp theo ngày/tháng dương;
+//   - lễ ÂM LỊCH (Tết 1/1, Giỗ Tổ 10/3, Trung thu 15/8 — LunarAnchor) lặp theo âm lịch từ 14/12/2026: giữ nguyên số ngày
+//     trước / sau ngày lễ mà HR đặt ở năm gốc (vd Tết 2027 đặt 25/1–14/2 = 12 ngày trước mùng 1 tới 8 ngày sau ->
+//     Tết 2028 tự chạy 14/1–3/2). Hàm âm lịch ở Helpers/LunarCalendar.cs (bản sao giống HR_web).
+// Nhiều dòng trùng ngày (user chốt 14/12/2026 "lễ nào trước hiện trước, nào sau hiện sau"): theme mùa (Mùa đông —
+// không có ngày lễ) luôn nhường lễ; 2 lễ trùng -> lễ có NGÀY CHÍNH sắp tới gần nhất hiện, qua ngày chính thì sang lễ sau.
+// Còn bằng nhau: dòng ngắn hơn, dòng không lặp, bắt đầu muộn hơn, ID lớn hơn.
 public class UiThemeService
 {
     private readonly OracleService _db;
     public UiThemeService(OracleService db) => _db = db;
 
-    public static readonly string[] Codes = { "WINTER", "XMAS", "NEWYEAR", "TET", "WOMEN", "REUNIFY", "MIDAUTUMN", "NATIONAL" };
+    public static readonly string[] Codes = { "WINTER", "XMAS", "NEWYEAR", "TET", "WOMEN", "HUNGVUONG", "REUNIFY", "MARTYRS", "NATIONAL", "MIDAUTUMN", "CULTURE" };
+
+    // Ngày chính của lễ. Âm lịch: (ngày, tháng âm). Dương lịch: (ngày, tháng). Mùa đông không có -> theme mùa.
+    private static readonly Dictionary<string, (int Day, int Month)> LunarAnchor = new()
+        { ["TET"] = (1, 1), ["HUNGVUONG"] = (10, 3), ["MIDAUTUMN"] = (15, 8) };
+    private static readonly Dictionary<string, (int Day, int Month)> SolarAnchor = new()
+    {
+        ["XMAS"] = (25, 12), ["NEWYEAR"] = (1, 1), ["WOMEN"] = (8, 3), ["REUNIFY"] = (30, 4),
+        ["MARTYRS"] = (27, 7), ["NATIONAL"] = (2, 9), ["CULTURE"] = (24, 11)
+    };
+    public static bool IsLunar(string code) => LunarAnchor.ContainsKey(code);
+
+    // Ngày lễ (dương) của theme trong năm dương / năm âm y
+    private static DateTime? AnchorIn(string code, int y)
+    {
+        if (LunarAnchor.TryGetValue(code, out var l)) return LunarCalendar.ToSolar(l.Day, l.Month, y);
+        if (SolarAnchor.TryGetValue(code, out var s)) return new DateTime(y, s.Month, s.Day);
+        return null;
+    }
+
+    // Ngày chính nằm trong khoảng [st, en] (null = theme mùa / khoảng HR đặt không chứa ngày lễ -> lấy ngày cuối)
+    private static DateTime? MainDay(string code, DateTime st, DateTime en)
+    {
+        if (!LunarAnchor.ContainsKey(code) && !SolarAnchor.ContainsKey(code)) return null;
+        for (int y = st.Year - 1; y <= en.Year + 1; y++)
+            if (AnchorIn(code, y) is DateTime a && a >= st && a <= en) return a;
+        return en;
+    }
 
     public class Row
     {
@@ -105,21 +137,39 @@ public class UiThemeService
         {
             int yearsSpan = r.TO_DT.Year - r.FROM_DT.Year;   // 26/12/2026–03/01/2027 -> 1
             // Lặp mỗi năm: thử năm nay và năm trước (khoảng vắt qua năm mới); không chạy những năm trước năm HR đặt
-            var ranges = r.YEARLY
+            IEnumerable<(DateTime St, DateTime En)> ranges;
+            if (r.YEARLY && IsLunar(r.THEME_CD))
+            {
+                // Lễ âm lịch: ngày lễ năm gốc (năm âm chứa / gần khoảng HR đặt) -> số ngày trước / sau, áp cho các năm âm khác
+                var baseAnchor = Enumerable.Range(r.FROM_DT.Year - 1, 3).Select(y => AnchorIn(r.THEME_CD, y)!.Value)
+                    .OrderBy(a => a < r.FROM_DT ? (r.FROM_DT - a).Days : a > r.TO_DT ? (a - r.TO_DT).Days : 0).First();
+                int offS = (r.FROM_DT.Date - baseAnchor).Days, offE = (r.TO_DT.Date - baseAnchor).Days;
+                ranges = new[] { day.Year - 1, day.Year, day.Year + 1 }.Where(y => y >= baseAnchor.Year)
+                    .Select(y => AnchorIn(r.THEME_CD, y)!.Value).Select(a => (a.AddDays(offS), a.AddDays(offE)));
+            }
+            else ranges = r.YEARLY
                 ? new[] { day.Year - 1, day.Year }.Where(y => y >= r.FROM_DT.Year)
                       .Select(y => (St: SameDay(r.FROM_DT.Date, y), En: SameDay(r.TO_DT.Date, y + yearsSpan)))
                 : new[] { (St: r.FROM_DT.Date, En: r.TO_DT.Date) };
             foreach (var (st, en) in ranges)
             {
                 if (day < st || day > en) continue;
-                if (best == null || Better((r, st, en), best.Value)) best = (r, st, en);
+                if (best == null || Better((r, st, en), best.Value, day)) best = (r, st, en);
             }
         }
         return best;
     }
 
-    private static bool Better((Row Row, DateTime Start, DateTime End) a, (Row Row, DateTime Start, DateTime End) b)
+    private static bool Better((Row Row, DateTime Start, DateTime End) a, (Row Row, DateTime Start, DateTime End) b, DateTime day)
     {
+        var ma = MainDay(a.Row.THEME_CD, a.Start, a.End); var mb = MainDay(b.Row.THEME_CD, b.Start, b.End);
+        if ((ma == null) != (mb == null)) return ma != null;          // lễ thắng theme mùa (Mùa đông)
+        if (ma != null && mb != null && ma != mb)
+        {
+            bool pa = day > ma, pb = day > mb;                         // đã qua ngày chính?
+            if (pa != pb) return !pa;                                  // lễ chưa qua thắng lễ đã qua
+            return pa ? ma > mb : ma < mb;                             // cùng chưa qua: lễ gần hơn trước; cùng qua: lễ vừa qua
+        }
         int la = (a.End - a.Start).Days, lb = (b.End - b.Start).Days;
         if (la != lb) return la < lb;                              // ngắn hơn = cụ thể hơn
         if (a.Row.YEARLY != b.Row.YEARLY) return !a.Row.YEARLY;    // đặt riêng năm đó thắng lịch lặp

@@ -1,6 +1,6 @@
 /* ================================================================
    GIAO DIỆN THEO MÙA (09/12/2026, GM yêu cầu; viết lại "bản tinh tế" theo mẫu Mùa đông user đã duyệt)
-   Bật bằng <html data-theme="WINTER|XMAS|NEWYEAR|TET|WOMEN|REUNIFY|NATIONAL|MIDAUTUMN"> — layout tự gắn theo lịch
+   Bật bằng <html data-theme="WINTER|XMAS|NEWYEAR|TET|WOMEN|HUNGVUONG|REUNIFY|MARTYRS|NATIONAL|MIDAUTUMN|CULTURE"> — layout tự gắn theo lịch
    HR đặt ở Cấu hình Trang chủ -> Giao diện theo mùa. File chỉ nạp khi có theme (Shared/_ThemeHead.cshtml).
 
    KHUNG CHUNG cho mọi theme (mỗi theme chỉ khai báo bộ biến ở phần 1):
@@ -76,8 +76,8 @@ html[data-theme="TET"] {
     --side: radial-gradient(120% 45% at 50% 100%, rgba(251,191,36,.3), transparent 70%), linear-gradient(180deg, #8f0c1c 0%, #a8121f 50%, #b91c1c 100%);
     --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(251,191,36,.26), transparent 65%), linear-gradient(180deg, #8f0c1c 0%, #b3111f 100%);
     --edge: url("../assets/img/themes/tet-edge.svg?v=2");
-    --scene: url("../assets/img/themes/tet-scene.svg?v=6");
-    --card-scene: url("../assets/img/themes/tet-card.svg?v=6");
+    --scene: url("../assets/img/themes/tet-scene.svg?v=7");
+    --card-scene: url("../assets/img/themes/tet-card.svg?v=7");
     --frame: url("../assets/img/themes/tet-frame.svg?v=2");
     --logo: url("../assets/img/themes/logo-tet.svg");
     --on-sub: #fde7c4; --on-faint: rgba(253, 231, 196, .9); --nav-idle: rgba(253, 231, 196, .9);   /* nền đỏ: .6 chỉ đạt 2.75:1 */
@@ -91,8 +91,8 @@ html[data-theme="WOMEN"] {
     --side: linear-gradient(180deg, #fff6fa 0%, #fbeefa 60%, #f5e6fb 100%);
     --card-bg: radial-gradient(60% 140% at 85% 120%, rgba(244,114,182,.16), transparent 62%), linear-gradient(180deg, #ffffff 0%, #fdf0f7 100%);
     --edge: url("../assets/img/themes/women-edge.svg?v=2");
-    --scene: url("../assets/img/themes/women-scene.svg?v=2");
-    --card-scene: url("../assets/img/themes/women-card.svg?v=2");
+    --scene: url("../assets/img/themes/women-scene.svg?v=8");
+    --card-scene: url("../assets/img/themes/women-card.svg?v=8");
     --frame: url("../assets/img/themes/women-frame.svg?v=2");
     --logo: url("../assets/img/themes/logo-women.svg");
     --on: #5b1235; --on-sub: #8a3d62; --on-faint: #9d4a72; --nav-idle: #8a3d62;
@@ -136,13 +136,57 @@ html[data-theme="MIDAUTUMN"] {
     --side: linear-gradient(180deg, #1a1040 0%, #251552 55%, #2e1a5c 100%);
     --card-bg: radial-gradient(45% 140% at 90% 30%, rgba(253,230,138,.2), transparent 60%), linear-gradient(180deg, #1a1040 0%, #2e1a5c 100%);
     --edge: url("../assets/img/themes/midautumn-edge.svg?v=2");
-    --scene: url("../assets/img/themes/midautumn-scene.svg?v=6");
-    --card-scene: url("../assets/img/themes/midautumn-card.svg?v=6");
+    --scene: url("../assets/img/themes/midautumn-scene.svg?v=7");
+    --card-scene: url("../assets/img/themes/midautumn-card.svg?v=7");
     --frame: url("../assets/img/themes/midautumn-frame.svg?v=2");
     --logo: url("../assets/img/themes/logo-midautumn.svg");
     --on-sub: #e9ddff; --p1: rgba(253, 230, 138, .6); --p2: rgba(255, 255, 255, .4);
     --ring: #fdba74; --ring-soft: rgba(253, 186, 116, .5);
     --theme-accent: #ea580c; --theme-accent-soft: rgba(234, 88, 12, .1);
+}
+/* 3 lễ nhỏ (14/12/2026) — mỗi lễ 7 ngày (3 ngày trước, ngày lễ, 3 ngày sau). Hình ở assets/img/themes/{hungvuong,martyrs,culture}-* */
+html[data-theme="HUNGVUONG"] {
+    /* Giỗ Tổ Hùng Vương 10/3 âm: đỏ đồng + vàng đồng, trống đồng Đông Sơn, chim Lạc, núi Nghĩa Lĩnh, cổng đền */
+    --sky: radial-gradient(55% 170% at 86% -40%, rgba(240,195,106,.22), transparent 62%), linear-gradient(180deg, #5c1a0b 0%, #7c2d12 100%);
+    --side: radial-gradient(120% 45% at 50% 100%, rgba(240,195,106,.18), transparent 70%), linear-gradient(180deg, #4a1407 0%, #6b230e 55%, #7c2d12 100%);
+    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(240,195,106,.25), transparent 65%), linear-gradient(180deg, #5c1a0b 0%, #7c2d12 100%);
+    --edge: url("../assets/img/themes/hungvuong-edge.svg");
+    --scene: url("../assets/img/themes/hungvuong-scene.svg");
+    --card-scene: url("../assets/img/themes/hungvuong-card.svg");
+    --frame: url("../assets/img/themes/hungvuong-frame.svg");
+    --logo: url("../assets/img/themes/logo-hungvuong.svg?v=2");
+    --on-sub: #fde9c4; --on-faint: rgba(253, 233, 196, .85); --nav-idle: rgba(253, 233, 196, .88);
+    --p1: rgba(240, 195, 106, .85); --p2: rgba(253, 233, 196, .6);
+    --ring: #f0c36a; --ring-soft: rgba(240, 195, 106, .5);
+    --theme-accent: #b45309; --theme-accent-soft: rgba(180, 83, 9, .1);
+}
+html[data-theme="MARTYRS"] {
+    /* 27/7 Thương binh – Liệt sĩ: TRANG NGHIÊM — xanh thẫm, đài tưởng niệm, nến, sen trắng; KHÔNG hạt rơi (--fine none, theme-fx không có kiểu) */
+    --sky: radial-gradient(50% 160% at 86% -30%, rgba(253,230,138,.12), transparent 60%), linear-gradient(180deg, #0b1220 0%, #1e293b 100%);
+    --side: linear-gradient(180deg, #0b1220 0%, #111a2e 55%, #1e293b 100%);
+    --card-bg: radial-gradient(60% 140% at 85% 120%, rgba(253,230,138,.14), transparent 62%), linear-gradient(180deg, #0b1220 0%, #1e293b 100%);
+    --edge: url("../assets/img/themes/martyrs-edge.svg");
+    --scene: url("../assets/img/themes/martyrs-scene.svg");
+    --card-scene: url("../assets/img/themes/martyrs-card.svg");
+    --frame: url("../assets/img/themes/martyrs-frame.svg");
+    --logo: url("../assets/img/themes/logo-martyrs.svg");
+    --on-sub: #e2e8f0; --p1: rgba(226, 232, 240, .5); --p2: rgba(253, 230, 138, .4);
+    --ring: #e5c07b; --ring-soft: rgba(229, 192, 123, .45);
+    --theme-accent: #b91c1c; --theme-accent-soft: rgba(185, 28, 28, .1);
+}
+html[data-theme="CULTURE"] {
+    /* 24/11 Ngày Văn hoá Việt Nam: xanh ngọc + hồng sen, Chùa Một Cột, hồ sen, nón lá */
+    --sky: radial-gradient(55% 170% at 86% -40%, rgba(251,207,232,.2), transparent 62%), linear-gradient(180deg, #0b3b38 0%, #0f5f59 100%);
+    --side: radial-gradient(120% 45% at 50% 100%, rgba(244,114,182,.16), transparent 70%), linear-gradient(180deg, #082f2c 0%, #0b4743 55%, #0f5f59 100%);
+    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(244,114,182,.2), transparent 65%), linear-gradient(180deg, #0b3b38 0%, #0f5f59 100%);
+    --edge: url("../assets/img/themes/culture-edge.svg");
+    --scene: url("../assets/img/themes/culture-scene.svg");
+    --card-scene: url("../assets/img/themes/culture-card.svg");
+    --frame: url("../assets/img/themes/culture-frame.svg");
+    --logo: url("../assets/img/themes/logo-culture.svg");
+    --on-sub: #ccfbf1; --on-faint: rgba(204, 251, 241, .8); --p1: rgba(249, 168, 212, .8); --p2: rgba(253, 230, 138, .6);
+    --ring: #f9a8d4; --ring-soft: rgba(249, 168, 212, .5);
+    --theme-accent: #0f766e; --theme-accent-soft: rgba(15, 118, 110, .1);
 }
 /* Biến dùng chung với layout (--header-title) */
 html[data-theme] { --theme-grad: var(--sky); --header-title: var(--on); }
@@ -161,6 +205,9 @@ html[data-theme="NEWYEAR"]   { --fine: url("../assets/img/themes/newyear-fall-1.
 html[data-theme="REUNIFY"]   { --fine: url("../assets/img/themes/reunify-fall-1.svg?v=2"), url("../assets/img/themes/reunify-fall-2.svg?v=2"); }
 html[data-theme="NATIONAL"]  { --fine: url("../assets/img/themes/national-fall-1.svg"), url("../assets/img/themes/national-fall-2.svg"); }
 html[data-theme="MIDAUTUMN"] { --fine: url("../assets/img/themes/midautumn-fall-1.svg?v=2"), url("../assets/img/themes/midautumn-fall-2.svg?v=2"); }
+html[data-theme="HUNGVUONG"] { --fine: url("../assets/img/themes/hungvuong-fall-1.svg"), url("../assets/img/themes/hungvuong-fall-2.svg"); }
+html[data-theme="CULTURE"]   { --fine: url("../assets/img/themes/culture-fall-1.svg"), url("../assets/img/themes/culture-fall-2.svg"); }
+html[data-theme="MARTYRS"]   { --fine: none; }   /* trang nghiêm: không hạt rơi */
 /* Đích = đúng 1 ô (173×402, 263×679) -> vòng lặp không giật; có gió nhẹ (~22°) */
 @keyframes thFine {
     from { background-position: 0 0, 0 0; }
@@ -378,6 +425,9 @@ html[data-theme="TET"]       { --nav-deco: url("../assets/img/themes/nav-tet.svg
 html[data-theme="WOMEN"]     { --nav-deco: url("../assets/img/themes/nav-women.svg");     --nav-deco-rot: -12deg; }
 html:is([data-theme="REUNIFY"], [data-theme="NATIONAL"]) { --nav-deco: url("../assets/img/themes/nav-star.svg"); --nav-deco-rot: -12deg; }
 html[data-theme="MIDAUTUMN"] { --nav-deco: url("../assets/img/themes/nav-midautumn.svg"); --nav-deco-rot: -12deg; }
+html[data-theme="HUNGVUONG"] { --nav-deco: url("../assets/img/themes/nav-hungvuong.svg"); --nav-deco-rot: -12deg; }
+html[data-theme="MARTYRS"]   { --nav-deco: url("../assets/img/themes/nav-martyrs.svg");   --nav-deco-rot: -8deg; }
+html[data-theme="CULTURE"]   { --nav-deco: url("../assets/img/themes/nav-culture.svg");   --nav-deco-rot: -18deg; }
 html[data-theme] .mobile-bottom-nav .nav-item-mobile.active .icon-wrap { position: relative; overflow: visible; }
 html[data-theme] .mobile-bottom-nav .nav-item-mobile.active .icon-wrap::after {
     content: ""; position: absolute; z-index: 3; pointer-events: none;
@@ -395,7 +445,7 @@ html[data-theme] .mobile-bottom-nav .icon-wrap .material-symbols-rounded { color
 /* Số thông báo luôn nằm trên cùng, viền theo nền để tách khỏi icon */
 html[data-theme] .mobile-bottom-nav .icon-wrap > span[id$="Badge"] { z-index: 4 !important; box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .85); }
 /* Nền đỏ (Tết / 30/4 / 2/9): badge đỏ chìm -> vàng chữ đỏ sẫm */
-html:is([data-theme="TET"], [data-theme="REUNIFY"], [data-theme="NATIONAL"]) .mobile-bottom-nav .icon-wrap > span[id$="Badge"] {
+html:is([data-theme="TET"], [data-theme="REUNIFY"], [data-theme="NATIONAL"], [data-theme="HUNGVUONG"]) .mobile-bottom-nav .icon-wrap > span[id$="Badge"] {
     background: #fde047 !important; color: #7f1d1d !important; box-shadow: 0 0 0 1.5px #7f1d1d !important;
 }
 
@@ -411,8 +461,8 @@ html:is([data-theme="TET"], [data-theme="REUNIFY"], [data-theme="NATIONAL"]) .mo
 }
 
 /* Chữ "My" (đỏ) trong logo menu: nền đỏ của Tết / 30/4 / 2/9 làm chìm -> đổi vàng */
-html:is([data-theme="TET"], [data-theme="REUNIFY"], [data-theme="NATIONAL"]) #hr-sidebar .navbar-brand span[style*="ed1c24"] { color: #fde68a !important; }
-html:is([data-theme="WINTER"], [data-theme="XMAS"], [data-theme="NEWYEAR"], [data-theme="MIDAUTUMN"]) #hr-sidebar .navbar-brand span[style*="ed1c24"] { color: #ff6b6b !important; }
+html:is([data-theme="TET"], [data-theme="REUNIFY"], [data-theme="NATIONAL"], [data-theme="HUNGVUONG"]) #hr-sidebar .navbar-brand span[style*="ed1c24"] { color: #fde68a !important; }
+html:is([data-theme="WINTER"], [data-theme="XMAS"], [data-theme="NEWYEAR"], [data-theme="MIDAUTUMN"], [data-theme="MARTYRS"], [data-theme="CULTURE"]) #hr-sidebar .navbar-brand span[style*="ed1c24"] { color: #ff6b6b !important; }
 html[data-theme="MIDAUTUMN"] .main-header::before,
 html[data-theme="MIDAUTUMN"] #hr-sidebar::before,
 html[data-theme="MIDAUTUMN"] .home-greeting-bar::before,
@@ -475,7 +525,7 @@ html.theme-fx-done[data-theme] .hr-ag-panel::before { opacity: 0 !important; tra
     src: url("../assets/fonts/dancing-script-700-latin.woff2") format("woff2");
     unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 @font-face { font-family: "Wish Script Ko"; font-style: normal; font-weight: 400; font-display: swap;
-    src: url("../assets/fonts/nanum-pen-script-wish.woff2") format("woff2"); }
+    src: url("../assets/fonts/nanum-pen-script-wish.woff2?v=2") format("woff2"); }
 
 html[data-theme] { --wish-grad: linear-gradient(180deg, #fffbea 0%, #fde68a 45%, #f59e0b 100%); --wish-sub: #fde68a; --wish-glow: rgba(253, 230, 138, .35); --wish-shadow: rgba(0, 0, 0, .55); }
 html[data-theme="WOMEN"] { --wish-grad: linear-gradient(180deg, #f472b6 0%, #db2777 55%, #9d174d 100%); --wish-sub: #9d174d; --wish-glow: rgba(255, 255, 255, .8); --wish-shadow: rgba(255, 255, 255, .9); }

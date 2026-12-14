@@ -1,8 +1,13 @@
 namespace HR_web.Helpers;
 
 /// <summary>
-/// Đổi dương lịch → âm lịch Việt Nam (thuật toán Hồ Ngọc Đức, múi giờ +7). Dùng để nhắc công nhân ăn chay đăng ký món
-/// Chay vào mùng 1, 14, rằm và ngày cuối tháng âm (yêu cầu 2026-11-23, trang Menu/Today + Menu/ThisWeek).
+/// Âm lịch Việt Nam (thuật toán Hồ Ngọc Đức, múi giờ +7). CÓ 2 BẢN GIỐNG HỆT NHAU: HR_api/Helpers/LunarCalendar.cs và
+/// HR_web/Helpers/LunarCalendar.cs (mỗi project 1 bản cho tiện deploy — user chốt 14/12/2026) -> sửa bên này nhớ chép sang bên kia.
+/// Đang dùng: nhắc ăn chay mùng 1 / 14 / rằm / cuối tháng (HR_web Menu/Today, Menu/ThisWeek — 2026-11-23);
+/// lịch theme lễ âm lịch tự lặp mỗi năm: Tết, Giỗ Tổ, Trung thu (HR_api UiThemeService — 2026-12-14).
+///   FromSolar(ngày dương)            -> ngày âm
+///   ToSolar(ngày, tháng, năm âm)     -> ngày dương (vd ToSolar(10, 3, 2028) = Giỗ Tổ 2028)
+///   IsLunar(ngày dương, ngày, tháng) -> có đúng ngày âm đó không (vd IsLunar(d, 15, 8) = Rằm Trung thu)
 /// </summary>
 public static class LunarCalendar
 {
@@ -30,6 +35,47 @@ public static class LunarCalendar
         var next = date.Date.AddDays(1);
         var (nd, _, _, _) = Convert(next.Day, next.Month, next.Year);
         return new LunarDate(d, m, y, leap, nd == 1);
+    }
+
+    /// <summary>Ngày dương của ngày âm (ngày/tháng/năm âm). leap = tháng nhuận. Không tồn tại (vd hỏi tháng nhuận
+    /// sai, hoặc 30 của tháng thiếu thì lùi về 29) -> trả ngày gần nhất hợp lệ, không ném lỗi.</summary>
+    public static DateTime ToSolar(int lunarDay, int lunarMonth, int lunarYear, bool leap = false)
+    {
+        long a11, b11;
+        if (lunarMonth < 11) { a11 = LunarMonth11(lunarYear - 1); b11 = LunarMonth11(lunarYear); }
+        else { a11 = LunarMonth11(lunarYear); b11 = LunarMonth11(lunarYear + 1); }
+        long k = Int(0.5 + (a11 - 2415021.076998695) / 29.530588853);
+        int off = lunarMonth - 11;
+        if (off < 0) off += 12;
+        if (b11 - a11 > 365)
+        {
+            int leapOff = LeapMonthOffset(a11);
+            int leapMonth = leapOff - 2;
+            if (leapMonth < 0) leapMonth += 12;
+            if (leap && lunarMonth != leapMonth) leap = false;   // năm đó tháng này không nhuận -> lấy tháng thường
+            if (leap || off >= leapOff) off += 1;
+        }
+        long monthStart = NewMoonDay(k + off);
+        long nextStart = NewMoonDay(k + off + 1);
+        long jd = Math.Min(monthStart + lunarDay - 1, nextStart - 1);   // 30 ở tháng thiếu -> 29
+        return JdToDate(jd);
+    }
+
+    /// <summary>Ngày dương <paramref name="date"/> có phải ngày <paramref name="lunarDay"/> tháng <paramref name="lunarMonth"/> âm (tháng thường) không.</summary>
+    public static bool IsLunar(DateTime date, int lunarDay, int lunarMonth)
+    {
+        var l = FromSolar(date);
+        return !l.Leap && l.Day == lunarDay && l.Month == lunarMonth;
+    }
+
+    private static DateTime JdToDate(long jd)
+    {
+        long a, b, c;
+        if (jd > 2299160) { a = jd + 32044; b = Int((4 * a + 3) / 146097.0); c = a - Int(b * 146097 / 4.0); }
+        else { b = 0; c = jd + 32082; }
+        long d = Int((4 * c + 3) / 1461.0), e = c - Int(1461 * d / 4.0), m = Int((5 * e + 2) / 153.0);
+        int day = (int)(e - Int((153 * m + 2) / 5.0) + 1), month = (int)(m + 3 - 12 * Int(m / 10.0)), year = (int)(b * 100 + d - 4800 + Int(m / 10.0));
+        return new DateTime(year, month, day);
     }
 
     private static long Int(double d) => (long)Math.Floor(d);

@@ -69,9 +69,10 @@
             <tbody id="tgBody"><tr><td colspan="6" class="text-center text-secondary py-4">Đang tải…</td></tr></tbody>
         </table>
     </div>
-    <div class="text-muted small mt-2">Nhiều lịch trùng ngày: lịch <b>ngắn hơn</b> được ưu tiên (vd Giáng sinh 15–25/12 thắng Mùa đông 01/12–28/02),
-        bằng nhau thì lịch không lặp / "Bật ngay" thắng, rồi tới lịch bắt đầu muộn hơn. Muốn "Bật ngay" thắng một lịch ngắn hơn thì tắt lịch đó.
-        Tết và Trung thu theo âm lịch nên đổi ngày mỗi năm — để "không lặp" và đặt lại ngày cho năm sau.</div>
+    <div class="text-muted small mt-2">Nhiều lịch trùng ngày: <b>lễ luôn thắng Mùa đông</b>; 2 lễ trùng nhau thì <b>lễ nào tới trước hiện trước</b>,
+        qua ngày lễ đó mới chuyển sang lễ sau (vd Giỗ Tổ 23/4 và 30/4: 20–25/4 hiện Giỗ Tổ, từ 26/4 hiện 30/4).
+        <b>Tết, Giỗ Tổ, Trung thu tự tính theo âm lịch</b> khi tick "Lặp mỗi năm": hệ thống giữ số ngày trước / sau ngày lễ như lịch đã đặt
+        (vd Tết đặt 12 ngày trước mùng 1 tới 8 ngày sau) và tự dời cho các năm sau — không phải đặt lại mỗi năm.</div>
 </div>
 
 <!-- Thêm / sửa lịch -->
@@ -88,7 +89,7 @@
                 <div class="col-6"><label class="lb">Từ ngày</label><input type="date" class="form-control form-control-sm" id="fFrom"></div>
                 <div class="col-6"><label class="lb">Đến hết ngày</label><input type="date" class="form-control form-control-sm" id="fTo"></div>
             </div>
-            <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fYearly"> Lặp lại mỗi năm (cùng ngày/tháng)</label>
+            <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fYearly"> Lặp lại mỗi năm (lễ dương: cùng ngày/tháng; Tết, Giỗ Tổ, Trung thu: tự tính theo âm lịch)</label>
             <label class="d-flex align-items-center gap-2 mb-2"><input type="checkbox" class="form-check-input" id="fEffect" checked> Hạt rơi (mọi trang)</label>
             <label class="d-flex align-items-center gap-2 mb-3"><input type="checkbox" class="form-check-input" id="fActive" checked> Bật</label>
             @* Lời chúc chỉ từng hiện ở trang Đăng nhập — trang đó bỏ theme -> ẩn ô, giữ id để dữ liệu cũ không mất khi sửa *@
@@ -105,6 +106,7 @@
 (function () {
     const API = { list: "@Url.Action("ThemeList", "HomeAdmin")", save: "@Url.Action("ThemeSave", "HomeAdmin")", del: "@Url.Action("ThemeDelete", "HomeAdmin")", fx: "@Url.Action("ThemeFx", "HomeAdmin")" };
     const TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
+    const LUNAR = ['TET', 'HUNGVUONG', 'MIDAUTUMN'];   // lễ âm lịch — API tự dời theo âm lịch khi lặp mỗi năm (UiThemeService.LunarAnchor)
     const P = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(UiThemes.All.ToDictionary(p => p.Code, p => new { p.Name, p.Icon, p.GreetVi, p.GreetEn, p.GreetKo })));
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const d10 = s => (s || '').slice(0, 10);
@@ -135,7 +137,9 @@
             : 'Hôm nay: <b>giao diện thường</b> (không có lịch theme nào đang chạy)';
         document.getElementById('tgBody').innerHTML = rows.length ? rows.map(r => {
             const p = P[r.THEME_CD] || { Name: r.THEME_CD, Icon: '' };
-            const range = r.YEARLY ? `${dmy(d10(r.FROM_DT)).slice(0, 5)} – ${dmy(d10(r.TO_DT)).slice(0, 5)} <span class="text-muted small">hằng năm</span>`
+            const range = r.YEARLY && LUNAR.includes(r.THEME_CD)
+                ? `${dmy(d10(r.FROM_DT))} – ${dmy(d10(r.TO_DT))} <span class="text-muted small">theo âm lịch, tự dời mỗi năm</span>`
+                : r.YEARLY ? `${dmy(d10(r.FROM_DT)).slice(0, 5)} – ${dmy(d10(r.TO_DT)).slice(0, 5)} <span class="text-muted small">hằng năm</span>`
                                    : `${dmy(d10(r.FROM_DT))} – ${dmy(d10(r.TO_DT))}`;
             return `<tr class="${r.IS_ACTIVE ? '' : 'text-muted'}">
                 <td class="text-nowrap">${p.Icon} <b>${esc(p.Name)}</b></td>

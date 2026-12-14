@@ -385,7 +385,9 @@
             GP:          { icon: 'gatepass', priority: 7 },
             OT:          { icon: 'overtime', priority: 8 },
         };
-        const MAX_ICONS_PER_CELL = 3; // hơn số này thì gộp thành chip "+N", bấm vào ô vẫn xem đủ
+        // Ô lịch điện thoại chỉ rộng ~46px -> 2 icon + "+N"; máy tính 3 icon
+        const MAX_ICONS_PER_CELL = window.matchMedia('(max-width: 639.98px)').matches ? 2 : 3;
+
         function iconFor(type) { return window.ic3d(EVENT_TYPES[type]?.icon || 'pin'); }
         // Nhãn trạng thái nộp giấy tờ trong popup chi tiết ngày — DOC_STATUS giờ tính RIÊNG CHO
         // TỪNG NGÀY (không phải trạng thái chung cả đơn nữa), nên nhãn cũng nói rõ "ngày này".
@@ -434,7 +436,12 @@
                 numEl.textContent = d;
                 cell.appendChild(numEl);
 
-                if (evs.length) {
+                if (!evs.length) {
+                    // Hàng icon rỗng vẫn chiếm chỗ -> số ngày mọi ô cùng 1 độ cao, các hàng lịch thẳng nhau
+                    const ph = document.createElement('div');
+                    ph.className = 'mycal-dots';
+                    cell.appendChild(ph);
+                } else {
                     // Công nhân phản hồi chấm màu nhỏ khó thấy trên điện thoại -> đổi qua emoji.
                     // Sắp theo priority (EVENT_TYPES) rồi cắt còn MAX_ICONS_PER_CELL — 1 ngày có
                     // 4-5 loại sự kiện vẫn không tràn ô, phần dư gộp thành chip "+N" (bấm vào ô
@@ -471,6 +478,8 @@
                 }
                 grid.appendChild(cell);
             }
+            const todayBtn = document.getElementById('mycalTodayBtn');
+            if (todayBtn) { const t = new Date(); todayBtn.hidden = (curY === t.getFullYear() && curM === t.getMonth() + 1); }
         }
 
         function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
@@ -552,6 +561,9 @@
 
         // Navigation
         root.addEventListener('click', (e) => {
+            if (e.target.closest('#mycalTodayBtn')) {
+                const t = new Date(); curY = t.getFullYear(); curM = t.getMonth() + 1; loadMonth(); return;
+            }
             const nav = e.target.closest('.mycal-nav');
             if (nav) {
                 const dir = nav.dataset.nav === 'next' ? 1 : -1;

@@ -10,27 +10,15 @@
 
 <div class="home-feature-heading">Xem lại trong tháng<span class="home-feature-sub">Tăng ca · Nghỉ phép · Ra cổng</span></div>
 
-<div id="homeMyCalendar" class="home-mycal" data-empcd="@Model.EmpCd" data-init-month="@monthKey">
+<div id="homeMyCalendar" class="home-mycal mc2" data-empcd="@Model.EmpCd" data-init-month="@monthKey">
     <div class="home-mycal-header">
         <button type="button" class="mycal-nav" data-nav="prev" aria-label="Tháng trước">‹</button>
         <div class="mycal-title">
             <span class="mycal-title-sub">Lịch của tôi</span>
             <span class="mycal-title-text" id="mycalTitle">Tháng @initM/@initY</span>
+            <button type="button" class="mycal-today-btn" id="mycalTodayBtn" hidden>↩ Về tháng này</button>
         </div>
         <button type="button" class="mycal-nav" data-nav="next" aria-label="Tháng sau">›</button>
-    </div>
-
-    <div class="home-mycal-legend">
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("payday")</span> Ngày lãnh lương</span>
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("training")</span> Lịch học</span>
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("leave-today")</span> Nghỉ phép</span>
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("gatepass")</span> Ra cổng</span>
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("overtime")</span> Tăng ca</span>
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("assigned-leave")</span> Quản lý xếp lịch nghỉ</span>
-        <span class="lg-item"><span class="lg-dot" style="background:#10b981;"></span> Đã nộp giấy tờ</span>
-        <span class="lg-item"><span class="lg-dot" style="background:#ef4444;"></span> Chưa nộp giấy tờ</span>
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("att-missing")</span> Thiếu chấm công</span>
-        <span class="lg-item"><span class="lg-emoji">@Html.Icon3D("gift")</span> Nhận quà</span>
     </div>
 
     <div class="home-mycal-grid" id="mycalGrid">
@@ -43,6 +31,7 @@
         <div class="mycal-dow">T7</div>
     </div>
 
+    @* 14/12/2026 làm gọn: bỏ hàng 10 chú thích icon (tràn ngang trên điện thoại) — công nhân bấm vào ngày để xem chi tiết *@
     <div class="home-mycal-note">
         ℹ️ Lịch chỉ hiện các đơn bạn đã làm trên app này. <strong>Đơn viết giấy sẽ không hiện ở đây.</strong>
     </div>

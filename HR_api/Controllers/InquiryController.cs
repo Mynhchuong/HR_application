@@ -3235,7 +3235,7 @@ public class InquiryController : ControllerBase
             if (DateTime.TryParse(to, out var toDt))     { where.Add("i.INST_DT < :D_TO");    ps.Add(new OracleParameter("D_TO", OracleDbType.Date) { Value = toDt.Date.AddDays(1) }); }
             string whereSql = string.Join(" AND ", where);
             string order = scope == "done" ? "i.CSR_CONFIRM_DT DESC, i.ID DESC"
-                : "CASE i.SEVERITY_CD WHEN 'ZT' THEN 0 WHEN 'HIGH' THEN 1 ELSE 2 END, i.INST_DT ASC, i.ID ASC";
+                : "CASE i.SEVERITY_CD WHEN 'HIGH' THEN 0 WHEN 'MEDIUM' THEN 1 ELSE 2 END, i.INST_DT ASC, i.ID ASC";
 
             int total = (await _db.ExecuteQueryAsync($"SELECT COUNT(*) AS C FROM HRMS.HR_INQUIRY i WHERE {whereSql}", r => Convert.ToInt32(r["C"]), ps.ToArray())).First();
 

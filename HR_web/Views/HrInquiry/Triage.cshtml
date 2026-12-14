@@ -126,18 +126,10 @@ function ago(iso) {
     return h < 1 ? Math.max(1, Math.round(h * 60)) + ' phút' : h < 48 ? Math.round(h) + ' giờ' : Math.round(h / 24) + ' ngày';
 }
 function fmt(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
-// Mặc định mở trang = 7 NGÀY GẦN NHẤT (14/12/2026; trước là "tuần này" thứ 2 → hôm nay: sáng thứ 2 chỉ còn đúng hôm nay
-// nên danh sách hiện 2 chat trong khi còn 38 chưa xác nhận). Trước đây để trống nên load cả 9.000 chat
-// tồn đọng từ nhiều tháng, CSR phải tự gõ ngày mỗi lần vào (yêu cầu 2026-11-12).
-// Muốn xem rộng hơn thì sửa trực tiếp 2 ô ngày; xoá trắng cả 2 = xem tất cả.
+// Mặc định mở trang = KHÔNG lọc ngày -> hiện TẤT CẢ chat đang mở chưa xác nhận (user yêu cầu 14/12/2026;
+// trước để 7 ngày gần nhất / "tuần này" thì chat cũ hơn bị ẩn, CSR tưởng đã hết việc). Hàng đợi mặc định chỉ có
+// chat ĐANG MỞ nên không còn lo load cả 9.000 chat tồn đọng; muốn thu hẹp thì nhập 2 ô ngày.
 function isoDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-function setDefaultWeek() {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    const mon = new Date(today);
-    mon.setDate(mon.getDate() - 6);   // 7 ngày gần nhất (kể cả hôm nay)
-    document.getElementById('fFrom').value = isoDate(mon);
-    document.getElementById('fTo').value   = isoDate(today);
-}
 function clearDates() { document.getElementById('fFrom').value = ''; document.getElementById('fTo').value = ''; loadQueue(true); }
 function toast(m, t) { if (window.showToast) window.showToast(m, t); }
 function sevChip(cd) { if (!cd) return ''; const s = cat.severities.find(x => x.severityCd === cd); return `<span class="tg-chip sev-${esc(cd)}">${esc(s ? s.nameVi : cd)}</span>`; }
@@ -159,7 +151,7 @@ async function loadCatalogs() {
 async function loadQueue(reset) {
     if (loading) return; loading = true;
     if (reset) { page = 1; items = []; sel = -1; checked.clear(); document.getElementById('listBody').innerHTML = '<div class="tg-empty">Đang tải...</div>'; }
-    const q = `scope=${document.getElementById('fScope').value}&chatType=${document.getElementById('fType').value}&noPic=${document.getElementById('fNoPic').checked}&from=${document.getElementById('fFrom').value}&to=${document.getElementById('fTo').value}&page=${page}&pageSize=30`;
+    const q = `scope=${document.getElementById('fScope').value}&chatType=${document.getElementById('fType').value}&noPic=${document.getElementById('fNoPic').checked}&from=${document.getElementById('fFrom').value}&to=${document.getElementById('fTo').value}&page=${page}&pageSize=100`;
     try {
         const d = await (await fetch(`${URL_QUEUE}?${q}`)).json();
         if (!d.success) { document.getElementById('listBody').innerHTML = `<div class="tg-empty">${esc(d.message || 'Không tải được')}</div>`; loading = false; return; }
@@ -403,6 +395,6 @@ document.addEventListener('keydown', e => {
     }
 });
 
-(async function init() { setDefaultWeek(); await loadCatalogs(); await loadQueue(true); })();
+(async function init() { await loadCatalogs(); await loadQueue(true); })();
 </script>
 }

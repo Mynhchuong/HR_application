@@ -89,6 +89,29 @@ public class AppNudgeController : ControllerBase
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
 
+    // GET apiHR/AppNudge/last-act?empcd= — bao nhiêu PHÚT kể từ lần cuối NV bấm 1 lựa chọn có đăng xuất (cài / đã cài / bỏ qua) trong 24 giờ qua.
+    // Sửa 14/12/2026: trước đây đăng nhập lại là popup hiện tiếp -> NV không cài được app (máy cũ, quên Apple ID, link
+    // lỗi...) kẹt vòng lặp đăng xuất (12-13/12 có người lặp 50 lần). Web dựa vào mốc này để nghỉ nhắc vài tiếng
+    // (AppNudge:CooldownHours, mặc định 4 -> 2-3 lần / ngày). "Nhắn Nhân sự" không tính (không đăng xuất).
+    [HttpGet("last-act")]
+    public async Task<IActionResult> LastAct(string? empcd)
+    {
+        try
+        {
+            string emp = (empcd ?? "").Trim();
+            if (emp.Length == 0) return Ok(new { success = false, message = "Thiếu mã NV" });
+            // Trả SỐ PHÚT đã qua (tính bằng SYSDATE của DB), không trả mốc giờ: đồng hồ DB và máy chạy web lệch nhau
+            // (đo 14/12/2026: DB chậm ~6,5 phút) -> so mốc DB với DateTime.Now của web sẽ sai thời gian nghỉ nhắc
+            var mins = (await _db.ExecuteQueryAsync(@"
+                SELECT ROUND((SYSDATE - MAX(INST_DT)) * 1440, 1) M FROM HRMS.HR_APP_NUDGE_LOG
+                 WHERE EMPCD = :E AND INST_DT >= SYSDATE - 1 AND ACTION IN ('INSTALL', 'OLD_LINK', 'HAVE_APP', 'SKIP')",
+                r => r["M"] == DBNull.Value ? (double?)null : Convert.ToDouble(r["M"]), new OracleParameter("E", emp))).FirstOrDefault();
+            return Ok(new { success = true, minutesAgo = mins });
+        }
+        catch (Exception ex) when (MissingTable(ex)) { return Ok(new { success = true, minutesAgo = (double?)null }); }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
     // GET apiHR/AppNudge/report?from=&to=&deptcd=&linecd=&workcd=&search=&action=&page=&page_size=
     //   summary: số NGƯỜI theo từng thao tác trong khoảng ngày + CONVERTED (người đã thấy popup mà lần đăng nhập gần
     //            nhất là bằng app — HR_USERS.LAST_DEVICE_TYPE APP_IOS / APP_ANDROID)

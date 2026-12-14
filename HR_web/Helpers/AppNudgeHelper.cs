@@ -21,10 +21,24 @@ public static class AppNudgeHelper
         bool inApp = InApp(ua);
         if (ua!.Contains("iPhone", StringComparison.OrdinalIgnoreCase) || ua.Contains("iPad", StringComparison.OrdinalIgnoreCase)
             || ua.Contains("iPod", StringComparison.OrdinalIgnoreCase))
+        {
+            // App iOS cần iOS 16 trở lên (IPHONEOS_DEPLOYMENT_TARGET 16.0) — máy cũ hơn không cài được, nhắc chỉ khoá NV
+            if (IosMajor(ua) is int v && v < MinIos) return null;
             return inApp || ua.Contains("Safari", StringComparison.OrdinalIgnoreCase) ? "IOS" : null;
+        }
         if (ua.Contains("Android", StringComparison.OrdinalIgnoreCase))
             return inApp || !ua.Contains("; wv)", StringComparison.OrdinalIgnoreCase) ? "ANDROID" : null;
         return null;
+    }
+
+    private const int MinIos = 16;
+    private static readonly System.Text.RegularExpressions.Regex IosVer =
+        new(@"(?:iPhone|CPU) OS (\d+)_", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    // "… (iPhone; CPU iPhone OS 15_7 like Mac OS X) …" -> 15; không đọc được -> null (coi như đủ mới)
+    public static int? IosMajor(string? ua)
+    {
+        var m = IosVer.Match(ua ?? "");
+        return m.Success && int.TryParse(m.Groups[1].Value, out var v) ? v : null;
     }
 
     // Trình duyệt nhúng trong Zalo / Facebook / Messenger / Instagram / TikTok / LINE — link App Store, CH Play

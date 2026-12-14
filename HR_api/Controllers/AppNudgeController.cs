@@ -92,7 +92,7 @@ public class AppNudgeController : ControllerBase
     // GET apiHR/AppNudge/last-act?empcd= — bao nhiêu PHÚT kể từ lần cuối NV bấm 1 lựa chọn có đăng xuất (cài / đã cài / bỏ qua) trong 24 giờ qua.
     // Sửa 14/12/2026: trước đây đăng nhập lại là popup hiện tiếp -> NV không cài được app (máy cũ, quên Apple ID, link
     // lỗi...) kẹt vòng lặp đăng xuất (12-13/12 có người lặp 50 lần). Web dựa vào mốc này để nghỉ nhắc vài tiếng
-    // (AppNudge:CooldownHours, mặc định 4 -> 2-3 lần / ngày). "Nhắn Nhân sự" không tính (không đăng xuất).
+    // (AppNudge:CooldownHours trong appsettings — 14/12 đặt 1 tiếng cho phiền để NV cài app). "Nhắn Nhân sự" không tính (không đăng xuất).
     [HttpGet("last-act")]
     public async Task<IActionResult> LastAct(string? empcd)
     {

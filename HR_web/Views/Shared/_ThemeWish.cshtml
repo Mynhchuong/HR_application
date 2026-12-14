@@ -1,0 +1,12 @@
+@*
+    Câu chúc ngày lễ "viết tay" đặt trên cảnh trang trí (14/12/2026). Gắn ở: menu trái (_Layout / _LayoutExpat, nằm ngay
+    trên cảnh đáy), khung lời chào Trang chủ (_GreetingBar). Bảng Menu điện thoại (hr-nav.js) chép lại bản trong menu trái.
+    Chữ theo ngôn ngữ người xem (UiThemes.Wish); kiểu chữ + vị trí ở themes.css mục 7. Theme không có câu chúc -> không in gì.
+*@
+@model HR_web.Helpers.UiThemes.Current?
+@if (!string.IsNullOrEmpty(Model?.WishBig))
+{
+    <div class="theme-wish@(Model.Lang == "ko" ? " theme-wish-ko" : "")" aria-hidden="true">
+        <b>@Model.WishBig</b>@if (!string.IsNullOrEmpty(Model.WishSub)) {<i>@Model.WishSub</i>}
+    </div>
+}

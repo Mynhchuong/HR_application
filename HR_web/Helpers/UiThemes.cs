@@ -37,8 +37,44 @@ public static class UiThemes
 
     public static Preset? Get(string? code) => All.FirstOrDefault(p => p.Code == code);
 
+    // Câu chúc "viết tay" đặt trên cảnh trang trí (14/12/2026, user: khung lời chào + menu trái + bảng Menu điện thoại),
+    // theo ngôn ngữ người xem vi / en / ko. Big = dòng chữ viết tay to, Sub = dòng chữ in hoa nhỏ bên dưới.
+    // Mùa đông không phải ngày lễ -> không có. {year} = năm mới (tháng 12 là năm sau), {canchi} = năm âm lịch.
+    // Chữ Hàn dòng to dùng phông Nanum Pen Script đã cắt sẵn đúng các chữ bên dưới (assets/fonts/nanum-pen-script-wish.woff2)
+    // -> đổi câu Hàn dòng to phải tải lại phông với text= mới, không thì chữ mới hiện phông thường.
+    private static readonly Dictionary<string, (string Big, string Sub)[]> Wishes = new()
+    {   //                 vi                                                         en                                                     ko
+        ["XMAS"]      = new[] { ("Merry Christmas", "GIÁNG SINH AN LÀNH"),               ("Merry Christmas", "SEASON'S GREETINGS"),             ("메리 크리스마스", "즐거운 성탄절 보내세요") },
+        ["NEWYEAR"]   = new[] { ("Happy New Year {year}", "CHÚC MỪNG NĂM MỚI"),          ("Happy New Year", "{year}"),                          ("새해 복 많이 받으세요", "HAPPY NEW YEAR {year}") },
+        ["TET"]       = new[] { ("Chúc Mừng Năm Mới", "XUÂN {canchi} {year}"),           ("Happy Lunar New Year", "YEAR OF THE {animal} {year}"), ("즐거운 설 보내세요", "{ganji}년 · {year}") },
+        ["WOMEN"]     = new[] { ("Happy Women's Day", "MỪNG NGÀY QUỐC TẾ PHỤ NỮ 8/3"),   ("Happy Women's Day", "MARCH 8"),                      ("세계 여성의 날", "3월 8일") },
+        ["REUNIFY"]   = new[] { ("Mừng Đại Lễ 30/4", "THỐNG NHẤT ĐẤT NƯỚC · 1/5"),       ("Happy Reunification Day", "APRIL 30 · LABOUR DAY MAY 1"), ("통일의 날", "4월 30일 · 노동절 5월 1일") },
+        ["NATIONAL"]  = new[] { ("Mừng Quốc Khánh", "VIỆT NAM 2/9"),                     ("Happy National Day", "VIETNAM · SEPTEMBER 2"),       ("베트남 국경일", "9월 2일") },
+        ["MIDAUTUMN"] = new[] { ("Trung Thu Vui Vẻ", "RẰM THÁNG TÁM"),                   ("Happy Mid-Autumn", "FULL MOON FESTIVAL"),            ("즐거운 중추절", "한가위") },
+    };
+
+    // Năm âm lịch theo can chi (năm dương của Tết): 2027 -> Đinh Mùi / 정미 / Goat
+    private static readonly string[] CanVi = { "CANH", "TÂN", "NHÂM", "QUÝ", "GIÁP", "ẤT", "BÍNH", "ĐINH", "MẬU", "KỶ" };
+    private static readonly string[] ChiVi = { "THÂN", "DẬU", "TUẤT", "HỢI", "TÝ", "SỬU", "DẦN", "MÃO", "THÌN", "TỴ", "NGỌ", "MÙI" };
+    private static readonly string[] CanKo = { "경", "신", "임", "계", "갑", "을", "병", "정", "무", "기" };
+    private static readonly string[] ChiKo = { "신", "유", "술", "해", "자", "축", "인", "묘", "진", "사", "오", "미" };
+    private static readonly string[] AnimalEn = { "MONKEY", "ROOSTER", "DOG", "PIG", "RAT", "OX", "TIGER", "CAT", "DRAGON", "SNAKE", "HORSE", "GOAT" };
+
+    private static (string Big, string Sub)? Wish(string code, string lang, int year)
+    {
+        if (!Wishes.TryGetValue(code, out var w)) return null;
+        var (big, sub) = w[lang == "ko" ? 2 : lang == "en" ? 1 : 0];
+        string F(string t) => t.Replace("{year}", year.ToString())
+            .Replace("{canchi}", CanVi[year % 10] + " " + ChiVi[year % 12])
+            .Replace("{ganji}", CanKo[year % 10] + ChiKo[year % 12])
+            .Replace("{animal}", AnimalEn[year % 12]);
+        return (F(big), F(sub));
+    }
+
     // FxSeconds: hạt rơi bao nhiêu giây mỗi lần mở trang rồi dừng (0 = liên tục) — HR đặt chung cho mọi theme
-    public record Current(string Code, bool Effect, string Greeting, string Icon, int FxSeconds = 0);
+    // WishBig / WishSub: câu chúc viết tay trên cảnh (null = theme không có, vd Mùa đông); Lang để chọn phông chữ Hàn
+    public record Current(string Code, bool Effect, string Greeting, string Icon, int FxSeconds = 0,
+                          string? WishBig = null, string? WishSub = null, string Lang = "vi");
 
     // Lời chúc theo ngôn ngữ (lang vi / en / ko): HR gõ riêng thì dùng, không thì câu mặc định của theme
     public static Current? Build(JObject? d, string lang)
@@ -48,9 +84,12 @@ public static class UiThemes
         string? custom = lang == "ko" ? d["GREET_KO"]?.ToString() : lang == "en" ? d["GREET_EN"]?.ToString() : d["GREET_VI"]?.ToString();
         string g = !string.IsNullOrWhiteSpace(custom) ? custom! : lang == "ko" ? p.GreetKo : lang == "en" ? p.GreetEn : p.GreetVi;
         var today = DateTime.Today;
-        g = g.Replace("{year}", (today.Month == 12 ? today.Year + 1 : today.Year).ToString());
+        int year = today.Month == 12 ? today.Year + 1 : today.Year;
+        g = g.Replace("{year}", year.ToString());
         int fx = d["FX_SECONDS"]?.Type == JTokenType.Integer ? d["FX_SECONDS"]!.ToObject<int>() : 0;
-        return new Current(p.Code, d["EFFECT"]?.ToObject<bool>() != false, g, p.Icon, Math.Max(0, fx));
+        var w = Wish(p.Code, lang, year);
+        return new Current(p.Code, d["EFFECT"]?.ToObject<bool>() != false, g, p.Icon, Math.Max(0, fx),
+                           w?.Big, w?.Sub, lang is "en" or "ko" ? lang : "vi");
     }
 }
 

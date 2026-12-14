@@ -1,9 +1,12 @@
 @model HR_web.ViewModels.Home.HomeIndexViewModel
+@inject HR_web.Helpers.UiThemeService UiTheme
 
 @{
     var greeting = Model.Greeting;
     var isEn = Model.Lang != "vi";
     var hello = isEn ? ExpatText.T(Model.Lang, "Hello") : "Xin chào";
+    // Câu chúc ngày lễ trên cảnh — cùng theme layout dùng (ForRequestAsync nhớ theo request + ngôn ngữ, không gọi API lại)
+    var wishTheme = await UiTheme.ForRequestAsync(Context, Model.Lang);
 }
 
 @* Khung lời chào (09/12/2026, user): dòng 1 = "Xin chào 👋" + viên ca làm hôm nay, dòng 2 = câu nhắc.
@@ -23,4 +26,5 @@
             {<span class="home-greeting-emoji">&nbsp;@greeting.Emoji</span>}
         </div>
     }
+    <partial name="_ThemeWish" model="wishTheme" />
 </div>

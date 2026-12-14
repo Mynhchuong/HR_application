@@ -32,7 +32,7 @@ public class AppNudgeController : BaseController
         var cfg = await _nudge.GetConfigCachedAsync();
         bool on = pf == "IOS" ? cfg.Ios : cfg.Android;
         if (!on) return Json(new { show = false });
-        // Vừa chọn (bị đăng xuất) trong CooldownHours tiếng qua -> cho dùng web, hết giờ nhắc lại (2-3 lần / ngày)
+        // Vừa chọn (bị đăng xuất) trong CooldownHours tiếng qua -> cho dùng web, hết giờ nhắc lại
         if (await _nudge.InCooldownAsync(user.EmpCd, CooldownHours)) return Json(new { show = false });
         await _nudge.LogAsync(user.EmpCd, pf, "SHOW");
         return Json(new { show = true, platform = pf, inApp = AppNudgeHelper.InApp(Ua) });

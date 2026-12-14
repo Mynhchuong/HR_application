@@ -61,6 +61,7 @@ $(document).ready(function () {
             $('#divDataPreview').show();
             loadAdminData(1);
 
+            showAutoInfo();
             if (isPublished) {
                 $('#btnRelease, #btnConfigColumns, #btnUploadExcel').hide();
                 $('#divPeriodDraftActions').hide();
@@ -255,6 +256,9 @@ $(document).ready(function () {
                 AlertHelper.success('Đã cập nhật giờ hẹn công bố');
                 const $opt = $('#selectPeriod').find(':selected');
                 $opt.data('autopublish', isAutoPublish).data('publishdate', publishDate);
+                const sTxt = autoInfoText();
+                $opt.text($opt.data('name') + (sTxt ? ` (Hẹn công bố ${sTxt.replace(' ngày ', ' ')})` : ' (Nháp)'));
+                showAutoInfo();
                 $('#modalEditAutoPublish').modal('hide');
             } else {
                 AlertHelper.error(res.message);
@@ -402,9 +406,22 @@ $(document).ready(function () {
         });
     });
 
-    $('#btnStartUpload').on('click', function () {
+    $('#btnStartUpload').on('click', async function () {
         const btn = $(this);
-        showConfirm('Hệ thống sẽ cập nhật dữ liệu mới cho từng nhân viên trong file (giữ nguyên dữ liệu nhân viên không có trong file). Bạn chắc chứ?', () => {
+        // Import = THAY TOÀN BỘ kỳ: NV có trong kỳ mà không có trong file sẽ bị XOÁ phiếu lương (bước FinalizeUpload).
+        // Trước đây hộp này ghi ngược "giữ nguyên NV không có trong file" (rà lỗi 12/12/2026) -> đếm và báo rõ số người bị xoá.
+        let existing = [];
+        try { const r = await $.get('GetPeriodEmpCds', { periodId: currentPeriodId }); if (r && r.success) existing = r.data || []; } catch (e) { }
+        const inFile = new Set(excelData.map(r => String(r.EmpCd || '').trim().toUpperCase()).filter(Boolean));
+        const removed = existing.filter(e => !inFile.has(String(e).trim().toUpperCase()));
+        const escH = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const sample = removed.slice(0, 8).map(escH).join(', ') + (removed.length > 8 ? '…' : '');
+        const msg = `File có <b>${inFile.size}</b> nhân viên — dữ liệu của họ sẽ được ghi mới.`
+            + (removed.length
+                ? `<div class="mt-2 text-danger fw-bold">⚠ ${removed.length} nhân viên đang có trong kỳ này nhưng KHÔNG có trong file sẽ bị XOÁ phiếu lương kỳ này.</div><div class="text-muted small mt-1">${sample}</div>`
+                : `<div class="mt-2 text-success">Không có nhân viên nào bị xoá.</div>`)
+            + '<div class="mt-2">Tiếp tục Import?</div>';
+        showConfirm(msg, () => {
         btn.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Đang xử lý...');
 
         const batchSize = 50;
@@ -461,7 +478,7 @@ $(document).ready(function () {
         }
 
         uploadNextBatch();
-        }); // end showConfirm
+        }, { html: true, okText: removed.length ? 'Import và xoá ' + removed.length + ' NV' : 'Import', okClass: removed.length ? 'btn-danger' : 'btn-success' }); // end showConfirm
     });
 
     // 5. Load data hien tai (Server side paging + search)
@@ -581,10 +598,27 @@ $(document).ready(function () {
         });
     });
 
+    // Kỳ chưa công bố có hẹn giờ: hiện rõ "Sẽ tự công bố lúc..." để HR khỏi bấm tay (trước đây chỉ ghi "Nháp" — 12/12/2026)
+    function autoInfoText() {
+        const $o = $('#selectPeriod').find(':selected');
+        const pd = String($o.data('publishdate') || '');
+        if ($o.data('published') == 1 || $o.data('autopublish') != 1 || !pd) return '';
+        const [d, t] = pd.split('T'); const [y, m, dd] = d.split('-');
+        return `${t} ngày ${dd}/${m}/${y}`;
+    }
+    function showAutoInfo() {
+        const t = autoInfoText();
+        $('#divAutoPublishInfo').toggle(!!t).html(t ? `<i class="fas fa-clock me-1"></i> Sẽ TỰ ĐỘNG công bố lúc ${t} — không cần bấm "Công bố"` : '');
+    }
+    window.payslipShowAutoInfo = showAutoInfo;   // gọi lại sau khi Sửa giờ hẹn
+
     // 7. Công bố
     $('#btnRelease').on('click', function () {
         const $btn = $(this);
-        showConfirm('Sau khi công bố, tất cả nhân viên sẽ thấy phiếu lương này. Bạn chắc chứ?', () => {
+        const sched = autoInfoText();
+        showConfirm(sched
+            ? `Kỳ này đã hẹn <b>tự động công bố lúc ${sched}</b>. Công bố NGAY bây giờ (sớm hơn giờ hẹn)? Tất cả nhân viên sẽ thấy phiếu lương này.`
+            : 'Sau khi công bố, tất cả nhân viên sẽ thấy phiếu lương này. Bạn chắc chứ?', () => {
             $btn.prop('disabled', true);
             $.post('ReleasePeriod', { id: currentPeriodId }, function (res) {
                 if (res.success) {
@@ -594,7 +628,7 @@ $(document).ready(function () {
                     AlertHelper.error(res.message || 'Lỗi công bố kỳ lương');
                 }
             }).always(() => $btn.prop('disabled', false));
-        }, { title: 'Xác nhận công bố', okText: 'Công bố', okClass: 'btn-success', icon: 'publish', iconColor: '#16a34a', iconBg: '#dcfce7' });
+        }, { html: true, title: 'Xác nhận công bố', okText: sched ? 'Công bố ngay' : 'Công bố', okClass: 'btn-success', icon: 'publish', iconColor: '#16a34a', iconBg: '#dcfce7' });
     });
 
     // 8. Xem chi tiết — dùng Details đã có sẵn từ GetAdminList (KHÔNG lọc theo visibility),

@@ -308,12 +308,35 @@ public class PayslipController : ControllerBase
     // trong batch đó (cột nào bị bỏ khỏi file mới thì bị xoá cho đúng nhân viên đó), gói trong 1
     // transaction cho mỗi request — batch nào lỗi thì tự rollback, không đụng gì tới nhân viên đã
     // xử lý ở batch trước hoặc chưa tới lượt ở batch sau.
+    // Kỳ đã công bố: KHÔNG cho tải lên / dọn dữ liệu nữa (trang Admin chỉ ẩn nút, gọi thẳng API trước đây vẫn ghi đè
+    // hoặc xoá được lương NV đang xem — rà lỗi 12/12/2026). Muốn sửa kỳ đã công bố phải có quy trình riêng.
+    private async Task<bool> IsPublishedAsync(decimal periodId) => (await _oracleService.ExecuteQueryAsync(
+        "SELECT IS_PUBLISHED FROM HRMS.HR_PAYROLL_PERIOD WHERE ID = :ID", r => Convert.ToInt32(r["IS_PUBLISHED"]),
+        new OracleParameter("ID", periodId))).FirstOrDefault() == 1;
+
+    // GET apiHR/payslip/period-empcds?periodId= — mã NV đang có dữ liệu trong kỳ: trang Admin đếm "X NV không có trong file
+    // sẽ bị XOÁ" trước khi Import (Import = thay toàn bộ kỳ, user chốt 12/12/2026)
+    [HttpGet("period-empcds")]
+    public async Task<IActionResult> GetPeriodEmpCds(decimal periodId)
+    {
+        try
+        {
+            var list = await _oracleService.ExecuteQueryAsync(
+                "SELECT DISTINCT EMPCD FROM HRMS.HR_PAYROLL_DATA WHERE PERIOD_ID = :ID",
+                r => r["EMPCD"].ToString()!, new OracleParameter("ID", periodId));
+            return Ok(new { success = true, data = list });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
     [HttpPost("upload")]
     public async Task<IActionResult> UploadPayslip([FromBody] dynamic model)
     {
         try
         {
             decimal periodId = model.PERIOD_ID;
+            if (await IsPublishedAsync(periodId))
+                return Ok(new { success = false, message = "Kỳ lương đã công bố — không tải lên được nữa" });
             var data = ((Newtonsoft.Json.Linq.JArray)model.Data).ToObject<List<PayslipUploadRow>>();
 
             if (data == null || data.Count == 0)
@@ -438,6 +461,8 @@ public class PayslipController : ControllerBase
         try
         {
             decimal periodId = model.PERIOD_ID;
+            if (await IsPublishedAsync(periodId))
+                return Ok(new { success = false, message = "Kỳ lương đã công bố — không dọn dữ liệu được nữa" });
             var empCds = ((Newtonsoft.Json.Linq.JArray)model.EmpCds).ToObject<List<string>>() ?? new List<string>();
             empCds = empCds.Where(e => !string.IsNullOrEmpty(e)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 

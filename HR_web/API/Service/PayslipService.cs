@@ -79,6 +79,13 @@ public class PayslipService
         return (result != null && result.success) ? result.data ?? new() : new();
     }
 
+    // Mã NV đang có dữ liệu trong kỳ — đếm số NV sẽ bị xoá trước khi Import (Import = thay toàn bộ kỳ)
+    public async Task<List<string>> GetPeriodEmpCdsAsync(decimal periodId)
+    {
+        var result = await _api.GetAsync<PayslipResponse<List<string>>>("payslip/period-empcds", $"periodId={periodId.ToString(CultureInfo.InvariantCulture)}");
+        return (result != null && result.success) ? result.data ?? new() : new();
+    }
+
     public async Task<PayslipAdminPagedResponse> GetAdminListAsync(decimal periodId, string? search = null, int page = 1, int pageSize = 100)
     {
         string query = $"periodId={periodId.ToString(CultureInfo.InvariantCulture)}&page={page}&page_size={pageSize}";

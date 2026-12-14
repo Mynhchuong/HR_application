@@ -26,10 +26,13 @@
                                             data-name="@p.PERIOD_NAME"
                                             data-autopublish="@p.IS_AUTO_PUBLISH"
                                             data-publishdate="@(p.PUBLISH_DATE != null ? ((DateTime)p.PUBLISH_DATE).ToString("yyyy-MM-ddTHH:mm") : "")">
-                                        @p.PERIOD_NAME @(p.IS_PUBLISHED == 1 ? "(Đã công bố)" : "(Nháp)")
+                                        @* Kỳ đã hẹn giờ trước đây vẫn ghi "(Nháp)" -> HR tưởng chưa hẹn, bấm Công bố tay sớm (12/12/2026) *@
+                                        @p.PERIOD_NAME @(p.IS_PUBLISHED == 1 ? "(Đã công bố)"
+                                            : p.IS_AUTO_PUBLISH == 1 && p.PUBLISH_DATE != null ? "(Hẹn công bố " + ((DateTime)p.PUBLISH_DATE).ToString("HH:mm dd/MM") + ")" : "(Nháp)")
                                     </option>
                                 }
                             </select>
+                            <div id="divAutoPublishInfo" class="mt-2 small fw-bold text-primary" style="display:none"></div>
                             <div id="divPeriodDraftActions" class="mt-2" style="display:none">
                                 <button id="btnEditPeriodName" class="btn btn-sm btn-outline-warning mb-0" title="Sửa tên kỳ lương">
                                     <i class="fas fa-edit me-1"></i> Sửa tên

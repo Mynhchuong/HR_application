@@ -40,7 +40,9 @@ public class PayslipController : BaseController
                                  x.END_DATE.Value.Date >= today);
 
         ViewBag.Periods = filteredPeriods;
-        ViewBag.DefaultPeriodId = activePeriod?.ID;
+        // Không có kỳ nào đang trong khoảng hiển thị (vd khoảng trống giữa 2 kỳ) -> chọn kỳ MỚI NHẤT, không để NV mở ra
+        // thấy trống rồi tưởng mất lương (rà lỗi 12/12/2026)
+        ViewBag.DefaultPeriodId = (activePeriod ?? filteredPeriods.FirstOrDefault())?.ID;
 
         return View();
     }
@@ -83,6 +85,15 @@ public class PayslipController : BaseController
         var periods = await _payslipService.GetPeriodsAsync();
         ViewBag.Periods = periods.OrderByDescending(x => x.INST_DT).ToList(); // Mới nhất lên đầu
         return View();
+    }
+
+    // GET: /Payslip/GetPeriodEmpCds?periodId= — trang Admin đếm "X NV không có trong file sẽ bị XOÁ" trước khi Import
+    [HttpGet]
+    public async Task<IActionResult> GetPeriodEmpCds(decimal periodId)
+    {
+        if (!CurrentUser.HasAnyRole("HR", "Admin"))
+            return Json(new { success = false, message = "Từ chối truy cập" });
+        return Json(new { success = true, data = await _payslipService.GetPeriodEmpCdsAsync(periodId) });
     }
 
     // ─────────────────────────────────────────────

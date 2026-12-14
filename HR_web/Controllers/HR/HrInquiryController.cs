@@ -218,6 +218,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
         public string?    SeverityCd    { get; set; }
         public int?       PicDeptRoleId { get; set; }
         public string?    DeadlineMode  { get; set; }
+        public int?       ResponseDays  { get; set; }   // CSR tự nhập (hạn trả lời tin đầu); null = giữ nguyên hạn
     }
 
     [HttpPost, ValidateAntiForgeryToken]
@@ -228,7 +229,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
         return Content(await _inquiry.TriageConfirmRawAsync(new
         {
             ids = body.Ids, reportType = body.ReportType, topicCd = body.TopicCd, severityCd = body.SeverityCd,
-            picDeptRoleId = body.PicDeptRoleId, setPic = body.PicDeptRoleId.HasValue, deadlineMode = body.DeadlineMode, updtId = CurrentUser?.EmpCd
+            picDeptRoleId = body.PicDeptRoleId, setPic = body.PicDeptRoleId.HasValue, deadlineMode = body.DeadlineMode, responseDays = body.ResponseDays, updtId = CurrentUser?.EmpCd
         }), "application/json");
     }
 

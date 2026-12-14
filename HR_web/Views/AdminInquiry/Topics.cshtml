@@ -153,7 +153,7 @@
                 <tr>
                     <th>Chủ đề</th>
                     <th>Mã</th>
-                    <th class="center">Mức độ · Hạn</th>
+                    <th class="center">Mức độ</th>
                     <th>PIC</th>
                     <th class="center">Thứ tự</th>
                     <th class="center">Đang dùng</th>
@@ -211,7 +211,7 @@
             <div class="tp-form-row">
                 <div class="row2">
                     <div>
-                        <label>Mức độ (hạn phản hồi)</label>
+                        <label>Mức độ mặc định</label>
                         <select id="fldSeverity"></select>
                     </div>
                     <div>
@@ -219,7 +219,7 @@
                         <select id="fldPic"></select>
                     </div>
                 </div>
-                <div class="hint">Mức độ quyết định hạn phản hồi (sửa số ngày ở bảng cấu hình mức độ). PIC chỉ để điều phối nội bộ — công nhân không thấy.</div>
+                <div class="hint">Mức độ chỉ là nhãn mặc định khi công nhân gửi (CSR đổi được lúc phân loại); hạn trả lời do CSR tự nhập. PIC chỉ để điều phối nội bộ — công nhân không thấy.</div>
             </div>
             <div class="tp-form-row">
                 <div class="row2">
@@ -365,7 +365,7 @@ function renderTable() {
                 ${t.topicNameEn ? `<div class="topic-meta">EN: ${esc(t.topicNameEn)}</div>` : ''}
             </td>
             <td><span class="topic-cd">${esc(t.topicCd)}</span></td>
-            <td class="center">${t.severityName ? `<span style="display:inline-block;padding:.1rem .55rem;border-radius:999px;font-size:.72rem;font-weight:700;background:${esc(t.severityColor||'#6366f1')}22;color:${esc(t.severityColor||'#6366f1')}">${esc(t.severityName)}</span><div class="topic-meta">${t.responseDays ?? '?'} ngày</div>` : '—'}</td>
+            <td class="center">${t.severityName ? `<span style="display:inline-block;padding:.1rem .55rem;border-radius:999px;font-size:.72rem;font-weight:700;background:${esc(t.severityColor||'#6366f1')}22;color:${esc(t.severityColor||'#6366f1')}">${esc(t.severityName)}</span>` : '—'}</td>
             <td>${t.picDeptName ? `<span class="pill-active" style="background:#eef2ff;color:#4338ca">${esc(t.picDeptName)}</span>` : '<span class="topic-meta">Chưa gán</span>'}</td>
             <td class="center">${t.sortOrder}</td>
             <td class="center"><span class="usage-badge">${t.usageCount ?? 0}</span></td>
@@ -391,7 +391,7 @@ function renderTable() {
 // ─── Modal handling ─────────────────────────────────────────────────────────
 function fillSeverityPic(sevCd, picId) {
     document.getElementById('fldSeverity').innerHTML = severities.map(x =>
-        `<option value="${esc(x.severityCd)}">${esc(x.nameVi)} — ${x.responseDays} ngày</option>`).join('');
+        `<option value="${esc(x.severityCd)}">${esc(x.nameVi)}</option>`).join('');   // mức độ chỉ là nhãn (14/12/2026)
     document.getElementById('fldPic').innerHTML = '<option value="">— Chưa gán —</option>' + picRoles.map(x =>
         `<option value="${x.id}">${esc(x.name)}</option>`).join('');
     document.getElementById('fldSeverity').value = sevCd || (severities[0] ? severities[0].severityCd : '');

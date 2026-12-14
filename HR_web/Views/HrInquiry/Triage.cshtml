@@ -5,12 +5,16 @@
 @section Styles {
 <style>
     .tg-page { max-width: 1400px; margin: 0 auto; padding-bottom: 2rem; }
+    /* dải tiêu đề gọn riêng trang này: CSR làm cả buổi ở đây, cần form + nút Chấp nhận nằm trong màn hình (14/12/2026) */
+    .tg-page .adm-hero { padding: .55rem 1.1rem !important; margin-bottom: .7rem !important; min-height: 0 !important; }
+    .tg-page .adm-hero small { display: none !important; }   /* mô tả đã thuộc, ẩn cho gọn */
+    .tg-page .adm-hero h5 { margin: 0 !important; }
     .tg-top { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .8rem; }
     .tg-count { background: #fff; border-radius: 12px; padding: .45rem .9rem; box-shadow: 0 1px 4px rgba(0,0,0,.06); font-size: .82rem; color: #64748b; }
     .tg-count b { color: #1e293b; font-size: 1.05rem; }
     .tg-top select { border: 1.5px solid #e2e8f0; border-radius: 10px; padding: .4rem .7rem; font-size: .82rem; background: #fff; }
     .tg-grid { display: grid; grid-template-columns: 430px 1fr; gap: .9rem; align-items: start; }
-    .tg-list { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 210px); }
+    .tg-list { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); overflow: hidden; display: flex; flex-direction: column; max-height: calc(100vh - 265px); }   /* hàng lọc 2 dòng (14/12/2026) */
     .tg-list-body { overflow: auto; flex: 1; }
     .tg-row { display: flex; gap: .55rem; padding: .65rem .8rem; border-bottom: 1px solid #f1f5f9; cursor: pointer; }
     .tg-row:hover { background: #f8fafc; }
@@ -20,13 +24,15 @@
     .tg-row .who { font-weight: 700; font-size: .84rem; color: #1e293b; }
     .tg-row .snip { font-size: .8rem; color: #475569; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: .1rem 0 .25rem; }
     .tg-chip { display: inline-block; border-radius: 999px; padding: 0 .5rem; font-size: .68rem; font-weight: 800; margin-right: .25rem; }
-    .tg-chip.sev-ZT { background: #fee2e2; color: #b91c1c; } .tg-chip.sev-HIGH { background: #fef3c7; color: #92400e; } .tg-chip.sev-LOW { background: #e0e7ff; color: #3730a3; }
+    .tg-chip.sev-ZT, .tg-chip.sev-HIGH { background: #fee2e2; color: #b91c1c; } .tg-chip.sev-MEDIUM { background: #fef3c7; color: #92400e; }   /* Thấp / Trung bình / Cao (14/12/2026) */ .tg-chip.sev-LOW { background: #e0e7ff; color: #3730a3; }
     .tg-chip.anon { background: #e2e8f0; color: #475569; } .tg-chip.sug { background: #dcfce7; color: #166534; } .tg-chip.topic { background: #f1f5f9; color: #475569; }
     .tg-bulk { border-top: 1px solid #e2e8f0; background: #fffbeb; padding: .6rem .8rem; display: none; }
-    .tg-bulk.show { display: block; }
-    .tg-bulk select { border: 1.5px solid #e2e8f0; border-radius: 9px; padding: .3rem .5rem; font-size: .78rem; margin: 0 .25rem .3rem 0; max-width: 100%; }
+    /* gán hàng loạt: 2 cột gọn — trước đây mỗi ô 1 dòng, thanh cao quá màn hình, mất nút "Gán & xác nhận" (14/12/2026) */
+    .tg-bulk.show { display: grid; grid-template-columns: 1fr 1fr; gap: .35rem; }
+    .tg-bulk.show > div:first-child, .tg-bulk.show > button { grid-column: 1 / -1; }
+    .tg-bulk select, .tg-bulk input { border: 1.5px solid #e2e8f0; border-radius: 9px; padding: .3rem .5rem; font-size: .78rem; margin: 0; width: 100% !important; min-width: 0; }
     .tg-detail { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.06); padding: 1rem 1.1rem; min-height: 300px; }
-    .tg-msgs { background: #f8fafc; border-radius: 12px; padding: .7rem .8rem; max-height: 300px; overflow: auto; margin: .6rem 0 .9rem; }
+    .tg-msgs { background: #f8fafc; border-radius: 12px; padding: .7rem .8rem; max-height: min(300px, calc(100vh - 680px)); min-height: 110px; overflow: auto; margin: .6rem 0 .9rem; }   /* form + nút Chấp nhận nằm trong màn hình */
     .tg-msg { margin-bottom: .55rem; font-size: .86rem; }
     .tg-msg .h { font-size: .7rem; color: #94a3b8; }
     .tg-msg.emp .b { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: .35rem .6rem; display: inline-block; max-width: 92%; }
@@ -59,7 +65,9 @@
     })
 
     <div class="tg-top">
-        <div class="tg-count">Còn <b id="cntPending">–</b> chat chưa xác nhận · hôm nay đã xác nhận <b id="cntDone">–</b></div>
+        <div class="tg-count">Còn <b id="cntPending">–</b> chat chưa xác nhận · hôm nay đã xác nhận <b id="cntDone">–</b>
+            @* 14/12/2026: lọc ngày làm danh sách ít hơn số "còn" -> báo rõ + nút xem tất cả, không để CSR tưởng đã hết việc *@
+            <span id="cntHidden" style="display:none;margin-left:.4rem;color:#b45309;font-weight:700"></span></div>
         <select id="fScope" onchange="loadQueue(true)">
             <option value="open">Đang mở, chưa xác nhận</option>
             <option value="all">Tất cả chưa xác nhận (cả đã đóng)</option>
@@ -67,10 +75,13 @@
         </select>
         <select id="fType" onchange="loadQueue(true)"><option value="">Công khai &amp; ẩn danh</option><option value="DIRECT">Công khai</option><option value="ANON">Ẩn danh</option></select>
         <label style="font-size:.82rem;display:inline-flex;gap:.35rem;align-items:center;margin:0"><input type="checkbox" id="fNoPic" onchange="loadQueue(true)"> Chưa có phòng</label>
-        <span style="font-size:.8rem;color:#64748b;margin-left:.4rem">Ngày tạo</span>
-        <input type="date" id="fFrom" onchange="loadQueue(true)" style="border:1.5px solid #e2e8f0;border-radius:10px;padding:.35rem .6rem;font-size:.82rem">
-        <span style="color:#94a3b8">→</span>
-        <input type="date" id="fTo" onchange="loadQueue(true)" style="border:1.5px solid #e2e8f0;border-radius:10px;padding:.35rem .6rem;font-size:.82rem">
+        <span style="display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap">
+            <span style="font-size:.8rem;color:#64748b;margin-left:.4rem">Ngày tạo</span>
+            <input type="date" id="fFrom" onchange="loadQueue(true)" style="border:1.5px solid #e2e8f0;border-radius:10px;padding:.35rem .6rem;font-size:.82rem">
+            <span style="color:#94a3b8">→</span>
+            <input type="date" id="fTo" onchange="loadQueue(true)" style="border:1.5px solid #e2e8f0;border-radius:10px;padding:.35rem .6rem;font-size:.82rem">
+            <button type="button" class="tg-btn sec" style="padding:.3rem .7rem;font-size:.78rem" onclick="clearDates()" title="Bỏ lọc ngày — xem mọi ngày">Mọi ngày</button>
+        </span>
     </div>
 
     <div class="tg-grid">
@@ -84,7 +95,9 @@
                 <div style="font-weight:800;font-size:.8rem;margin-bottom:.35rem">Gán một lần cho <span id="bulkN">0</span> chat <span style="font-weight:400;color:#94a3b8">(để trống = giữ nguyên)</span></div>
                 <select id="bType"><option value="">Loại báo cáo —</option><option value="GRIEVANCE">Kiến nghị</option><option value="OPINION">Ý kiến</option></select>
                 <select id="bTopic"></select><select id="bSev"></select><select id="bPic"></select>
-                <select id="bDl" title="Mức độ quyết định SỐ NGÀY; ô này quyết định đếm số ngày đó từ mốc nào"><option value="auto">Hạn: tự động (trễ thì đếm lại từ hôm nay)</option><option value="created">Hạn: đếm từ ngày công nhân gửi</option><option value="today">Hạn: đếm từ hôm nay</option><option value="keep">Hạn: không đổi</option></select>
+                @* Mức độ chỉ là nhãn; số ngày phản hồi (hạn trả lời TIN ĐẦU) CSR tự nhập — CSR yêu cầu 14/12/2026 *@
+                <input id="bDays" type="number" min="0" max="365" placeholder="Số ngày phản hồi" title="Hạn trả lời tin nhắn đầu tiên — để trống = giữ nguyên hạn" style="width:150px">
+                <select id="bDl" title="Đếm số ngày phản hồi từ mốc nào"><option value="auto">Đếm: tự động (trễ thì từ hôm nay)</option><option value="created">Đếm từ ngày công nhân gửi</option><option value="today">Đếm từ hôm nay</option></select>
                 <button class="tg-btn warn" style="padding:.4rem 1rem;font-size:.8rem" onclick="bulkApply()" id="bulkBtn">Gán &amp; xác nhận</button>
             </div>
         </div>
@@ -113,17 +126,19 @@ function ago(iso) {
     return h < 1 ? Math.max(1, Math.round(h * 60)) + ' phút' : h < 48 ? Math.round(h) + ' giờ' : Math.round(h / 24) + ' ngày';
 }
 function fmt(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); }
-// Mặc định mở trang = TUẦN NÀY (thứ 2 → hôm nay). Trước đây để trống nên load cả 9.000 chat
+// Mặc định mở trang = 7 NGÀY GẦN NHẤT (14/12/2026; trước là "tuần này" thứ 2 → hôm nay: sáng thứ 2 chỉ còn đúng hôm nay
+// nên danh sách hiện 2 chat trong khi còn 38 chưa xác nhận). Trước đây để trống nên load cả 9.000 chat
 // tồn đọng từ nhiều tháng, CSR phải tự gõ ngày mỗi lần vào (yêu cầu 2026-11-12).
 // Muốn xem rộng hơn thì sửa trực tiếp 2 ô ngày; xoá trắng cả 2 = xem tất cả.
 function isoDate(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function setDefaultWeek() {
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const mon = new Date(today);
-    mon.setDate(mon.getDate() - ((today.getDay() + 6) % 7));   // getDay(): 0=CN -> lùi về thứ 2
+    mon.setDate(mon.getDate() - 6);   // 7 ngày gần nhất (kể cả hôm nay)
     document.getElementById('fFrom').value = isoDate(mon);
     document.getElementById('fTo').value   = isoDate(today);
 }
+function clearDates() { document.getElementById('fFrom').value = ''; document.getElementById('fTo').value = ''; loadQueue(true); }
 function toast(m, t) { if (window.showToast) window.showToast(m, t); }
 function sevChip(cd) { if (!cd) return ''; const s = cat.severities.find(x => x.severityCd === cd); return `<span class="tg-chip sev-${esc(cd)}">${esc(s ? s.nameVi : cd)}</span>`; }
 
@@ -137,7 +152,7 @@ async function loadCatalogs() {
     if (d.success !== false) cat = { topics: d.topics || [], severities: d.severities || [], picRoles: d.picRoles || [] };
     const topicOpts = '<option value="">Chủ đề —</option>' + cat.topics.filter(t => t.isActive).concat(cat.topics.filter(t => !t.isActive)).map(t => `<option value="${esc(t.topicCd)}">${esc(t.topicName)}${t.isActive ? '' : ' (ẩn)'}</option>`).join('');
     document.getElementById('bTopic').innerHTML = topicOpts;
-    document.getElementById('bSev').innerHTML = '<option value="">Mức độ —</option>' + cat.severities.map(s => `<option value="${esc(s.severityCd)}">${esc(s.nameVi)} — ${s.responseDays} ngày</option>`).join('');
+    document.getElementById('bSev').innerHTML = '<option value="">Mức độ —</option>' + cat.severities.map(s => `<option value="${esc(s.severityCd)}">${esc(s.nameVi)}</option>`).join('');
     document.getElementById('bPic').innerHTML = '<option value="">Phòng —</option>' + cat.picRoles.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
 }
 
@@ -152,6 +167,15 @@ async function loadQueue(reset) {
         document.getElementById('cntPending').textContent = (d.counts.pendingOpen ?? 0).toLocaleString('vi-VN');
         document.getElementById('cntDone').textContent = (d.counts.doneToday ?? 0).toLocaleString('vi-VN');
         document.getElementById('listInfo').textContent = `${items.length}/${d.total.toLocaleString('vi-VN')}`;
+        // đang lọc ngày mà còn chat chưa xác nhận nằm ngoài khoảng ngày -> báo + nút xem tất cả
+        const hid = document.getElementById('cntHidden'), pend = d.counts.pendingOpen ?? 0;
+        const dated = document.getElementById('fFrom').value || document.getElementById('fTo').value;
+        if (hid) {
+            const onlyDate = document.getElementById('fScope').value === 'open' && !document.getElementById('fType').value && !document.getElementById('fNoPic').checked;
+            const out = onlyDate && dated ? Math.max(0, pend - (d.total || 0)) : 0;
+            hid.style.display = out ? '' : 'none';
+            hid.innerHTML = out ? `— đang lọc ngày nên ẩn ${out.toLocaleString('vi-VN')} chat · <a href="#" onclick="clearDates();return false">xem tất cả</a>` : '';
+        }
         renderList();
         if (reset && items.length) select(0); else if (!items.length) document.getElementById('detail').innerHTML = '<div class="tg-empty">🎉 Không còn hội thoại nào cần phân loại</div>';
     } catch (e) { document.getElementById('listBody').innerHTML = `<div class="tg-empty">Lỗi: ${esc(e.message)}</div>`; }
@@ -196,14 +220,15 @@ async function select(i) {
             <a href="${URL_CHAT}?id=${x.id}" target="_blank" rel="noopener" style="font-size:.78rem;font-weight:700">Mở chat ↗</a>
         </div>
         <div class="tg-msgs" id="msgs"><div style="color:#94a3b8">Đang tải nội dung...</div></div>
-        ${useSug ? `<div class="tg-sug ${sg.confidence === 'low' ? 'low' : ''}"><b>Gợi ý:</b> ${esc(sg.topicName || sg.topicCd)}${sg.severityName ? ' · ' + esc(sg.severityName) : ''}${sg.picName ? ' · ' + esc(sg.picName) : ''}${sg.responseDays ? ' · ' + sg.responseDays + ' ngày' : ''} <span style="color:#64748b">— ${esc(sg.reason)}</span></div>` : ''}
+        ${useSug ? `<div class="tg-sug ${sg.confidence === 'low' ? 'low' : ''}"><b>Gợi ý:</b> ${esc(sg.topicName || sg.topicCd)}${sg.severityName ? ' · ' + esc(sg.severityName) : ''}${sg.picName ? ' · ' + esc(sg.picName) : ''} <span style="color:#64748b">— ${esc(sg.reason)}</span></div>` : ''}
         <div class="tg-form">
             <div><label>Loại báo cáo</label><select id="dType"><option value="GRIEVANCE">Kiến nghị</option><option value="OPINION">Ý kiến</option></select></div>
             <div><label>Chủ đề</label><select id="dTopic" onchange="onTopicChange()"></select></div>
             <div><label>Mức độ</label><select id="dSev"></select></div>
             <div><label>Phòng phụ trách (PIC)</label><select id="dPic"></select></div>
-            <div class="full"><label>Hạn phản hồi</label>
-                <select id="dDl" onchange="showDeadline()"></select>
+            <div class="full"><label>Hạn trả lời tin đầu tiên <span style="font-weight:400;color:#94a3b8">(số ngày CSR tự nhập — để trống = giữ nguyên)</span></label>
+                <div style="display:flex;gap:.4rem"><input id="dDays" type="number" min="0" max="365" placeholder="Số ngày" style="width:110px" oninput="showDeadline()">
+                <select id="dDl" onchange="showDeadline()" style="flex:1"></select></div>
                 <div id="dDlInfo" style="font-size:.76rem;color:#64748b;margin-top:.25rem"></div>
             </div>
         </div>
@@ -214,8 +239,7 @@ async function select(i) {
         <div class="tg-keys"><kbd>Enter</kbd> chấp nhận · <kbd>↓</kbd>/<kbd>↑</kbd> hoặc <kbd>J</kbd>/<kbd>K</kbd> chuyển chat · <kbd>Space</kbd> tick chọn · <kbd>H</kbd> HR · <kbd>G</kbd> GA · <kbd>C</kbd> CSR tự xử lý</div>`;
     const topicOpts = cat.topics.filter(t => t.isActive || t.topicCd === topicCd || t.topicCd === x.topicCd).map(t => `<option value="${esc(t.topicCd)}">${esc(t.topicName)}${t.isActive ? '' : ' (ẩn)'}</option>`).join('');
     document.getElementById('dTopic').innerHTML = topicOpts;
-    document.getElementById('dSev').innerHTML = '<option value="">— Chưa có —</option>' + cat.severities.map(s => `<option value="${esc(s.severityCd)}">${esc(s.nameVi)} — ${s.responseDays} ngày</option>`).join('');
-    document.getElementById('dSev').onchange = showDeadline;
+    document.getElementById('dSev').innerHTML = '<option value="">— Chưa có —</option>' + cat.severities.map(s => `<option value="${esc(s.severityCd)}">${esc(s.nameVi)}</option>`).join('');
     document.getElementById('dPic').innerHTML = '<option value="">— Giữ nguyên / chưa gán —</option>' + cat.picRoles.map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('');
     document.getElementById('dType').value = x.reportType || 'GRIEVANCE';
     document.getElementById('dTopic').value = topicCd || '';
@@ -225,14 +249,14 @@ async function select(i) {
     loadMsgs(x.id);
 }
 
-// ── Ô "Hạn phản hồi" ────────────────────────────────────────────────────────────
-// Mức độ cho biết SỐ NGÀY (Thấp=3), ô này cho biết đếm số ngày đó TỪ MỐC NÀO.
+// ── Ô "Hạn trả lời tin đầu tiên" ─────────────────────────────────────────────────
+// Từ 14/12/2026: mức độ CHỈ LÀ NHÃN (Thấp / Trung bình / Cao); số ngày CSR tự nhập ở ô dDays, ô dDl chọn đếm TỪ MỐC NÀO.
 // Nhãn cũ ("Từ hôm nay + số ngày") quá trừu tượng, chính người làm hệ thống còn không hiểu
 // (phản ánh 2026-11-12) -> ghi thẳng NGÀY RA KẾT QUẢ vào từng lựa chọn, khỏi phải nhẩm.
 function dlDates() {
     const x = items[sel]; if (!x) return null;
-    const sev  = cat.severities.find(s => s.severityCd === document.getElementById('dSev').value);
-    const days = sev ? (sev.responseDays || 0) : null;
+    const dv = document.getElementById('dDays')?.value.trim();
+    const days = dv === '' || dv == null ? null : Math.max(0, Math.min(365, parseInt(dv, 10) || 0));
     const today = new Date(); today.setHours(0, 0, 0, 0);
     const created = new Date(x.instDt); created.setHours(0, 0, 0, 0);
     const dd = n => { const d = new Date(today); d.setDate(d.getDate() + n); return d; };
@@ -248,13 +272,14 @@ function renderDeadlineOptions() {
     const g = dlDates();
     if (!g) { sel0.innerHTML = '<option value="auto">Tự động</option>'; return; }
     const late = g.fromCreated && g.fromCreated < g.today;
+    if (g.days == null) { sel0.innerHTML = '<option value="keep">Chưa nhập số ngày → giữ nguyên hạn</option>'; sel0.value = 'keep'; sel0.disabled = true; return; }
+    sel0.disabled = false;
     sel0.innerHTML = [
         `<option value="auto">Tự động — hạn ${vnd(late ? g.fromToday : g.fromCreated)}</option>`,
         `<option value="created">Đếm từ ngày công nhân gửi (${vnd(g.created)}) — hạn ${vnd(g.fromCreated)}${late ? ' ⚠ đã trôi qua' : ''}</option>`,
-        `<option value="today">Đếm từ hôm nay (${vnd(g.today)}) — hạn ${vnd(g.fromToday)}</option>`,
-        `<option value="keep">Không đổi hạn — ${g.keep ? 'giữ ' + vnd(g.keep) : 'hiện chưa có hạn'}</option>`
+        `<option value="today">Đếm từ hôm nay (${vnd(g.today)}) — hạn ${vnd(g.fromToday)}</option>`
     ].join('');
-    sel0.value = keepVal;
+    sel0.value = keepVal === 'keep' ? 'auto' : keepVal;
 }
 
 function showDeadline() {
@@ -272,13 +297,13 @@ function showDeadline() {
     else if (mode === 'today') { d = g.fromToday; note = ` (bỏ qua ${Math.round((g.today - g.created) / 86400000)} ngày chat đã nằm chờ)`; }
     else { d = late ? g.fromToday : g.fromCreated;
            note = late ? ' (chat đã trễ → cấp hạn mới từ hôm nay)' : ' (còn trong hạn → giữ mốc ngày gửi)'; }
-    box.textContent = `Hạn phản hồi sẽ là ${vnd(d)} — còn ${Math.round((d - g.today) / 86400000)} ngày${note}`;
+    box.textContent = `Hạn trả lời tin đầu sẽ là ${vnd(d)} — còn ${Math.round((d - g.today) / 86400000)} ngày${note}`;
     box.style.color = note.includes('QUÁ HẠN') ? '#dc2626' : '#64748b';
 }
 
 function onTopicChange() {
     const t = topicOf(document.getElementById('dTopic').value);
-    if (t) { document.getElementById('dSev').value = t.severityCd || ''; document.getElementById('dPic').value = t.picDeptRoleId ? String(t.picDeptRoleId) : ''; }
+    if (t) { document.getElementById('dSev').value = t.severityCd || ''; document.getElementById('dPic').value = t.picDeptRoleId ? String(t.picDeptRoleId) : ''; }   // mức độ = nhãn mặc định của chủ đề, không kéo theo số ngày
 }
 
 // Ai gửi tin: TÊN + CHỨC VỤ thay vì chỉ "HR/CSR" (yêu cầu 2026-11-12) — CSR cần biết đích danh
@@ -305,7 +330,8 @@ async function loadMsgs(id) {
 function currentBody() {
     return { ids: [items[sel].id], reportType: document.getElementById('dType').value || null, topicCd: document.getElementById('dTopic').value || null,
              severityCd: document.getElementById('dSev').value || null, picDeptRoleId: document.getElementById('dPic').value ? parseInt(document.getElementById('dPic').value, 10) : null,
-             deadlineMode: document.getElementById('dDl').value };
+             responseDays: document.getElementById('dDays').value.trim() === '' ? null : parseInt(document.getElementById('dDays').value, 10),
+             deadlineMode: document.getElementById('dDays').value.trim() === '' ? 'keep' : document.getElementById('dDl').value };
 }
 
 async function acceptCur() {
@@ -345,8 +371,10 @@ function removeItems(ids, advance) {
 async function bulkApply() {
     const ids = [...checked]; if (!ids.length) return;
     const body = { ids, reportType: document.getElementById('bType').value || null, topicCd: document.getElementById('bTopic').value || null, severityCd: document.getElementById('bSev').value || null,
-                   picDeptRoleId: document.getElementById('bPic').value ? parseInt(document.getElementById('bPic').value, 10) : null, deadlineMode: document.getElementById('bDl').value };
-    if (!body.reportType && !body.topicCd && !body.severityCd && !body.picDeptRoleId && !await window.askConfirm(`Xác nhận ${ids.length} chat mà KHÔNG đổi gì (chỉ đánh dấu đã xem)?`, { title: 'Chỉ đánh dấu đã xem', okText: 'Xác nhận', okClass: 'btn-success', icon: 'visibility', iconColor: '#16a34a', iconBg: '#dcfce7' })) return;
+                   picDeptRoleId: document.getElementById('bPic').value ? parseInt(document.getElementById('bPic').value, 10) : null,
+                   responseDays: document.getElementById('bDays').value.trim() === '' ? null : parseInt(document.getElementById('bDays').value, 10),
+                   deadlineMode: document.getElementById('bDays').value.trim() === '' ? 'keep' : document.getElementById('bDl').value };
+    if (!body.reportType && !body.topicCd && !body.severityCd && !body.picDeptRoleId && body.responseDays == null && !await window.askConfirm(`Xác nhận ${ids.length} chat mà KHÔNG đổi gì (chỉ đánh dấu đã xem)?`, { title: 'Chỉ đánh dấu đã xem', okText: 'Xác nhận', okClass: 'btn-success', icon: 'visibility', iconColor: '#16a34a', iconBg: '#dcfce7' })) return;
     const btn = document.getElementById('bulkBtn'); btn.disabled = true;
     const d = await post(body); btn.disabled = false;
     if (!d.success && !d.confirmed) { toast(d.message || 'Thất bại', 'error'); return; }

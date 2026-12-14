@@ -161,10 +161,18 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
         var tType = Table(32, new[] { "Loại báo cáo", "Số hội thoại" }, tRows.Select(x => new object[] { x.nm.Item1, x.n }).ToList());
         if (tType != null) Place(new ExcelChartBuilder.Spec { Title = "Loại báo cáo", Kind = ExcelChartBuilder.Kind.Pie, CatRef = tType(0), Series = { new() { Name = "Hội thoại", ValRef = tType(1) } }, PointColors = tRows.Select(x => x.nm.Item2).ToArray() });
 
-        var sevCol = new Dictionary<string, string> { ["LOW"] = "6366F1", ["HIGH"] = "F59E0B", ["ZT"] = "DC2626", ["NONE"] = "94A3B8" };
-        var sRows = ((dj["bySeverity"] as JArray) ?? new JArray()).Select(x => (nm: x["name"]?.Value<string>() ?? (x["key"]?.Value<string>() == "NONE" ? "Chưa phân loại (đơn cũ)" : x["key"]?.Value<string>() ?? ""), col: sevCol.TryGetValue(x["key"]?.Value<string>() ?? "", out var cc) ? cc : "94A3B8", n: I(x["count"]))).ToList();
-        var tSev = Table(35, new[] { "Mức độ", "Số hội thoại" }, sRows.Select(x => new object[] { x.nm, x.n }).ToList());
-        if (tSev != null) Place(new ExcelChartBuilder.Spec { Title = "Mức độ", Kind = ExcelChartBuilder.Kind.Pie, CatRef = tSev(0), Series = { new() { Name = "Hội thoại", ValRef = tSev(1) } }, PointColors = sRows.Select(x => x.col).ToArray() });
+        // Mức độ THEO TỪNG LOẠI báo cáo — 2 biểu đồ tròn Kiến nghị / Ý kiến (CSR 14/12/2026; mức độ: Thấp / Trung bình / Cao)
+        var sevCol = new Dictionary<string, string> { ["LOW"] = "6366F1", ["MEDIUM"] = "F59E0B", ["HIGH"] = "DC2626", ["ZT"] = "7F1D1D", ["NONE"] = "CBD5E1" };
+        int sevColStart = 50;
+        foreach (var (tk, tName) in new[] { ("GRIEVANCE", "Kiến nghị"), ("OPINION", "Ý kiến") })
+        {
+            var sRows = ((dj["bySeverityType"] as JArray) ?? new JArray()).Where(x => x["type"]?.Value<string>() == tk && I(x["count"]) > 0)
+                .Select(x => (nm: x["name"]?.Value<string>() ?? (x["key"]?.Value<string>() == "NONE" ? "Chưa gán mức độ" : x["key"]?.Value<string>() ?? ""),
+                              col: sevCol.TryGetValue(x["key"]?.Value<string>() ?? "", out var cc) ? cc : "94A3B8", n: I(x["count"]))).ToList();
+            var tSev = Table(sevColStart, new[] { "Mức độ — " + tName, "Số hội thoại" }, sRows.Select(x => new object[] { x.nm, x.n }).ToList());
+            sevColStart += 3;
+            if (tSev != null) Place(new ExcelChartBuilder.Spec { Title = "Mức độ — " + tName, Kind = ExcelChartBuilder.Kind.Pie, CatRef = tSev(0), Series = { new() { Name = "Hội thoại", ValRef = tSev(1) } }, PointColors = sRows.Select(x => x.col).ToArray() });
+        }
 
         // ── Theo chủ đề (top 10) ──
         var topicTop = result.byTopic.OrderByDescending(x => x.total).Take(10).Select(x => new object[] { x.topicName ?? x.topicCd, x.total, x.cntClosed }).ToList();
@@ -919,7 +927,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
         ws.Range(r - 1, 1, r - 1, 3).Style.Fill.BackgroundColor = XLColor.FromHtml("#fef2f2");
         Line("Dashboard — bảng \"Theo ngày\"", "Ngày nào công nhân phản ánh nhiều nhất?", "Cột (Column) hoặc Đường (Line)");
         Line("Dashboard — bảng \"Loại báo cáo\"", "Kiến nghị và Ý kiến chiếm bao nhiêu phần?", "Tròn (Pie)");
-        Line("Dashboard — bảng \"Mức độ\"", "Mức độ nào nhiều nhất?", "Tròn (Pie)");
+        Line("Dashboard — 2 bảng \"Mức độ — Kiến nghị / Ý kiến\"", "Mỗi loại báo cáo có bao nhiêu hội thoại Thấp / Trung bình / Cao?", "Tròn (Pie) × 2");
         Line("Dashboard — \"Thời gian xử lý\"", "Bao nhiêu ca giải quyết nhanh / chậm?", "Cột ngang (Bar)");
         Line("Theo chủ đề", "Chủ đề nào bị phản ánh nhiều nhất?", "Cột ngang (Bar), sắp xếp giảm dần");
         Line("Theo chủ đề — cột % hài lòng", "Chủ đề nào công nhân kém hài lòng nhất?", "Cột ngang (Bar)");
@@ -1187,7 +1195,7 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
                 Row("Lượt liên hệ (tin nhắn công nhân gửi)", I(ov["empMsgs"]));
                 Row("Hội thoại mới", I(ov["newConv"]), $"{I(ov["newDirect"])} công khai ({Math.Round(I(ov["newDirect"]) * 100.0 / Math.Max(1, I(ov["newConv"])), 1)}%) · {I(ov["newAnon"])} ẩn danh ({Math.Round(I(ov["newAnon"]) * 100.0 / Math.Max(1, I(ov["newConv"])), 1)}%)");
                 Row("Hội thoại đang mở (hiện tại)", I(ov["openNow"]));
-                Row("Quá hạn phản hồi đang mở (hiện tại)", I(ov["overdueNow"]));
+                Row("Quá hạn trả lời tin đầu — đang mở (hiện tại)", I(ov["overdueNow"]));
                 dr++;
 
                 var pop = dj["population"]!; var cst = dj["caseStats"]!;
@@ -1249,10 +1257,12 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
                 string[] bl = { "Giải quyết dưới 1 giờ", "Giải quyết 1 – 4 giờ", "Giải quyết 4 – 24 giờ", "Giải quyết 1 – 3 ngày", "Giải quyết trên 3 ngày" };
                 for (int i = 0; i < bl.Length && i < bk.Count; i++) Row(bl[i], bk[i].Value<int>());
                 int wd = I(rs["withDeadline"]);
-                Row("Đúng hạn phản hồi", wd > 0 ? $"{Math.Round(I(rs["onTime"]) * 100.0 / wd)}%" : "—", wd > 0 ? $"{I(rs["onTime"])}/{wd} hội thoại có hạn" : "Chưa có hội thoại có hạn đã đóng");
+                // Hạn = hạn TRẢ LỜI TIN ĐẦU (CSR tự nhập số ngày, 14/12/2026) — tính trên hội thoại tạo trong kỳ có hạn
+                Row("Trả lời tin đầu đúng hạn", wd > 0 ? $"{Math.Round(I(rs["onTime"]) * 100.0 / wd)}%" : "—",
+                    wd > 0 ? $"{I(rs["onTime"])}/{wd} hội thoại có hạn · {I(rs["late"])} trễ · {I(rs["pending"])} chưa tới hạn" : "Chưa có hội thoại nào được đặt hạn");
 
                 foreach (var o in (dj["overdueByPic"] as JArray) ?? new JArray())
-                    Row("Quá hạn đang mở — " + o["pic"]?.Value<string>(), I(o["count"]));
+                    Row("Quá hạn trả lời tin đầu — " + o["pic"]?.Value<string>(), I(o["count"]));
 
                 // Phản hồi đầu trung bình (CSR 2026-12-01: "chỉ cần trung bình") — giờ thực từ lúc tạo hội thoại
                 // tới tin trả lời / bản nháp đầu tiên của phòng xử lý
@@ -1299,9 +1309,15 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
                         nAll > 0 ? $"đã đóng {P(nClosed, nAll)} ({nClosed}/{nAll})" : null);
                 }
                 dr++;
-                Section("Mức độ");
-                foreach (var t in (dj["bySeverity"] as JArray) ?? new JArray())
-                    Row(t["name"]?.Value<string>() ?? ((t["key"]?.Value<string>() == "NONE") ? "Chưa phân loại (đơn cũ)" : t["key"]?.Value<string>()), I(t["count"]));
+                Section("Mức độ theo loại báo cáo");
+                foreach (var (tk, tName) in new[] { ("GRIEVANCE", "Kiến nghị"), ("OPINION", "Ý kiến") })
+                {
+                    var rowsT = ((dj["bySeverityType"] as JArray) ?? new JArray()).Where(x => x["type"]?.Value<string>() == tk).ToList();
+                    int totT = rowsT.Sum(x => I(x["count"]));
+                    foreach (var t in rowsT)
+                        Row($"{tName} — " + (t["name"]?.Value<string>() ?? ((t["key"]?.Value<string>() == "NONE") ? "Chưa gán mức độ" : t["key"]?.Value<string>())),
+                            I(t["count"]), totT > 0 ? Math.Round(I(t["count"]) * 100.0 / totT, 1) + "%" : null);
+                }
                 dr++;
 
                 Section("Theo ngày");

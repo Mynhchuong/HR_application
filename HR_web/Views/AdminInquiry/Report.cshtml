@@ -355,10 +355,10 @@ async function exportExcel() {
 const URL_DASH = '@Url.Action("GetDashboard","AdminInquiry")';
 const DASH_DEV = { APP_ANDROID: 'App Android', APP_IOS: 'App iOS', WEB_MOBILE: 'Web trên điện thoại', WEB_DESKTOP: 'Web máy tính', UNKNOWN: 'Không rõ' };
 const DASH_TYPES = { GRIEVANCE: 'Kiến nghị', OPINION: 'Ý kiến', NONE: 'Chưa phân loại (đơn cũ)' };
-const DASH_SEV_COLOR = { LOW: '#6366f1', HIGH: '#f59e0b', ZT: '#dc2626', NONE: '#94a3b8' };
+const DASH_SEV_COLOR = { LOW: '#6366f1', MEDIUM: '#f59e0b', HIGH: '#dc2626', ZT: '#7f1d1d', NONE: '#cbd5e1' };   // Thấp / Trung bình / Cao (14/12/2026)
 const dashN = v => Number(v ?? 0).toLocaleString('vi-VN');
 const dashPct = (a, b) => b ? (a * 100 / b).toFixed(1) + '%' : '—';
-let chartDaily = null, chartSeriesTopic = null, chartMonthly = null, chartBacklog = null, chartFirstResp = null;
+let chartDaily = null, chartSeriesTopic = null, chartMonthly = null, chartBacklog = null, chartFirstResp = null, chartSevG = null, chartSevO = null;
 function dashHours(h) {
     if (h == null) return '—';
     if (h < 1) return Math.round(h * 60) + ' phút';
@@ -650,7 +650,7 @@ function renderPage(data, d, f, t) {
         ${dashCard(dashN(total), 'Hội thoại', `${dashN(s.cntDirect)} công khai (${dashPct(s.cntDirect, total)}) · ${dashN(s.cntAnon)} ẩn danh (${dashPct(s.cntAnon, total)})`)}
         ${dashCard(dashN(s.cntOpen), 'Đang mở', `<a href="#" class="rpt-open-link" onclick="showOpenList('replied');return false" title="Xem danh sách">${dashN(cs.openReplied)} đã trả lời</a> · <a href="#" class="rpt-open-link" style="color:${cs.openNoReply ? '#dc2626' : 'inherit'};font-weight:800" onclick="showOpenList('unreplied');return false" title="Xem danh sách">${dashN(cs.openNoReply)} chưa phản hồi</a>`, '#d97706')}
         ${dashCard(dashN(closed), 'Đã đóng', dashPct(closed, total), '#16a34a')}
-        ${dashCard(dashN(o.overdueNow), 'Quá hạn đang mở', '', o.overdueNow ? '#dc2626' : '#16a34a')}
+        ${dashCard(dashN(o.overdueNow), 'Quá hạn trả lời', 'đang mở, chưa trả lời tin đầu', o.overdueNow ? '#dc2626' : '#16a34a')}
         ${dashCard(dashN(d.activeUsers), 'Người liên hệ', dashPct(d.activeUsers, pop.headcount) + ' nhân viên' + (d.activeUsers ? ` · TB ${(o.newDirect / d.activeUsers).toFixed(1)} hội thoại/người` : ''), '#4f46e5')}
         ${dashCard(dashN(o.empMsgs), 'Lượt liên hệ', s.avgMsg != null ? Number(s.avgMsg).toFixed(1) + ' tin / hội thoại' : '')}
         ${dashCard(dashHours(r.avgHours), 'TG giải quyết TB', 'Trung vị ' + dashHours(r.medianHours))}
@@ -749,13 +749,21 @@ function renderPage(data, d, f, t) {
             </div></div>
         <div class="db-box"><h6>Thời gian giải quyết</h6>
             ${dashBars([['Dưới 1 giờ', r.buckets[0]], ['1 – 4 giờ', r.buckets[1]], ['4 – 24 giờ', r.buckets[2]], ['1 – 3 ngày', r.buckets[3]], ['Trên 3 ngày', r.buckets[4]]], x => x[0], x => x[1])}
-            ${onTimePct == null ? '' : `<div class="db-note" style="margin-top:.5rem">Đúng hạn: <b>${onTimePct}%</b> (${dashN(r.onTime)}/${dashN(r.withDeadline)})</div>`}
-            ${d.overdueByPic.length ? `<div class="db-note"><b>Quá hạn theo phòng:</b> ${d.overdueByPic.map(x => esc(x.pic) + ' (' + x.count + ')').join(' · ')}</div>` : ''}</div>
+            ${onTimePct == null ? '' : `<div class="db-note" style="margin-top:.5rem">Trả lời tin đầu đúng hạn: <b>${onTimePct}%</b> (${dashN(r.onTime)}/${dashN(r.withDeadline)} hội thoại có hạn)${r.late ? ` · <b style="color:#dc2626">${dashN(r.late)} trễ</b>` : ''}${r.pending ? ` · ${dashN(r.pending)} chưa tới hạn` : ''}</div>`}
+            ${d.overdueByPic.length ? `<div class="db-note"><b>Quá hạn trả lời (chưa trả lời tin đầu) theo phòng:</b> ${d.overdueByPic.map(x => esc(x.pic) + ' (' + x.count + ')').join(' · ')}</div>` : ''}</div>
         <div class="db-box"><h6>Phân loại</h6>
             <div class="db-sub-h" style="margin-top:.3rem">Loại báo cáo</div>${dashStack(typeItems)}
             ${closedByType ? `<div class="db-note" style="margin:.35rem 0 .2rem">Đã đóng: ${closedByType}</div>` : ''}
-            <div class="db-sub-h">Mức độ</div>${dashStack(sevItems)}</div>
+        </div>
     </div>`;
+    // Mức độ theo từng loại báo cáo — khung riêng rộng cả hàng, 2 biểu đồ tròn cạnh nhau (CSR 14/12/2026)
+    const sevBox = (type, title, color, id) => `<div><div style="text-align:center;font-weight:800;font-size:.9rem;color:${color};margin-bottom:.3rem">${title}
+            <span style="font-weight:600;color:#64748b;font-size:.78rem">· ${dashN((d.bySeverityType || []).filter(x => x.type === type).reduce((a, x) => a + x.count, 0))} hội thoại</span></div>
+        ${(d.bySeverityType || []).some(x => x.type === type && x.count) ? `<div style="height:260px"><canvas id="${id}"></canvas></div>` : '<div class="db-note" style="text-align:center">Chưa có</div>'}</div>`;
+    html += `<div class="db-box" style="margin-top:.9rem"><h6>Mức độ theo loại báo cáo</h6>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-top:.4rem">
+            ${sevBox('GRIEVANCE', 'Kiến nghị', '#dc2626', 'chartSevG')}${sevBox('OPINION', 'Ý kiến', '#6366f1', 'chartSevO')}
+        </div></div>`;
 
     // ─── Bảng theo chủ đề (đã gộp: tỷ lệ, nhiều/ít nhất, lặp lại, đánh giá)
     html += `<div class="rpt-section-title"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">topic</span> Chi tiết theo chủ đề</div>`;
@@ -838,7 +846,26 @@ function renderCharts(d, f, t) {
     if (chartMonthly)     { chartMonthly.destroy();     chartMonthly     = null; }
     if (chartBacklog)     { chartBacklog.destroy();     chartBacklog     = null; }
     if (chartSeriesTopic) { chartSeriesTopic.destroy(); chartSeriesTopic = null; }
+    if (chartSevG)        { chartSevG.destroy();        chartSevG        = null; }
+    if (chartSevO)        { chartSevO.destroy();        chartSevO        = null; }
     if (typeof Chart === 'undefined') return;
+    // Mức độ theo từng loại báo cáo — 2 biểu đồ tròn Kiến nghị / Ý kiến (CSR 14/12/2026)
+    const sevPie = (id, type) => {
+        const el = document.getElementById(id); if (!el) return null;
+        const rows = (d.bySeverityType || []).filter(x => x.type === type && x.count > 0);
+        if (!rows.length) return null;
+        const tot = rows.reduce((a, x) => a + x.count, 0);
+        return new Chart(el, { type: 'doughnut',
+            data: { labels: rows.map(x => x.name || (x.key === 'NONE' ? 'Chưa gán mức độ' : x.key)),
+                    datasets: [{ data: rows.map(x => x.count), backgroundColor: rows.map(x => DASH_SEV_COLOR[x.key] || '#94a3b8'), borderWidth: 2 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '55%',
+                       plugins: { legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 },
+                                    generateLabels: ch => ch.data.labels.map((l, i) => ({ text: `${l}: ${ch.data.datasets[0].data[i]} (${Math.round(ch.data.datasets[0].data[i] * 100 / tot)}%)`,
+                                                                                          fillStyle: ch.data.datasets[0].backgroundColor[i], strokeStyle: '#fff', index: i })) } },
+                                  tooltip: { callbacks: { label: c => `${c.label}: ${c.parsed} (${Math.round(c.parsed * 100 / tot)}%)` } } } } });
+    };
+    chartSevG = sevPie('chartSevG', 'GRIEVANCE');
+    chartSevO = sevPie('chartSevO', 'OPINION');
     const sr = d.series;
     // Trục thời gian: từng ngày, đúng khoảng bộ lọc mà API đã áp dụng
     const df = d.from || f, dt = d.to || t;

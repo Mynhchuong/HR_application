@@ -64,12 +64,10 @@
                 </div>
             </div>
             <div class="cc-row">
-                <label for="ccDeadline">Hạn phản hồi <span id="ccDue"></span></label>
+                <label for="ccDeadline">Hạn trả lời tin đầu tiên <span id="ccDue"></span></label>
                 <input type="date" id="ccDeadline">
-                <div class="cc-hint">
-                    Đổi mức độ KHÔNG tự đổi hạn.
-                    <button type="button" class="cc-link" onclick="CaseClassify.resetDeadline()">Đặt hạn theo mức độ (ngày tạo + số ngày)</button>
-                </div>
+                @* 14/12/2026: mức độ chỉ là nhãn — hạn do CSR tự chọn, bỏ nút "Đặt hạn theo mức độ" *@
+                <div class="cc-hint">CSR tự chọn ngày. Mức độ chỉ là nhãn, không quyết định hạn.</div>
             </div>
         </div>
         <div class="cc-msg" id="ccMsg"></div>
@@ -131,7 +129,7 @@ const CaseClassify = (function () {
             const topics = (dc.topics || []).filter(t => t.isActive || t.topicCd === info.topicCd);
             $('ccTopic').innerHTML = topics.map(t => '<option value="' + esc(t.topicCd) + '">' + esc(t.topicName) + (t.isActive ? '' : ' (đã ẩn)') + '</option>').join('');
             $('ccSeverity').innerHTML = '<option value="">— Chưa có —</option>' + severities.map(x =>
-                '<option value="' + esc(x.severityCd) + '">' + esc(x.nameVi) + ' — ' + x.responseDays + ' ngày</option>').join('');
+                '<option value="' + esc(x.severityCd) + '">' + esc(x.nameVi) + '</option>').join('');
             $('ccPic').innerHTML = '<option value="">— Chưa gán —</option>' + (dc.picRoles || []).map(x =>
                 '<option value="' + x.id + '">' + esc(x.name) + '</option>').join('');
 

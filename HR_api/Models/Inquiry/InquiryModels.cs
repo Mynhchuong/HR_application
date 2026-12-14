@@ -354,6 +354,7 @@ public class TriageConfirmRequest
     public string?    SeverityCd    { get; set; }          // null = giữ nguyên
     public int?       PicDeptRoleId { get; set; }
     public bool       SetPic        { get; set; }          // true = ghi PIC (kể cả khi chọn "chưa gán" → giữ nguyên nếu PicDeptRoleId null)
-    public string?    DeadlineMode  { get; set; }          // created (ngày tạo + số ngày) | today (hôm nay + số ngày) | keep
+    public string?    DeadlineMode  { get; set; }          // created (ngày tạo + số ngày) | today (hôm nay + số ngày) | auto | keep
+    public int?       ResponseDays  { get; set; }          // số ngày CSR TỰ NHẬP (hạn trả lời tin đầu) — null = giữ nguyên hạn (14/12/2026)
     public string?    UpdtId        { get; set; }
 }

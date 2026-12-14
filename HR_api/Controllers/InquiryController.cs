@@ -554,7 +554,8 @@ public class InquiryController : ControllerBase
                 new OracleParameter("REPORT_TYPE",  (object?)reportType    ?? DBNull.Value),
                 new OracleParameter("SEVERITY",     (object?)(isProfileFeedback ? null : topicInfo?.Severity) ?? DBNull.Value),
                 new OracleParameter("PIC",          isProfileFeedback ? 1 : (object?)topicInfo?.Pic ?? DBNull.Value),
-                new OracleParameter("DEADLINE",     OracleDbType.Date) { Value = !isProfileFeedback && topicInfo?.Days is int d ? DateTime.Today.AddDays(d) : DBNull.Value });
+                // Hạn trả lời tin đầu do CSR tự nhập lúc phân loại (14/12/2026) — mức độ của chủ đề chỉ còn là nhãn, không sinh hạn
+                new OracleParameter("DEADLINE",     OracleDbType.Date) { Value = DBNull.Value });
 
             // Lấy ID vừa tạo — filter theo EMPCD/TOKEN + TOPIC_CD + STATUS='OPEN'
             // (an toàn hơn TRUNC(SYSDATE) vì không bị lỗi nửa đêm)
@@ -2851,7 +2852,9 @@ public class InquiryController : ControllerBase
                   (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE INST_DT >= :START_DT AND INST_DT < :END_DT AND CHAT_TYPE = 'ANON') AS NEW_ANON,
                   (SELECT COUNT(*) FROM HRMS.HR_INQUIRY_MSG WHERE SENDER_TYPE = 'EMP' AND IS_DELETED = 0 AND SENT_DT >= :START_DT AND SENT_DT < :END_DT) AS EMP_MSGS,
                   (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE STATUS = 'OPEN') AS OPEN_NOW,
-                  (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE STATUS = 'OPEN' AND DEADLINE_DT IS NOT NULL AND DEADLINE_DT < TRUNC(SYSDATE)) AS OVERDUE_NOW
+                  -- hạn = hạn TRẢ LỜI TIN ĐẦU (14/12/2026): quá hạn = hạn đã qua mà chưa có tin trả lời nào của HR/CSR
+                  (SELECT COUNT(*) FROM HRMS.HR_INQUIRY q WHERE q.STATUS = 'OPEN' AND q.DEADLINE_DT IS NOT NULL AND q.DEADLINE_DT < TRUNC(SYSDATE)
+                      AND NOT EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_MSG m WHERE m.INQUIRY_ID = q.ID AND m.SENDER_TYPE = 'HR' AND m.IS_DELETED = 0)) AS OVERDUE_NOW
                 FROM DUAL",
                 r => new
                 {
@@ -2877,7 +2880,7 @@ public class InquiryController : ControllerBase
                 r => new { device = r["DEV"]?.ToString(), count = I(r["C"]) }, P());
 
             // 4) Thời gian giải quyết (đóng trong kỳ) + phân bố
-            var resolve = (await _db.ExecuteQueryAsync(@"
+            var resolveRaw = (await _db.ExecuteQueryAsync(@"
                 SELECT COUNT(*) AS C,
                        ROUND(AVG((CLOSED_DT - INST_DT) * 24), 1)    AS AVG_H,
                        ROUND(MEDIAN((CLOSED_DT - INST_DT) * 24), 1) AS MED_H,
@@ -2885,17 +2888,31 @@ public class InquiryController : ControllerBase
                        SUM(CASE WHEN (CLOSED_DT - INST_DT) * 24 >= 1  AND (CLOSED_DT - INST_DT) * 24 < 4  THEN 1 ELSE 0 END) AS B2,
                        SUM(CASE WHEN (CLOSED_DT - INST_DT) * 24 >= 4  AND (CLOSED_DT - INST_DT) * 24 < 24 THEN 1 ELSE 0 END) AS B3,
                        SUM(CASE WHEN (CLOSED_DT - INST_DT) * 24 >= 24 AND (CLOSED_DT - INST_DT) * 24 < 72 THEN 1 ELSE 0 END) AS B4,
-                       SUM(CASE WHEN (CLOSED_DT - INST_DT) * 24 >= 72 THEN 1 ELSE 0 END) AS B5,
-                       SUM(CASE WHEN DEADLINE_DT IS NOT NULL THEN 1 ELSE 0 END) AS WITH_DL,
-                       SUM(CASE WHEN DEADLINE_DT IS NOT NULL AND TRUNC(CLOSED_DT) <= DEADLINE_DT THEN 1 ELSE 0 END) AS ON_TIME
+                       SUM(CASE WHEN (CLOSED_DT - INST_DT) * 24 >= 72 THEN 1 ELSE 0 END) AS B5
                 FROM HRMS.HR_INQUIRY
                 WHERE STATUS = 'CLOSED' AND CLOSED_DT IS NOT NULL AND CLOSED_DT >= :START_DT AND CLOSED_DT < :END_DT",
-                r => new
-                {
-                    closed = I(r["C"]), avgHours = D(r["AVG_H"]), medianHours = D(r["MED_H"]),
-                    buckets = new[] { I(r["B1"]), I(r["B2"]), I(r["B3"]), I(r["B4"]), I(r["B5"]) },
-                    withDeadline = I(r["WITH_DL"]), onTime = I(r["ON_TIME"])
-                }, P())).First();
+                r => (Closed: I(r["C"]), Avg: D(r["AVG_H"]), Med: D(r["MED_H"]),
+                      Buckets: new[] { I(r["B1"]), I(r["B2"]), I(r["B3"]), I(r["B4"]), I(r["B5"]) }), P())).First();
+
+            // 4b) Trả lời tin ĐẦU đúng hạn (14/12/2026: hạn = hạn trả lời tin đầu, CSR tự nhập số ngày) — hội thoại tạo trong kỳ có hạn.
+            //     Đúng hạn = tin trả lời đầu của HR/CSR trong hoặc trước ngày hạn; trễ = trả lời sau hạn hoặc hạn đã qua mà chưa trả lời;
+            //     chưa tới hạn = chưa trả lời, hạn còn.
+            var sla = (await _db.ExecuteQueryAsync(@"
+                SELECT COUNT(*) AS WITH_DL,
+                       SUM(CASE WHEN f.FIRST_DT IS NOT NULL AND TRUNC(f.FIRST_DT) <= TRUNC(i.DEADLINE_DT) THEN 1 ELSE 0 END) AS ON_TIME,
+                       SUM(CASE WHEN (f.FIRST_DT IS NOT NULL AND TRUNC(f.FIRST_DT) > TRUNC(i.DEADLINE_DT))
+                                  OR (f.FIRST_DT IS NULL AND TRUNC(i.DEADLINE_DT) < TRUNC(SYSDATE)) THEN 1 ELSE 0 END) AS LATE,
+                       SUM(CASE WHEN f.FIRST_DT IS NULL AND TRUNC(i.DEADLINE_DT) >= TRUNC(SYSDATE) THEN 1 ELSE 0 END) AS PENDING
+                FROM HRMS.HR_INQUIRY i
+                LEFT JOIN (SELECT INQUIRY_ID, MIN(SENT_DT) AS FIRST_DT FROM HRMS.HR_INQUIRY_MSG
+                            WHERE SENDER_TYPE = 'HR' AND IS_DELETED = 0 GROUP BY INQUIRY_ID) f ON f.INQUIRY_ID = i.ID
+                WHERE i.DEADLINE_DT IS NOT NULL AND i.INST_DT >= :START_DT AND i.INST_DT < :END_DT",
+                r => (WithDl: I(r["WITH_DL"]), OnTime: I(r["ON_TIME"]), Late: I(r["LATE"]), Pending: I(r["PENDING"])), P())).First();
+            var resolve = new
+            {
+                closed = resolveRaw.Closed, avgHours = resolveRaw.Avg, medianHours = resolveRaw.Med, buckets = resolveRaw.Buckets,
+                withDeadline = sla.WithDl, onTime = sla.OnTime, late = sla.Late, pending = sla.Pending
+            };
 
             // 5) Thời gian phản hồi đầu tiên (hội thoại tạo trong kỳ đã có tin trả lời)
             var firstResp = (await _db.ExecuteQueryAsync(@"
@@ -2917,6 +2934,7 @@ public class InquiryController : ControllerBase
                 SELECT NVL(dr.ROLE_NAME, '(chưa gán)') AS PIC, COUNT(*) AS C
                 FROM HRMS.HR_INQUIRY i LEFT JOIN HRMS.HR_DEPT_ROLES dr ON dr.ID = i.PIC_DEPT_ROLE_ID
                 WHERE i.STATUS = 'OPEN' AND i.DEADLINE_DT IS NOT NULL AND i.DEADLINE_DT < TRUNC(SYSDATE)
+                  AND NOT EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_MSG m WHERE m.INQUIRY_ID = i.ID AND m.SENDER_TYPE = 'HR' AND m.IS_DELETED = 0)
                 GROUP BY NVL(dr.ROLE_NAME, '(chưa gán)') ORDER BY COUNT(*) DESC",
                 r => new { pic = r["PIC"]?.ToString(), count = I(r["C"]) });
 
@@ -2953,6 +2971,15 @@ public class InquiryController : ControllerBase
                 FROM HRMS.HR_INQUIRY i LEFT JOIN HRMS.HR_INQUIRY_SEVERITY s ON s.SEVERITY_CD = i.SEVERITY_CD
                 WHERE i.INST_DT >= :START_DT AND i.INST_DT < :END_DT GROUP BY NVL(i.SEVERITY_CD, 'NONE')",
                 r => new { key = r["K"]?.ToString(), name = r["N"] == DBNull.Value ? null : r["N"].ToString(), count = I(r["C"]) }, P());
+
+            // 8b) Mức độ THEO TỪNG LOẠI báo cáo (CSR 14/12/2026: "kiến nghị, ý kiến mỗi loại bao nhiêu mức độ" — 2 biểu đồ tròn)
+            var bySeverityType = await _db.ExecuteQueryAsync(@"
+                SELECT NVL(i.REPORT_TYPE, 'NONE') AS T, NVL(i.SEVERITY_CD, 'NONE') AS K, MAX(s.NAME_VI) AS N, MAX(s.SORT_ORDER) AS SO, COUNT(*) AS C
+                FROM HRMS.HR_INQUIRY i LEFT JOIN HRMS.HR_INQUIRY_SEVERITY s ON s.SEVERITY_CD = i.SEVERITY_CD
+                WHERE i.INST_DT >= :START_DT AND i.INST_DT < :END_DT
+                GROUP BY NVL(i.REPORT_TYPE, 'NONE'), NVL(i.SEVERITY_CD, 'NONE')
+                ORDER BY 1, NVL(MAX(s.SORT_ORDER), 99)",
+                r => new { type = r["T"]?.ToString(), key = r["K"]?.ToString(), name = r["N"] == DBNull.Value ? null : r["N"].ToString(), count = I(r["C"]) }, P());
 
             // 9) Theo ngày
             var daily = await _db.ExecuteQueryAsync(@"
@@ -3083,7 +3110,7 @@ public class InquiryController : ControllerBase
                 series = new { granularity = gran, byType = seriesType, byTopic = seriesTopic, topTopics = topicAll.Take(5), newContacts },
                 overview, activeUsers, devices, resolve, firstResponse = firstResp, firstRespBy, overdueByPic,
                 repeat = new { employees = repeatTopics.Sum(x => x.employees), cases = repeatTopics.Sum(x => x.cases), topics = repeatTopics },
-                byTopic, byType, bySeverity, daily, dailyMsgs
+                byTopic, byType, bySeverity, bySeverityType, daily, dailyMsgs
             });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
@@ -3280,8 +3307,9 @@ public class InquiryController : ControllerBase
             }).ToList();
 
             var counts = (await _db.ExecuteQueryAsync(@"
-                SELECT (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE STATUS = 'OPEN' AND CSR_CONFIRM_DT IS NULL) AS PENDING_OPEN,
-                       (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE CSR_CONFIRM_DT IS NULL) AS PENDING_ALL,
+                -- bỏ hội thoại trống (chưa có tin — job 2h sáng dọn) cho khớp danh sách bên dưới (14/12/2026: đếm 38, danh sách 37)
+                SELECT (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE STATUS = 'OPEN' AND CSR_CONFIRM_DT IS NULL AND NVL(MSG_COUNT, 0) > 0) AS PENDING_OPEN,
+                       (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE CSR_CONFIRM_DT IS NULL AND NVL(MSG_COUNT, 0) > 0) AS PENDING_ALL,
                        (SELECT COUNT(*) FROM HRMS.HR_INQUIRY WHERE CSR_CONFIRM_DT >= TRUNC(SYSDATE)) AS DONE_TODAY
                 FROM DUAL",
                 r => new { pendingOpen = Convert.ToInt32(r["PENDING_OPEN"]), pendingAll = Convert.ToInt32(r["PENDING_ALL"]), doneToday = Convert.ToInt32(r["DONE_TODAY"]) })).First();
@@ -3314,7 +3342,10 @@ public class InquiryController : ControllerBase
             // chat đã quá hạn thì tính từ HÔM NAY. Lý do: hàng đợi tồn đọng rất cũ (có case 86 ngày,
             // trung bình 29 ngày) nên nếu luôn lấy ngày tạo + 3 ngày thì vừa xác nhận xong đã quá hạn
             // và email nhắc hạn bắn liên tục. CSR vẫn đổi tay sang created/today/keep được.
-            string mode = req.DeadlineMode is "created" or "today" or "auto" ? req.DeadlineMode : "keep";
+            // Từ 14/12/2026 (CSR yêu cầu): mức độ CHỈ LÀ NHÃN, KHÔNG quyết định số ngày nữa. Số ngày phản hồi = hạn TRẢ LỜI
+            // TIN ĐẦU, CSR TỰ NHẬP (ResponseDays); không nhập -> giữ nguyên hạn. Mốc đếm như cũ: created / today / auto.
+            int? days = req.ResponseDays is int rd ? Math.Clamp(rd, 0, 365) : null;
+            string mode = days == null ? "keep" : req.DeadlineMode is "created" or "today" ? req.DeadlineMode : "auto";
             bool setPic = req.SetPic && req.PicDeptRoleId.HasValue;
 
             int ok = 0; var failed = new List<object>();
@@ -3329,14 +3360,11 @@ public class InquiryController : ControllerBase
                             SEVERITY_CD      = NVL(:SEV, SEVERITY_CD),
                             PIC_DEPT_ROLE_ID = CASE WHEN :PIC_SET = 1 THEN :PIC ELSE PIC_DEPT_ROLE_ID END,
                             DEADLINE_DT      = CASE :DL_MODE
-                                                 WHEN 'created' THEN NVL(TRUNC(INST_DT) + (SELECT S.RESPONSE_DAYS FROM HRMS.HR_INQUIRY_SEVERITY S WHERE S.SEVERITY_CD = NVL(:SEV, SEVERITY_CD)), DEADLINE_DT)
-                                                 WHEN 'today'   THEN NVL(TRUNC(SYSDATE) + (SELECT S.RESPONSE_DAYS FROM HRMS.HR_INQUIRY_SEVERITY S WHERE S.SEVERITY_CD = NVL(:SEV, SEVERITY_CD)), DEADLINE_DT)
+                                                 WHEN 'created' THEN TRUNC(INST_DT) + :DAYS1
+                                                 WHEN 'today'   THEN TRUNC(SYSDATE) + :DAYS2
                                                  -- auto: còn kịp thì giữ mốc ngày tạo, đã trễ thì cho hạn mới từ hôm nay
-                                                 WHEN 'auto'    THEN NVL(
-                                                        CASE WHEN TRUNC(INST_DT) + (SELECT S.RESPONSE_DAYS FROM HRMS.HR_INQUIRY_SEVERITY S WHERE S.SEVERITY_CD = NVL(:SEV, SEVERITY_CD)) >= TRUNC(SYSDATE)
-                                                             THEN TRUNC(INST_DT) + (SELECT S.RESPONSE_DAYS FROM HRMS.HR_INQUIRY_SEVERITY S WHERE S.SEVERITY_CD = NVL(:SEV, SEVERITY_CD))
-                                                             ELSE TRUNC(SYSDATE) + (SELECT S.RESPONSE_DAYS FROM HRMS.HR_INQUIRY_SEVERITY S WHERE S.SEVERITY_CD = NVL(:SEV, SEVERITY_CD))
-                                                        END, DEADLINE_DT)
+                                                 WHEN 'auto'    THEN CASE WHEN TRUNC(INST_DT) + :DAYS3 >= TRUNC(SYSDATE)
+                                                                          THEN TRUNC(INST_DT) + :DAYS4 ELSE TRUNC(SYSDATE) + :DAYS5 END
                                                  ELSE DEADLINE_DT END,
                             CSR_CONFIRM_DT = SYSDATE, CSR_CONFIRM_BY = :UPDT, UPDT_ID = :UPDT, UPDT_DT = SYSDATE
                         WHERE ID = :ID",
@@ -3346,6 +3374,11 @@ public class InquiryController : ControllerBase
                         new OracleParameter("PIC_SET", OracleDbType.Int32) { Value = setPic ? 1 : 0 },
                         new OracleParameter("PIC", OracleDbType.Int32) { Value = setPic ? req.PicDeptRoleId!.Value : DBNull.Value },
                         new OracleParameter("DL_MODE", OracleDbType.Varchar2) { Value = mode },
+                        new OracleParameter("DAYS1", OracleDbType.Int32) { Value = (object?)days ?? DBNull.Value },
+                        new OracleParameter("DAYS2", OracleDbType.Int32) { Value = (object?)days ?? DBNull.Value },
+                        new OracleParameter("DAYS3", OracleDbType.Int32) { Value = (object?)days ?? DBNull.Value },
+                        new OracleParameter("DAYS4", OracleDbType.Int32) { Value = (object?)days ?? DBNull.Value },
+                        new OracleParameter("DAYS5", OracleDbType.Int32) { Value = (object?)days ?? DBNull.Value },
                         new OracleParameter("UPDT", OracleDbType.Varchar2) { Value = (object?)req.UpdtId ?? DBNull.Value },
                         new OracleParameter("ID", OracleDbType.Int64) { Value = id });
                     if (n > 0)

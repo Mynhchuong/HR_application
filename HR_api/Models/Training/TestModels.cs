@@ -90,6 +90,8 @@ public class ChangeTestStatusRequest
     public string    LOGIN_USER     { get; set; } = "";
     public DateTime? AVAILABLE_FROM { get; set; }
     public DateTime? AVAILABLE_TO   { get; set; }
+    // "Mở ngay bây giờ" (18/12/2026): mở bài = giờ máy chủ API lúc bấm, không lấy giờ trình duyệt / không phải canh giờ DB
+    public bool      OPEN_NOW       { get; set; }
 }
 
 public class CopyTestRequest

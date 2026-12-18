@@ -59,6 +59,11 @@ public class GatePassController : ControllerBase
         }
     }
 
+    // Ca đêm qua nửa đêm: giờ kết thúc (HHMI) nhỏ hơn giờ bắt đầu — vd D5 2200 → 0600
+    private static bool IsNightShift(string? stime, string? etime)
+        => !string.IsNullOrWhiteSpace(stime) && !string.IsNullOrWhiteSpace(etime)
+           && string.CompareOrdinal(etime.Replace(":", "").Trim(), stime.Replace(":", "").Trim()) < 0;
+
     // ─────────────────────────────────────────────────────────────────────────
     // POST /apiHR/GatePass/submit
     // ─────────────────────────────────────────────────────────────────────────
@@ -411,7 +416,11 @@ public class GatePassController : ControllerBase
                 WHERE (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
                   AND (TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) BETWEEN :D_FROM AND :D_TO
                        -- HR mở ký lại: phiếu qua ngày vẫn hiện ở mọi ngày lọc tới khi ký xong / hết hạn
-                       OR (R.STATUS = 'PENDING' AND GP.REAPPROVE_UNTIL >= TRUNC(SYSDATE)))
+                       OR (R.STATUS = 'PENDING' AND GP.REAPPROVE_UNTIL >= TRUNC(SYSDATE))
+                       -- Ca đêm qua nửa đêm (ca 3: 22h 12/12 – 6h 13/12): phiếu ngày ca hôm qua còn chờ duyệt vẫn hiện ở danh sách hôm nay
+                       OR (R.STATUS = 'PENDING' AND :D_TO >= :D_TODAY AND TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) = :D_TODAY - 1
+                           AND (SELECT CASE WHEN MAX(S.ETIME) < MAX(S.STIME) THEN 1 ELSE 0 END FROM HRMS.EBM300 E JOIN HRMS.EBM100 S ON S.SHIFTCD = E.SHIFTCD
+                         WHERE E.EMPCD = GP.EMPCD AND E.DAT = TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME))) = 1))
                   " + scopeFilter.SqlClause + @"
                   AND (:ST_FLAG   IS NULL OR R.STATUS        = :ST_VAL)
                   AND (:SRCH_FLAG IS NULL OR UPPER(GP.EMPCD) LIKE :SRCH_VAL)
@@ -423,6 +432,8 @@ public class GatePassController : ControllerBase
             {
                 new OracleParameter("D_FROM",    OracleDbType.Date)     { Value = dfrom },
                 new OracleParameter("D_TO",      OracleDbType.Date)     { Value = dto },
+                // "hôm nay" theo giờ API (đồng hồ DB đang chậm ~6-7 phút) — khớp hạn duyệt ca đêm ở Approve
+                new OracleParameter("D_TODAY",   OracleDbType.Date)     { Value = DateTime.Today },
                 new OracleParameter("ST_FLAG",   OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(status)  ? null : "Y") ?? DBNull.Value },
                 new OracleParameter("ST_VAL",    OracleDbType.Varchar2) { Value = (object?)status  ?? DBNull.Value },
                 new OracleParameter("SRCH_FLAG", OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(search)  ? null : "Y") ?? DBNull.Value },
@@ -469,7 +480,9 @@ public class GatePassController : ControllerBase
                                GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
                                R.STATUS, GP.CREATED_DATE,
                                R.FINAL_APPROVER, AP.CNAME APPROVER_NAME, R.FINAL_DATE, R.REMARK,
-                               RR.ROLE_NAME REQUESTER_ROLE, GP.REAPPROVE_UNTIL
+                               RR.ROLE_NAME REQUESTER_ROLE, GP.REAPPROVE_UNTIL,
+                               (SELECT CASE WHEN MAX(S.ETIME) < MAX(S.STIME) THEN 1 ELSE 0 END FROM HRMS.EBM300 E JOIN HRMS.EBM100 S ON S.SHIFTCD = E.SHIFTCD
+                         WHERE E.EMPCD = GP.EMPCD AND E.DAT = TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME))) NIGHT_SHIFT
                         " + fromSql + whereSql + @"
                     ) T
                 ) WHERE RN > :R_MIN AND RN <= :R_MAX";
@@ -502,7 +515,8 @@ public class GatePassController : ControllerBase
                 REQUESTER_ROLE = r["REQUESTER_ROLE"]?.ToString(),
                 REAPPROVE_UNTIL = r["STATUS"]?.ToString() == "PENDING" && r["REAPPROVE_UNTIL"] != DBNull.Value
                                   && Convert.ToDateTime(r["REAPPROVE_UNTIL"]).Date >= DateTime.Today
-                                  ? Convert.ToDateTime(r["REAPPROVE_UNTIL"]) : null
+                                  ? Convert.ToDateTime(r["REAPPROVE_UNTIL"]) : null,
+                NIGHT_SHIFT    = r["NIGHT_SHIFT"] != DBNull.Value && Convert.ToInt32(r["NIGHT_SHIFT"]) == 1
             }, dataParams.ToArray());
 
             return Ok(new
@@ -576,8 +590,14 @@ public class GatePassController : ControllerBase
             if (requestInfo == null)
                 return Ok(new { success = false, message = "Không tìm thấy yêu cầu" });
 
-            // Qua ngày ra cổng thì không duyệt được nữa — giống đơn nghỉ (user 07/12/2026); HR "Yêu cầu ký lại" còn hạn thì cho duyệt
-            if (requestInfo.GpDate != null && requestInfo.GpDate.Value.Date < DateTime.Today && !(requestInfo.Reapprove?.Date >= DateTime.Today))
+            // Qua ngày ra cổng thì không duyệt được nữa — giống đơn nghỉ (user 07/12/2026); HR "Yêu cầu ký lại" còn hạn thì cho duyệt.
+            // Ca đêm qua nửa đêm (D0 / D5 / K3 — giờ kết thúc < giờ bắt đầu): ngày ca 12/12 kéo tới 6h 13/12 -> duyệt được
+            // hết ngày 13/12 (ngày ca kết thúc), như ca ngày duyệt được hết ngày ca kết thúc (sửa 17/12/2026, HR báo).
+            bool nightYesterday = false;
+            if (requestInfo.GpDate != null && requestInfo.GpDate.Value.Date == DateTime.Today.AddDays(-1) && requestInfo.Empcd != null)
+                nightYesterday = (await _shiftLookup.GetShiftForDateAsync(requestInfo.Empcd, requestInfo.GpDate.Value.Date)) is { } sh
+                                 && IsNightShift(sh.STIME, sh.ETIME);
+            if (requestInfo.GpDate != null && requestInfo.GpDate.Value.Date < DateTime.Today && !nightYesterday && !(requestInfo.Reapprove?.Date >= DateTime.Today))
                 return Ok(new { success = false, message = $"Phiếu ra cổng ngày {requestInfo.GpDate:dd/MM/yyyy} đã qua, không thể duyệt. Nhờ HR \"Yêu cầu ký lại\" hoặc từ chối phiếu này." });
 
             // Không được tự duyệt phiếu của mình
@@ -1140,11 +1160,16 @@ END;";
                     REAPPROVE_UNTIL = r["REAPPROVE_UNTIL"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["REAPPROVE_UNTIL"]),
                 }, dataPs.ToArray());
 
-            // Chờ duyệt mà đã qua ngày ra cổng (hạn HR mở ký lại cũng hết) -> HR bấm "Yêu cầu ký lại"
+            // Chờ duyệt mà đã qua ngày ra cổng (hạn HR mở ký lại cũng hết) -> HR bấm "Yêu cầu ký lại".
+            // Ca đêm qua nửa đêm của hôm qua: quản lý còn duyệt được hết hôm nay -> chưa tính quá hạn (khớp Approve, 18/12/2026)
+            var nightYesterday = new HashSet<string>();
+            foreach (var x in rows.Where(x => x.STATUS == "PENDING" && (x.OUT_TIME ?? x.IN_TIME)?.Date == DateTime.Today.AddDays(-1)))
+                if (!string.IsNullOrEmpty(x.EMPCD) && await _shiftLookup.GetShiftForDateAsync(x.EMPCD, DateTime.Today.AddDays(-1)) is { } sh && IsNightShift(sh.STIME, sh.ETIME))
+                    nightYesterday.Add(x.REQUEST_ID);
             var data = rows.Select(x =>
             {
                 var d = (x.OUT_TIME ?? x.IN_TIME)?.Date;
-                bool late = x.STATUS == "PENDING" && d != null && d < DateTime.Today;
+                bool late = x.STATUS == "PENDING" && d != null && d < DateTime.Today && !nightYesterday.Contains(x.REQUEST_ID);
                 bool reopened = x.REAPPROVE_UNTIL?.Date >= DateTime.Today;
                 return new { x.REQUEST_ID, x.EMPCD, x.EMP_NAME, x.DEPT_ID, x.DEPT_NAME, x.LINE_ID, x.LINE_NAME, x.WORK_ID, x.WORK_NAME,
                              x.GP_TYPE, x.OUT_TIME, x.IN_TIME, x.REASON, x.STATUS, x.FINAL_DATE, x.FINAL_APPROVER, x.CREATED_DATE, x.REAPPROVE_UNTIL,

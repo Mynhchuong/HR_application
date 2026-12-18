@@ -105,6 +105,14 @@ public class InquiryAutoCloseService : BackgroundService
 
                 _log.LogInformation("Inquiry {Id} → tự kết thúc (ngưng chat ≥ {D} ngày)", id, Days);
 
+                // Bản nháp trả lời còn chờ duyệt / bị trả lại của hội thoại này -> huỷ (không treo ở "nháp chờ duyệt"); chưa có bảng nháp thì bỏ qua
+                try
+                {
+                    await db.ExecuteNonQueryAsync("UPDATE HRMS.HR_INQUIRY_DRAFT SET STATUS = 'DISMISSED' WHERE INQUIRY_ID = :ID AND STATUS IN ('PENDING','RETURNED')",
+                        new OracleParameter("ID", id));
+                }
+                catch (OracleException ex) when (ex.Number == 942) { }
+
                 // Báo NV (chỉ hội thoại công khai) — cùng mẫu khi HR đóng tay
                 if (!string.IsNullOrEmpty(empCd))
                 {

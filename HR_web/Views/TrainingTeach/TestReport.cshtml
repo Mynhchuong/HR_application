@@ -27,6 +27,7 @@
             Icon = "bi-clipboard-data",
             Gradient = "success",
             BackUrl = classId != null ? Url.Action("ClassManage", "TrainingTeach", new { id = classId }) + "#tests" : Url.Action("MyClasses", "TrainingTeach"),
+            ExtraActionsHtml = $"<a class=\"btn btn-sm btn-outline-light mb-0\" href=\"{Url.Action("TestLive", "TrainingTeach", new { id = testId })}\"><i class=\"bi bi-broadcast me-1\"></i>Kết quả trực tiếp</a>",
         })
         <div id="reportContent" class="px-3 px-md-4 pt-3 pb-3">
             <div class="tc-empty"><span class="spinner-border spinner-border-sm text-success me-2"></span>Đang tải báo cáo...</div>

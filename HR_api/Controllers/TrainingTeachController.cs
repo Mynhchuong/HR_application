@@ -354,6 +354,7 @@ public class TrainingTeachController : ControllerBase
 
         try
         {
+            if (req.OPEN_NOW) req.AVAILABLE_FROM = DateTime.Now;   // "Mở ngay bây giờ"
             await _test.PublishAsync(req.ID, req.LOGIN_USER, req.AVAILABLE_FROM, req.AVAILABLE_TO);
             return Ok(new { success = true });
         }
@@ -377,6 +378,7 @@ public class TrainingTeachController : ControllerBase
 
         try
         {
+            if (req.OPEN_NOW) req.AVAILABLE_FROM = DateTime.Now;
             await _test.UpdateScheduleAsync(req.ID, req.LOGIN_USER, req.AVAILABLE_FROM, req.AVAILABLE_TO);
             return Ok(new { success = true });
         }
@@ -399,6 +401,21 @@ public class TrainingTeachController : ControllerBase
         }
 
         var data = await _report.GetTestReportAsync(id);
+        if (data == null) return Ok(new { success = false, message = "Không tìm thấy bài kiểm tra" });
+        return Ok(new { success = true, data });
+    }
+
+    // GET /apiHR/TrainingTeach/test/{id}/live?empcd= — màn hình kết quả trực tiếp (GV chiếu lên lớp): mọi bài đã nộp, mới nhất trước
+    [HttpGet("test/{id}/live")]
+    public async Task<IActionResult> TestLive(int id, [FromQuery] string empcd)
+    {
+        if (string.IsNullOrWhiteSpace(empcd))
+            return Ok(new { success = false, message = "empcd required" });
+
+        if (!await _auth.IsTeacherOfTestAsync(empcd, id) && !await HrCanAsync(empcd, "TEST", id))
+            return StatusCode(403, new { success = false, message = "Bạn không có quyền xem kết quả bài kiểm tra này" });
+
+        var data = await _report.GetTestLiveAsync(id);
         if (data == null) return Ok(new { success = false, message = "Không tìm thấy bài kiểm tra" });
         return Ok(new { success = true, data });
     }

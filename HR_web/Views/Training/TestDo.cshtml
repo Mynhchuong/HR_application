@@ -108,12 +108,25 @@
 
             // Prevent leaving page warning
             window.addEventListener('beforeunload', function (e) {
-                if (!isSubmitted) {
+                if (attempt && !isSubmitted) {   // đang đứng chờ (chưa vào bài) thì rời trang tự do
                     e.preventDefault();
                     e.returnValue = 'Bạn có chắc chắn muốn rời khỏi phòng thi? Bài thi chưa nộp sẽ không được lưu đầy đủ.';
                 }
             });
         });
+
+        // Màn "Đang chờ giáo viên mở bài" — chèn 1 lần, giữ nguyên trong lúc tự thử lại
+        let waitTimer = null;
+        function showWaiting() {
+            document.getElementById('quiz-loading').classList.add('d-none');
+            if (document.getElementById('quiz-waiting')) return;
+            document.getElementById('quiz-root').insertAdjacentHTML('afterbegin', `
+                <div id="quiz-waiting" class="text-center py-5">
+                    <div class="spinner-border text-primary mb-3" style="width:3rem;height:3rem" role="status"></div>
+                    <h5 class="fw-bold mb-1">Đang chờ giáo viên mở bài thi…</h5>
+                    <div class="text-muted">Bạn cứ ở yên trang này. Bài vừa mở là tự vào làm ngay, không cần tải lại trang.</div>
+                </div>`);
+        }
 
         // 1. Khởi động làm bài (Start/Resume Attempt)
         function startAttempt() {
@@ -129,9 +142,21 @@
                     return;
                 }
                 if (!res.success) {
+                    // Chưa tới giờ / GV chưa xuất bản: ĐỨNG CHỜ ngay tại đây, tự thử lại mỗi 2 giây — GV vừa mở là
+                    // vào làm liền, không phải F5 / thoát ra vào lại (công nhân than mất mấy giây, 18/12/2026)
+                    if (/Chưa đến giờ|DRAFT|chưa mở làm bài/i.test(res.message || '')) {
+                        showWaiting();
+                        clearTimeout(waitTimer);
+                        waitTimer = setTimeout(startAttempt, 2000);
+                        return;
+                    }
                     document.getElementById('quiz-root').innerHTML = `<div class="alert alert-warning text-center">${res.message || 'Lỗi khởi chạy bài kiểm tra.'}</div>`;
                     return;
                 }
+                clearTimeout(waitTimer);
+                const wbox = document.getElementById('quiz-waiting');
+                if (wbox) wbox.remove();
+                document.getElementById('quiz-loading').classList.remove('d-none');
 
                 attempt = res.data.attempt || res.data.ATTEMPT;
                 questions = res.data.questions || res.data.QUESTIONS || [];

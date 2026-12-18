@@ -1807,6 +1807,15 @@ public class InquiryController : ControllerBase
             if (closeRows == 0)
                 return Ok(new { success = false, message = "Hội thoại đã đóng hoặc bạn không còn quyền đóng" });
 
+            // Hội thoại kết thúc -> bản nháp trả lời còn chờ duyệt / bị trả lại không còn ý nghĩa: huỷ để không treo ở "nháp chờ duyệt"
+            try
+            {
+                if (await DraftTableAvailableAsync())
+                    await _db.ExecuteNonQueryAsync("UPDATE HRMS.HR_INQUIRY_DRAFT SET STATUS = 'DISMISSED' WHERE INQUIRY_ID = :ID AND STATUS IN ('PENDING','RETURNED')",
+                        new OracleParameter("ID", req.InquiryId));
+            }
+            catch { /* không chặn việc đóng hội thoại */ }
+
             // System message
             await _db.ExecuteNonQueryAsync(@"
                 INSERT INTO HRMS.HR_INQUIRY_MSG
@@ -2078,10 +2087,11 @@ public class InquiryController : ControllerBase
                   + ")";
             bool draftOk = await DraftTableAvailableAsync();
             string draftSel = draftOk
-                ? ", (SELECT COUNT(*) FROM HRMS.HR_INQUIRY_DRAFT dd WHERE dd.INQUIRY_ID = i.ID AND dd.STATUS = 'PENDING') AS DRAFT_PENDING"
+                ? ", (SELECT COUNT(*) FROM HRMS.HR_INQUIRY_DRAFT dd WHERE dd.INQUIRY_ID = i.ID AND dd.STATUS = 'PENDING' AND i.STATUS = 'OPEN') AS DRAFT_PENDING"
                 : "";
             string whereDraft = draftOk && draftPending == "1"
-                ? "AND EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_DRAFT dd WHERE dd.INQUIRY_ID = i.ID AND dd.STATUS = 'PENDING')"
+                // Chỉ hội thoại CÒN MỞ — đã đóng thì nháp không cần duyệt nữa (vd 9685: CSR trả lời thẳng, nháp căn tin treo — 18/12/2026)
+                ? "AND i.STATUS = 'OPEN' AND EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY_DRAFT dd WHERE dd.INQUIRY_ID = i.ID AND dd.STATUS = 'PENDING')"
                 : "";
             string whereSearch   = string.IsNullOrEmpty(search)
                                     ? ""
@@ -2442,7 +2452,7 @@ public class InquiryController : ControllerBase
 
             bool draftOkRaw = await DraftTableAvailableAsync();
             string draftSelRaw = draftOkRaw
-                ? ", (SELECT COUNT(*) FROM HRMS.HR_INQUIRY_DRAFT dd WHERE dd.INQUIRY_ID = i.ID AND dd.STATUS = 'PENDING') AS DRAFT_PENDING"
+                ? ", (SELECT COUNT(*) FROM HRMS.HR_INQUIRY_DRAFT dd WHERE dd.INQUIRY_ID = i.ID AND dd.STATUS = 'PENDING' AND i.STATUS = 'OPEN') AS DRAFT_PENDING"
                 : ", 0 AS DRAFT_PENDING";
             var rows = await _db.ExecuteQueryAsync($@"
                 SELECT i.ID, i.INQUIRY_NO, i.SUBJECT, t.TOPIC_NAME, i.STATUS, i.INST_DT, i.CLOSED_DT,

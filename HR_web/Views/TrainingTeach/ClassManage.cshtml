@@ -157,13 +157,25 @@
             </div>
             <div class="modal-body">
                 <p class="text-muted small mb-3" id="publishModalDesc">Sau khi xuất bản, học viên sẽ có thể làm bài trong khoảng thời gian bạn chọn.</p>
-                <div class="mb-3">
+                @* "Mở ngay bây giờ" (18/12/2026, GV báo): giờ mở = giờ máy chủ lúc bấm, khỏi canh giờ — chỉ cần chọn lúc đóng *@
+                <label class="d-flex align-items-center gap-2 mb-2 fw-semibold small" style="cursor:pointer">
+                    <input type="checkbox" id="pub-now" class="form-check-input m-0" onchange="onPubNowChange()"> Mở ngay bây giờ
+                </label>
+                <div class="mb-3" id="pub-from-wrap">
                     <label class="form-label fw-semibold small" for="pub-from">Thời gian mở bài <span class="text-danger">*</span></label>
                     <input type="datetime-local" id="pub-from" class="form-control rounded-3" required>
                 </div>
                 <div class="mb-1">
                     <label class="form-label fw-semibold small" for="pub-to">Thời gian đóng bài <span class="text-danger">*</span></label>
                     <input type="datetime-local" id="pub-to" class="form-control rounded-3" required>
+                    <div class="d-flex flex-wrap gap-1 mt-2">
+                        <span class="small text-muted me-1 align-self-center">Đóng sau:</span>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" onclick="setPubTo(30)">30 phút</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" onclick="setPubTo(60)">1 giờ</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" onclick="setPubTo(120)">2 giờ</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" onclick="setPubTo('eod')">Hết hôm nay</button>
+                        <button type="button" class="btn btn-sm btn-outline-secondary mb-0 py-1 px-2" onclick="setPubTo(7 * 24 * 60)">7 ngày</button>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
@@ -199,6 +211,7 @@
         testDelete:       '@Url.Action("TestDelete",       "TrainingTeach")',
         testClose:        '@Url.Action("TestClose",        "TrainingTeach")',
         testPreview:      '@Url.Action("TestPreview",      "TrainingTeach", new { id = "__ID__" })',
+        testLive:         '@Url.Action("TestLive",         "TrainingTeach", new { id = "__ID__" })',
         testEdit:         '@Url.Action("TestCreate",       "TrainingTeach", new { id = classId, testId = "__ID__" })',
         setFinalTest:     '@Url.Action("SetFinalTest",     "TrainingTeach")',
     };
@@ -490,6 +503,8 @@
             a.push({ label: 'Sửa đề', icon: 'bi-pencil-square', href: U.testEdit.replace('__ID__', t.ID) });
         } else {
             a.push({ main: true, label: 'Xem điểm & câu sai', icon: 'bi-clipboard-data', href: U.testReport.replace('__ID__', t.ID), cls: 'btn-success' });
+            // Màn hình kết quả trực tiếp — GV chiếu lên lớp, học viên nộp là hiện (18/12/2026)
+            a.push({ label: 'Kết quả trực tiếp (chiếu màn hình)', icon: 'bi-broadcast', href: U.testLive.replace('__ID__', t.ID) });
             a.push({ label: 'Chấm tự luận', icon: 'bi-clipboard-check', href: U.testGrade.replace('__ID__', t.ID) });
         }
         if (isOpen) a.push({ label: 'Sửa thời gian', icon: 'bi-calendar-event', on: `editTestSchedule(${t.ID}, '${t.AVAILABLE_FROM || ''}', '${t.AVAILABLE_TO || ''}')` });
@@ -587,6 +602,7 @@
         const toLocal = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
         document.getElementById('pub-from').value = toLocal(now);
         document.getElementById('pub-to').value   = toLocal(toDate);
+        document.getElementById('pub-now').checked = true; onPubNowChange();   // xuất bản: mặc định mở ngay
         document.getElementById('confirmPublishBtn').innerHTML = '<i class="bi bi-send" style="font-size:.9rem;vertical-align:middle;"></i> Xuất bản';
         document.getElementById('publishModalTitle').textContent = 'Xuất bản bài kiểm tra';
         document.getElementById('publishModalDesc').textContent = 'Sau khi xuất bản, học viên sẽ có thể làm bài trong khoảng thời gian bạn chọn.';
@@ -605,6 +621,7 @@
         };
         document.getElementById('pub-from').value = toLocal(currentFrom);
         document.getElementById('pub-to').value   = toLocal(currentTo);
+        document.getElementById('pub-now').checked = false; onPubNowChange();
         document.getElementById('confirmPublishBtn').innerHTML = '<i class="bi bi-calendar-event" style="font-size:.9rem;vertical-align:middle;"></i> Lưu thời gian';
         document.getElementById('publishModalTitle').textContent = 'Sửa thời gian bài kiểm tra';
         document.getElementById('publishModalDesc').textContent = 'Bài đã xuất bản — cập nhật lại khoảng thời gian học viên được làm bài.';
@@ -612,7 +629,25 @@
         new bootstrap.Modal(document.getElementById('publishModal')).show();
     }
 
+    // "Mở ngay bây giờ": ẩn ô giờ mở (API lấy giờ máy chủ lúc bấm); nút nhanh "Đóng sau ..." tính từ bây giờ
+    const pubLocal = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    function onPubNowChange() {
+        const now = document.getElementById('pub-now').checked;
+        document.getElementById('pub-from-wrap').style.display = now ? 'none' : '';
+        if (now) document.getElementById('pub-from').value = pubLocal(new Date());
+    }
+    function setPubTo(min) {
+        const nowOn = document.getElementById('pub-now').checked;
+        const base = nowOn ? new Date() : (document.getElementById('pub-from').value ? new Date(document.getElementById('pub-from').value) : new Date());
+        let d;
+        if (min === 'eod') { d = new Date(base); d.setHours(23, 59, 0, 0); }
+        else d = new Date(base.getTime() + min * 60000);
+        document.getElementById('pub-to').value = pubLocal(d);
+    }
+
     function confirmPublish() {
+        const openNow = document.getElementById('pub-now').checked;
+        if (openNow) document.getElementById('pub-from').value = pubLocal(new Date());
         const from = document.getElementById('pub-from').value;
         const to   = document.getElementById('pub-to').value;
         if (!from || !to) { window.showToast('Vui lòng nhập đầy đủ thời gian mở và đóng bài.', 'error'); return; }
@@ -627,7 +662,7 @@
 
         fetch(url, {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ ID: _publishTestId, AVAILABLE_FROM: from, AVAILABLE_TO: to })
+            body: JSON.stringify({ ID: _publishTestId, AVAILABLE_FROM: from, AVAILABLE_TO: to, OPEN_NOW: openNow })
         }).then(r => r.json()).then(res => {
             bootstrap.Modal.getInstance(document.getElementById('publishModal')).hide();
             btn.disabled = false;

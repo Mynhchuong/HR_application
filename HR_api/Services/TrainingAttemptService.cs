@@ -57,9 +57,14 @@ public class TrainingAttemptService
         bool closedButGranted = test.ST == "CLOSED" && hasPendingGrant;
         if (test.ST is not ("PUBLISHED" or "OPEN") && !closedButGranted)
             return (null, $"Test đang {test.ST}, chưa mở làm bài");
-        // Giờ DB làm nguồn duy nhất — giờ máy app có thể lệch vài phút so với SYSDATE
-        // mà deadline/auto-submit đều so bằng SYSDATE.
-        var now = await GetDbNowAsync();
+        // Giờ mở / đóng bài GV đặt theo GIỜ THẬT, mà đồng hồ máy chủ DB đang chậm ~6-7 phút (đo 14/12/2026):
+        // đặt 11:08 thì 11:15 mới vào được (GV báo 17-18/12/2026). Mở / đóng cửa sổ thi so bằng giờ MUỘN HƠN
+        // trong 2 đồng hồ (API vs DB) = giờ thật. Hạn nộp từng lượt (START_DT / EFFECTIVE_DEADLINE) vẫn ghi + so
+        // bằng giờ DB như cũ (auto-submit, lưu câu trả lời đều theo SYSDATE) — chỉ quy đổi AVAILABLE_TO sang giờ DB.
+        var dbNow = await GetDbNowAsync();
+        var appNow = DateTime.Now;
+        var now = appNow > dbNow ? appNow : dbNow;
+        var dbLag = appNow > dbNow ? appNow - dbNow : TimeSpan.Zero;   // DB chậm bao nhiêu
         if (test.AF.HasValue && now < test.AF.Value) return (null, "Chưa đến giờ làm bài");
 
         // Verify student enrolled trong class của test
@@ -151,7 +156,7 @@ public class TrainingAttemptService
                 new OracleParameter("ANO", nextAttemptNo),
                 new OracleParameter("GRANTED", usedGrant ? 1 : 0),
                 new OracleParameter("DUR", test.DUR),
-                new OracleParameter("AT",  (object?)test.AT ?? DBNull.Value),
+                new OracleParameter("AT",  (object?)(test.AT.HasValue ? test.AT.Value - dbLag : null) ?? DBNull.Value),   // giờ đóng (giờ thật) quy về giờ DB
                 new OracleParameter("IP",  (object?)req.IP_ADDRESS ?? DBNull.Value),
                 new OracleParameter("UA",  (object?)req.USER_AGENT ?? DBNull.Value),
                 idParam);

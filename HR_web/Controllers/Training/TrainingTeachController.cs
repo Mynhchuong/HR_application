@@ -145,6 +145,30 @@ public class TrainingTeachController : BaseController
         return Json(res);
     }
 
+    // GET /TrainingTeach/TestLive/{id} — màn hình kết quả trực tiếp: GV mở rồi chiếu lên màn hình lớp (18/12/2026)
+    public async Task<IActionResult> TestLive(int id)
+    {
+        var empcd = CurrentUser?.EmpCd;
+        if (string.IsNullOrEmpty(empcd)) return RedirectToAction("Login", "Account");
+
+        bool isHrOrAdmin = CurrentUser.HasAnyRole("HR", "Admin", "CSR", "Lean");
+        if (!isHrOrAdmin && !await _training.CheckTestAccessAsync(id, empcd)) return Forbid();
+
+        ViewBag.TestId = id;
+        return View();
+    }
+
+    [HttpGet]
+    public async Task<IActionResult> GetTestLive(int id)
+    {
+        var empcd = CurrentUser?.EmpCd;
+        if (string.IsNullOrEmpty(empcd)) return Json(new { success = false, message = "Chưa đăng nhập" });
+
+        var res = await _training.GetFromApiAsync<object>($"TrainingTeach/test/{id}/live", $"empcd={empcd}");
+        // API trả 403 (không phải GV lớp / không thuộc phạm vi HR) thì GetFromApiAsync ra null -> báo rõ, đừng để trang tưởng mất mạng
+        return Json(res ?? new { success = false, denied = true, message = "Bạn không có quyền xem kết quả bài kiểm tra này" });
+    }
+
     // GET /TrainingTeach/UploadMaterial/{id}
     public async Task<IActionResult> UploadMaterial(int id)
     {

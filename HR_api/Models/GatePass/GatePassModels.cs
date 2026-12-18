@@ -76,6 +76,7 @@ public class GpListModel
     public string? REQUESTER_ROLE { get; set; }  // Role của người gửi đơn (dùng để kiểm tra phân cấp ở frontend)
     // HR "Yêu cầu ký lại" còn hạn — phiếu qua ngày vẫn duyệt được tới ngày này, màn hình quản lý hiện nhãn ký bổ sung
     public DateTime? REAPPROVE_UNTIL { get; set; }
+    public bool NIGHT_SHIFT { get; set; }   // ca của NV ngày phiếu là ca đêm qua nửa đêm -> duyệt được tới hết hôm sau
 }
 
 public class GpSummary

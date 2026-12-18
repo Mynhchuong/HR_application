@@ -438,6 +438,55 @@ public class TrainingReportService
     //  §14.3 REPORT TEST — scores + top 5 wrong questions
     // ═══════════════════════════════════════════════════════════════
 
+    // Màn hình kết quả TRỰC TIẾP (18/12/2026, user): GV mở trang chiếu lên màn hình, học viên nộp bài là hiện ngay —
+    // họ tên, số thẻ, ảnh, điểm 8/10, giờ hoàn thành; làm lại thì ghi "Lần 2". Chỉ đọc. Trang web hỏi lại mỗi 3 giây.
+    public async Task<object?> GetTestLiveAsync(int testId)
+    {
+        var meta = (await _db.ExecuteQueryAsync(@"
+            SELECT T.ID, T.TITLE, T.PASS_SCORE, T.STATUS, T.CLASS_ID, C.CLASS_NAME, T.AVAILABLE_FROM, T.AVAILABLE_TO, T.DURATION_MINUTES,
+                   (SELECT COUNT(*) FROM HRMS.HR_TRAINING_ENROLLMENT E
+                     WHERE E.CLASS_ID = T.CLASS_ID AND E.STATUS IN ('ENROLLED','COMPLETED','FAILED')) ENROLLED
+              FROM HRMS.HR_TRAINING_TEST T
+              LEFT JOIN HRMS.HR_TRAINING_CLASS C ON C.ID = T.CLASS_ID
+             WHERE T.ID = :ID",
+            r => new
+            {
+                ID         = Convert.ToInt32(r["ID"]),
+                TITLE      = r["TITLE"]?.ToString() ?? "",
+                PASS_SCORE = r["PASS_SCORE"] is DBNull ? (decimal?)null : Convert.ToDecimal(r["PASS_SCORE"]),
+                STATUS     = r["STATUS"]?.ToString() ?? "",
+                CLASS_ID   = r["CLASS_ID"] is DBNull ? (int?)null : Convert.ToInt32(r["CLASS_ID"]),
+                CLASS_NAME = r["CLASS_NAME"] as string,
+                ENROLLED   = Convert.ToInt32(r["ENROLLED"]),
+                AVAILABLE_FROM   = r["AVAILABLE_FROM"] as DateTime?,   // giờ mở bài — hiện trên màn hình để so với giờ nộp
+                AVAILABLE_TO     = r["AVAILABLE_TO"]   as DateTime?,
+                DURATION_MINUTES = r["DURATION_MINUTES"] is DBNull ? (int?)null : Convert.ToInt32(r["DURATION_MINUTES"]),
+            }, new OracleParameter("ID", testId))).FirstOrDefault();
+        if (meta == null) return null;
+
+        var items = await _db.ExecuteQueryAsync(@"
+            SELECT A.ID, A.EMPCD, EC.CNAME EMP_NAME, A.ATTEMPT_NO, A.SCORE, A.MAX_SCORE, A.IS_PASS, A.IS_GRADED, A.START_DT, A.SUBMIT_DT
+              FROM HRMS.HR_TRAINING_TEST_ATTEMPT A
+              LEFT JOIN HRMS.ECM100 EC ON EC.EMPCD = A.EMPCD
+             WHERE A.TEST_ID = :TID AND A.SUBMIT_DT IS NOT NULL
+             ORDER BY A.SUBMIT_DT DESC, A.ID DESC",
+            r => new
+            {
+                ID         = Convert.ToInt64(r["ID"]),
+                EMPCD      = r["EMPCD"]?.ToString() ?? "",
+                EMP_NAME   = r["EMP_NAME"] as string,
+                ATTEMPT_NO = r["ATTEMPT_NO"] is DBNull ? 1 : Convert.ToInt32(r["ATTEMPT_NO"]),
+                SCORE      = r["SCORE"]     is DBNull ? (decimal?)null : Convert.ToDecimal(r["SCORE"]),
+                MAX_SCORE  = r["MAX_SCORE"] is DBNull ? (decimal?)null : Convert.ToDecimal(r["MAX_SCORE"]),
+                IS_PASS    = r["IS_PASS"]   is DBNull ? (int?)null : Convert.ToInt32(r["IS_PASS"]),
+                IS_GRADED  = r["IS_GRADED"] is DBNull || Convert.ToInt32(r["IS_GRADED"]) == 1,
+                START_DT   = r["START_DT"]  as DateTime?,
+                SUBMIT_DT  = r["SUBMIT_DT"] as DateTime?,
+            }, new OracleParameter("TID", testId));
+
+        return new { TEST = meta, ITEMS = items };
+    }
+
     public async Task<ReportTestModel?> GetTestReportAsync(int testId)
     {
         var meta = (await _db.ExecuteQueryAsync(@"

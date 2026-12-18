@@ -160,7 +160,8 @@ function buildRow(item, idx) {
     if (item.STATUS === 'REJECTED') statusHtml = `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Từ chối</span>`;
     // API chỉ trả REAPPROVE_UNTIL khi phiếu còn chờ duyệt và HR đang mở ký lại
     const reopen  = item.STATUS === 'PENDING' && !!item.REAPPROVE_UNTIL;
-    const expired = item.STATUS === 'PENDING' && !reopen && isPastDay(item.OUT_TIME || item.IN_TIME);
+    // Ca đêm qua nửa đêm (NIGHT_SHIFT): ngày ca hôm qua vẫn duyệt được hết hôm nay — khớp API Approve (17/12/2026)
+    const expired = item.STATUS === 'PENDING' && !reopen && isPastDay(item.OUT_TIME || item.IN_TIME, !!item.NIGHT_SHIFT);
     if (reopen) statusHtml += `<div><span class="reap-tag" title="HR đã mở lại cho ký bổ sung phiếu qua ngày"><i class="bi bi-pen-fill"></i>HR yêu cầu ký bổ sung · hạn ${formatDate(item.REAPPROVE_UNTIL)}</span></div>`;
 
     let signInfo = '';
@@ -292,9 +293,10 @@ function renderPagination() {
     $bar.append(mk('&rsaquo;',currentPage+1,currentPage>=totalPages));
 }
 
-function isPastDay(v) {
+function isPastDay(v, nightShift) {
     if (!v) return false;
     const d = new Date(v); d.setHours(0, 0, 0, 0);
+    if (nightShift) d.setDate(d.getDate() + 1);   // ca đêm: hạn duyệt là hết ngày ca kết thúc (hôm sau)
     const t = new Date(); t.setHours(0, 0, 0, 0);
     return d < t;
 }

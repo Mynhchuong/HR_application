@@ -1,0 +1,225 @@
+@{
+    ViewData["Title"] = "Kết quả trực tiếp";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+    var testId = ViewBag.TestId;
+}
+
+@* Màn hình kết quả TRỰC TIẾP (18/12/2026, user): GV mở trang này rồi chiếu lên màn hình lớp. Học viên nộp bài là
+   hiện ngay (trang hỏi lại mỗi 3 giây) — ảnh thẻ, họ tên, số thẻ, điểm 8/10, Đạt / Chưa đạt, giờ hoàn thành; làm lại
+   thì ghi "Lần 2". Người mới nộp lên ĐẦU danh sách. Không hiện người đang làm, không có tiếng (user chốt).
+   Nút "Toàn màn hình" -> nền tối chữ to cho máy chiếu. *@
+<style>
+    .lv { --lv-bg: #fff; --lv-fg: #0f172a; --lv-sub: #64748b; --lv-line: #eef2f7; --lv-row: #f8fafc; border-radius: 18px; background: var(--lv-bg); color: var(--lv-fg); padding: 18px 20px 22px; box-shadow: 0 6px 24px -12px rgba(15,23,42,.25); }
+    .lv:fullscreen { --lv-bg: #0b1220; --lv-fg: #f8fafc; --lv-sub: #94a3b8; --lv-line: #1e293b; --lv-row: #111a2e; border-radius: 0; padding: 28px 40px; overflow-y: auto; font-size: 1.25rem; }
+    .lv-top { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; border-bottom: 1px solid var(--lv-line); padding-bottom: 14px; margin-bottom: 14px; }
+    .lv-title { flex: 1; min-width: 0; }
+    .lv-title h4 { margin: 0; font-weight: 800; color: var(--lv-fg); font-size: 1.5em; line-height: 1.2; }
+    .lv-title div { color: var(--lv-sub); font-size: .9em; margin-top: 2px; }
+    .lv-live { display: inline-flex; align-items: center; gap: 7px; font-weight: 700; font-size: .85em; color: #dc2626; background: rgba(220,38,38,.1); border-radius: 999px; padding: 4px 12px; }
+    .lv-live i { width: 9px; height: 9px; border-radius: 50%; background: #dc2626; animation: lvPulse 1.4s ease-in-out infinite; }
+    .lv-live.off { color: #b45309; background: rgba(180,83,9,.12); } .lv-live.off i { background: #b45309; animation: none; }
+    @@keyframes lvPulse { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .35; transform: scale(.7); } }
+    .lv-clock { font-variant-numeric: tabular-nums; font-weight: 800; font-size: 1.4em; color: var(--lv-fg); }
+    .lv-btn { border: 1px solid var(--lv-line); background: var(--lv-row); color: var(--lv-fg); border-radius: 10px; padding: 7px 14px; font-weight: 700; font-size: .85em; cursor: pointer; }
+    .lv-stats { display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+    .lv-stat { flex: 1 1 160px; background: var(--lv-row); border-radius: 14px; padding: 12px 16px; }
+    .lv-stat b { display: block; font-size: 2em; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .lv-stat span { color: var(--lv-sub); font-size: .85em; font-weight: 600; }
+    .lv-list { display: flex; flex-direction: column; gap: 10px; }
+    .lv-row { display: grid; grid-template-columns: 44px 64px minmax(0, 1fr) auto auto; align-items: center; gap: 16px; background: var(--lv-row); border-radius: 14px; padding: 10px 16px; transition: box-shadow .6s, background .6s; }
+    .lv-row.is-new { animation: lvIn .7s cubic-bezier(.2,.8,.2,1); box-shadow: 0 0 0 3px #facc15, 0 8px 26px -8px rgba(250,204,21,.6); }
+    @@keyframes lvIn { from { opacity: 0; transform: translateY(-18px) scale(.98); } to { opacity: 1; transform: none; } }
+    .lv-no { font-size: 1.1em; font-weight: 800; color: var(--lv-sub); text-align: center; font-variant-numeric: tabular-nums; }
+    .lv-ph { width: 64px; height: 64px; border-radius: 14px; overflow: hidden; background: #cbd5e1; display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 800; font-size: 1.4em; position: relative; }
+    .lv-ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .lv-name { font-weight: 800; font-size: 1.25em; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lv-sub { color: var(--lv-sub); font-size: .88em; margin-top: 2px; }
+    .lv-again { display: inline-block; background: #fef3c7; color: #92400e; border-radius: 999px; padding: 1px 9px; font-size: .78em; font-weight: 800; margin-left: 8px; vertical-align: middle; }
+    .lv-score { text-align: right; min-width: 120px; }
+    .lv-score b { font-size: 2em; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    .lv-score.ok b { color: #16a34a; } .lv-score.no b { color: #dc2626; } .lv-score.wait b { color: var(--lv-sub); font-size: 1.1em; }
+    .lv-tag { display: inline-block; margin-top: 4px; border-radius: 999px; padding: 2px 10px; font-size: .78em; font-weight: 800; }
+    .lv-score.ok .lv-tag { background: rgba(22,163,74,.14); color: #16a34a; } .lv-score.no .lv-tag { background: rgba(220,38,38,.12); color: #dc2626; }
+    .lv-time { text-align: right; min-width: 130px; }
+    .lv-time b { display: block; font-size: 1.3em; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .lv-time span { color: var(--lv-sub); font-size: .82em; }
+    /* Top 3 — công ty xếp: điểm cao nhất trước, bằng điểm thì ai làm ÍT GIÂY hơn đứng trên (18/12/2026) */
+    .lv-top3 { display: flex; gap: 12px; margin-bottom: 16px; }
+    .lv-top3:empty { display: none; }
+    .lv-pod { flex: 1 1 0; min-width: 0; border-radius: 16px; padding: 12px 14px; display: flex; align-items: center; gap: 12px; background: var(--lv-row); border: 2px solid transparent; }
+    .lv-pod.r1 { border-color: #facc15; background: linear-gradient(135deg, rgba(250,204,21,.22), var(--lv-row) 70%); }
+    .lv-pod.r2 { border-color: #cbd5e1; background: linear-gradient(135deg, rgba(203,213,225,.3), var(--lv-row) 70%); }
+    .lv-pod.r3 { border-color: #f59e0b; background: linear-gradient(135deg, rgba(245,158,11,.18), var(--lv-row) 70%); }
+    .lv-medal { font-size: 2.2em; line-height: 1; flex-shrink: 0; }
+    .lv-pod .lv-ph { width: 56px; height: 56px; }
+    .lv-pod-name { font-weight: 800; font-size: 1.05em; line-height: 1.2; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }   /* tên dài xuống tối đa 2 dòng */
+    .lv-pod-sub { color: var(--lv-sub); font-size: .82em; }
+    .lv-pod-score { margin-left: auto; text-align: right; flex-shrink: 0; }
+    .lv-pod-score b { display: block; font-size: 1.6em; font-weight: 900; color: #16a34a; line-height: 1; font-variant-numeric: tabular-nums; }
+    .lv-pod-score span { color: var(--lv-sub); font-size: .82em; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .lv-rank { display: inline-block; margin-right: 6px; }
+    .lv-empty { text-align: center; color: var(--lv-sub); padding: 60px 10px; font-size: 1.1em; }
+    @@media (max-width: 767.98px) {
+        .lv { padding: 14px 12px 16px; }
+        .lv-title { flex: 1 1 100%; }
+        .lv-title h4 { font-size: 1.2em; }
+        .lv-clock { font-size: 1.1em; }
+        .lv-stats { gap: 8px; flex-wrap: nowrap; }
+        .lv-stat { flex: 1 1 0; min-width: 0; padding: 8px 10px; }
+        .lv-stat b { font-size: 1.3em; }
+        .lv-stat span { font-size: .75em; }
+        .lv-top3 { flex-direction: column; gap: 8px; }
+        .lv-row { grid-template-columns: 52px minmax(0, 1fr) auto; gap: 10px; }
+        .lv-no, .lv-time { display: none; }
+        .lv-ph { width: 52px; height: 52px; }
+        .lv-name { font-size: 1.02em; white-space: normal; overflow: visible; }   /* điện thoại: tên xuống dòng, không cắt "Phan T…" */
+        .lv-score b { font-size: 1.5em; }
+    }
+</style>
+
+<div class="container-fluid py-3">
+    <div class="lv" id="liveBoard">
+        <div class="lv-top">
+            <div class="lv-title"><h4 id="lvTitle">Đang tải…</h4><div id="lvClass"></div></div>
+            <span class="lv-live" id="lvLive"><i></i><span>Trực tiếp</span></span>
+            <span class="lv-clock" id="lvClock"></span>
+            <button type="button" class="lv-btn" id="lvFull"><i class="bi bi-arrows-fullscreen me-1"></i>Toàn màn hình</button>
+            <a class="lv-btn text-decoration-none" id="lvBack" href="@Url.Action("MyClasses", "TrainingTeach")"><i class="bi bi-arrow-left me-1"></i>Quay lại</a>
+        </div>
+        <div class="lv-stats">
+            <div class="lv-stat"><b id="stDone">–</b><span>Đã nộp bài</span></div>
+            <div class="lv-stat"><b id="stPass">–</b><span>Đạt</span></div>
+            <div class="lv-stat"><b id="stAvg">–</b><span>Điểm trung bình</span></div>
+        </div>
+        <div class="lv-top3" id="lvTop3"></div>
+        <div class="lv-list" id="lvList"><div class="lv-empty">Đang tải…</div></div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const DATA_URL = '@Url.Action("GetTestLive", "TrainingTeach")?id=@testId';
+    const THUMB = '@Url.Action("GetEmployeeThumb", "Image")?s=160&empCd=';
+    const CLASS_URL = '@Url.Action("ClassManage", "TrainingTeach")/';
+    const POLL_MS = 3000;
+    const seen = new Set();      // ID lượt nộp đã hiện — lượt mới thì có hiệu ứng
+    let first = true;
+
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const num = n => n == null ? '–' : Number(n).toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+    // Giờ hoàn thành; nộp KHÁC ngày hôm nay (xem lại bài cũ) thì kèm ngày
+    const hms = d => {
+        if (!d) return '';
+        const x = new Date(d), t = x.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        return x.toDateString() === new Date().toDateString() ? t : String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0') + ' ' + t.slice(0, 5);
+    };
+    // Thời gian làm bài tính bằng GIÂY (công ty xếp hạng theo giây)
+    const secs = (a, b) => (a && b) ? Math.max(0, Math.round((new Date(b) - new Date(a)) / 1000)) : null;
+    function dur(a, b) {
+        const s = secs(a, b);
+        return s == null ? '' : `làm ${s.toLocaleString('vi-VN')} giây`;
+    }
+    function initials(name, code) {
+        const w = String(name || '').trim().split(/\s+/);
+        return w.length && w[0] ? w[w.length - 1].charAt(0).toUpperCase() : String(code || '?').slice(-2);
+    }
+
+    function render(d) {
+        const t = d.TEST, items = d.ITEMS || [];
+        document.getElementById('lvTitle').textContent = t.TITLE || 'Bài kiểm tra';
+        // Giờ mở / đóng bài — để cả lớp so với giờ nộp từng người
+        const hm = v => v ? new Date(v).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) : '';
+        const dm = v => { const x = new Date(v); return String(x.getDate()).padStart(2, '0') + '/' + String(x.getMonth() + 1).padStart(2, '0'); };
+        const openTxt = t.AVAILABLE_FROM
+            ? ` · <b>Mở bài lúc ${hm(t.AVAILABLE_FROM)}</b>${new Date(t.AVAILABLE_FROM).toDateString() === new Date().toDateString() ? '' : ' ngày ' + dm(t.AVAILABLE_FROM)}`
+              + (t.AVAILABLE_TO ? ` · Đóng ${hm(t.AVAILABLE_TO).slice(0, 5)}${new Date(t.AVAILABLE_TO).toDateString() === new Date(t.AVAILABLE_FROM).toDateString() ? '' : ' ngày ' + dm(t.AVAILABLE_TO)}` : '')
+              + (t.DURATION_MINUTES ? ` · ${t.DURATION_MINUTES} phút / lượt` : '')
+            : ' · Chưa xuất bản';
+        document.getElementById('lvClass').innerHTML = esc(t.CLASS_NAME || '') + openTxt;
+        if (t.CLASS_ID) document.getElementById('lvBack').href = CLASS_URL + t.CLASS_ID + '#tests';
+
+        // Số liệu theo NGƯỜI: lấy lượt nộp mới nhất của mỗi người (items đã xếp mới nhất trước)
+        const latest = new Map();
+        items.forEach(x => { if (!latest.has(x.EMPCD)) latest.set(x.EMPCD, x); });
+        const people = [...latest.values()];
+        const graded = people.filter(x => x.IS_GRADED && x.SCORE != null && x.MAX_SCORE);
+        document.getElementById('stDone').textContent = `${people.length}${t.ENROLLED ? ' / ' + t.ENROLLED : ''}`;
+        document.getElementById('stPass').textContent = `${people.filter(x => x.IS_PASS === 1).length} / ${people.length}`;
+        document.getElementById('stAvg').textContent = graded.length
+            ? num(graded.reduce((a, x) => a + x.SCORE / x.MAX_SCORE * 10, 0) / graded.length) + '/10' : '–';
+
+        // Top 3: điểm (theo tỉ lệ) cao nhất trước, bằng điểm thì ÍT GIÂY làm bài hơn, rồi ai nộp sớm hơn.
+        // Chỉ tính LẦN LÀM ĐẦU của mỗi người (làm lại không tranh hạng) và bài đã chấm xong.
+        const ranked = items.filter(x => x.ATTEMPT_NO === 1 && x.IS_GRADED && x.SCORE != null && x.MAX_SCORE)
+            .map(x => ({ x, r: x.SCORE / x.MAX_SCORE, s: secs(x.START_DT, x.SUBMIT_DT) ?? 1e9 }))
+            .sort((a, b) => b.r - a.r || a.s - b.s || new Date(a.x.SUBMIT_DT) - new Date(b.x.SUBMIT_DT) || a.x.ID - b.x.ID)
+            .slice(0, 3);
+        const MEDAL = ['🥇', '🥈', '🥉'];
+        const rankOf = new Map(ranked.map((o, i) => [o.x.ID, i]));
+        document.getElementById('lvTop3').innerHTML = ranked.map((o, i) => `<div class="lv-pod r${i + 1}">
+                <div class="lv-medal">${MEDAL[i]}</div>
+                <div class="lv-ph">${esc(initials(o.x.EMP_NAME, o.x.EMPCD))}<img src="${THUMB}${encodeURIComponent(o.x.EMPCD)}" alt="" onerror="this.remove()"></div>
+                <div style="min-width:0"><div class="lv-pod-name vni-font">${esc(o.x.EMP_NAME || o.x.EMPCD)}</div><div class="lv-pod-sub">Số thẻ ${esc(o.x.EMPCD)}</div></div>
+                <div class="lv-pod-score"><b>${num(o.x.SCORE)}/${num(o.x.MAX_SCORE)}</b><span>${o.s < 1e9 ? o.s.toLocaleString('vi-VN') + ' giây' : ''}</span></div>
+            </div>`).join('');
+
+        const box = document.getElementById('lvList');
+        if (!items.length) { box.innerHTML = '<div class="lv-empty"><i class="bi bi-hourglass-split me-1"></i>Chưa có ai nộp bài — có người nộp là hiện ngay tại đây.</div>'; return; }
+        box.innerHTML = items.map((x, i) => {
+            const isNew = !first && !seen.has(x.ID);
+            const cls = !x.IS_GRADED ? 'wait' : x.IS_PASS === 1 ? 'ok' : 'no';
+            const score = !x.IS_GRADED ? '<b>Đang chấm</b>'
+                : `<b>${num(x.SCORE)}/${num(x.MAX_SCORE)}</b><br><span class="lv-tag">${x.IS_PASS === 1 ? 'Đạt' : 'Chưa đạt'}</span>`;
+            return `<div class="lv-row${isNew ? ' is-new' : ''}" data-id="${x.ID}">
+                <div class="lv-no">${items.length - i}</div>
+                <div class="lv-ph">${esc(initials(x.EMP_NAME, x.EMPCD))}<img src="${THUMB}${encodeURIComponent(x.EMPCD)}" alt="" onerror="this.remove()"></div>
+                <div style="min-width:0"><div class="lv-name">${rankOf.has(x.ID) ? `<span class="lv-rank">${MEDAL[rankOf.get(x.ID)]}</span>` : ''}<span class="vni-font">${esc(x.EMP_NAME || x.EMPCD)}</span>${x.ATTEMPT_NO > 1 ? `<span class="lv-again">Làm bài lần ${x.ATTEMPT_NO}</span>` : ''}</div>
+                    <div class="lv-sub">Số thẻ ${esc(x.EMPCD)}</div></div>
+                <div class="lv-score ${cls}">${score}</div>
+                <div class="lv-time"><b>${hms(x.SUBMIT_DT)}</b><span>${dur(x.START_DT, x.SUBMIT_DT)}</span></div>
+            </div>`;
+        }).join('');
+        items.forEach(x => seen.add(x.ID));
+        first = false;
+        // Bỏ viền sáng sau 8 giây
+        setTimeout(() => box.querySelectorAll('.lv-row.is-new').forEach(r => r.classList.remove('is-new')), 8000);
+    }
+
+    async function load() {
+        const live = document.getElementById('lvLive');
+        try {
+            const res = await fetch(DATA_URL, { headers: { 'Accept': 'application/json' } });
+            const j = await res.json();
+            if (j && j.denied) {   // không có quyền: báo rõ và dừng hỏi lại
+                live.classList.add('off'); live.querySelector('span').textContent = 'Không có quyền';
+                document.getElementById('lvTitle').textContent = 'Kết quả trực tiếp';
+                document.getElementById('lvList').innerHTML = `<div class="lv-empty"><i class="bi bi-lock me-1"></i>${esc(j.message)}</div>`;
+                return;
+            }
+            if (!j || !j.success) throw new Error(j && j.message || 'Lỗi');
+            render(j.data);
+            live.classList.remove('off'); live.querySelector('span').textContent = 'Trực tiếp';
+        } catch (e) {
+            live.classList.add('off'); live.querySelector('span').textContent = 'Mất kết nối — đang thử lại';
+        }
+        setTimeout(load, POLL_MS);
+    }
+
+    function tick() { document.getElementById('lvClock').textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' }); }
+    setInterval(tick, 1000); tick();
+
+    const board = document.getElementById('liveBoard');
+    document.getElementById('lvFull').addEventListener('click', () => {
+        if (document.fullscreenElement) document.exitFullscreen();
+        else if (board.requestFullscreen) board.requestFullscreen().catch(() => { });
+    });
+    document.addEventListener('fullscreenchange', () => {
+        document.getElementById('lvFull').innerHTML = document.fullscreenElement
+            ? '<i class="bi bi-fullscreen-exit me-1"></i>Thoát toàn màn hình' : '<i class="bi bi-arrows-fullscreen me-1"></i>Toàn màn hình';
+    });
+
+    load();
+})();
+</script>
+}

@@ -685,7 +685,17 @@
             }).catch(() => {});
         }
 
+        // GV vừa xuất bản bài là nút "Làm bài" hiện ngay, không phải F5 (18/12/2026): làm mới danh sách bài thi mỗi 5 giây
+        // khi trang đang mở trên màn hình (ẩn tab / tắt màn hình thì nghỉ)
+        let testsPollStarted = false;
+        function startTestsPoll() {
+            if (testsPollStarted) return;
+            testsPollStarted = true;
+            setInterval(() => { if (!document.hidden) loadTestsList(); }, 5000);
+        }
+
         function loadTestsList() {
+            startTestsPoll();
             const wrap = document.getElementById('tests-list');
             fetch(`${window.TRAINING_URLS.getClassTests}?classId=${classId}`)
                 .then(r => r.json())

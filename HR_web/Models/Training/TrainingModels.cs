@@ -204,6 +204,7 @@ public class ChangeTestStatusRequest
     public string LOGIN_USER { get; set; } = "";
     public DateTime? AVAILABLE_FROM { get; set; }
     public DateTime? AVAILABLE_TO { get; set; }
+    public bool OPEN_NOW { get; set; }   // "Mở ngay bây giờ" — API lấy giờ máy chủ
 }
 
 public class CopyTestRequest

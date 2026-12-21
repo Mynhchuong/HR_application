@@ -12,7 +12,7 @@
     display: inline-flex; align-items: center; gap: .3rem;
     background: white; border: 1.5px solid #e2e8f0; border-radius: 10px;
     padding: .45rem .8rem; font-size: .85rem; font-weight: 700;
-    color: #475569; cursor: pointer; transition: all .15s; text-decoration: none;
+    color: #475569; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s; text-decoration: none;
 }
 .btn-top-back:hover { border-color: #4f46e5; color: #4f46e5; }
 
@@ -134,14 +134,14 @@
 }
 .topic-card {
     background: white; border: 2px solid #e2e8f0; border-radius: 14px;
-    padding: .85rem .75rem; cursor: pointer; transition: all .15s; text-align: center;
+    padding: .85rem .75rem; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s; text-align: center;
 }
 .topic-card:hover  { border-color: #c7d2fe; }
 .topic-card.active { border-color: #4f46e5; background: #f0f0ff; }
 .topic-card .tpc-icon  { font-size: 1.6rem; margin-bottom: .3rem; }
 .topic-card .tpc-name  { font-size: .8rem; font-weight: 700; color: #1e293b; }
 .rt-cards { display: flex; gap: .6rem; margin-bottom: 1rem; }
-.rt-card { flex: 1; border: 2px solid #e2e8f0; border-radius: 14px; padding: .75rem .8rem; background: #fff; cursor: pointer; transition: all .15s; }
+.rt-card { flex: 1; border: 2px solid #e2e8f0; border-radius: 14px; padding: .75rem .8rem; background: #fff; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s; }
 .rt-card:hover { border-color: #c7d2fe; }
 .rt-card.active { border-color: #4f46e5; background: #f0f0ff; }
 .rt-card .rt-title { font-weight: 800; font-size: .92rem; color: #1e293b; }
@@ -166,7 +166,7 @@ textarea.input-modern { resize: none; min-height: 120px; }
     display: inline-flex; align-items: center; gap: .4rem;
     border: 1.5px dashed #cbd5e1; border-radius: 10px;
     padding: .5rem .85rem; font-size: .82rem; font-weight: 700;
-    color: #64748b; cursor: pointer; transition: all .15s;
+    color: #64748b; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s;
 }
 .file-attach-btn:hover { border-color: #4f46e5; color: #4f46e5; }
 
@@ -183,13 +183,13 @@ textarea.input-modern { resize: none; min-height: 120px; }
 .btn-back-step {
     flex: 0 0 auto; border: 1.5px solid #e2e8f0; background: white;
     border-radius: 12px; padding: .65rem 1.25rem; font-weight: 700; font-size: .9rem;
-    color: #64748b; cursor: pointer; transition: all .15s;
+    color: #64748b; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s;
 }
 .btn-back-step:hover { border-color: #94a3b8; }
 .btn-next-step {
     flex: 1; background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
     border: none; border-radius: 12px; padding: .7rem 1.5rem;
-    font-weight: 800; font-size: .95rem; color: white; cursor: pointer; transition: all .15s;
+    font-weight: 800; font-size: .95rem; color: white; cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s;
 }
 .btn-next-step:hover   { opacity: .92; transform: translateY(-1px); }
 .btn-next-step:active  { transform: none; opacity: .8; }
@@ -222,7 +222,7 @@ textarea.input-modern { resize: none; min-height: 120px; }
         </div>
 
         <div class="type-cards">
-            <div class="type-card direct" onclick="selectType('DIRECT', this)">
+            <div class="type-card direct" role="button" tabindex="0" onclick="selectType('DIRECT', this)">
                 <div class="tc-check"><span class="material-symbols-rounded" style="font-size:1rem">check</span></div>
                 <div class="tc-icon"><img src="~/assets/img/icons/counsel.png" alt="Trực tiếp" /></div>
                 <div class="tc-text">
@@ -230,7 +230,7 @@ textarea.input-modern { resize: none; min-height: 120px; }
                     <div class="tc-desc">Với nhân sự, CSR</div>
                 </div>
             </div>
-            <div class="type-card anon" onclick="selectType('ANON', this)">
+            <div class="type-card anon" role="button" tabindex="0" onclick="selectType('ANON', this)">
                 <div class="tc-check"><span class="material-symbols-rounded" style="font-size:1rem">check</span></div>
                 <div class="tc-icon"><img src="~/assets/img/icons/anon.png" alt="Ẩn danh" /></div>
                 <div class="tc-text">
@@ -238,7 +238,7 @@ textarea.input-modern { resize: none; min-height: 120px; }
                     <div class="tc-desc">Với nhân sự, CSR</div>
                 </div>
             </div>
-            <div class="type-card ai" id="aiTypeCard" onclick="selectType('AI', this)">
+            <div class="type-card ai" id="aiTypeCard" role="button" tabindex="0" onclick="selectType('AI', this)">
                 <div class="tc-icon">@Html.Icon3D("ai-csr")</div>
                 <div class="tc-text">
                     <div class="tc-title">Chat với AI</div>
@@ -277,11 +277,11 @@ textarea.input-modern { resize: none; min-height: 120px; }
         </div>
         <div class="form-label-sm mb-1">Loại báo cáo <span class="text-danger">*</span></div>
         <div class="rt-cards" id="reportTypeCards">
-            <div class="rt-card" data-rt="GRIEVANCE" onclick="selectReportType('GRIEVANCE', this)">
+            <div class="rt-card" role="button" tabindex="0" data-rt="GRIEVANCE" onclick="selectReportType('GRIEVANCE', this)">
                 <div class="rt-title">Kiến nghị</div>
                 <div class="rt-desc">Phản ánh vấn đề cần được giải quyết</div>
             </div>
-            <div class="rt-card" data-rt="OPINION" onclick="selectReportType('OPINION', this)">
+            <div class="rt-card" role="button" tabindex="0" data-rt="OPINION" onclick="selectReportType('OPINION', this)">
                 <div class="rt-title">Ý kiến</div>
                 <div class="rt-desc">Góp ý, đề xuất cải thiện</div>
             </div>
@@ -289,7 +289,7 @@ textarea.input-modern { resize: none; min-height: 120px; }
         <div class="form-label-sm mb-1">Chủ đề <span class="text-danger">*</span></div>
         <div class="topic-search">
             <span class="material-symbols-rounded ts-ico">search</span>
-            <input type="text" id="topicSearch" placeholder="Tìm chủ đề..." autocomplete="off"
+            <input type="text" id="topicSearch" placeholder="Tìm chủ đề…" aria-label="Tìm chủ đề" autocomplete="off"
                    autocorrect="off" spellcheck="false" oninput="filterTopics()">
             <button type="button" class="ts-clear" id="topicSearchClear" onclick="clearTopicSearch()" aria-label="Xoá">
                 <span class="material-symbols-rounded">close</span>
@@ -298,7 +298,7 @@ textarea.input-modern { resize: none; min-height: 120px; }
         <div class="topic-grid" id="topicGrid">
             @foreach (var t in (Model?.data ?? new()))
             {
-                <div class="topic-card" data-topic-cd="@t.TopicCd" onclick="selectTopic('@t.TopicCd', '@(t.TopicName.Replace("'","&#39;"))', this)">
+                <div class="topic-card" role="button" tabindex="0" data-topic-cd="@t.TopicCd" onclick="selectTopic('@t.TopicCd', '@(t.TopicName.Replace("'","&#39;"))', this)">
                     <div class="tpc-icon"><span class="material-symbols-rounded" style="color:@(t.Color ?? "#4f46e5")">@(t.Icon ?? "chat")</span></div>
                     <div class="tpc-name">@t.TopicName</div>
                     @* Đã bỏ dòng mức độ + số ngày phản hồi: thông tin nội bộ, công nhân không cần

@@ -21,7 +21,7 @@
     .sig-cell-lbl  { font-size:.6rem; font-weight:700; color:#94a3b8; text-transform:uppercase; letter-spacing:.04em; margin-bottom:2px; }
     .sig-cell-img  { display:block; margin:0 auto; max-height:55px; max-width:110px; object-fit:contain; background:#fafafa; border-radius:4px; padding:2px; }
     .sig-cell-name { font-size:.65rem; color:#64748b; margin-top:2px; line-height:1.2; }
-    .source-tab { cursor: pointer; padding: 6px 14px; border-radius: 20px; font-size: .8rem; font-weight: 600; border: 1.5px solid transparent; transition: all .2s; }
+    .source-tab { cursor: pointer; padding: 6px 14px; min-height: 36px; border-radius: 20px; font-size: .8rem; font-weight: 600; border: 1.5px solid transparent; transition: background-color .2s, color .2s, border-color .2s; }
     .source-tab.active { background: #3b82f6; color: #fff; border-color: #3b82f6; }
     .source-tab:not(.active) { background: #f1f5f9; color: #64748b; border-color: #e2e8f0; }
     .source-tab:not(.active):hover { background: #e2e8f0; }
@@ -29,7 +29,8 @@
     .lt-note { margin-top:8px; padding:8px 10px; border-radius:8px; background:#f0f9ff; border-left:3px solid #0ea5e9; font-size:.78rem; color:#0c4a6e; line-height:1.45; }
 
     .month-nav { display:flex; align-items:center; gap:6px; }
-    .month-nav button { border:none; background:rgba(255,255,255,.22); color:#fff; border-radius:6px; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-size:.95rem; cursor:pointer; }
+    .month-nav button { border:none; background:rgba(255,255,255,.22); color:#fff; border-radius:8px; width:40px; height:40px;   /* 28px cũ khó bấm (rà UI 21/12/2026) */
+                          display:flex; align-items:center; justify-content:center; font-size:.95rem; cursor:pointer; }
     .month-nav button:hover { background:rgba(255,255,255,.38); }
     .month-nav span { font-weight:700; font-size:.9rem; color:#fff; min-width:130px; text-align:center; }
 
@@ -49,6 +50,9 @@
     tr.tr-pending-confirm td { background:#fffbeb !important; border-left:none; }
     tr.tr-pending-confirm td:first-child { border-left:4px solid #f59e0b; }
     .lv-card .lv-row { display:flex; justify-content:space-between; align-items:center; margin-bottom:7px; }
+    /* Hàng nhãn đầu thẻ: 3 nhãn + nút "Xem đã nộp giấy" không vừa 1 dòng trên điện thoại → cho xuống dòng
+       (trước bị cắt mất "ĐÃ DUYỆT" ở mép phải — rà UI 21/12/2026) */
+    .lv-card .lv-row-head { flex-wrap:wrap; gap:6px; align-items:flex-start; }
     .lv-card .lv-lbl { font-size:.76rem; color:#9ca3af; font-weight:600; text-transform:uppercase; }
     .lv-card .lv-val { font-size:.92rem; color:#1f2937; }
     .lv-card .lv-foot { display:flex; justify-content:space-between; align-items:center; padding-top:10px; margin-top:8px; border-top:1px solid #f3f4f6; }
@@ -71,9 +75,9 @@
                     <h6 class="text-white mb-0"><i class="bi bi-calendar-check me-1"></i> Đơn Nghỉ Phép Của Tôi</h6>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <div class="month-nav">
-                            <button onclick="changeMonth(-1)" title="Tháng trước"><i class="bi bi-chevron-left"></i></button>
+                            <button type="button" onclick="changeMonth(-1)" aria-label="Tháng trước"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
                             <span id="monthLabel"></span>
-                            <button onclick="changeMonth(1)"  title="Tháng sau"><i class="bi bi-chevron-right"></i></button>
+                            <button type="button" onclick="changeMonth(1)"  aria-label="Tháng sau"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
                         </div>
                         <button class="btn btn-sm btn-light text-primary fw-bold shadow-sm" onclick="openCreateModal()" style="height:32px;">
                             <i class="bi bi-plus-lg me-1"></i>Tạo đơn
@@ -86,24 +90,24 @@
         <div class="card-body px-0 pt-0 pb-2 mt-3">
             <!-- Annual leave balance bar -->
             <div class="px-4 py-2 d-flex align-items-center gap-3 flex-wrap" id="balanceBar" style="border-bottom:1px solid #e9ecef; background:#f8fafc;">
-                <span class="text-xs fw-bold text-secondary"><i class="bi bi-calendar-heart me-1"></i>Phép năm<span id="balCurYear"></span>:</span>
-                <span class="text-xs text-secondary">Được cấp: <strong id="balReceive" class="text-dark">-</strong> ngày</span>
-                <span class="text-xs text-secondary">Đã dùng: <strong id="balUsed" class="text-dark">-</strong> ngày</span>
-                <span class="text-xs fw-bold" id="balLeftWrap">Còn lại: <strong id="balLeft">-</strong> ngày</span>
+                <span class="text-sm fw-bold text-secondary"><i class="bi bi-calendar-heart me-1"></i>Phép năm<span id="balCurYear"></span>:</span>
+                <span class="text-sm text-secondary">Được cấp: <strong id="balReceive" class="text-dark">-</strong> ngày</span>
+                <span class="text-sm text-secondary">Đã dùng: <strong id="balUsed" class="text-dark">-</strong> ngày</span>
+                <span class="text-sm fw-bold" id="balLeftWrap">Còn lại: <strong id="balLeft">-</strong> ngày</span>
             </div>
             <!-- Phép năm sau (dự kiến) — chỉ hiện khi API trả về năm kế tiếp -->
             <div class="px-4 py-2 d-none align-items-center gap-3 flex-wrap" id="balanceBarNext" style="border-bottom:1px solid #e9ecef; background:#f8fafc;">
-                <span class="text-xs fw-bold text-secondary"><i class="bi bi-calendar-plus me-1"></i>Phép năm <span id="balNextYear"></span> <span class="fw-normal">(dự kiến)</span>:</span>
-                <span class="text-xs text-secondary">Được cấp: <strong id="balNextReceive" class="text-dark">-</strong> ngày</span>
-                <span class="text-xs text-secondary">Đã duyệt: <strong id="balNextUsed" class="text-dark">-</strong> ngày</span>
-                <span class="text-xs fw-bold" id="balNextLeftWrap">Còn lại: <strong id="balNextLeft">-</strong> ngày</span>
+                <span class="text-sm fw-bold text-secondary"><i class="bi bi-calendar-plus me-1"></i>Phép năm <span id="balNextYear"></span> <span class="fw-normal">(dự kiến)</span>:</span>
+                <span class="text-sm text-secondary">Được cấp: <strong id="balNextReceive" class="text-dark">-</strong> ngày</span>
+                <span class="text-sm text-secondary">Đã duyệt: <strong id="balNextUsed" class="text-dark">-</strong> ngày</span>
+                <span class="text-sm fw-bold" id="balNextLeftWrap">Còn lại: <strong id="balNextLeft">-</strong> ngày</span>
             </div>
 
             <!-- Source filter tabs -->
             <div class="px-4 pb-2 pt-1 d-flex align-items-center gap-2 flex-wrap" style="border-bottom:1px solid #f1f5f9;">
-                <span class="source-tab active" onclick="setSource('')"  id="tab-all">Tất cả</span>
-                <span class="source-tab" onclick="setSource('SELF')"     id="tab-self"><i class="bi bi-person-fill me-1"></i>Tự nộp</span>
-                <span class="source-tab" onclick="setSource('ASSIGNED')" id="tab-assigned"><i class="bi bi-calendar2-plus me-1"></i>Được sắp lịch</span>
+                <button type="button" class="source-tab active" onclick="setSource('')"  id="tab-all" aria-pressed="true">Tất cả</button>
+                <button type="button" class="source-tab" onclick="setSource('SELF')"     id="tab-self" aria-pressed="false"><i class="bi bi-person-fill me-1"></i>Tự nộp</button>
+                <button type="button" class="source-tab" onclick="setSource('ASSIGNED')" id="tab-assigned" aria-pressed="false"><i class="bi bi-calendar2-plus me-1"></i>Được sắp lịch</button>
             </div>
 
             <!-- Desktop table -->
@@ -144,11 +148,11 @@
         <div class="modal-content">
             <div class="modal-header bg-success text-white">
                 <h6 class="modal-title mb-0"><i class="bi bi-calendar-plus me-1"></i> Tạo Đơn Nghỉ Phép</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
                 <div class="mb-3">
-                    <label class="form-label fw-bold mb-2">Loại nghỉ <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold mb-2" for="createLeaveType">Loại nghỉ <span class="text-danger">*</span></label>
                     <select id="createLeaveType" class="form-select">
                         <option value="AL" selected>Phép năm (AL)</option>
                         <option value="NL">Không lương (NL)</option>
@@ -164,16 +168,16 @@
                 </div>
                 <div class="row">
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold">Từ ngày <span class="text-danger">*</span></label>
+                        <label class="form-label fw-bold" for="createFromDate">Từ ngày <span class="text-danger">*</span></label>
                         <input type="date" id="createFromDate" class="form-control" min="@todayMin" onkeydown="return false" onchange="calcCreateDays()" />
                     </div>
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold">Đến ngày <span class="text-danger">*</span></label>
+                        <label class="form-label fw-bold" for="createToDate">Đến ngày <span class="text-danger">*</span></label>
                         <input type="date" id="createToDate" class="form-control" min="@todayMin" onkeydown="return false" onchange="calcCreateDays()" />
                     </div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Số ngày nghỉ <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold" for="createTotalDays">Số ngày nghỉ <span class="text-danger">*</span></label>
                     <input type="number" id="createTotalDays" class="form-control bg-light" min="0.5" step="0.5" placeholder="Tự động tính" readonly />
                 </div>
                 <div class="row d-none" id="createCtTimeRow">
@@ -181,34 +185,34 @@
                         <div class="text-xs text-muted">Đi cả ngày thì để trống. Đi nhiều lần trong ngày thì ghi giờ từng lần.</div>
                     </div>
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold mb-1">Giờ đi</label>
+                        <label class="form-label fw-bold mb-1" for="createCtOutHour">Giờ đi</label>
                         <div class="input-group input-group-sm">
                             <select id="createCtOutHour" class="form-select ct-hour-select"></select>
                             <span class="input-group-text px-1">:</span>
                             <select id="createCtOutMin" class="form-select ct-min-select"></select>
-                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ" onclick="clearCtTime('createCtOut')">✕</button>
+                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ đi" aria-label="Xoá giờ đi" onclick="clearCtTime('createCtOut')">✕</button>
                         </div>
                     </div>
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold mb-1">Giờ về</label>
+                        <label class="form-label fw-bold mb-1" for="createCtInHour">Giờ về</label>
                         <div class="input-group input-group-sm">
                             <select id="createCtInHour" class="form-select ct-hour-select"></select>
                             <span class="input-group-text px-1">:</span>
                             <select id="createCtInMin" class="form-select ct-min-select"></select>
-                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ" onclick="clearCtTime('createCtIn')">✕</button>
+                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ về" aria-label="Xoá giờ về" onclick="clearCtTime('createCtIn')">✕</button>
                         </div>
                     </div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Lý do <span class="text-danger">*</span></label>
-                    <textarea id="createReason" class="form-control" rows="2" maxlength="500" placeholder="Nhập lý do nghỉ phép..."></textarea>
+                    <label class="form-label fw-bold" for="createReason">Lý do <span class="text-danger">*</span></label>
+                    <textarea id="createReason" class="form-control" rows="2" maxlength="500" placeholder="Nhập lý do nghỉ phép…"></textarea>
                     <div id="createReasonCounter" class="text-xs text-muted mt-1 d-none"></div>
                 </div>
                 <div id="createError" class="alert alert-danger d-none py-2"></div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Huỷ</button>
-                <button class="btn btn-success btn-sm" id="saveCreateBtn" onclick="saveCreate()">
+                <button type="button" class="btn btn-secondary mb-0" data-bs-dismiss="modal">Huỷ</button>
+                <button type="button" class="btn btn-success mb-0" id="saveCreateBtn" onclick="saveCreate()">
                     <i class="bi bi-send me-1"></i> Gửi đơn
                 </button>
             </div>
@@ -260,12 +264,12 @@
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
                 <h6 class="modal-title mb-0"><i class="bi bi-pencil-square me-1"></i> Sửa Đơn Nghỉ Phép</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
                 <input type="hidden" id="editRequestId" />
                 <div class="mb-3">
-                    <label class="form-label fw-bold mb-2">Loại nghỉ <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold mb-2" for="editLeaveType">Loại nghỉ <span class="text-danger">*</span></label>
                     <select id="editLeaveType" class="form-select">
                         <option value="AL">Phép năm (AL)</option>
                         <option value="NL">Không lương (NL)</option>
@@ -281,16 +285,16 @@
                 </div>
                 <div class="row">
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold">Từ ngày <span class="text-danger">*</span></label>
+                        <label class="form-label fw-bold" for="editFromDate">Từ ngày <span class="text-danger">*</span></label>
                         <input type="date" id="editFromDate" class="form-control" min="@todayMin" onkeydown="return false" onchange="calcDays()" />
                     </div>
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold">Đến ngày <span class="text-danger">*</span></label>
+                        <label class="form-label fw-bold" for="editToDate">Đến ngày <span class="text-danger">*</span></label>
                         <input type="date" id="editToDate" class="form-control" min="@todayMin" onkeydown="return false" onchange="calcDays()" />
                     </div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Số ngày nghỉ <span class="text-danger">*</span></label>
+                    <label class="form-label fw-bold" for="editTotalDays">Số ngày nghỉ <span class="text-danger">*</span></label>
                     <input type="number" id="editTotalDays" class="form-control bg-light" min="0.5" step="0.5" readonly />
                 </div>
                 <div class="row d-none" id="editCtTimeRow">
@@ -298,34 +302,34 @@
                         <div class="text-xs text-muted">Đi cả ngày thì để trống. Đi nhiều lần trong ngày thì ghi giờ từng lần.</div>
                     </div>
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold mb-1">Giờ đi</label>
+                        <label class="form-label fw-bold mb-1" for="editCtOutHour">Giờ đi</label>
                         <div class="input-group input-group-sm">
                             <select id="editCtOutHour" class="form-select ct-hour-select"></select>
                             <span class="input-group-text px-1">:</span>
                             <select id="editCtOutMin" class="form-select ct-min-select"></select>
-                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ" onclick="clearCtTime('editCtOut')">✕</button>
+                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ đi" aria-label="Xoá giờ đi" onclick="clearCtTime('editCtOut')">✕</button>
                         </div>
                     </div>
                     <div class="col-6 mb-3">
-                        <label class="form-label fw-bold mb-1">Giờ về</label>
+                        <label class="form-label fw-bold mb-1" for="editCtInHour">Giờ về</label>
                         <div class="input-group input-group-sm">
                             <select id="editCtInHour" class="form-select ct-hour-select"></select>
                             <span class="input-group-text px-1">:</span>
                             <select id="editCtInMin" class="form-select ct-min-select"></select>
-                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ" onclick="clearCtTime('editCtIn')">✕</button>
+                            <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ về" aria-label="Xoá giờ về" onclick="clearCtTime('editCtIn')">✕</button>
                         </div>
                     </div>
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Lý do</label>
+                    <label class="form-label fw-bold" for="editReason">Lý do</label>
                     <textarea id="editReason" class="form-control" rows="2" maxlength="500"></textarea>
                     <div id="editReasonCounter" class="text-xs text-muted mt-1 d-none"></div>
                 </div>
                 <div id="editError" class="alert alert-danger d-none py-2"></div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Huỷ</button>
-                <button class="btn btn-primary btn-sm" id="saveEditBtn" onclick="saveEdit()">
+                <button type="button" class="btn btn-secondary mb-0" data-bs-dismiss="modal">Huỷ</button>
+                <button type="button" class="btn btn-primary mb-0" id="saveEditBtn" onclick="saveEdit()">
                     <i class="bi bi-check-lg me-1"></i> Lưu
                 </button>
             </div>
@@ -430,15 +434,15 @@ function alBalanceError(from, to, days) {
     return null;
 }
 
-function emptyRow(msg, cols=9) {
+function emptyRow(msg, cols=10) {
     return `<tr><td colspan="${cols}" class="text-center py-5">
-        <img src="${NO_DATA_IMG}" style="width:130px;opacity:.85;margin-bottom:12px;display:block;margin-left:auto;margin-right:auto;">
+        <img src="${NO_DATA_IMG}" alt="" style="width:130px;opacity:.85;margin-bottom:12px;display:block;margin-left:auto;margin-right:auto;">
         <div class="text-muted text-sm">${msg}</div>
     </td></tr>`;
 }
 function emptyDiv(msg) {
     return `<div class="text-center py-5">
-        <img src="${NO_DATA_IMG}" style="width:130px;opacity:.85;margin-bottom:12px;">
+        <img src="${NO_DATA_IMG}" alt="" style="width:130px;opacity:.85;margin-bottom:12px;">
         <div class="text-muted text-sm">${msg}</div>
     </div>`;
 }
@@ -663,16 +667,16 @@ function actionBtns(item) {
         if (item.CONFIRM_STATUS === 'CONFIRMED') return '<span class="text-muted text-xs">-</span>';
         // Sắp lịch là bắt buộc nghỉ (HR rule) — "Xác nhận" chỉ là đã xem thông báo,
         // không phải phê duyệt/từ chối, nên KHÔNG giới hạn theo thời gian FROM_DATE.
-        return `<button class="btn btn-xs btn-success" title="Tiếp nhận thông tin" onclick="confirmLeave('${item.REQUEST_ID}')"><i class="bi bi-check-lg me-1"></i>Đã nhận lịch nghỉ sắp xếp</button>`;
+        return `<button type="button" class="btn btn-sm btn-success mb-0" onclick="confirmLeave('${item.REQUEST_ID}')"><i class="bi bi-check-lg me-1"></i>Đã nhận lịch nghỉ sắp xếp</button>`;
     }
     if (item.IS_EDITABLE && !isExpiredPending(item)) {
-        return `<button class="btn btn-xs btn-outline-primary me-1" title="Sửa"
+        // Nút có chữ + to + cách xa nhau: trước là 2 icon ~24px sát nhau, công nhân dễ bấm nhầm Xoá (rà UI 21/12/2026)
+        return `<button type="button" class="btn btn-sm btn-outline-primary mb-0 me-2"
                     data-id="${item.REQUEST_ID}" data-type="${escHtml(item.LEAVE_TYPE||'AL')}"
                     data-from="${item.FROM_DATE||''}" data-to="${item.TO_DATE||''}"
                     data-days="${item.TOTAL_DAYS||1}" data-reason="${escHtml(item.REASON||'')}"
                     data-ct-out="${item.CT_OUT_TIME||''}" data-ct-in="${item.CT_IN_TIME||''}"
-                    onclick="openEditBtn(this)"><i class="bi bi-pencil"></i></button>
-                <button class="btn btn-xs btn-outline-danger" title="Xoá" onclick="confirmDelete('${item.REQUEST_ID}')"><i class="bi bi-trash"></i></button>`;
+                    onclick="openEditBtn(this)"><i class="bi bi-pencil me-1"></i>Sửa</button><button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="confirmDelete('${item.REQUEST_ID}')"><i class="bi bi-trash me-1"></i>Xoá</button>`;
     }
     return '<span class="text-muted text-xs">-</span>';
 }
@@ -734,7 +738,7 @@ function buildRow(item, idx) {
         <td class="px-2 text-sm d-none d-md-table-cell"><div class="txt-clamp" title="${escHtml(item.REASON||'')}">${escHtml(item.REASON||'-')}</div></td>
         <td class="text-center">${statusBadge(item)}${remarkHtml(item)}${needsDocWarning(item) ? '<div class="badge bg-danger mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Chưa nộp giấy tờ</div>' : ''}${docDetailBtnHtml(item)}</td>
         <td class="text-center">${sigCell}</td>
-        <td class="text-center">${actionBtns(item)}</td>
+        <td class="text-center text-nowrap">${actionBtns(item)}</td>
     </tr>`;
 }
 
@@ -758,9 +762,9 @@ function buildCard(item, idx) {
     return `<div class="lv-card${isAssigned ? ' lv-pending-confirm' : ''}"${expiredStyle}>
         ${alertBanner}
         ${docWarningHtml(item)}
-        <div class="lv-row">
-            <div class="d-flex gap-1">${sourceBadge(item.SOURCE)} ${leaveBadge(item.LEAVE_TYPE)}</div>
-            <div class="flex-shrink-0 text-end">${statusBadge(item)}<div>${docDetailBtnHtml(item)}</div></div>
+        <div class="lv-row lv-row-head">
+            <div class="d-flex gap-1 flex-wrap">${sourceBadge(item.SOURCE)} ${leaveBadge(item.LEAVE_TYPE)}</div>
+            <div class="text-end ms-auto">${statusBadge(item)}<div>${docDetailBtnHtml(item)}</div></div>
         </div>
         <div class="lv-row">
             <span class="lv-lbl">Từ ngày</span><span class="lv-val">${formatDate(item.FROM_DATE)}</span>
@@ -780,13 +784,17 @@ function buildCard(item, idx) {
 
 function setSource(src) {
     currentSource = src;
-    ['all','self','assigned'].forEach(k => document.getElementById('tab-'+k).classList.remove('active'));
+    ['all','self','assigned'].forEach(k => { const t = document.getElementById('tab-'+k); t.classList.remove('active'); t.setAttribute('aria-pressed', 'false'); });
     const key = src === '' ? 'all' : src.toLowerCase();
     document.getElementById('tab-'+key).classList.add('active');
+    document.getElementById('tab-'+key).setAttribute('aria-pressed', 'true');
     loadData(1);
 }
 
+// Đổi tháng/tab nhanh: chỉ nhận kết quả của lần bấm cuối (trước đây dữ liệu tháng cũ về muộn đè lên tháng mới)
+let _loadSeq = 0;
 function loadData(page = 1) {
+    const seq = ++_loadSeq;
     currentPage = page;
     const spinner = `<tr><td colspan="10" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></td></tr>`;
     $('#lvTableBody').html(spinner);
@@ -797,8 +805,9 @@ function loadData(page = 1) {
     $.ajax({
         url: PAGE_URL, type: 'GET', data,
         success: function(res) {
+            if (seq !== _loadSeq) return;
             if (!res.success) {
-                $('#lvTableBody').html(`<tr><td colspan="10" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`);
+                $('#lvTableBody').html(`<tr><td colspan="10" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`);
                 $('#lvCardList').html(`<div class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</div>`);
                 return;
             }
@@ -806,8 +815,10 @@ function loadData(page = 1) {
             totalPages   = res.total_pages || 0;
             const rows   = res.data || [];
             if (!rows.length) {
-                $('#lvTableBody').html(emptyRow('Không có đơn nghỉ nào trong tháng này'));
-                $('#lvCardList').html(emptyDiv('Không có đơn nghỉ nào trong tháng này'));
+                // Ghi rõ tháng đang xem — trước luôn ghi "tháng này" kể cả khi đã lùi/tiến tháng khác
+                const noDataMsg = `Không có đơn nghỉ nào trong ${MONTHS_VI[curMonth-1].toLowerCase()}/${curYear}`;
+                $('#lvTableBody').html(emptyRow(noDataMsg));
+                $('#lvCardList').html(emptyDiv(noDataMsg));
             } else {
                 $('#lvTableBody').html(rows.map((r,i) => buildRow(r,(page-1)*pageSize+i+1)).join(''));
                 $('#lvCardList').html(rows.map((r,i) => buildCard(r,(page-1)*pageSize+i+1)).join(''));
@@ -815,6 +826,7 @@ function loadData(page = 1) {
             renderPagination();
         },
         error: function(xhr) {
+            if (seq !== _loadSeq) return;
             const err = `Lỗi kết nối (${xhr.status})`;
             $('#lvTableBody').html(`<tr><td colspan="10" class="text-center text-danger py-4">${err}</td></tr>`);
             $('#lvCardList').html(`<div class="text-center text-danger py-4">${err}</div>`);
@@ -827,7 +839,7 @@ function renderPagination() {
     const s=(currentPage-1)*pageSize+1, e=Math.min(currentPage*pageSize,totalRecords);
     $('#paginationCount').html(`<span class="text-xs">${s}-${e} / <strong>${totalRecords}</strong> phiếu</span>`);
     const $bar=$('#paginationBar').empty();
-    const mk=(label,p,disabled,active)=>{const li=$('<li class="page-item">').toggleClass('disabled',!!disabled).toggleClass('active',!!active);$('<a class="page-link">').html(label).on('click',()=>{if(!disabled&&!active)loadData(p);}).appendTo(li);return li;};
+    const mk=(label,p,disabled,active)=>{const li=$('<li class="page-item">').toggleClass('disabled',!!disabled).toggleClass('active',!!active);$('<a class="page-link" href="#">').html(label).on('click',e=>{e.preventDefault();if(!disabled&&!active)loadData(p);}).appendTo(li);return li;};
     $bar.append(mk('&lsaquo;',currentPage-1,currentPage<=1));
     let from=Math.max(1,currentPage-2),to=Math.min(totalPages,currentPage+2);
     for(let p=from;p<=to;p++) $bar.append(mk(p,p,false,p===currentPage));
@@ -981,7 +993,17 @@ function confirmLeaveWarning(leaveType) {
     });
 }
 
+// Khoá nút NGAY lúc bấm: các bước kiểm phía dưới có await (hạn đăng ký qua mạng, popup lưu ý) — trước đây nút
+// chỉ khoá sau đó nên bấm 2 lần nhanh gửi ra 2 đơn (rà UI 21/12/2026)
+let _leaveCreating = false;
 async function saveCreate() {
+    if (_leaveCreating) return;
+    _leaveCreating = true;
+    $('#saveCreateBtn').prop('disabled', true);
+    try { await saveCreateInner(); }
+    finally { _leaveCreating = false; $('#saveCreateBtn').prop('disabled', false); }
+}
+async function saveCreateInner() {
     const today  = localDateStr();
     const from   = $('#createFromDate').val();
     const to     = $('#createToDate').val();
@@ -1024,7 +1046,7 @@ async function saveCreate() {
         if (!ok) return;
     }
 
-    const $btn = $('#saveCreateBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang kiểm tra...');
+    const $btn = $('#saveCreateBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang kiểm tra…');
     $('#createError').addClass('d-none').text('');
     try {
         // Check overlap with existing requests for the selected date range
@@ -1059,7 +1081,7 @@ async function saveCreate() {
             }
         }
 
-        $btn.html('<span class="spinner-border spinner-border-sm me-1"></span>Đang gửi...');
+        $btn.html('<span class="spinner-border spinner-border-sm me-1"></span>Đang gửi…');
         const payload = {
             EMPCD:      '',
             LEAVE_TYPE: createLT,
@@ -1162,7 +1184,15 @@ function openEditBtn(btn) {
     new bootstrap.Modal('#editModal').show();
 }
 
+let _leaveEditing = false;   // như saveCreate
 async function saveEdit() {
+    if (_leaveEditing) return;
+    _leaveEditing = true;
+    $('#saveEditBtn').prop('disabled', true);
+    try { await saveEditInner(); }
+    finally { _leaveEditing = false; $('#saveEditBtn').prop('disabled', false); }
+}
+async function saveEditInner() {
     const today = localDateStr();
     const from  = $('#editFromDate').val();
     const to    = $('#editToDate').val();
@@ -1195,7 +1225,7 @@ async function saveEdit() {
         }
     }
 
-    const $btn = $('#saveEditBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang lưu...');
+    const $btn = $('#saveEditBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang lưu…');
     try {
         const payload = {
             REQUEST_ID: $('#editRequestId').val(),

@@ -756,3 +756,16 @@
     }
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
+
+// ───────────────────────── Thẻ bấm được bằng bàn phím ─────────────────────────
+// Thẻ chọn kiểu <div role="button" tabindex="0" onclick="..."> (thẻ loại hội thoại, ô món ăn, ngôi sao đánh giá,
+// ô ngày trên lịch…) bấm được bằng Enter / Space như nút thật — chỉ cần gắn role + tabindex ở view, khỏi viết
+// keydown riêng từng trang (rà UI 21/12/2026). Thẻ gốc button/a/input đã tự xử lý nên bỏ qua.
+document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var t = e.target;
+    if (!t || !t.getAttribute || t.getAttribute('role') !== 'button') return;
+    if (/^(BUTTON|A|INPUT|TEXTAREA|SELECT|SUMMARY)$/.test(t.tagName)) return;
+    e.preventDefault();
+    t.click();
+});

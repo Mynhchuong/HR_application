@@ -149,6 +149,11 @@ window.InquiryChat = (function () {
         token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
         chatMsgs = document.getElementById('chatMsgs');
 
+        // Trình soạn Tiptap (inquiry-chat-editor.js) tải thư viện từ esm.sh — cần Internet. Wifi nhà máy không ra
+        // được Internet thì #msgEditor trống trơn, không gõ được tin (rà UI 21/12/2026). Chờ 6 giây chưa có
+        // InquiryEditor thì thay bằng ô chữ thường; editor về muộn thấy cờ __inqEditorFallback sẽ không dựng nữa.
+        setTimeout(installPlainInputIfNeeded, 6000);
+
         ensureRefViewerInjected();
 
         // populate seenIds from existing rendered messages
@@ -323,7 +328,7 @@ window.InquiryChat = (function () {
         const unreadFlag = cfg.recallableIfUnreadBy === 'EMP' ? !m.isReadEmp : !m.isReadHr;
         const canRecall = isMine && !m.isDeleted && unreadFlag;
         const recallBtn = canRecall
-            ? `<button class="msg-recall-btn" onclick="InquiryChat.recallMsg(${m.id})" title="${L('Thu hồi', 'Recall')}"><span class="material-symbols-rounded">undo</span></button>`
+            ? `<button type="button" class="msg-recall-btn" onclick="InquiryChat.recallMsg(${m.id})" title="${L('Thu hồi', 'Recall')}" aria-label="${L('Thu hồi tin nhắn', 'Recall message')}"><span class="material-symbols-rounded">undo</span></button>`
             : '';
 
         const avatar = cls !== 'sys' ? `<div class="msg-avatar ${avCls}">${initial}</div>` : '';
@@ -441,10 +446,28 @@ window.InquiryChat = (function () {
     }
 
     // ─── Input helpers (editor or textarea fallback) ─────────
+    function installPlainInputIfNeeded() {
+        const host = document.getElementById('msgEditor');
+        if (window.InquiryEditor || !host || document.getElementById('msgInput')) return;
+        window.__inqEditorFallback = true;
+        const ta = document.createElement('textarea');
+        ta.id = 'msgInput';
+        ta.className = 'form-control';
+        ta.rows = 3;
+        ta.maxLength = MAX_CHARS;
+        ta.placeholder = L('Nhập tin nhắn…', 'Type a message…');
+        ta.setAttribute('aria-label', L('Nội dung tin nhắn', 'Message'));
+        ta.addEventListener('input', () => updateCharCounter(ta.value.length));
+        host.innerHTML = '';
+        host.appendChild(ta);
+        document.querySelector('.editor-toolbar')?.classList.add('d-none');   // nút định dạng cần editor
+    }
     function getInputHTML() {
         if (window.InquiryEditor) return window.InquiryEditor.getHTML();
         const input = document.getElementById('msgInput');
-        return (input?.value ?? '').trim();
+        // Ô chữ thường: tin được hiển thị như HTML → thoát ký tự + giữ xuống dòng
+        const txt = (input?.value ?? '').trim();
+        return txt.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>');
     }
     function getInputLength() {
         if (window.InquiryEditor) return window.InquiryEditor.getLength();

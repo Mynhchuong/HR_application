@@ -251,6 +251,20 @@
 
 @section Scripts {
 <script>
+    // Bấm chỗ nào trên dòng cũng bật/tắt công tắc của dòng đó (trước chỉ ăn ở ô công tắc nhỏ góc phải) + gắn
+    // tên dòng làm nhãn cho công tắc để trình đọc màn hình đọc được (rà UI 21/12/2026)
+    document.querySelectorAll('.st-row').forEach(row => {
+        const sw = row.querySelector('input[role="switch"]');
+        if (!sw) return;
+        const lbl = row.querySelector('.st-label');
+        if (lbl) { if (!lbl.id) lbl.id = sw.id + 'Lbl'; sw.setAttribute('aria-labelledby', lbl.id); }
+        row.style.cursor = 'pointer';
+        row.addEventListener('click', e => {
+            if (e.target === sw || e.target.closest('a, button, label, input')) return;
+            sw.click();
+        });
+    });
+
     // Hiệu ứng theo mùa: chỉ lưu trên máy (js/theme-fx.js đọc mysamho.themeFx)
     (function () {
         const sw = document.getElementById('swThemeFx'); if (!sw) return;

@@ -102,7 +102,7 @@
         padding: 5px 4px; border-radius: 999px;
         border: 1.5px solid #e5e7eb; background: #fff;
         cursor: pointer; font-size: .95rem;
-        transition: all .15s;
+        transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s;
     }
     .reaction-btn:hover { background: #f3f4f6; transform: scale(1.05); }
     .reaction-btn.active {
@@ -415,7 +415,7 @@
                         <i class="bi bi-chat-square-text me-1"></i>
                         @D("Bình luận", "Comments") (<span id="cmtCount">@Model.COMMENT_COUNT</span>)
                     </div>
-                    <select id="cmtSortSelect" class="cmt-sort-select" onchange="renderSortedComments(true)">
+                    <select id="cmtSortSelect" class="cmt-sort-select" onchange="renderSortedComments(true)" aria-label="@D("Sắp xếp bình luận", "Sort comments")">
                         <option value="all">@D("Tất cả", "All")</option>
                         <option value="newest">@D("Mới nhất", "Newest")</option>
                         <option value="interacted">@D("Tương tác nhiều nhất", "Most reactions")</option>
@@ -434,15 +434,15 @@
                     <button type="button" onclick="cancelReply()" title="@D("Huỷ", "Cancel")">&times;</button>
                 </div>
                 <div class="cmt-input-row">
-                    <button type="button" class="cmt-jump-btn" onclick="jumpToComments()" title="@D("Xem bình luận", "View comments")">
+                    <button type="button" class="cmt-jump-btn" onclick="jumpToComments()" title="@D("Xem bình luận", "View comments")" aria-label="@D("Xem bình luận", "View comments")">
                         <i class="bi bi-chat-dots no-ic3d"></i><span id="cmtJumpCount">@Model.COMMENT_COUNT</span>
                     </button>
-                    <button type="button" class="emoji-btn" onclick="toggleEmojiPop('cmtInput', this)" title="Emoji">
+                    <button type="button" class="emoji-btn" onclick="toggleEmojiPop('cmtInput', this)" title="Emoji" aria-label="Emoji">
                         <i class="bi bi-emoji-smile"></i>
                     </button>
-                    <textarea id="cmtInput" class="cmt-input" placeholder="@D("Viết bình luận...", "Write a comment...")" maxlength="1000" rows="1"
+                    <textarea id="cmtInput" class="cmt-input" placeholder="@D("Viết bình luận…", "Write a comment...")" aria-label="@D("Bình luận", "Comment")" maxlength="1000" rows="1"
                               oninput="autoResize(this)"></textarea>
-                    <button id="cmtSendBtn" class="cmt-send-btn" onclick="sendComment()" title="Gửi">
+                    <button type="button" id="cmtSendBtn" class="cmt-send-btn" onclick="sendComment()" title="@D("Gửi", "Send")" aria-label="@D("Gửi bình luận", "Send comment")">
                         <i class="bi bi-send-fill no-ic3d"></i>
                     </button>
                 </div>

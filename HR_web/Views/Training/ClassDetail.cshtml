@@ -293,7 +293,7 @@
                         return;
                     }
                     if (!res.success) {
-                        document.querySelector('.tk-page').innerHTML = `<div class="alert alert-warning p-4 text-center">${res.message || 'Lỗi tải lớp học.'}</div>`;
+                        document.querySelector('.tk-page').innerHTML = `<div class="alert alert-warning p-4 text-center">${escHtml(res.message || 'Lỗi tải lớp học.')}</div>`;
                         return;
                     }
                     classData = res.data;
@@ -942,7 +942,7 @@
                 .then(r => r.json())
                 .then(res => {
                     if (!res.success) {
-                        qaWrap.innerHTML = `<div class="alert alert-warning">${res.message || 'Lỗi tải Q&A.'}</div>`;
+                        qaWrap.innerHTML = `<div class="alert alert-warning">${escHtml(res.message || 'Lỗi tải Q&A.')}</div>`;
                         return;
                     }
 
@@ -1010,7 +1010,7 @@
                     });
                 })
                 .catch(err => {
-                    qaWrap.innerHTML = `<div class="alert alert-danger">Lỗi kết nối: ${err.message}</div>`;
+                    qaWrap.innerHTML = `<div class="alert alert-danger">Lỗi kết nối: ${escHtml(err.message)}</div>`;
                 });
         }
 
@@ -1092,14 +1092,14 @@
                             <div class="mb-4 text-center">
                                 <label class="fw-bold small text-muted d-block mb-2">Chất lượng nội dung khoá học</label>
                                 <div class="d-flex justify-content-center gap-1">
-                                    ${[1,2,3,4,5].map(num => `<i onclick="rateStar('content', ${num})" class="bi bi-star star-rating rating-c-${num}"></i>`).join('')}
+                                    ${[1,2,3,4,5].map(num => `<i role="button" tabindex="0" aria-label="${num} sao" onclick="rateStar('content', ${num})" class="bi bi-star star-rating rating-c-${num}"></i>`).join('')}
                                 </div>
                             </div>
 
                             <div class="mb-4 text-center">
                                 <label class="fw-bold small text-muted d-block mb-2">Chất lượng giảng viên giảng dạy</label>
                                 <div class="d-flex justify-content-center gap-1">
-                                    ${[1,2,3,4,5].map(num => `<i onclick="rateStar('teacher', ${num})" class="bi bi-star star-rating rating-t-${num}"></i>`).join('')}
+                                    ${[1,2,3,4,5].map(num => `<i role="button" tabindex="0" aria-label="${num} sao" onclick="rateStar('teacher', ${num})" class="bi bi-star star-rating rating-t-${num}"></i>`).join('')}
                                 </div>
                             </div>
 

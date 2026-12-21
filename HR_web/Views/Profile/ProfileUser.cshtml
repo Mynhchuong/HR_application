@@ -129,7 +129,7 @@
         font-weight: 700;
         font-size: 0.9rem;
         width: 100%;
-        transition: all 0.2s;
+        transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
     }
     .btn-signature:active { background: #e0f2fe; }
 
@@ -142,14 +142,14 @@
         font-weight: 700;
         font-size: 0.9rem;
         width: 100%;
-        transition: all 0.2s;
+        transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
     }
     .btn-password:active { background: #ffede5; }
     
     .form-control {
         border: 1.5px solid #e2e8f0;
         background: #f8fafc;
-        transition: all 0.2s;
+        transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
     }
     .form-control:focus {
         border-color: var(--app-primary);
@@ -401,7 +401,7 @@
 
     <a href="@Url.Action("Create","EmployeeInquiry", new { topicCd = "COMPLAINT", chatType = "DIRECT" })"
        class="d-flex align-items-center justify-content-between text-decoration-none mt-3 mb-2 px-3 py-2"
-       style="font-size:.85rem;color:#64748b;background:#f8fafc;border-radius:12px;border:1px dashed #cbd5e1;transition:all .2s;">
+       style="font-size:.85rem;color:#64748b;background:#f8fafc;border-radius:12px;border:1px dashed #cbd5e1;transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s, opacity .2s;">
         <span>
             <i class="bi bi-info-circle me-1" style="color:#0ea5e9;"></i>
             Mọi thông tin sai vui lòng phản ánh phòng Nhân sự. Xin cảm ơn!
@@ -418,7 +418,7 @@
         <div class="modal-content shadow-lg" style="border-radius: 28px; border: 1px solid rgba(0,0,0,0.1);">
             <div class="modal-header border-0 pb-0">
                 <h5 class="modal-title fw-bold">Đổi mật khẩu</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body p-4">
                 <form asp-controller="Profile" asp-action="ChangePassword" method="post" id="changePassForm" novalidate>

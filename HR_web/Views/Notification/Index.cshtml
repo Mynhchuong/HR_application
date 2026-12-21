@@ -36,7 +36,7 @@
         font-size: .8rem; font-weight: 700; color: #64748b;
         background: none; border: 1.5px solid #e2e8f0;
         padding: .35rem .85rem; border-radius: 20px; cursor: pointer;
-        -webkit-tap-highlight-color: transparent; transition: all .15s;
+        -webkit-tap-highlight-color: transparent; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s;
     }
     .btn-mark-all:hover  { background: #f8fafc; border-color: #cbd5e1; }
     .btn-mark-all:active { opacity: .7; }
@@ -131,7 +131,7 @@
         padding: .55rem 1.5rem; border-radius: 12px;
         background: white; border: 1.5px solid #e2e8f0;
         font-size: .85rem; font-weight: 700; color: #64748b;
-        cursor: pointer; transition: all .15s;
+        cursor: pointer; transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s;
     }
     .btn-load-more:hover  { background: #f8fafc; }
     .btn-load-more:active { opacity: .7; }
@@ -152,7 +152,7 @@
             <strong>Nhận thông báo đẩy</strong>
             <small>Tắt thì điện thoại không hiện thông báo mới (vẫn xem được trong danh sách này). Thông báo quan trọng (ưu tiên cao) vẫn được gửi.</small>
         </div>
-        <label class="ps-switch"><input type="checkbox" id="pushToggle" checked onchange="setPush(this.checked)"><span></span></label>
+        <label class="ps-switch"><input type="checkbox" id="pushToggle" checked onchange="setPush(this.checked)" aria-label="Nhận thông báo đẩy"><span></span></label>
     </div>
 
     <div class="noti-date-filter">

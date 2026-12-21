@@ -47,7 +47,7 @@
     background: white; border-radius: 14px; padding: .85rem 1rem;
     box-shadow: 0 1px 4px rgba(0,0,0,.06); cursor: pointer;
     display: flex; align-items: center; gap: .85rem;
-    transition: all .15s; text-decoration: none; color: inherit;
+    transition: background-color .15s, color .15s, border-color .15s, box-shadow .15s, transform .15s, opacity .15s; text-decoration: none; color: inherit;
     border: 1.5px solid transparent;
 }
 .inq-card:hover  { box-shadow: 0 4px 12px rgba(0,0,0,.1); transform: translateY(-1px); border-color: #e0e7ff; }
@@ -82,7 +82,7 @@
     background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
     color: white; display: flex; align-items: center; justify-content: center;
     text-decoration: none; box-shadow: 0 4px 16px rgba(79,70,229,.45);
-    transition: all .2s;
+    transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s, opacity .2s;
 }
 .inq-fab:hover  { transform: scale(1.08); color: white; }
 .inq-fab:active { transform: scale(.95); }
@@ -144,7 +144,7 @@
 .inq-card-close {
     background: #fef2f2; border: 1px solid #fecaca; color: #dc2626;
     border-radius: 8px; padding: 4px 8px; font-size: .68rem; font-weight: 700;
-    cursor: pointer; transition: all .12s; line-height: 1.2;
+    cursor: pointer; transition: background-color .12s, color .12s, border-color .12s, box-shadow .12s, transform .12s, opacity .12s; line-height: 1.2;
     display: inline-flex; align-items: center; gap: 3px;
 }
 .inq-card-close:hover { background: #dc2626; color: white; border-color: #dc2626; }
@@ -448,10 +448,9 @@ async function renderAiCard() {
 
 // ─── Close conversation (Employee) ───────────────────────────────
 async function closeConv(inqId, isAnon) {
-    const confirmed = window.showConfirm
-        ? await new Promise(r => showConfirm('Kết thúc? Bạn sẽ không gửi tin được nữa.',
-            () => r(true), { title: 'Kết thúc hội thoại', okText: 'Kết thúc', okClass: 'btn-warning', icon: 'close', iconColor: '#d97706', iconBg: '#fef3c7' }))
-        : confirm('Kết thúc hội thoại này?');
+    // askConfirm (popup chung) — Huỷ trả false cả trên web lẫn hộp thoại gốc trong app; bỏ confirm() trình duyệt
+    const confirmed = await askConfirm('Kết thúc? Bạn sẽ không gửi tin được nữa.',
+        { title: 'Kết thúc hội thoại', okText: 'Kết thúc', okClass: 'btn-warning', icon: 'close', iconColor: '#d97706', iconBg: '#fef3c7' });
     if (!confirmed) return;
     try {
         const token = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
@@ -571,7 +570,7 @@ function renderRateBanners(items) {
             </div>
             <div class="rate-banner-row">
                 <div class="rate-banner-stars" data-inq-id="${i.id}">
-                    ${[1,2,3,4,5].map(n => `<span class="rate-star" data-val="${n}" onclick="pickStar(${i.id}, ${n}, this, ${isAnon ? 1 : 0})">★</span>`).join('')}
+                    ${[1,2,3,4,5].map(n => `<span class="rate-star" role="button" tabindex="0" aria-label="${n} sao" data-val="${n}" onclick="pickStar(${i.id}, ${n}, this, ${isAnon ? 1 : 0})">★</span>`).join('')}
                 </div>
                 <button class="rate-banner-skip" onclick="skipRating(${i.id})">Để sau</button>
             </div>

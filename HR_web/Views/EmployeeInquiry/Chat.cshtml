@@ -182,7 +182,7 @@
                             </div>
                             @if (canRecall)
                             {
-                                <button class="msg-recall-btn" onclick="InquiryChat.recallMsg(@msg.Id)" title="Thu hồi"><span class="material-symbols-rounded">undo</span></button>
+                                <button type="button" class="msg-recall-btn" onclick="InquiryChat.recallMsg(@msg.Id)" title="Thu hồi" aria-label="Thu hồi tin nhắn"><span class="material-symbols-rounded">undo</span></button>
                             }
                         </div>
                     }
@@ -246,25 +246,25 @@
             }
             <div class="file-preview-strip" id="filePreviewStrip"></div>
             <div class="chat-input-row">
-                <button class="btn-attach" onclick="document.getElementById('fileInput').click()" title="Đính kèm file">
+                <button type="button" class="btn-attach" onclick="document.getElementById('fileInput').click()" title="Đính kèm file" aria-label="Đính kèm file">
                     <span class="material-symbols-rounded" style="font-size:1.2rem">attach_file</span>
                 </button>
                 <div class="editor-wrap">
                     <div class="editor-toolbar">
-                        <button type="button" id="ed-bold"      class="ed-btn" title="Đậm (Ctrl+B)"><strong>B</strong></button>
-                        <button type="button" id="ed-italic"    class="ed-btn" title="Nghiêng (Ctrl+I)"><em>I</em></button>
-                        <button type="button" id="ed-underline" class="ed-btn" title="Gạch chân (Ctrl+U)"><u>U</u></button>
-                        <button type="button" id="ed-strike"    class="ed-btn" title="Gạch ngang"><s>S</s></button>
+                        <button type="button" id="ed-bold"      class="ed-btn" title="Đậm (Ctrl+B)" aria-label="Đậm (Ctrl+B)"><strong>B</strong></button>
+                        <button type="button" id="ed-italic"    class="ed-btn" title="Nghiêng (Ctrl+I)" aria-label="Nghiêng (Ctrl+I)"><em>I</em></button>
+                        <button type="button" id="ed-underline" class="ed-btn" title="Gạch chân (Ctrl+U)" aria-label="Gạch chân (Ctrl+U)"><u>U</u></button>
+                        <button type="button" id="ed-strike"    class="ed-btn" title="Gạch ngang" aria-label="Gạch ngang"><s>S</s></button>
                         <div class="ed-sep"></div>
                         <input type="color" id="ed-color" class="ed-color-pick" value="#1e293b" title="Màu chữ">
-                        <button type="button" id="ed-highlight" class="ed-btn" title="Highlight"><span class="material-symbols-rounded">format_ink_highlighter</span></button>
+                        <button type="button" id="ed-highlight" class="ed-btn" title="Highlight" aria-label="Highlight"><span class="material-symbols-rounded">format_ink_highlighter</span></button>
                         <div class="ed-sep"></div>
-                        <button type="button" id="ed-ul" class="ed-btn" title="Danh sách"><span class="material-symbols-rounded">format_list_bulleted</span></button>
-                        <button type="button" id="ed-ol" class="ed-btn" title="Đánh số"><span class="material-symbols-rounded">format_list_numbered</span></button>
+                        <button type="button" id="ed-ul" class="ed-btn" title="Danh sách" aria-label="Danh sách"><span class="material-symbols-rounded">format_list_bulleted</span></button>
+                        <button type="button" id="ed-ol" class="ed-btn" title="Đánh số" aria-label="Đánh số"><span class="material-symbols-rounded">format_list_numbered</span></button>
                         <div class="ed-sep"></div>
-                        <button type="button" id="ed-link"   class="ed-btn" title="Chèn link"><span class="material-symbols-rounded">link</span></button>
-                        <button type="button" id="ed-unlink" class="ed-btn" title="Bỏ link"><span class="material-symbols-rounded">link_off</span></button>
-                        <button type="button" id="ed-clear-fmt" class="ed-btn" title="Xóa định dạng"><span class="material-symbols-rounded">format_clear</span></button>
+                        <button type="button" id="ed-link"   class="ed-btn" title="Chèn link" aria-label="Chèn link"><span class="material-symbols-rounded">link</span></button>
+                        <button type="button" id="ed-unlink" class="ed-btn" title="Bỏ link" aria-label="Bỏ link"><span class="material-symbols-rounded">link_off</span></button>
+                        <button type="button" id="ed-clear-fmt" class="ed-btn" title="Xóa định dạng" aria-label="Xóa định dạng"><span class="material-symbols-rounded">format_clear</span></button>
                     </div>
                     <div id="msgEditor"></div>
                     <div class="editor-footer">
@@ -272,7 +272,7 @@
                     </div>
                 </div>
                 @* Nút gửi có chữ "Gửi" — chỉ có icon thì công nhân lớn tuổi không nhận ra (2026-11-19) *@
-                <button class="btn-send emp-send" id="btnSend" onclick="InquiryChat.sendMessage()">
+                <button type="button" class="btn-send emp-send" id="btnSend" onclick="InquiryChat.sendMessage()">
                     <span class="material-symbols-rounded no-ic3d" style="font-size:1.2rem">send</span><span class="emp-send-lbl">Gửi</span>
                 </button>
             </div>
@@ -291,7 +291,7 @@
                 <div style="font-size:.8rem;color:#64748b;margin-top:.25rem">Đánh giá giúp chúng tôi cải thiện dịch vụ</div>
             </div>
             <div class="stars" id="modalStarRow">
-                @for (int s = 1; s <= 5; s++) { <span class="star" data-val="@s" onclick="setRating(@s)">★</span> }
+                @for (int s = 1; s <= 5; s++) { <span class="star" role="button" tabindex="0" aria-label="@s sao" data-val="@s" onclick="setRating(@s)">★</span> }
             </div>
             <div class="star-hint" id="starHint"></div>
             <textarea id="ratingNote" class="form-control mt-3" rows="3" maxlength="300"

@@ -150,7 +150,7 @@
                         waitTimer = setTimeout(startAttempt, 2000);
                         return;
                     }
-                    document.getElementById('quiz-root').innerHTML = `<div class="alert alert-warning text-center">${res.message || 'Lỗi khởi chạy bài kiểm tra.'}</div>`;
+                    document.getElementById('quiz-root').innerHTML = `<div class="alert alert-warning text-center">${escHtml(res.message || 'Lỗi khởi chạy bài kiểm tra.')}</div>`;
                     return;
                 }
                 clearTimeout(waitTimer);

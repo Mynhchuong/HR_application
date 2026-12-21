@@ -14,7 +14,7 @@
         border-radius: 18px; padding: 1rem 1.25rem; margin-bottom: 1rem;
         color: #fff;
     }
-    .cm-hero h5    { font-size: 1.05rem; font-weight: 800; margin: 0 0 .2rem; }
+    .cm-hero h5    { font-size: 1.05rem; font-weight: 800; margin: 0 0 .2rem; color: #fff; }   /* h5 ăn màu chữ tối của theme → gần như mất trên nền đỏ (rà UI 21/12/2026) */
     .cm-hero small { font-size: .78rem; opacity: .85; }
 
     /* Section header */
@@ -48,13 +48,14 @@
         border-radius: 12px; border: 2px solid #e2e8f0;
         background: white; font-size: .88rem; font-weight: 700;
         color: #475569; cursor: pointer; text-align: center;
-        transition: all .15s; -webkit-tap-highlight-color: transparent;
+        transition: background-color .15s, color .15s, border-color .15s, opacity .15s, transform .15s; -webkit-tap-highlight-color: transparent;
     }
     .cm-meal-btn:active { opacity: .75; transform: scale(.97); }
-    .cm-meal-btn.man  { border-color: #f97316; color: #f97316; }
-    .cm-meal-btn.nhe  { border-color: #0ea5e9; color: #0ea5e9; }
-    .cm-meal-btn.chay { border-color: #22c55e; color: #22c55e; }
-    .cm-meal-btn.banh { border-color: #f59e0b; color: #d97706; }
+    /* Chữ đậm màu hơn viền để đạt >= 4.5:1 trên nền trắng (cam/xanh cũ chỉ ~2.3–2.8:1) — rà UI 21/12/2026 */
+    .cm-meal-btn.man  { border-color: #f97316; color: #c2410c; }
+    .cm-meal-btn.nhe  { border-color: #0ea5e9; color: #0369a1; }
+    .cm-meal-btn.chay { border-color: #22c55e; color: #15803d; }
+    .cm-meal-btn.banh { border-color: #f59e0b; color: #b45309; }
     .cm-meal-btn.man:hover  { background: #fff7ed; }
     .cm-meal-btn.nhe:hover  { background: #f0f9ff; }
     .cm-meal-btn.chay:hover { background: #f0fdf4; }
@@ -65,7 +66,7 @@
         background: #fff8f8; border: 1.5px solid #fca5a5;
         border-radius: 10px; padding: .5rem .75rem;
     }
-    .cm-pick-date label { font-size: .72rem; font-weight: 700; color: #94a3b8; white-space: nowrap; }
+    .cm-pick-date label { font-size: .8rem; font-weight: 700; color: #475569; white-space: nowrap; }
     .cm-pick-date input[type=date] {
         flex: 1; border: none; background: transparent;
         font-size: .88rem; font-weight: 700; color: #c00000;
@@ -79,12 +80,12 @@
         flex: 1; padding: .7rem .5rem;
         border-radius: 12px; border: 2px solid #a855f7;
         background: white; font-size: .86rem; font-weight: 700;
-        color: #a855f7; cursor: pointer; text-align: center;
-        transition: all .15s; -webkit-tap-highlight-color: transparent;
+        color: #7e22ce; cursor: pointer; text-align: center;
+        transition: background-color .15s, color .15s, border-color .15s, opacity .15s, transform .15s; -webkit-tap-highlight-color: transparent;
     }
-    .cm-special-btn.nhe { border-color: #0ea5e9; color: #0ea5e9; }
-    .cm-special-btn.active { background: #a855f7; color: white; }
-    .cm-special-btn.nhe.active { background: #0ea5e9; color: white; }
+    .cm-special-btn.nhe { border-color: #0ea5e9; color: #0369a1; }
+    .cm-special-btn.active { background: #7e22ce; color: white; }
+    .cm-special-btn.nhe.active { background: #0369a1; color: white; }
     .cm-special-btn.man { border-color: #dc2626; color: #dc2626; }
     .cm-special-btn.man.active { background: #dc2626; color: white; }
     .cm-special-btn .ic3d { width: 1.6em; height: 1.6em; }
@@ -105,7 +106,7 @@
     .cm-date-section.show { display: block; }
     .cm-date-row { display: flex; gap: .5rem; margin-bottom: .6rem; }
     .cm-date-field { flex: 1; }
-    .cm-date-field label { font-size: .7rem; font-weight: 700; color: #64748b; display: block; margin-bottom: .25rem; }
+    .cm-date-field label { font-size: .8rem; font-weight: 700; color: #475569; display: block; margin-bottom: .25rem; }
     .cm-date-field input[type=date] {
         width: 100%; padding: .5rem .6rem; border-radius: 8px;
         border: 1.5px solid #e2e8f0; font-size: .85rem; font-weight: 600;
@@ -172,10 +173,10 @@
                     <li>Số phiếu <strong>giới hạn theo phòng ban</strong> mỗi ngày</li>
                     <li>Bánh chỉ áp dụng <strong>Bữa ăn giữa ca</strong> — không áp dụng tăng ca</li>
                 </ul>
-                <div id="breadStatusBadge" style="margin-top:.45rem;padding:.3rem .5rem;background:rgba(255,255,255,.55);border-radius:.35rem;font-size:.77rem;color:#92400e;">@Html.Icon3D("loading") Đang tải...</div>
+                <div id="breadStatusBadge" style="margin-top:.45rem;padding:.3rem .5rem;background:rgba(255,255,255,.55);border-radius:.35rem;font-size:.77rem;color:#92400e;">@Html.Icon3D("loading") Đang tải…</div>
             </div>
             <div class="cm-pick-date">
-                <label>@Html.Icon3D("hr-sunday") Ngày đổi</label>
+                <label for="mealDate">@Html.Icon3D("hr-sunday") Ngày đổi</label>
                 <input type="date" id="mealDate" onchange="onMealDateChange()" />
             </div>
             <div id="currentMealBadge" style="text-align:center;margin-bottom:.6rem;font-size:.8rem;color:#64748b;min-height:1.4rem;"></div>
@@ -198,7 +199,7 @@
         </div>
         <div class="cm-section-body">
             <div class="cm-pick-date">
-                <label>@Html.Icon3D("hr-sunday") Ngày đổi</label>
+                <label for="otDate">@Html.Icon3D("hr-sunday") Ngày đổi</label>
                 <input type="date" id="otDate" onchange="onOtDateChange()" />
             </div>
             <div id="currentOtBadge" style="text-align:center;margin-bottom:.6rem;font-size:.8rem;color:#64748b;min-height:1.4rem;"></div>
@@ -226,11 +227,11 @@
             <div class="cm-date-section" id="dateSection">
                 <div class="cm-date-row">
                     <div class="cm-date-field">
-                        <label>Từ ngày</label>
+                        <label for="fromDate">Từ ngày</label>
                         <input type="date" id="fromDate" />
                     </div>
                     <div class="cm-date-field">
-                        <label>Đến ngày</label>
+                        <label for="toDate">Đến ngày</label>
                         <input type="date" id="toDate" />
                     </div>
                 </div>
@@ -430,7 +431,7 @@ async function onMealDateChange() {
     label.textContent = inp.value === tStr ? 'ngày mai' : inp.value.split('-').reverse().join('/');
 
     document.getElementById('currentMealBadge').innerHTML =
-        '<span style="color:#94a3b8;font-size:.75rem;">Đang tải...</span>';
+        '<span style="color:#94a3b8;font-size:.75rem;">Đang tải…</span>';
     try {
         const res  = await fetch(MEAL_URL + '?date=' + inp.value + '&typeMeal=LUNCH');
         const data = await res.json();
@@ -489,7 +490,7 @@ async function onOtDateChange() {
     label.textContent = inp.value === tStr ? 'ngày mai' : inp.value.split('-').reverse().join('/');
 
     document.getElementById('currentOtBadge').innerHTML =
-        '<span style="color:#94a3b8;font-size:.75rem;">Đang tải...</span>';
+        '<span style="color:#94a3b8;font-size:.75rem;">Đang tải…</span>';
     try {
         const res  = await fetch(MEAL_URL + '?date=' + inp.value + '&typeMeal=OT');
         const data = await res.json();

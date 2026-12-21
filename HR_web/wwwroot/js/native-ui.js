@@ -90,6 +90,7 @@
     // ── Bọc showToast ────────────────────────────────────────────────────────────
     var webToast = window.showToast;
     window.showToast = function (message, type) {
+        if (type === 'danger') type = 'error';   // giống showToast bản web
         if (!NativeUI.toast(message, type) && typeof webToast === 'function') webToast(message, type);
     };
 
@@ -104,7 +105,10 @@
             cancelText: o.cancelText || DEF.cancel,
             // Nút đỏ (mặc định của showConfirm là btn-danger) → nút "huỷ diệt" kiểu hệ điều hành
             destructive: !o.okClass || /danger/.test(o.okClass)
-        }, function (yes) { if (yes && typeof onConfirm === 'function') onConfirm(); });
+        }, function (yes) {
+            if (yes) { if (typeof onConfirm === 'function') onConfirm(); }
+            else if (typeof o.onCancel === 'function') o.onCancel();   // bấm Huỷ — trước đây bỏ mất, trang khoá nút chờ mãi
+        });
         if (!ok && typeof webConfirm === 'function') webConfirm(message, onConfirm, options);
     };
 

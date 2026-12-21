@@ -1741,5 +1741,39 @@ public static class ExpatText
 
         // ── Ảnh banner nổi ở Trang chủ (_HeroBanner, alt) ──────────────────
         ["Featured announcement"] = "주요 공지",
+
+        // ── Bản tin: nhãn cho trình đọc màn hình (Bulletin/Detail) ───────────
+        ["Sort comments"] = "댓글 정렬",
+        ["Send comment"] = "댓글 보내기",
+
+        // ── Trang Xác nhận tái ký hợp đồng (RenewConfirm/Index) ─────────────
+        ["Contract renewal confirmation"] = "재계약 확인",
+        ["Your current contract is valid until the end of"] = "현재 계약 유효 기간 (해당일까지)",
+        ["Your current job:"] = "현재 담당 업무:",
+        ["If you agree, your next contract will be a"] = "동의하시면 다음 근로계약은",
+        ["Please confirm by the end of {0}"] = "{0}까지 확인해 주세요",
+        ["({0} day(s) left)"] = "({0}일 남음)",
+        ["(today is the last day)"] = "(오늘 마감)",
+        ["I AGREE to renew the contract"] = "재계약에 동의합니다",
+        ["I DO NOT agree to renew"] = "재계약에 동의하지 않습니다",
+        ["Are you sure you <b>AGREE</b> to renew your contract?"] = "재계약에 <b>동의</b>하시겠습니까?",
+        ["Are you sure you <b>DO NOT AGREE</b> to renew your contract?"] = "재계약에 <b>동의하지 않으시겠습니까</b>?",
+        ["Agree"] = "동의",
+        ["Disagree"] = "비동의",
+        ["You have agreed to continue your labor contract with the company. Your next contract will be a {0}. If the company agrees to renew, the paper contract will be provided within 30 days from the end date of your current contract."] = "회사와의 근로계약 연장에 동의하셨습니다. 다음 계약은 {0}입니다. 회사가 재계약에 동의하면 현재 계약 만료일로부터 30일 이내에 서면 계약서가 제공됩니다.",
+        ["Please contact the HR department to submit a Notice of Labor Contract Termination by the end of {0}. If no termination notice is submitted, the new contract will be renewed automatically from {1}."] = "{0}까지 인사팀에 근로계약 종료 통지서를 제출해 주세요. 종료 통지서를 제출하지 않으면 {1}부터 새 계약이 자동으로 갱신됩니다.",
+        ["You chose this at {0}. You can change your mind until the end of {1}."] = "{0}에 선택하셨습니다. {1}까지 변경할 수 있습니다.",
+        ["Change to: DO NOT AGREE"] = "변경: 동의하지 않음",
+        ["Change to: AGREE"] = "변경: 동의",
+        ["Choice history"] = "선택 기록",
+        ["Agree"] = "동의",
+        ["Disagree"] = "비동의",
+        ["The deadline to change has passed."] = "변경 기한이 지났습니다.",
+        ["You did not confirm within the deadline (end of {0}). Please contact the HR department."] = "기한({0})까지 확인하지 않았습니다. 인사팀에 문의하세요.",
+        ["This confirmation is no longer valid."] = "더 이상 유효하지 않은 확인서입니다.",
+        ["You have no contract to confirm right now."] = "현재 확인할 계약이 없습니다.",
+        ["Could not load data, please try again."] = "데이터를 불러오지 못했습니다. 다시 시도해 주세요.",
+        ["Try again"] = "다시 시도",
+        ["Sending…"] = "전송 중…",
     };
 }

@@ -792,6 +792,7 @@
     </script>
     <script>
         window.showToast = function(message, type) {
+            if (type === 'danger') type = 'error';   // nhiều trang quen gọi 'danger' (tên lớp Bootstrap) — trước rơi về 'success' (toast xanh ✓ cho lỗi)
             const colors = { success: 'text-bg-success', error: 'text-bg-danger', warning: 'text-bg-warning', info: 'text-bg-info' };
             const icons  = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
             const cls = colors[type||'success'] || colors.success;
@@ -831,10 +832,14 @@
             const modalEl = document.getElementById('globalConfirmModal');
             const modal   = new bootstrap.Modal(modalEl);
             const okBtn   = document.getElementById('globalConfirmOk');
-            const handler = function() { modal.hide(); onConfirm(); };
+            let confirmed = false;
+            const handler = function() { confirmed = true; modal.hide(); onConfirm(); };
             okBtn.addEventListener('click', handler, { once: true });
             modalEl.addEventListener('hidden.bs.modal', function() {
                 okBtn.removeEventListener('click', handler);
+                // opts.onCancel: đóng mà KHÔNG bấm OK (Huỷ / bấm nền / Esc) — trang đã khoá nút trước khi hỏi thì mở lại ở đây.
+                // Trong app native-ui.js gọi đúng hàm này khi bấm Huỷ ở hộp thoại gốc (không có sự kiện modal).
+                if (!confirmed && typeof opts.onCancel === 'function') opts.onCancel();
             }, { once: true });
             modal.show();
             // Backdrop mới nhất (của confirm modal này) cũng cần z-index cao hơn backdrop của

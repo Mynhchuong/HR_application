@@ -465,7 +465,7 @@
                         dots.appendChild(more);
                     }
                     cell.appendChild(dots);
-                    // Ô có sự kiện bấm được -> cho cả bàn phím (Enter/Space, xem keydown ở dưới)
+                    // Ô có sự kiện bấm được -> cho cả bàn phím (Enter/Space: bộ bắt phím chung trong hr-nav.js)
                     cell.setAttribute('role', 'button');
                     cell.tabIndex = 0;
                     cell.setAttribute('aria-label', `Ngày ${d}/${curM}: xem chi tiết`);
@@ -592,13 +592,7 @@
             const cell = e.target.closest('.mycal-cell.mycal-has-event');
             if (cell && cell.dataset.date) showDetail(cell.dataset.date);
         });
-        root.addEventListener('keydown', (e) => {
-            if (e.key !== 'Enter' && e.key !== ' ') return;
-            const cell = e.target.closest('.mycal-cell.mycal-has-event');
-            if (!cell || !cell.dataset.date) return;
-            e.preventDefault();
-            showDetail(cell.dataset.date);
-        });
+        // Enter/Space trên ô ngày (role=button): bộ bắt phím chung ở hr-nav.js gọi click() → chạy nhánh click ở trên
 
         loadMonth();
     })();

@@ -79,7 +79,7 @@
 
     const $ = id => document.getElementById(id);
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    const toast = (m, t) => (window.showToast ? window.showToast(m, t) : alert(m));
+    const toast = (m, t) => window.showToast(m, t);   // popup chung, không dùng alert() trình duyệt
     const fmt = iso => { if (!iso) return '-'; const d = new Date(iso); const p = n => String(n).padStart(2,'0');
         return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`; };
 
@@ -140,7 +140,7 @@
         const code = String(raw || '').trim().toUpperCase();
         if (!code) { setMsg('Vui lòng nhập mã máy.', 'err'); return; }
         $('tpmManual').value = code;
-        setMsg('Đang tra cứu ' + code + '...');
+        setMsg('Đang tra cứu ' + code + '…');
         $('tpmResult').innerHTML = '';
         try {
             const r = await fetch(URL_MACHINE + '?itemCode=' + encodeURIComponent(code));

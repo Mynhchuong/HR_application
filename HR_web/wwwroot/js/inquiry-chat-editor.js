@@ -11,7 +11,8 @@ import Placeholder    from 'https://esm.sh/@tiptap/extension-placeholder@2';
 import Image          from 'https://esm.sh/@tiptap/extension-image@2';
 
 const target = document.getElementById('msgEditor');
-if (target) {
+// inquiry-chat.js đã thay bằng ô chữ thường (thư viện tải quá lâu / không có Internet) → không dựng đè lên nữa
+if (target && !window.__inqEditorFallback) {
     const editor = new Editor({
         element: target,
         extensions: [

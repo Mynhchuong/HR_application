@@ -74,11 +74,9 @@
             document.getElementById('globalPromptModal').addEventListener('hidden.bs.modal', () => { if (!done) res(null); }, { once: true });
         });
 
-        // Trong app, native-ui.js đổi showConfirm sang hộp thoại gốc: bấm Huỷ thì promise không trả về — giống bấm Huỷ (không làm gì)
+        // Huỷ trả false — qua opts.onCancel nên chạy đúng cả trên web lẫn hộp thoại gốc trong app (native-ui.js)
         window.askConfirm = (message, options) => new Promise(res => {
-            let done = false;
-            window.showConfirm(message, () => { done = true; res(true); }, options);
-            document.getElementById('globalConfirmModal')?.addEventListener('hidden.bs.modal', () => { if (!done) res(false); }, { once: true });
+            window.showConfirm(message, () => res(true), Object.assign({}, options, { onCancel: () => res(false) }));
         });
     })();
 </script>

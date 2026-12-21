@@ -179,7 +179,7 @@
 <div class="food-modal-backdrop" id="foodModal" onclick="closeFoodModal(event)">
     <div class="food-modal-sheet">
         <div style="position:relative;">
-            <button class="food-modal-close" onclick="closeFoodModal()">✕</button>
+            <button type="button" class="food-modal-close" onclick="closeFoodModal()" aria-label="Đóng">✕</button>
             <img class="food-modal-img" id="foodModalImg" src="" alt=""
                  onerror="this.onerror=null;this.src='@Url.Content("~/assets/img/no-food-image.jpg")';" />
         </div>
@@ -298,7 +298,7 @@
                         var label  = mealLabels.GetValueOrDefault(food.MEAL_TYPE ?? "", food.MEAL_TYPE ?? "");
                         var colors = mealColors.GetValueOrDefault(food.MEAL_TYPE ?? "", (bg: "#f1f5f9", fg: "#334155"));
                         var img    = FoodImg(food.FOOD_ID, food.IS_IMAGE);
-                        <div class="tp-food" data-food-img="@img" data-food-name="@name" data-food-type="@label" onclick="openFoodModal(this)">
+                        <div class="tp-food" role="button" tabindex="0" data-food-img="@img" data-food-name="@name" data-food-type="@label" onclick="openFoodModal(this)">
                             <div class="tp-food-img" style="background:@colors.bg;">
                                 <span class="tp-food-ini" style="color:@colors.fg;">@(name.Length > 0 ? name[0].ToString().ToUpper() : "?")</span>
                                 @if (img != null)
@@ -321,7 +321,7 @@
                     @foreach (var b in banhFixed)
                     {
                         var img = FoodImg(b.FoodId, b.IsImage);
-                        <div class="tp-food" data-food-img="@img" data-food-name="@b.FoodName" data-food-type="Bánh" onclick="openFoodModal(this)">
+                        <div class="tp-food" role="button" tabindex="0" data-food-img="@img" data-food-name="@b.FoodName" data-food-type="Bánh" onclick="openFoodModal(this)">
                             <div class="tp-food-img" style="background:#FEF9C3;">
                                 <span class="tp-food-ini" style="color:#78350F;">@((b.FoodName ?? "?").Substring(0, 1).ToUpper())</span>
                                 @if (img != null)

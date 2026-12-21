@@ -33,6 +33,8 @@
 
 @section Scripts {
     <script>
+        // Câu lỗi từ máy chủ in vào HTML phải thoát ký tự (rà UI 21/12/2026)
+        const trEsc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
         window.TRAINING_URLS = {
             getTestResult: '@Url.Action("GetTestResult", "Training")',
             getClassDetail: '@Url.Action("ClassDetail", "Training", new { id = "__ID__" })'
@@ -60,7 +62,7 @@
                         return;
                     }
                     if (!res.success) {
-                        wrap.innerHTML = `<div class="p-4 text-center text-warning">${res.message || 'Lỗi tải kết quả.'}</div>`;
+                        wrap.innerHTML = `<div class="p-4 text-center text-warning">${trEsc(res.message || 'Lỗi tải kết quả.')}</div>`;
                         return;
                     }
 
@@ -202,7 +204,7 @@
                     `;
                 })
                 .catch(err => {
-                    wrap.innerHTML = `<div class="p-4 text-center text-danger">Lỗi kết nối: ${err.message}</div>`;
+                    wrap.innerHTML = `<div class="p-4 text-center text-danger">Lỗi kết nối: ${trEsc(err.message)}</div>`;
                 });
         }
     </script>

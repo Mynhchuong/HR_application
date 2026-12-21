@@ -44,10 +44,16 @@ $(document).ready(function () {
         $(this).text(box.hasClass('show-zero') ? 'Ẩn các khoản bằng 0' : $(this).data('label'));
     });
 
+    // Đổi kỳ nhanh: chỉ nhận kết quả của lần chọn cuối (kỳ cũ về muộn không đè kỳ mới)
+    let loadSeq = 0;
+
     function viewMyPayslip(periodId) {
+        const seq = ++loadSeq;
         // Reset and hide
         $('#divPayslipDetail').hide();
         $('#divNoData').hide();
+        $('#divPsError').hide();
+        $('#divPsLoading').show();
         
         const selectedOption = $('#selectPeriod').find(':selected');
         const periodRemark = selectedOption.data('remark') || '';
@@ -55,6 +61,8 @@ $(document).ready(function () {
         $('#hPeriodRemark').text(periodRemark);
 
         $.get('GetMyPayslip', { periodId: periodId }, function (res) {
+            if (seq !== loadSeq) return;
+            $('#divPsLoading').hide();
             if (res.success && res.data && res.data.length > 0) {
                 const hasData = renderPayslip(res.data);
                 if (hasData) {
@@ -62,11 +70,16 @@ $(document).ready(function () {
                 } else {
                     $('#divNoData').fadeIn();
                 }
+            } else if (!res.success) {
+                $('#divPsError').fadeIn();   // success=false là lỗi (hết phiên / máy chủ lỗi), không phải "chưa có phiếu"
             } else {
                 $('#divNoData').fadeIn();
             }
         }).fail(function () {
-            $('#divNoData').fadeIn();
+            if (seq !== loadSeq) return;
+            // Lỗi mạng/máy chủ ≠ chưa có phiếu — trước đây hiện "Chưa có phiếu lương kỳ này" làm NV hoảng
+            $('#divPsLoading').hide();
+            $('#divPsError').fadeIn();
         });
     }
 

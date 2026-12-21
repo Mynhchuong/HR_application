@@ -197,7 +197,7 @@
     <div class="px-3">
         <div class="filter-section">
             <div class="period-select-box">
-                <select id="selectPeriod" class="custom-select">
+                <select id="selectPeriod" class="custom-select" aria-label="Chọn kỳ lương">
                     <option value="">-- Chọn kỳ lương --</option>
                     @foreach (var p in ViewBag.Periods)
                     {
@@ -263,9 +263,21 @@
         </div>
     </div>
 
+    <!-- Đang tải phiếu (payslip_user.js) — trước chỗ này để trống trơn trong lúc chờ -->
+    <div id="divPsLoading" class="text-center py-5" style="display:none;">
+        <div class="spinner-border text-primary" role="status"><span class="visually-hidden">Đang tải…</span></div>
+        <div class="text-muted small mt-2">Đang tải phiếu lương…</div>
+    </div>
+
+    <!-- Lỗi tải (mạng/máy chủ) — tách khỏi "chưa có phiếu" để NV không tưởng mất lương -->
+    <div id="divPsError" class="empty-state" style="display:none;">
+        <h3>Không tải được phiếu lương</h3>
+        <p class="text-muted">Kiểm tra kết nối mạng rồi chọn lại kỳ lương ở ô phía trên.</p>
+    </div>
+
     <!-- Empty State -->
     <div id="divNoData" class="empty-state">
-        <img src="@selectedEmpty" id="imgNoData" />
+        <img src="@selectedEmpty" id="imgNoData" alt="" />
         @if (((System.Collections.IEnumerable?)ViewBag.Periods)?.Cast<object>().Any() == true)
         {
             <h3 id="hNoDataTitle">Chưa có phiếu lương kỳ này</h3>

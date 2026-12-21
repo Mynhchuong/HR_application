@@ -202,11 +202,12 @@
         justify-content: center;
         gap: 0.75rem;
         border: none;
-        transition: all 0.2s ease;
+        transition: transform 0.2s ease, opacity 0.2s ease;
     }
 
-    .btn-approve { background: #10b981; color: #fff; box-shadow: 0 10px 20px rgba(16, 185, 129, 0.2); }
-    .btn-reject { background: #fff; color: #ef4444; border: 2px solid #fee2e2; }
+    /* Chữ trắng trên #047857 ~5.5:1 (#10b981 cũ chỉ ~2.5:1); chữ đỏ #dc2626 ~4.8:1 — rà UI 21/12/2026 */
+    .btn-approve { background: #047857; color: #fff; box-shadow: 0 10px 20px rgba(4, 120, 87, 0.2); }
+    .btn-reject { background: #fff; color: #dc2626; border: 2px solid #fee2e2; }
 
     .btn-action:active { transform: scale(0.96); }
 
@@ -338,7 +339,7 @@
     }
     <!-- Date Selector -->
     <div class="date-picker-container">
-        <label class="date-picker-label">Xem tăng ca ngày</label>
+        <label class="date-picker-label" for="workDatePicker">Xem tăng ca ngày</label>
         <div class="date-input-wrapper">
             <span class="material-symbols-rounded text-muted">calendar_month</span>
             <input type="date" id="workDatePicker"
@@ -373,10 +374,12 @@
         {
             var random = new Random();
             var randomImg = (random.Next(2) == 0) ? "GT9.png" : "A-hoi.png";
+            // Đang xem ngày khác (chọn lịch) thì không nói "Hôm nay"
+            var isTodayOt = Convert.ToString(ViewBag.WorkDate) == DateTime.Today.ToString("yyyy-MM-dd");
             <div class="text-center py-5">
-                <img src="~/assets/img/illustrations/@randomImg" alt="No OT" style="max-width: 150px; margin-bottom: 1rem;" />
+                <img src="~/assets/img/illustrations/@randomImg" alt="" style="max-width: 150px; margin-bottom: 1rem;" />
                 <h4 class="mt-3 fw-bold text-danger">Chưa có thông tin tăng ca</h4>
-                <p class="text-muted" style="font-size: 1.1rem; line-height: 1.5;">Hôm nay bạn chưa được đăng ký tăng ca.<br/>Vui lòng liên hệ Thư ký hoặc Quản lý nếu bạn muốn tăng ca. Xin cảm ơn!</p>
+                <p class="text-muted" style="font-size: 1.1rem; line-height: 1.5;">@(isTodayOt ? "Hôm nay" : "Ngày này") bạn chưa được đăng ký tăng ca.<br/>Vui lòng liên hệ Thư ký hoặc Quản lý nếu bạn muốn tăng ca. Xin cảm ơn!</p>
             </div>
         }
         else
@@ -620,12 +623,13 @@
         const btns = form.querySelectorAll('button, .btn-action');
         btns.forEach(b => b.disabled = true);
 
-        let confirmed = false;
         const isConfirm = status === 'CONFIRMED';
         showConfirm(
             isConfirm ? 'Bạn xác nhận ĐỒNG Ý tăng ca ngày này?' : 'Bạn xác nhận TỪ CHỐI tăng ca ngày này?',
-            () => { confirmed = true; doSubmitConfirm(status); },
+            () => doSubmitConfirm(status),
             {
+                // Huỷ thì mở lại nút — chạy cả hộp thoại gốc trong app (trước chỉ nghe sự kiện modal web → app bấm Huỷ là khoá luôn)
+                onCancel: () => btns.forEach(b => b.disabled = false),
                 title: 'Xác nhận',
                 okText: isConfirm ? 'Đồng ý tăng ca' : 'Từ chối tăng ca',
                 okClass: isConfirm ? 'btn-success' : 'btn-danger',
@@ -634,9 +638,6 @@
                 iconBg: isConfirm ? '#f0fdf4' : '#fee2e2'
             }
         );
-        document.getElementById('globalConfirmModal').addEventListener('hidden.bs.modal', function onHide() {
-            if (!confirmed) btns.forEach(b => b.disabled = false);
-        }, { once: true });
     }
 
     async function doSubmitConfirm(status) {
@@ -657,12 +658,12 @@
                 showToast(result.message, 'success');
                 setTimeout(() => window.location.reload(), 1500);
             } else {
-                showToast(result.message || 'Có lỗi xảy ra. Vui lòng thử lại.', 'danger');
+                showToast(result.message || 'Có lỗi xảy ra. Vui lòng thử lại.', 'error');
                 btns.forEach(b => b.disabled = false);
                 _otSubmitting = false;
             }
         } catch {
-            showToast('Lỗi kết nối. Vui lòng thử lại.', 'danger');
+            showToast('Lỗi kết nối. Vui lòng thử lại.', 'error');
             btns.forEach(b => b.disabled = false);
             _otSubmitting = false;
         }

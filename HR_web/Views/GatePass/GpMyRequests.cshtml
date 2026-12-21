@@ -30,7 +30,8 @@
         .gp-header-row .btn-light { width: 100%; text-align: center; }
     }
     .month-nav { display:flex; align-items:center; gap:6px; }
-    .month-nav button { border:none; background:rgba(255,255,255,.22); color:#fff; border-radius:6px; width:28px; height:28px; display:flex; align-items:center; justify-content:center; font-size:.95rem; cursor:pointer; }
+    .month-nav button { border:none; background:rgba(255,255,255,.22); color:#fff; border-radius:8px; width:40px; height:40px;  /* 28px cũ khó bấm (rà UI 21/12/2026) */
+                         display:flex; align-items:center; justify-content:center; font-size:.95rem; cursor:pointer; }
     .month-nav button:hover { background:rgba(255,255,255,.38); }
     .month-nav span { font-weight:700; font-size:.9rem; color:#fff; min-width:130px; text-align:center; }
 
@@ -59,9 +60,9 @@
                     <h6 class="text-white mb-0"><i class="bi bi-list-check me-1"></i> Phiếu Ra Vào Của Tôi</h6>
                     <div class="d-flex align-items-center gap-2 flex-wrap">
                         <div class="month-nav">
-                            <button onclick="changeMonth(-1)" title="Tháng trước"><i class="bi bi-chevron-left"></i></button>
+                            <button type="button" onclick="changeMonth(-1)" aria-label="Tháng trước"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
                             <span id="monthLabel"></span>
-                            <button onclick="changeMonth(1)"  title="Tháng sau"><i class="bi bi-chevron-right"></i></button>
+                            <button type="button" onclick="changeMonth(1)"  aria-label="Tháng sau"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
                         </div>
                         <a href="@Url.Action("GpRequestForm", "GatePass")" class="btn btn-sm mb-0" style="background:#fff;color:#344767;font-weight:600;">
                             <i class="bi bi-plus-circle me-1"></i> Đăng Ký Mới
@@ -105,14 +106,15 @@
 <div class="modal fade" id="editModal" tabindex="-1">
     <div class="modal-dialog">
         <div class="modal-content">
-            <div class="modal-header bg-warning text-white">
-                <h6 class="modal-title mb-0"><i class="bi bi-pencil-square me-1"></i> Sửa Phiếu Ra Vào</h6>
-                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            <div class="modal-header bg-warning">
+                @* Chữ tối trên nền vàng — chữ trắng cũ gần như không đọc được (rà UI 21/12/2026) *@
+                <h6 class="modal-title mb-0 text-dark"><i class="bi bi-pencil-square me-1"></i> Sửa Phiếu Ra Vào</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button>
             </div>
             <div class="modal-body">
                 <input type="hidden" id="editRequestId" />
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Loại</label>
+                    <label class="form-label fw-bold" for="editGpType">Loại</label>
                     <select id="editGpType" class="form-select" onchange="onEditTypeChange(this.value)">
                         <option value="IN">Đến trễ</option>
                         <option value="OUT">Về sớm</option>
@@ -120,22 +122,22 @@
                     </select>
                 </div>
                 <div class="mb-3" id="editOutWrap">
-                    <label class="form-label fw-bold" id="editOutLabel">Giờ Ra</label>
+                    <label class="form-label fw-bold" id="editOutLabel" for="editOutTime">Giờ Ra</label>
                     <input type="time" id="editOutTime" class="form-control" />
                 </div>
                 <div class="mb-3" id="editInWrap">
-                    <label class="form-label fw-bold" id="editInLabel">Giờ Vào</label>
+                    <label class="form-label fw-bold" id="editInLabel" for="editInTime">Giờ Vào</label>
                     <input type="time" id="editInTime" class="form-control" />
                 </div>
                 <div class="mb-3">
-                    <label class="form-label fw-bold">Lý Do</label>
+                    <label class="form-label fw-bold" for="editReason">Lý Do</label>
                     <textarea id="editReason" class="form-control" rows="2" maxlength="500"></textarea>
                 </div>
                 <div id="editError" class="alert alert-danger d-none"></div>
             </div>
             <div class="modal-footer">
-                <button class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Huỷ</button>
-                <button class="btn btn-warning text-white btn-sm" id="saveEditBtn" onclick="saveEdit()">
+                <button type="button" class="btn btn-secondary mb-0" data-bs-dismiss="modal">Huỷ</button>
+                <button type="button" class="btn btn-warning text-dark mb-0" id="saveEditBtn" onclick="saveEdit()">
                     <i class="bi bi-check-lg me-1"></i> Lưu
                 </button>
             </div>
@@ -174,7 +176,7 @@ function renderNoData(subtitle, colspan) {
     const img = NO_DATA_IMGS[Math.floor(Math.random() * NO_DATA_IMGS.length)];
     const sub = subtitle ? `<p class="text-muted mt-1 mb-0" style="font-size:0.95rem;">${subtitle}</p>` : '';
     const inner = `<div class="text-center py-5">
-        <img src="${img}" alt="Không có dữ liệu" style="max-width:160px;margin-bottom:1rem;opacity:0.9;" />
+        <img src="${img}" alt="" style="max-width:160px;margin-bottom:1rem;opacity:0.9;" />
         <div class="d-flex align-items-center justify-content-center gap-2 mt-1">
             <span class="material-symbols-rounded text-secondary" style="font-size:1.5rem;">event_busy</span>
             <h5 class="fw-bold mb-0 text-secondary">Không có dữ liệu</h5>
@@ -206,11 +208,12 @@ function remarkHtml(item) {
 
 function actionBtns(item) {
     if (!item.IS_EDITABLE) return '<span class="text-muted text-xs">-</span>';
-    const editBtn = `<button class="btn btn-xs btn-outline-warning me-1" data-id="${item.REQUEST_ID}" data-type="${item.GP_TYPE||''}" data-out="${item.OUT_TIME||''}" data-in="${item.IN_TIME||''}" data-reason="${escHtml(item.REASON||'')}" onclick="openEditBtn(this)"><i class="bi bi-pencil"></i></button>`;
+    // Nút có chữ + to + cách xa: trước là 2 icon ~24px sát nhau, dễ bấm nhầm Xoá (rà UI 21/12/2026)
+    const editBtn = `<button type="button" class="btn btn-sm btn-outline-dark mb-0 me-2" data-id="${item.REQUEST_ID}" data-type="${item.GP_TYPE||''}" data-out="${item.OUT_TIME||''}" data-in="${item.IN_TIME||''}" data-reason="${escHtml(item.REASON||'')}" onclick="openEditBtn(this)"><i class="bi bi-pencil me-1"></i>Sửa</button>`;
     // Gate Pass hệ thống tự tạo theo đơn Công tác — ẩn hẳn nút xoá, tránh NV xóa nhầm khiến đơn CT
     // mất quyền ra cổng dù đơn vẫn còn đó (bug thật 2026-09-21). Muốn hủy phải hủy đơn Công tác.
     if ((item.REASON || '').startsWith('Tự động từ MySamho')) return editBtn;
-    return editBtn + `<button class="btn btn-xs btn-outline-danger" onclick="confirmDelete('${item.REQUEST_ID}')"><i class="bi bi-trash"></i></button>`;
+    return editBtn + `<button type="button" class="btn btn-sm btn-outline-danger mb-0" onclick="confirmDelete('${item.REQUEST_ID}')"><i class="bi bi-trash me-1"></i>Xoá</button>`;
 }
 
 function timeCell(item) {
@@ -262,7 +265,7 @@ function buildRow(item, idx) {
         <td class="px-2 text-sm"><div class="txt-clamp" title="${escHtml(item.REASON||'')}">${escHtml(item.REASON||'-')}</div></td>
         <td class="text-center">${statusBadge(item.STATUS)}${remarkHtml(item)}</td>
         <td class="text-center">${sigCell}</td>
-        <td class="text-center">${actionBtns(item)}</td>
+        <td class="text-center text-nowrap">${actionBtns(item)}</td>
     </tr>`;
 }
 
@@ -299,7 +302,10 @@ function monthRange() {
     return { from, to };
 }
 
+// Đổi tháng nhanh: chỉ nhận kết quả của lần bấm cuối (dữ liệu tháng cũ về muộn không đè tháng mới)
+let _loadSeq = 0;
 function loadData(page = 1) {
+    const seq = ++_loadSeq;
     currentPage = page;
     const spinner = `<tr><td colspan="8" class="text-center py-5"><div class="spinner-border text-warning" role="status"></div></td></tr>`;
     $('#gpTableBody').html(spinner);
@@ -309,18 +315,21 @@ function loadData(page = 1) {
         url: PAGE_URL, type: 'GET',
         data: { page, page_size: pageSize, date_from: range.from, date_to: range.to },
         success: function(res) {
+            if (seq !== _loadSeq) return;
             if (!res.success) {
-                const err = `<tr><td colspan="8" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`;
+                const err = `<tr><td colspan="8" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`;
                 $('#gpTableBody').html(err);
-                $('#gpCardList').html(`<div class="text-center text-danger py-4">Lỗi: ${res.message||''}</div>`);
+                $('#gpCardList').html(`<div class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</div>`);
                 return;
             }
             totalRecords = res.total || 0;
             totalPages   = res.total_pages || 0;
             const data   = res.data || [];
             if (!data.length) {
-                $('#gpTableBody').html(renderNoData('Không có phiếu ra vào nào trong tháng này.', 7));
-                $('#gpCardList').html(renderNoData('Không có phiếu ra vào nào trong tháng này.'));
+                // Ghi rõ tháng đang xem (trước luôn "tháng này"); bảng có 8 cột
+                const noDataMsg = `Không có phiếu ra vào nào trong ${MONTHS_VI[curMonth-1].toLowerCase()}/${curYear}.`;
+                $('#gpTableBody').html(renderNoData(noDataMsg, 8));
+                $('#gpCardList').html(renderNoData(noDataMsg));
             } else {
                 $('#gpTableBody').html(data.map((item, i) => buildRow(item, (page-1)*pageSize+i+1)).join(''));
                 $('#gpCardList').html(data.map((item, i) => buildCard(item, (page-1)*pageSize+i+1)).join(''));
@@ -328,6 +337,7 @@ function loadData(page = 1) {
             renderPagination();
         },
         error: function(xhr) {
+            if (seq !== _loadSeq) return;
             const err = `Lỗi kết nối (${xhr.status})`;
             $('#gpTableBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">${err}</td></tr>`);
             $('#gpCardList').html(`<div class="text-center text-danger py-4">${err}</div>`);
@@ -342,7 +352,7 @@ function renderPagination() {
     const $bar = $('#paginationBar').empty();
     const mk = (label, p, disabled, active) => {
         const li = $('<li class="page-item">').toggleClass('disabled', !!disabled).toggleClass('active', !!active);
-        $('<a class="page-link">').html(label).on('click', () => { if (!disabled && !active) loadData(p); }).appendTo(li);
+        $('<a class="page-link" href="#">').html(label).on('click', e => { e.preventDefault(); if (!disabled && !active) loadData(p); }).appendTo(li);
         return li;
     };
     $bar.append(mk('&lsaquo;', currentPage-1, currentPage <= 1));
@@ -381,7 +391,7 @@ function onEditTypeChange(type, outTime, inTime) {
 }
 
 async function saveEdit() {
-    const $btn = $('#saveEditBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang lưu...');
+    const $btn = $('#saveEditBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang lưu…');
     try {
         const payload = {
             REQUEST_ID: $('#editRequestId').val(),

@@ -17,7 +17,7 @@
     .gp-textarea { font-size: 1rem; padding: 0.65rem 0.85rem; border-radius: 10px; border: 1.5px solid #d1d5db; }
     .gp-textarea:focus { border-color: #f59e0b; box-shadow: 0 0 0 3px rgba(245,158,11,0.15); }
 
-    .date-radio-card { border: 2px solid #e5e7eb; border-radius: 12px; padding: 12px 16px; cursor: pointer; transition: all .2s; display: flex; align-items: center; gap: 10px; }
+    .date-radio-card { border: 2px solid #e5e7eb; border-radius: 12px; padding: 12px 16px; cursor: pointer; transition: border-color .2s, background-color .2s; display: flex; align-items: center; gap: 10px; }
     .date-radio-card:hover { border-color: #f59e0b; background: #fffbeb; }
     .date-radio-card.selected { border-color: #f59e0b; background: #fffbeb; }
     .date-radio-card .date-label { font-size: 1rem; font-weight: 600; color: #374151; }
@@ -25,7 +25,7 @@
     .date-radio-card input[type=radio] { width: 18px; height: 18px; accent-color: #f59e0b; flex-shrink: 0; }
 
     .auto-time { background: #f0f4ff !important; color: #3a5fcf; font-weight: 600; border-color: #93c5fd !important; }
-    .time-field { transition: all .25s; }
+    .time-field { transition: opacity .25s; }
     .time-hint { font-size: 0.82rem; color: #6b7280; margin-top: 4px; }
     .time-picker { display: flex; align-items: center; gap: 8px; }
     .time-picker select { width: 90px; font-size: 1.3rem; font-weight: 700; text-align: center; padding: 0.55rem 0.4rem; border-radius: 10px; border: 1.5px solid #d1d5db; cursor: pointer; }
@@ -35,7 +35,7 @@
     .time-colon { font-size: 1.8rem; font-weight: 900; color: #374151; line-height: 1; }
     .time-label-hint { font-size: 0.78rem; color: #9ca3af; margin-top: 2px; text-align: center; }
 
-    .gp-type-option { border: 2px solid #e5e7eb; border-radius: 12px; padding: 14px 16px; cursor: pointer; margin-bottom: 10px; transition: all .2s; display: flex; align-items: center; gap: 12px; }
+    .gp-type-option { border: 2px solid #e5e7eb; border-radius: 12px; padding: 14px 16px; cursor: pointer; margin-bottom: 10px; transition: border-color .2s, background-color .2s; display: flex; align-items: center; gap: 12px; }
     .gp-type-option:hover { border-color: #f59e0b; background: #fffbeb; }
     .gp-type-option.selected { border-color: #f59e0b; background: #fffbeb; }
     .gp-type-option input[type=radio] { width: 18px; height: 18px; accent-color: #f59e0b; flex-shrink: 0; }
@@ -45,6 +45,8 @@
 
     .btn-submit { font-size: 1.1rem; padding: 0.75rem; border-radius: 12px; font-weight: 700; }
     .btn-back   { font-size: 1rem;   padding: 0.65rem; border-radius: 12px; }
+    /* Ô/nhóm đang thiếu khi bấm Gửi (flagField) — trước chỉ có toast, không biết ô nào sai */
+    .gp-invalid { outline: 2px solid #dc2626; outline-offset: 4px; border-radius: 12px; }
 </style>
 }
 
@@ -64,7 +66,7 @@
                     <div class="mb-4">
                         <div class="gp-label mb-2">
                             Ngày Đăng Ký
-                            <span id="shiftLoadingBadge" class="badge bg-secondary text-white ms-1" style="font-size:.72rem;display:none;"><span class="spinner-border spinner-border-sm me-1" style="width:.65rem;height:.65rem;"></span>Đang xác định ca...</span>
+                            <span id="shiftLoadingBadge" class="badge bg-secondary text-white ms-1" style="font-size:.72rem;display:none;"><span class="spinner-border spinner-border-sm me-1" style="width:.65rem;height:.65rem;"></span>Đang xác định ca…</span>
                             <span id="shiftInfoBadge" class="badge bg-info text-white ms-1" style="font-size:.72rem;display:none;"></span>
                         </div>
                         <div class="d-flex gap-2">
@@ -85,11 +87,11 @@
                         </div>
                     </div>
 
-                    <div class="mb-4">
+                    <div class="mb-4" id="gpTypeGroup" role="radiogroup" aria-label="Loại Gate Pass">
                         <div class="gp-label mb-2">Loại Gate Pass <span class="text-danger">*</span></div>
 
-                        <label class="gp-type-option" id="opt_IN" onclick="selectType('IN')">
-                            <input type="radio" name="gp_type" value="IN" id="rd_IN" />
+                        <label class="gp-type-option" id="opt_IN">
+                            <input type="radio" name="gp_type" value="IN" id="rd_IN" onchange="selectType('IN')" />
                             <span class="type-icon">@Html.Icon3D("shift-day")</span>
                             <div>
                                 <div class="type-title">Đến trễ</div>
@@ -97,8 +99,8 @@
                             </div>
                         </label>
 
-                        <label class="gp-type-option" id="opt_OUT" onclick="selectType('OUT')">
-                            <input type="radio" name="gp_type" value="OUT" id="rd_OUT" />
+                        <label class="gp-type-option" id="opt_OUT">
+                            <input type="radio" name="gp_type" value="OUT" id="rd_OUT" onchange="selectType('OUT')" />
                             <span class="type-icon">@Html.Icon3D("gatepass")</span>
                             <div>
                                 <div class="type-title">Về sớm</div>
@@ -106,8 +108,8 @@
                             </div>
                         </label>
 
-                        <label class="gp-type-option" id="opt_MID" onclick="selectType('MID')">
-                            <input type="radio" name="gp_type" value="MID" id="rd_MID" />
+                        <label class="gp-type-option" id="opt_MID">
+                            <input type="radio" name="gp_type" value="MID" id="rd_MID" onchange="selectType('MID')" />
                             <span class="type-icon">@Html.Icon3D("m-history")</span>
                             <div>
                                 <div class="type-title">Ra/Vào trong giờ làm</div>
@@ -117,7 +119,7 @@
                     </div>
 
                     <div class="time-field mb-4" id="outTimeWrap" style="display:none;">
-                        <label class="gp-label" id="outTimeLabel">Giờ Ra</label>
+                        <label class="gp-label" id="outTimeLabel" for="outHour">Giờ Ra</label>
                         <div class="time-picker">
                             <div>
                                 <select id="outHour" class="hour-select" onchange="onHourChange('out')"></select>
@@ -134,7 +136,7 @@
                     </div>
 
                     <div class="time-field mb-4" id="inTimeWrap" style="display:none;">
-                        <label class="gp-label" id="inTimeLabel">Giờ Vào</label>
+                        <label class="gp-label" id="inTimeLabel" for="inHour">Giờ Vào</label>
                         <div class="time-picker">
                             <div>
                                 <select id="inHour" class="hour-select" onchange="onHourChange('in')"></select>
@@ -151,8 +153,8 @@
                     </div>
 
                     <div class="mb-4">
-                        <label class="gp-label">Lý Do</label>
-                        <textarea name="reason" id="reason" class="form-control gp-textarea" rows="3" maxlength="500" placeholder="Nhập lý do... (bắt buộc)"></textarea>
+                        <label class="gp-label" for="reason">Lý Do <span class="text-danger">*</span></label>
+                        <textarea name="reason" id="reason" class="form-control gp-textarea" rows="3" maxlength="500" placeholder="Nhập lý do…"></textarea>
                     </div>
 
                     @{
@@ -349,6 +351,7 @@ function syncTime(prefix) {
     document.getElementById(prefix + 'Time').value = h + ':' + m;
 }
 
+
 function setTimePicker(prefix, hhmm, locked) {
     const parts = (hhmm || '').split(':');
     const h = parts[0] || '00', m = parts[1] || '00';
@@ -470,24 +473,37 @@ function onTypeChange(type) {
     }
 }
 
+// Báo ngay tại ô thiếu: cuộn tới + viền đỏ, tự gỡ khi NV sửa (toast vẫn giữ để đọc lý do) — rà UI 21/12/2026
+function flagField(id, focus) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.classList.add('gp-invalid');
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    if (focus) el.focus({ preventScroll: true });
+    const clear = () => el.classList.remove('gp-invalid');
+    el.addEventListener('change', clear, { once: true });
+    el.addEventListener('input', clear, { once: true });
+}
+
 $('#gpForm').on('submit', function(e) {
     const type = $('input[name="gp_type"]:checked').val();
-    if (!type) { e.preventDefault(); showToast('Vui lòng chọn loại phiếu ra vào', 'warning'); return; }
-    if (type === 'IN'  && !$('#inTime').val())  { e.preventDefault(); showToast('Vui lòng nhập giờ đến thực tế', 'warning'); return; }
-    if (type === 'OUT' && !$('#outTime').val()) { e.preventDefault(); showToast('Vui lòng nhập giờ về sớm', 'warning'); return; }
+    if (!type) { e.preventDefault(); showToast('Vui lòng chọn loại phiếu ra vào', 'warning'); flagField('gpTypeGroup'); return; }
+    if (type === 'IN'  && !$('#inTime').val())  { e.preventDefault(); showToast('Vui lòng nhập giờ đến thực tế', 'warning'); flagField('inTimeWrap'); return; }
+    if (type === 'OUT' && !$('#outTime').val()) { e.preventDefault(); showToast('Vui lòng nhập giờ về sớm', 'warning'); flagField('outTimeWrap'); return; }
     if (type === 'MID') {
         if (!$('#outTime').val() || !$('#inTime').val()) {
-            e.preventDefault(); showToast('Vui lòng nhập đầy đủ giờ ra và giờ vào', 'warning'); return;
+            e.preventDefault(); showToast('Vui lòng nhập đầy đủ giờ ra và giờ vào', 'warning');
+            flagField(!$('#outTime').val() ? 'outTimeWrap' : 'inTimeWrap'); return;
         }
         const outVal = $('#outTime').val(), inVal = $('#inTime').val();
         // Ca đêm (ETIME < STIME): cho phép giờ ra > giờ vào nếu qua nửa đêm
         const midnightCross = isNightShift() && outVal > inVal;
         if (!midnightCross && outVal >= inVal) {
-            e.preventDefault(); showToast('Giờ ra ngoài phải nhỏ hơn giờ vào lại', 'warning'); return;
+            e.preventDefault(); showToast('Giờ ra ngoài phải nhỏ hơn giờ vào lại', 'warning'); flagField('inTimeWrap'); return;
         }
     }
-    if (!$('#reason').val().trim()) { e.preventDefault(); showToast('Vui lòng nhập lý do', 'warning'); return; }
-    $('#submitBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang gửi...');
+    if (!$('#reason').val().trim()) { e.preventDefault(); showToast('Vui lòng nhập lý do', 'warning'); flagField('reason', true); return; }
+    $('#submitBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span>Đang gửi…');
 });
 
 $(document).ready(function() {

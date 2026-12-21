@@ -20,7 +20,7 @@
 
 <script>
 (function loadHomeMealLocks() {
-    if (sessionStorage.getItem('home_meallock_dismissed') === '1') return;
+    try { if (sessionStorage.getItem('home_meallock_dismissed') === '1') return; } catch (e) {}
 
     function getWeekRangeIso() {
         const d = new Date();
@@ -28,10 +28,10 @@
         const diffToMon = (day === 0 ? -6 : 1 - day);
         const mon = new Date(d); mon.setDate(d.getDate() + diffToMon);
         const sat = new Date(mon); sat.setDate(mon.getDate() + 6);
-        return {
-            mon: mon.toISOString().slice(0, 10),
-            sat: sat.toISOString().slice(0, 10)
-        };
+        // Ngày theo giờ MÁY (VN), không dùng toISOString (giờ UTC): trước 7h sáng nó lùi 1 ngày → tuần lệch,
+        // sót lịch khoá Chủ nhật (rà UI 21/12/2026)
+        const ymd = x => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+        return { mon: ymd(mon), sat: ymd(sat) };
     }
 
     const w = getWeekRangeIso();
@@ -140,7 +140,7 @@ function toggleHomeMealLockMore(btn) {
 }
 
 function dismissHomeMealLock() {
-    sessionStorage.setItem('home_meallock_dismissed', '1');
+    try { sessionStorage.setItem('home_meallock_dismissed', '1'); } catch (e) {}
     const banner = document.getElementById('homeMealLockBanner');
     if (banner) banner.style.display = 'none';
 }

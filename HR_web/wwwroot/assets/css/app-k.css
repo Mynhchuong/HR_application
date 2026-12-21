@@ -194,7 +194,8 @@ html[data-theme]:not([data-theme=""]) { --ak-hdr-fill: rgba(255, 255, 255, .72);
     height: var(--mbn-h) !important;
     padding: 0 6px env(safe-area-inset-bottom) !important;
 }
-.nav-item-mobile { color: var(--ak-faint) !important; -webkit-tap-highlight-color: transparent; }
+/* Mục chưa chọn dùng --ak-sub (~7:1), không dùng --ak-faint (~2.9:1) — công nhân xem ngoài nắng/máy cũ không đọc nổi (rà UI 21/12/2026) */
+.nav-item-mobile { color: var(--ak-sub) !important; -webkit-tap-highlight-color: transparent; }
 .nav-item-mobile span.nav-text {
     text-transform: none !important; letter-spacing: -0.01em !important;
     font-size: 11px !important; font-weight: 600 !important; margin-top: 3px !important;
@@ -204,7 +205,7 @@ html[data-theme]:not([data-theme=""]) { --ak-hdr-fill: rgba(255, 255, 255, .72);
 .nav-item-mobile .icon-wrap .material-symbols-rounded { color: inherit; font-size: 26px; }
 .nav-item-mobile.active { color: var(--ak-accent) !important; }
 .nav-item-mobile.active span.nav-text { font-weight: 800 !important; }
-.mobile-bottom-nav .nav-item-mobile:not(.active) .icon-wrap .ic3d { opacity: .55 !important; filter: grayscale(.6) !important; }
+.mobile-bottom-nav .nav-item-mobile:not(.active) .icon-wrap .ic3d { opacity: .8 !important; filter: grayscale(.3) !important; }
 
 /* Chân trang: trong app ẩn chữ "© … Powered by" (trông như web) nhưng GIỮ khoảng đệm chừa chỗ thanh nút dưới */
 html.native-ui .app-footer { font-size: 0 !important; }

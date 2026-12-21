@@ -43,8 +43,8 @@
 
 <!-- ===== SIDENAV HEADER ===== -->
 <div class="sidenav-header">
-    <i class="fas fa-times p-3 cursor-pointer text-dark opacity-5 position-absolute end-0 top-0 d-block d-lg-none"
-       id="hr-iconSidenav"></i>
+    <button type="button" class="p-3 cursor-pointer text-dark opacity-5 position-absolute end-0 top-0 d-block d-lg-none border-0 bg-transparent"
+            id="hr-iconSidenav" aria-label="Đóng menu"><i class="fas fa-times" aria-hidden="true"></i></button>
 
     <div class="navbar-brand px-4 py-4 m-0 d-flex align-items-center cursor-default" style="border-bottom: 1px solid rgba(0,0,0,0.03);">
         <div class="d-flex align-items-center justify-content-center bg-white shadow-sm rounded-3 me-2" style="width: 42px; height: 42px; border: 1px solid #f1f5f9; flex-shrink: 0;">
@@ -67,11 +67,11 @@
     <div style="position:relative;">
         <i class="material-symbols-rounded"
            style="position:absolute;left:10px;top:50%;transform:translateY(-50%);font-size:1.05rem;color:#94a3b8;pointer-events:none;">search</i>
-        <input type="text" id="sidenavSearch" placeholder="Tìm chức năng..."
-               autocomplete="off"
+        <input type="text" id="sidenavSearch" placeholder="Tìm chức năng…" aria-label="Tìm chức năng"
+               autocomplete="off" enterkeyhint="search"
                style="width:100%;height:38px;border:1.5px solid #e2e8f0;border-radius:12px;
                       padding:0 12px 0 34px;font-size:0.85rem;color:#1e293b;
-                      background:#f8fafc;transition:all 0.2s;">
+                      background:#f8fafc;transition:border-color .2s,background-color .2s,box-shadow .2s;">
     </div>
 </div>
 
@@ -106,7 +106,7 @@
                         <span class="nav-link-text">@menu.Title</span>
                     </span>
 
-                    <i class="material-symbols-rounded">expand_more</i>
+                    <i class="material-symbols-rounded" aria-hidden="true">expand_more</i>
                 </a>
 
                 <div class="collapse ps-3 @(open ? "show" : "")" id="@menu.Id">
@@ -149,7 +149,7 @@
                                     </a>
                                     @if (!string.IsNullOrEmpty(item.Url))
                                     {
-                                        <button type="button" class="menu-pin-btn" title="Ghim vào Yêu thích"
+                                        <button type="button" class="menu-pin-btn" title="Ghim vào Yêu thích" aria-label="Ghim @item.Title vào Yêu thích"
                                                 data-pin-url="@Url.Content(item.Url)" data-pin-title="@item.Title" data-pin-icon="@item.Icon">
                                             <i class="material-symbols-rounded">star_outline</i>
                                         </button>

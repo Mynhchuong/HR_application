@@ -115,10 +115,14 @@
             overflow: hidden;
         }
 
-        .alert-toast.text-bg-success { background: rgba(45, 206, 137, 0.85) !important; }
-        .alert-toast.text-bg-danger { background: rgba(245, 54, 88, 0.85) !important; }
-        .alert-toast.text-bg-warning { background: rgba(251, 99, 64, 0.85) !important; color: #fff !important; }
-        .alert-toast.text-bg-info { background: rgba(17, 205, 239, 0.85) !important; }
+        /* Nền đặc màu đậm để chữ trắng đạt >= 4.5:1 — nền pha trong suốt cũ chỉ ~2:1, công nhân không đọc
+           kịp thông báo "gửi thành công/lỗi" (rà UI 21/12/2026) */
+        .alert-toast { color: #fff !important; }
+        .alert-toast.text-bg-success { background: #15803d !important; }
+        .alert-toast.text-bg-danger { background: #b91c1c !important; }
+        .alert-toast.text-bg-warning { background: #b45309 !important; }
+        .alert-toast.text-bg-info { background: #0369a1 !important; }
+        .alert-toast .toast-body { white-space: pre-line; }
 
         @@keyframes toastSlideIn {
             from { transform: translateX(100%); opacity: 0; }
@@ -376,7 +380,7 @@
                 </g>
             </svg>
         </div>
-        <div class="fw-bold text-primary">Đang tải dữ liệu...</div>
+        <div class="fw-bold text-primary" role="status">Đang tải dữ liệu…</div>
     </div>
     <script src="~/js/page-loading.js" asp-append-version="true"></script>
 
@@ -398,7 +402,7 @@
         <div class="main-header shadow-sm">
             <div class="main-header-bar">
             <div class="main-header-left">
-                <button id="hr-btnToggle" class="btn btn-link border-0 shadow-none header-toggle-btn" type="button" aria-label="Toggle menu" aria-expanded="false">
+                <button id="hr-btnToggle" class="btn btn-link border-0 shadow-none header-toggle-btn" type="button" aria-label="Mở menu" aria-expanded="false">
                     <span class="material-symbols-rounded" style="font-size: 1.35rem;">menu</span>
                 </button>
                 <div class="header-title-wrap ms-1">
@@ -795,9 +799,18 @@
             const div = document.createElement('div');
             div.className = `toast align-items-center ${cls} border-0 alert-toast show`;
             div.setAttribute('role','alert');
-            div.innerHTML = `<div class="d-flex align-items-center"><div class="toast-body flex-fill"><span class="material-symbols-rounded me-2">${ico}</span>${message}</div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button></div>`;
+            div.innerHTML = `<div class="d-flex align-items-center"><div class="toast-body flex-fill"><span class="material-symbols-rounded me-2" aria-hidden="true">${ico}</span><span class="toast-msg"></span></div><button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Đóng"></button></div>`;
+            // Chỉ in CHỮ (giống native-ui.js toText): message có thể là lỗi API → không chèn HTML; <br> vẫn xuống dòng
+            let text = String(message ?? '');
+            if (text.indexOf('<') >= 0 || text.indexOf('&') >= 0) {
+                const doc = new DOMParser().parseFromString('<body>' + text.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(p|div|li)>/gi, '\n'), 'text/html');
+                text = (doc.body.textContent || '').trim();
+            }
+            div.querySelector('.toast-msg').textContent = text;
             document.getElementById('toast-container').appendChild(div);
-            setTimeout(() => { div.classList.remove('show'); setTimeout(() => div.remove(), 400); }, 3500);
+            // Lỗi/cảnh báo để lâu hơn cho kịp đọc
+            const ms = (type === 'error' || type === 'warning') ? 6000 : 3500;
+            setTimeout(() => { div.classList.remove('show'); setTimeout(() => div.remove(), 400); }, ms);
         };
         window.showConfirm = function(message, onConfirm, options) {
             const opts = options || {};
@@ -945,11 +958,12 @@
         // ── Helper dùng chung cho MỌI badge số trên menu (bottom-nav mobile + sidebar desktop) ──
         // Sau này thêm badge mới chỉ cần gọi loadBadge(...), khỏi viết lại fetch/set từng chỗ.
         //   ids   : 1 id hoặc mảng id các <span> badge (element không tồn tại trên trang thì bỏ qua)
-        //   value : số > 0 mới hiện badge; 0/undefined thì ẩn (giữ nguyên style disp mặc định)
+        //   value : số > 0 mới hiện badge; 0/undefined thì ẩn (refreshAllBadges gọi lại lúc app đang mở → số về 0 phải tự ẩn)
         function setMenuBadge(ids, value) {
             (Array.isArray(ids) ? ids : [ids]).forEach(function(id) {
                 var b = document.getElementById(id);
-                if (!b || !(value > 0)) return;
+                if (!b) return;
+                if (!(value > 0)) { b.style.display = 'none'; return; }
                 b.textContent = value > 99 ? '99+' : value;
                 b.style.display = 'inline-block';
             });

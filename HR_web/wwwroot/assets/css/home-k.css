@@ -51,7 +51,8 @@ body:has(.home-page) { background: var(--hk-bg); }
 }
 
 
-/* ── Ca hôm nay: viên nhỏ sát dưới lời chào (không còn thẻ to cả dòng) ── */
+/* ── Ca hôm nay: viên nhỏ sát dưới lời chào (không còn thẻ to cả dòng). Chỉ là CHỮ, không bấm được
+   (user 21/12/2026) — nên không có mũi tên › / hover ── */
 .home-shift-chip {
     align-self: flex-start; max-width: 100%;
     display: inline-flex; align-items: center; gap: 7px;
@@ -61,8 +62,6 @@ body:has(.home-page) { background: var(--hk-bg); }
     font-size: .82rem; font-weight: 500; line-height: 1.2;
     box-shadow: none; white-space: nowrap;
 }
-.home-shift-chip::after { content: "›"; margin-left: 2px; font-size: 1.05rem; line-height: 1; color: #b0b8c1; font-weight: 400; }
-.home-shift-chip:hover { background: #e8ebed; color: var(--hk-text); }
 .home-shift-clock {
     width: 26px; height: 26px; border-radius: 50%; flex-shrink: 0;
     display: flex; align-items: center; justify-content: center;
@@ -74,9 +73,7 @@ body:has(.home-page) { background: var(--hk-bg); }
 .home-shift-chip { min-width: 0; }
 .home-shift-text strong { font-weight: 800; }
 .home-shift-chip-night { background: #262c4f; color: #fff; }        /* ca đêm: nền xanh đêm đặc, chữ trắng */
-.home-shift-chip-night:hover { background: #2f365e; color: #fff; }
 .home-shift-chip-night .home-shift-clock { background: rgba(255, 255, 255, .14); }
-.home-shift-chip-night::after { color: rgba(255, 255, 255, .6); }
 @media (min-width: 640px) { .home-shift-chip { padding: 6px 14px 6px 6px; font-size: .88rem; } }
 
 /* ── Tổng quan hôm nay (quản lý / HR) ──────────────────────── */

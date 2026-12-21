@@ -17,6 +17,9 @@
     var closeAria = isVi ? "Đóng" : HR_web.Helpers.ExpatText.T(Model.Lang, "Close");
     var replayText = isVi ? "Xem lại" : HR_web.Helpers.ExpatText.T(Model.Lang, "Replay");
     var closeText  = isVi ? "Đóng"    : HR_web.Helpers.ExpatText.T(Model.Lang, "Close");
+    // alt ảnh banner: dùng chữ phủ trên ảnh nếu có, không thì mô tả chung (trước là "Home banner" tiếng Anh)
+    var bannerAlt  = !string.IsNullOrWhiteSpace(overlayText) ? overlayText
+                   : isVi ? "Thông báo nổi bật" : HR_web.Helpers.ExpatText.T(Model.Lang, "Featured announcement");
 }
 
 <div id="homeHeroPopup"
@@ -64,7 +67,7 @@
                target="@linkTarget"
                class="home-hero-popup-link"
                rel="@(linkTarget == "_blank" ? "noopener noreferrer" : null)">
-                <img src="@b.ImageUrl" alt="Home banner" class="home-hero-popup-image" loading="eager"
+                <img src="@b.ImageUrl" alt="@bannerAlt" class="home-hero-popup-image" loading="eager"
                      onerror="var p=document.getElementById('homeHeroPopup');if(p){p.hidden=true;document.body.classList.remove('home-hero-popup-open');}" />
                 @if (!string.IsNullOrEmpty(overlayText))
                 {
@@ -74,7 +77,7 @@
         }
         else
         {
-            <img src="@b.ImageUrl" alt="Home banner" class="home-hero-popup-image" loading="eager"
+            <img src="@b.ImageUrl" alt="@bannerAlt" class="home-hero-popup-image" loading="eager"
                      onerror="var p=document.getElementById('homeHeroPopup');if(p){p.hidden=true;document.body.classList.remove('home-hero-popup-open');}" />
             @if (!string.IsNullOrEmpty(overlayText))
             {

@@ -279,7 +279,6 @@
     white-space: nowrap;
     max-width: 100%;
 }
-.home-shift-chip:hover { background: #c7d2fe; color: #3730a3; }
 .home-shift-clock { font-size: 0.9rem; }
 
 @media (min-width: 640px) {
@@ -292,7 +291,6 @@
     background: linear-gradient(135deg, #4c1d95 0%, #7c3aed 100%);
     color: #fff;
 }
-.home-shift-chip-night:hover { background: linear-gradient(135deg, #5b21b6 0%, #8b5cf6 100%); color: #fff; }
 .home-shift-nextday { margin-left: 4px; opacity: 0.85; font-size: 0.72rem; }
 
 /* ─── SUMMARY CARD ─────────────────────────────────────────── */
@@ -579,7 +577,7 @@ body.home-hero-popup-open { overflow: hidden; }
 .home-pinned-dots { display: flex; gap: 5px; justify-content: center; margin-top: 8px; }
 .home-pinned-dot {
     width: 6px; height: 6px; border-radius: 999px;
-    background: #d1d5db; transition: all .2s;
+    background: #d1d5db; transition: width .2s, background-color .2s;
 }
 .home-pinned-dot.on { background: #2563eb; width: 16px; }
 
@@ -759,12 +757,13 @@ body.home-hero-popup-open { overflow: hidden; }
     font-size: 2.5rem; opacity: .12; transform: rotate(-8deg);
 }
 .home-mycal-header .mycal-nav {
-    width: 34px; height: 34px; border-radius: 50%;
+    width: 40px; height: 40px; border-radius: 50%;   /* 34px cũ khó bấm (rà UI 21/12/2026) */
+    flex-shrink: 0;
     border: none;
     background: rgba(255,255,255,.22);
     backdrop-filter: blur(8px);
     color: #fff; font-size: 1.2rem; font-weight: 700;
-    cursor: pointer; transition: all .18s;
+    cursor: pointer; transition: background-color .18s, transform .18s;
     display: flex; align-items: center; justify-content: center;
     line-height: 1;
 }
@@ -832,8 +831,10 @@ body.home-hero-popup-open { overflow: hidden; }
     border-radius: 10px;
     cursor: default;
     position: relative;
-    transition: all .18s;
+    transition: background-color .18s, transform .18s, box-shadow .18s;
 }
+/* Đang tải tháng mới (home.js loadMonth) — mờ lưới để NV biết đã nhận lần bấm */
+.home-mycal-grid.mycal-loading .mycal-cell { opacity: .4; transition: opacity .15s; }
 /* WebView không hỗ trợ aspect-ratio (rất cũ) → vẫn giữ layout 7 cột đúng,
    chỉ không vuông hoàn hảo — chấp nhận được, còn hơn mất cột. */
 @supports not (aspect-ratio: 1 / 1) {
@@ -1119,7 +1120,7 @@ body.home-hero-popup-open { overflow: hidden; }
     border-radius: 20px;
     text-decoration: none !important;
     box-shadow: 0 2px 6px rgba(234, 88, 12, 0.2);
-    transition: all .2s ease;
+    transition: background-color .2s ease, transform .2s ease;
     white-space: nowrap;
 }
 .home-meallock-btn:hover {
@@ -1131,8 +1132,9 @@ body.home-hero-popup-open { overflow: hidden; }
     background: rgba(154, 52, 18, 0.08);
     border: 0;
     color: #9a3412;
-    width: 24px;
-    height: 24px;
+    width: 36px;    /* 24px cũ khó bấm bằng ngón tay (rà UI 21/12/2026) */
+    height: 36px;
+    flex-shrink: 0;
     border-radius: 50%;
     font-size: 1.1rem;
     cursor: pointer;

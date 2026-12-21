@@ -1,10 +1,10 @@
 @* Popup nhắc việc khi mở app — mỗi lần tối đa 1 popup, server quyết định ưu tiên (PopupGateService bên HR_api). *@
-<div class="modal fade" id="popupGateModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true">
+<div class="modal fade" id="popupGateModal" tabindex="-1" data-bs-backdrop="static" data-bs-keyboard="false" aria-hidden="true" aria-labelledby="pgTitle">
     <div class="modal-dialog modal-dialog-centered" style="max-width:420px;padding:0 16px">
         <div class="modal-content" style="border-radius:20px;border:none">
             <div class="modal-body text-center" style="padding:1.75rem 1.5rem 1.25rem">
                 <div id="pgIconWrap" style="width:64px;height:64px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center">
-                    <span class="material-symbols-rounded" id="pgIcon" style="font-size:34px"></span>
+                    <span class="material-symbols-rounded" id="pgIcon" style="font-size:34px" aria-hidden="true"></span>
                 </div>
                 <h5 class="fw-bold mb-2" id="pgTitle"></h5>
                 <div id="pgBody" style="font-size:.95rem;color:#475569;line-height:1.55"></div>
@@ -84,7 +84,7 @@
             var d = item.DATA || {};
             var range = d.fromDate === d.toDate ? d.fromDate : (d.fromDate + ' → ' + d.toDate);
             show({
-                icon: 'event_available', color: '#16a34a', bg: '#dcfce7',
+                icon: 'event_available', color: '#15803d', bg: '#dcfce7',   // chữ trắng trên nút: #16a34a cũ chỉ ~3.3:1
                 title: 'Bạn được sắp lịch nghỉ',
                 lines: [
                     { text: (d.assignerName ? 'Quản lý ' + d.assignerName : 'Quản lý') + ' đã sắp lịch nghỉ ' + (d.leaveType || '') + ' cho bạn:' },
@@ -112,7 +112,7 @@
             if (/\/EmployeeInquiry\/Chat/i.test(window.location.pathname)) return;
             var d = item.DATA || {};
             show({
-                icon: 'star', color: '#f59e0b', bg: '#fef3c7',
+                icon: 'star', color: '#b45309', bg: '#fef3c7',   // chữ trắng trên nút: vàng #f59e0b cũ chỉ ~2.1:1
                 title: 'Đánh giá hội thoại',
                 lines: [
                     { text: 'Phản ánh của bạn đã được xử lý xong:' },

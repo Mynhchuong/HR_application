@@ -6,14 +6,15 @@
 *@
 @{
     var rcLang = AuthHelper.GetCurrentUser(User)?.UiLang ?? "vi";
-    int rcI = rcLang == "ko" ? 2 : rcLang == "en" ? 1 : 0;
+    // Anh/Hàn lấy từ ExpatText (câu Hàn ở ExpatText.Ko) — không tự viết từ điển trong view
+    Func<string, string, string> L = (vi, en) => rcLang == "vi" ? vi : ExpatText.T(rcLang, en);
     var rcT = new Dictionary<string, string>
     {
-        ["main"]  = new[] { "Bạn cần xác nhận tái ký hợp đồng", "Please confirm your contract renewal", "재계약 여부를 확인해 주세요" }[rcI],
-        ["due"]   = new[] { "Hạn: hết ngày {0}", "Deadline: end of {0}", "기한: {0}까지" }[rcI],
-        ["left"]  = new[] { "còn {0} ngày", "{0} day(s) left", "{0}일 남음" }[rcI],
-        ["last"]  = new[] { "hôm nay là ngày cuối", "today is the last day", "오늘 마감" }[rcI],
-        ["btn"]   = new[] { "Xác nhận", "Confirm", "확인" }[rcI],
+        ["main"]  = L("Bạn cần xác nhận tái ký hợp đồng", "Please confirm your contract renewal"),
+        ["due"]   = L("Hạn: hết ngày {0}", "Deadline: end of {0}"),
+        ["left"]  = L("còn {0} ngày", "{0} day(s) left"),
+        ["last"]  = L("hôm nay là ngày cuối", "today is the last day"),
+        ["btn"]   = L("Xác nhận", "Confirm"),
     };
 }
 
@@ -34,8 +35,8 @@
     }
 </style>
 
-<div id="homeRenewCard" class="home-renew-card" role="link" tabindex="0">
-    <div class="hrc-ic"><span class="material-symbols-rounded">description</span></div>
+<div id="homeRenewCard" class="home-renew-card">
+    <div class="hrc-ic"><span class="material-symbols-rounded" aria-hidden="true">description</span></div>
     <div class="hrc-txt">
         <div class="hrc-main">@rcT["main"]</div>
         <div class="hrc-sub" id="homeRenewSub"></div>
@@ -61,8 +62,8 @@
             sub.textContent = T.due.replace('{0}', dmy(d.DUE)) + ' · ' + (n <= 0 ? T.last : T.left.replace('{0}', n));
             sub.classList.toggle('urgent', n <= 1);
             document.getElementById('homeRenewBtn').href = url;
+            // Chạm chỗ nào trên thẻ cũng mở (tiện ngón cái); bàn phím dùng nút "Xác nhận" (link thật)
             card.addEventListener('click', e => { if (!e.target.closest('a')) window.location.href = url; });
-            card.addEventListener('keydown', e => { if (e.key === 'Enter') window.location.href = url; });
             card.style.display = 'flex';
         })
         .catch(() => {});

@@ -63,3 +63,18 @@ body {
         padding-bottom: .35rem;
     }
 }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   Viền focus khi dùng BÀN PHÍM (Tab) — trước đây cả site không có :focus-visible, bấm Tab không biết
+   đang đứng ở đâu (rà UI 21/12/2026). :focus-visible không bật khi bấm chuột/chạm nên không đổi gì với
+   công nhân dùng cảm ứng. Độ ưu tiên (0,1,0) — ô nhập nào đã tự vẽ viền focus riêng (bộ chọn mạnh hơn)
+   vẫn giữ kiểu của nó.
+   ─────────────────────────────────────────────────────────────────────────── */
+a:focus-visible,
+button:focus-visible,
+[role="button"]:focus-visible,
+[tabindex]:not([tabindex="-1"]):focus-visible,
+summary:focus-visible {
+    outline: 2px solid #2563eb;
+    outline-offset: 2px;
+}

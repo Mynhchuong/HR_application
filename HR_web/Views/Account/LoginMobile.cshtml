@@ -131,7 +131,10 @@
             color: #64748b;
             padding: 12px;                      /* vùng bấm ≥44px cho ngón tay */
             cursor: pointer;
+            background: none; border: 0; line-height: 1;   /* giờ là <button> */
         }
+        .password-toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 0; border-radius: 10px; }
+        .btn-login:disabled { opacity: .75; cursor: progress; }
 
         .btn-login {
             width: 100%;
@@ -218,7 +221,7 @@
         </div>
 
         <div class="login-body">
-            <form asp-controller="Account" asp-action="Login" method="post" autocomplete="off">
+            <form asp-controller="Account" asp-action="Login" method="post">
                 @Html.AntiForgeryToken()
 
                 @if (TempData["InfoMessage"] != null)
@@ -247,15 +250,15 @@
                     <label asp-for="EMPCD">Mã số nhân viên / Employee ID</label>
                     <input asp-for="EMPCD" type="text" inputmode="numeric"
                            placeholder="VD / e.g. 11292522"
-                           autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" />
+                           autocomplete="username" autocorrect="off" autocapitalize="off" spellcheck="false" />
                 </div>
 
                 <div class="field">
                     <label asp-for="Password">Mật khẩu / Password</label>
                     <div class="password-wrap">
                         <input asp-for="Password" type="password" id="passwordInput"
-                               placeholder="••••••••" autocomplete="new-password" />
-                        <span class="password-toggle material-symbols-rounded" onclick="togglePassword()">visibility</span>
+                               placeholder="••••••••" autocomplete="current-password" />
+                        <button type="button" class="password-toggle material-symbols-rounded" onclick="togglePassword()" aria-label="Hiện mật khẩu" aria-pressed="false">visibility</button>
                     </div>
                 </div>
 
@@ -284,15 +287,39 @@
     </div>
 
     <script>
+        // Bấm Đăng nhập: khoá nút + đổi chữ ngay — wifi nhà máy chậm, không có dấu hiệu gì thì NV bấm
+        // nhiều lần hoặc tưởng app treo (rà UI 21/12/2026). Quay lại bằng nút Back (bfcache) thì mở lại nút.
+        (function () {
+            var btn = document.querySelector('.btn-login');
+            var form = btn && btn.closest('form');
+            if (!form) return;
+            var label = btn.innerHTML;
+            form.addEventListener('submit', function () {
+                btn.disabled = true;
+                btn.setAttribute('aria-busy', 'true');
+                btn.textContent = 'Đang đăng nhập… / Signing in…';
+            });
+            window.addEventListener('pageshow', function (e) {
+                if (!e.persisted) return;
+                btn.disabled = false;
+                btn.removeAttribute('aria-busy');
+                btn.innerHTML = label;
+            });
+        })();
+
         function togglePassword() {
             const input = document.getElementById("passwordInput");
             const icon = document.querySelector(".password-toggle");
             if (input.type === "password") {
                 input.type = "text";
                 icon.textContent = "visibility_off";
+                icon.setAttribute("aria-label", "Ẩn mật khẩu");
+                icon.setAttribute("aria-pressed", "true");
             } else {
                 input.type = "password";
                 icon.textContent = "visibility";
+                icon.setAttribute("aria-label", "Hiện mật khẩu");
+                icon.setAttribute("aria-pressed", "false");
             }
         }
 

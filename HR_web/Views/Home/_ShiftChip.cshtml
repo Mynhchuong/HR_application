@@ -7,11 +7,11 @@
     // "Ca làm của bạn: HC · 07:30 → 16:30" (09/12/2026, user) — ngắn để nằm cùng dòng "Xin chào"
     var label = isEn ? ExpatText.T(Model.Lang, "Your shift today:") : "Ca làm của bạn:";
     var nextDayHint = isEn ? ExpatText.T(Model.Lang, " (next day)") : " (hôm sau)";
-    var openTitle = isEn ? ExpatText.T(Model.Lang, "Open my gate pass requests") : "Mở đơn ra vào cổng của tôi";
     var chipExtraClass = s.IsNightShift ? "home-shift-chip-night" : "";
 }
 
-<a href="@Url.Action("GpMyRequests", "GatePass")" class="home-shift-chip @chipExtraClass" title="@openTitle">
+@* Chỉ hiện chữ, không phải link (user 21/12/2026 — trước bấm vào lại mở trang Ra cổng) *@
+<div class="home-shift-chip @chipExtraClass">
     <span class="home-shift-clock">@Html.Icon3D(s.IsNightShift ? "shift-night" : "shift-day")</span>
     <span class="home-shift-text">
         @label <strong>@s.ShiftCd</strong>
@@ -24,4 +24,4 @@
             }
         }
     </span>
-</a>
+</div>

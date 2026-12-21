@@ -1732,5 +1732,14 @@ public static class ExpatText
         ["Tap <b>Open install link</b> → App Store opens → tap <b>Redeem</b> → wait for the app to install."] = "<b>설치 링크 열기</b> → App Store가 열리면 <b>코드 사용</b>(Redeem) → 설치가 끝날 때까지 기다리세요.",
         ["Android phone: download on Google Play"] = "Android 휴대폰: Google Play에서 다운로드",
         ["Tap here to download — no employee code needed"] = "여기를 눌러 다운로드 — 사번 필요 없음",
+
+        // ── Thẻ xác nhận tái ký ở Trang chủ (_RenewConfirmCard) ────────────
+        ["Please confirm your contract renewal"] = "재계약 여부를 확인해 주세요",
+        ["Deadline: end of {0}"] = "기한: {0}까지",
+        ["{0} day(s) left"] = "{0}일 남음",
+        ["today is the last day"] = "오늘 마감",
+
+        // ── Ảnh banner nổi ở Trang chủ (_HeroBanner, alt) ──────────────────
+        ["Featured announcement"] = "주요 공지",
     };
 }

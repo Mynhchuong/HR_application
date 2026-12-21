@@ -575,7 +575,7 @@ i.bi3d::before, i.fa3d::before { content: none !important; }
         padding-bottom: calc(24px + env(safe-area-inset-bottom));
     }
     /* Nút ✕ đóng menu to hơn, dễ bấm */
-    #hr-iconSidenav { font-size: 1.35rem; opacity: .7 !important; padding: 1rem !important; z-index: 2; }
+    #hr-iconSidenav { font-size: 1.35rem; opacity: .7 !important; padding: 1rem !important; z-index: 2; line-height: 1; }   /* giờ là <button> */
 }
 
 /* ═══════════ Menu: Hay dùng / chấm đỏ nhóm / lưới chức năng (2026-11-19) ═══════════ */
@@ -738,12 +738,12 @@ body.hr-ag-open { overflow: hidden; }
    Lỗi mobile: main-body chừa 80px + footer chừa thêm 85px cho thanh menu dưới → khoảng trống xám
    to, footer "trôi" giữa màn hình; trang Tra cứu NV (_DirectoryContent) còn có footer riêng → 2 dòng ©.
    Giờ: footer trong suốt, chữ nhỏ, nằm sát cuối nội dung, chỉ chừa đúng chiều cao thanh menu dưới. */
-.app-footer { background: transparent !important; opacity: .7; padding: 14px 0 !important; }
+.app-footer { background: transparent !important; opacity: 1; color: #64748b !important; padding: 14px 0 !important; }   /* bỏ mờ .7 + chữ #9aa0a6 (~2:1) — rà UI 21/12/2026 */
 .main-content .dir-footer { display: none !important; }   /* trong layout đã có footer chung */
 @media (max-width: 991.98px) {
     .main-body { padding-bottom: .5rem !important; }
     .app-footer {
-        font-size: 10px !important;
+        font-size: 11px !important;
         padding: 8px 0 calc(var(--mbn-h) + 16px) !important;   /* đủ chiều cao menu dưới thật (gồm vùng an toàn) */
     }
     body.kb-open .app-footer { padding-bottom: 10px !important; }

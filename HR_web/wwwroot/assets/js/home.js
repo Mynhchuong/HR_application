@@ -465,6 +465,10 @@
                         dots.appendChild(more);
                     }
                     cell.appendChild(dots);
+                    // Ô có sự kiện bấm được -> cho cả bàn phím (Enter/Space, xem keydown ở dưới)
+                    cell.setAttribute('role', 'button');
+                    cell.tabIndex = 0;
+                    cell.setAttribute('aria-label', `Ngày ${d}/${curM}: xem chi tiết`);
 
                     // Chấm góc: ngày có nghỉ phải nộp giấy tờ (SI/DT/DC/VS/DS/KT) — xanh nếu tất cả
                     // đã nộp đủ, đỏ nếu còn thiếu ít nhất 1 loại. Giúp NV lướt mắt biết ngay chưa nộp.
@@ -542,19 +546,31 @@
             eventsByDate[key].push({ TYPE: 'PAYDAY', LABEL: 'Ngày lãnh lương', DETAIL: 'Chúc mừng ngày lương! 💰' });
         }
 
+        // Mỗi lần đổi tháng tăng số này; kết quả về muộn của lần bấm cũ thì bỏ (rà UI 21/12/2026: bấm nhanh
+        // 2 lần, 2 lần tải cùng đổ vào eventsByDate -> icon trong ô bị nhân đôi).
+        let loadSeq = 0;
         async function loadMonth() {
-            eventsByDate = {};
+            const seq = ++loadSeq;
+            // Đổi tiêu đề + làm mờ lưới NGAY khi bấm — mạng chậm không thấy gì thì NV bấm thêm, nhảy qua nhiều tháng
+            titleEl.textContent = `Tháng ${curM}/${curY}`;
+            grid.classList.add('mycal-loading');
+            grid.setAttribute('aria-busy', 'true');
+            const byDate = {};
             try {
                 const url = `${rootUrl}Home/MyCalendar?year=${curY}&month=${curM}`;
                 const resp = await fetch(url, { headers: { 'Accept': 'application/json' } });
                 const json = await resp.json();
                 if (json && json.success && Array.isArray(json.data)) {
                     json.data.forEach(ev => {
-                        if (!eventsByDate[ev.DATE]) eventsByDate[ev.DATE] = [];
-                        eventsByDate[ev.DATE].push(ev);
+                        if (!byDate[ev.DATE]) byDate[ev.DATE] = [];
+                        byDate[ev.DATE].push(ev);
                     });
                 }
             } catch (e) { console.warn('[MyCalendar] load fail', e); }
+            if (seq !== loadSeq) return;
+            eventsByDate = byDate;
+            grid.classList.remove('mycal-loading');
+            grid.removeAttribute('aria-busy');
             addPaydayDecoration();
             renderGrid();
         }
@@ -575,6 +591,13 @@
             }
             const cell = e.target.closest('.mycal-cell.mycal-has-event');
             if (cell && cell.dataset.date) showDetail(cell.dataset.date);
+        });
+        root.addEventListener('keydown', (e) => {
+            if (e.key !== 'Enter' && e.key !== ' ') return;
+            const cell = e.target.closest('.mycal-cell.mycal-has-event');
+            if (!cell || !cell.dataset.date) return;
+            e.preventDefault();
+            showDetail(cell.dataset.date);
         });
 
         loadMonth();

@@ -138,6 +138,7 @@
             var pinned = pins.some(function (p) { return p.url === url; });
             btn.classList.toggle('pinned', pinned);
             btn.title = pinned ? NAV_LBL.unpin : NAV_LBL.pin;
+            btn.setAttribute('aria-label', btn.title + ': ' + (btn.getAttribute('data-pin-title') || ''));
             var icon = btn.querySelector('.material-symbols-rounded');
             if (icon) icon.textContent = pinned ? 'star' : 'star_outline';
         });

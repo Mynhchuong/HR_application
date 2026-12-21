@@ -64,6 +64,13 @@ public class GatePassController : ControllerBase
         => !string.IsNullOrWhiteSpace(stime) && !string.IsNullOrWhiteSpace(etime)
            && string.CompareOrdinal(etime.Replace(":", "").Trim(), stime.Replace(":", "").Trim()) < 0;
 
+    // Giờ bắt đầu ca đêm (ca qua nửa đêm) trong ngày ca của phiếu, NULL nếu không phải ca đêm. Phiếu lưu theo NGÀY CA nên
+    // "ca 19/12 ra 05:00" thực ra là 05:00 sáng 20/12 — web dùng cột này hiện rõ "05:00 · sáng 20/12" (gpClock trong
+    // time-picker-helper.js); trước đây hiện "05:00 19/12" làm quản lý tưởng đăng ký sai (vụ 23031708, 21/12/2026).
+    private const string NightStimeCol = @"(SELECT MAX(CASE WHEN S.ETIME < S.STIME THEN S.STIME END)
+                                FROM HRMS.EBM300 E JOIN HRMS.EBM100 S ON S.SHIFTCD = E.SHIFTCD
+                               WHERE E.EMPCD = GP.EMPCD AND E.DAT = TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME))) NIGHT_STIME";
+
     // ─────────────────────────────────────────────────────────────────────────
     // POST /apiHR/GatePass/submit
     // ─────────────────────────────────────────────────────────────────────────
@@ -194,7 +201,7 @@ public class GatePassController : ControllerBase
                 SELECT * FROM (
                     SELECT T.*, ROW_NUMBER() OVER (ORDER BY T.CREATED_DATE DESC) RN
                     FROM (
-                        SELECT GP.REQUEST_ID, GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
+                        SELECT GP.REQUEST_ID, GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON, " + NightStimeCol + @",
                                R.STATUS, R.REMARK, GP.CREATED_DATE,
                                R.FINAL_APPROVER, AP.CNAME APPROVER_NAME, R.FINAL_DATE
                         FROM HRMS.HR_GATEPASS_REQUEST GP
@@ -209,6 +216,7 @@ public class GatePassController : ControllerBase
                 REQUEST_ID     = r["REQUEST_ID"]?.ToString() ?? "",
                 GP_TYPE        = r["GP_TYPE"]?.ToString(),
                 OUT_TIME       = r["OUT_TIME"]    == DBNull.Value ? null : Convert.ToDateTime(r["OUT_TIME"]),
+                NIGHT_STIME = r["NIGHT_STIME"] == DBNull.Value ? null : r["NIGHT_STIME"].ToString(),
                 IN_TIME        = r["IN_TIME"]     == DBNull.Value ? null : Convert.ToDateTime(r["IN_TIME"]),
                 REASON         = r["REASON"]?.ToString(),
                 REMARK         = r["REMARK"]?.ToString(),
@@ -477,7 +485,7 @@ public class GatePassController : ControllerBase
                                EC.DEPTCD DEPT_ID, B.DEPTNM DEPT_NAME,
                                EC.LINECD LINE_ID, B.TEAMNM LINE_NAME,
                                EC.WORKCD WORK_ID, B.WORKNM WORK_NAME,
-                               GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
+                               GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON, " + NightStimeCol + @",
                                R.STATUS, GP.CREATED_DATE,
                                R.FINAL_APPROVER, AP.CNAME APPROVER_NAME, R.FINAL_DATE, R.REMARK,
                                RR.ROLE_NAME REQUESTER_ROLE, GP.REAPPROVE_UNTIL,
@@ -504,6 +512,7 @@ public class GatePassController : ControllerBase
                 WORK_NAME      = r["WORK_NAME"]?.ToString(),
                 GP_TYPE        = r["GP_TYPE"]?.ToString(),
                 OUT_TIME       = r["OUT_TIME"]     == DBNull.Value ? null : Convert.ToDateTime(r["OUT_TIME"]),
+                NIGHT_STIME = r["NIGHT_STIME"] == DBNull.Value ? null : r["NIGHT_STIME"].ToString(),
                 IN_TIME        = r["IN_TIME"]      == DBNull.Value ? null : Convert.ToDateTime(r["IN_TIME"]),
                 REASON         = r["REASON"]?.ToString(),
                 STATUS         = r["STATUS"]?.ToString(),
@@ -882,7 +891,7 @@ END;";
                                EC.DEPTCD DEPT_ID, B.DEPTNM DEPT_NAME,
                                EC.LINECD LINE_ID, B.TEAMNM LINE_NAME,
                                EC.WORKCD WORK_ID, B.WORKNM WORK_NAME,
-                               GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
+                               GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON, " + NightStimeCol + @",
                                R.STATUS, GP.CREATED_DATE,
                                R.FINAL_APPROVER, AP.CNAME APPROVER_NAME, R.FINAL_DATE, R.REMARK,
                                RR.ROLE_NAME REQUESTER_ROLE
@@ -907,6 +916,7 @@ END;";
                 WORK_NAME    = r["WORK_NAME"]?.ToString(),
                 GP_TYPE      = r["GP_TYPE"]?.ToString(),
                 OUT_TIME     = r["OUT_TIME"]     == DBNull.Value ? null : Convert.ToDateTime(r["OUT_TIME"]),
+                NIGHT_STIME = r["NIGHT_STIME"] == DBNull.Value ? null : r["NIGHT_STIME"].ToString(),
                 IN_TIME      = r["IN_TIME"]      == DBNull.Value ? null : Convert.ToDateTime(r["IN_TIME"]),
                 REASON       = r["REASON"]?.ToString(),
                 STATUS       = r["STATUS"]?.ToString(),
@@ -1022,7 +1032,7 @@ END;";
                                EC.DEPTCD DEPT_ID, B.DEPTNM DEPT_NAME,
                                EC.LINECD LINE_ID, B.TEAMNM LINE_NAME,
                                EC.WORKCD WORK_ID, B.WORKNM WORK_NAME,
-                               GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
+                               GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON, " + NightStimeCol + @",
                                R.STATUS, GP.CREATED_DATE,
                                R.FINAL_APPROVER, AP.CNAME APPROVER_NAME, R.FINAL_DATE, R.REMARK,
                                RR.ROLE_NAME REQUESTER_ROLE
@@ -1047,6 +1057,7 @@ END;";
                 WORK_NAME    = r["WORK_NAME"]?.ToString(),
                 GP_TYPE      = r["GP_TYPE"]?.ToString(),
                 OUT_TIME     = r["OUT_TIME"]     == DBNull.Value ? null : Convert.ToDateTime(r["OUT_TIME"]),
+                NIGHT_STIME = r["NIGHT_STIME"] == DBNull.Value ? null : r["NIGHT_STIME"].ToString(),
                 IN_TIME      = r["IN_TIME"]      == DBNull.Value ? null : Convert.ToDateTime(r["IN_TIME"]),
                 REASON       = r["REASON"]?.ToString(),
                 STATUS       = r["STATUS"]?.ToString(),
@@ -1093,7 +1104,7 @@ END;";
                        EC.DEPTCD DEPT_ID, B.DEPTNM DEPT_NAME,
                        EC.LINECD LINE_ID, B.TEAMNM LINE_NAME,
                        EC.WORKCD WORK_ID, B.WORKNM WORK_NAME,
-                       GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON,
+                       GP.GP_TYPE, GP.OUT_TIME, GP.IN_TIME, GP.REASON, " + NightStimeCol + @",
                        R.STATUS, R.FINAL_DATE, R.FINAL_APPROVER, R.CREATED_DATE, GP.REAPPROVE_UNTIL
                 FROM HRMS.HR_REQUEST R
                 JOIN HRMS.HR_GATEPASS_REQUEST GP ON GP.REQUEST_ID = R.REQUEST_ID
@@ -1151,6 +1162,7 @@ END;";
                     WORK_NAME      = r["WORK_NAME"]?.ToString(),
                     GP_TYPE        = r["GP_TYPE"]?.ToString(),
                     OUT_TIME       = r["OUT_TIME"]     == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["OUT_TIME"]),
+                    NIGHT_STIME = r["NIGHT_STIME"] == DBNull.Value ? null : r["NIGHT_STIME"].ToString(),
                     IN_TIME        = r["IN_TIME"]      == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["IN_TIME"]),
                     REASON         = r["REASON"]?.ToString(),
                     STATUS         = r["STATUS"]?.ToString(),
@@ -1172,7 +1184,7 @@ END;";
                 bool late = x.STATUS == "PENDING" && d != null && d < DateTime.Today && !nightYesterday.Contains(x.REQUEST_ID);
                 bool reopened = x.REAPPROVE_UNTIL?.Date >= DateTime.Today;
                 return new { x.REQUEST_ID, x.EMPCD, x.EMP_NAME, x.DEPT_ID, x.DEPT_NAME, x.LINE_ID, x.LINE_NAME, x.WORK_ID, x.WORK_NAME,
-                             x.GP_TYPE, x.OUT_TIME, x.IN_TIME, x.REASON, x.STATUS, x.FINAL_DATE, x.FINAL_APPROVER, x.CREATED_DATE, x.REAPPROVE_UNTIL,
+                             x.GP_TYPE, x.OUT_TIME, x.IN_TIME, x.NIGHT_STIME, x.REASON, x.STATUS, x.FINAL_DATE, x.FINAL_APPROVER, x.CREATED_DATE, x.REAPPROVE_UNTIL,
                              APPROVE_EXPIRED = late && !reopened, REAPPROVE_OPEN = late && reopened };
             }).ToList();
 

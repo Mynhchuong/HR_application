@@ -1656,20 +1656,9 @@ public static class ExpatText
         ["Invalid choice"] = "잘못된 선택입니다",
         ["Recorded: you agree to renew your contract"] = "기록되었습니다: 재계약에 동의",
         ["Recorded: you do not agree to renew your contract"] = "기록되었습니다: 재계약에 동의하지 않음",
-};
 
-    /// <summary>
-    /// Bản tiếng Anh của các câu dài dùng khoá viết tắt ở trên (vì chính khoá không phải câu tiếng Anh).
-    /// Tách riêng để <see cref="T"/> vẫn fallback ra tiếng Anh đọc được khi lang != "ko".
-    /// </summary>
-    private static readonly Dictionary<string, string> EnLong = new(StringComparer.Ordinal)
-    {
-        ["OT_WARN_BEFORE"] = "Note: This employee has {h}h overtime before shift not yet fully clocked — remember to subtract the OT hours when setting Time In.",
-        ["OT_WARN_AFTER"] = "Note: This employee has {h}h overtime after shift not yet fully clocked — remember to add the OT hours when setting Time Out.",
-        ["CT_GP_OK_BODY"] = "The Business Trip request is approved, and its Gate Pass was automatically approved and synced to ERP as well — the employee can exit the gate normally.",
-        ["CT_GP_FAIL_BODY"] = "The Business Trip request is approved, but its linked Gate Pass could not be auto-approved (possible ERP sync error or the Gate Pass was deleted). Please approve it manually so the employee can exit the gate for the trip.",
-
-        // Sơ đồ tổ chức / Phạm vi của tôi / Lấy link cài app (12/12/2026)
+        // ── Chuyển từ EnLong về đúng chỗ (21/12/2026): các câu Hàn này trước nằm nhầm trong EnLong nên NV
+        //    chọn tiếng Anh lại thấy chữ Hàn (EnLong là bản tiếng Anh của khoá viết tắt) ──
         ["Nothing changed"] = "변경 사항이 없습니다",
         ["Search name, code, function..."] = "이름, 사번, 업무 검색...",
         ["{n} resigned"] = "퇴사 {n}명",
@@ -1732,21 +1721,13 @@ public static class ExpatText
         ["Tap <b>Open install link</b> → App Store opens → tap <b>Redeem</b> → wait for the app to install."] = "<b>설치 링크 열기</b> → App Store가 열리면 <b>코드 사용</b>(Redeem) → 설치가 끝날 때까지 기다리세요.",
         ["Android phone: download on Google Play"] = "Android 휴대폰: Google Play에서 다운로드",
         ["Tap here to download — no employee code needed"] = "여기를 눌러 다운로드 — 사번 필요 없음",
-
-        // ── Thẻ xác nhận tái ký ở Trang chủ (_RenewConfirmCard) ────────────
         ["Please confirm your contract renewal"] = "재계약 여부를 확인해 주세요",
         ["Deadline: end of {0}"] = "기한: {0}까지",
         ["{0} day(s) left"] = "{0}일 남음",
         ["today is the last day"] = "오늘 마감",
-
-        // ── Ảnh banner nổi ở Trang chủ (_HeroBanner, alt) ──────────────────
         ["Featured announcement"] = "주요 공지",
-
-        // ── Bản tin: nhãn cho trình đọc màn hình (Bulletin/Detail) ───────────
         ["Sort comments"] = "댓글 정렬",
         ["Send comment"] = "댓글 보내기",
-
-        // ── Trang Xác nhận tái ký hợp đồng (RenewConfirm/Index) ─────────────
         ["Contract renewal confirmation"] = "재계약 확인",
         ["Your current contract is valid until the end of"] = "현재 계약 유효 기간 (해당일까지)",
         ["Your current job:"] = "현재 담당 업무:",
@@ -1775,5 +1756,110 @@ public static class ExpatText
         ["Could not load data, please try again."] = "데이터를 불러오지 못했습니다. 다시 시도해 주세요.",
         ["Try again"] = "다시 시도",
         ["Sending…"] = "전송 중…",
+
+        // ── Trang Đánh giá nhân viên của quản lý (EvalReview/Index) ─────────
+        ["Employee Evaluation"] = "직원 평가",
+        ["My area"] = "내 구역",
+        ["Reviewers in my area"] = "내 담당 구역 평가자",
+        ["Teams you manage or review. To change a reviewer, message HR — HR will update it. Cases already sent keep their reviewers."] = "관리하거나 평가하는 팀입니다. 평가자를 바꾸려면 HR에 메시지를 보내세요. 이미 발송된 건은 발송 당시 평가자를 유지합니다.",
+        ["You do not manage or review any team yet."] = "관리하거나 평가하는 팀이 없습니다.",
+        ["Message HR to change"] = "HR에 변경 요청",
+        ["{0} teams"] = "{0}개 팀",
+        ["{0} teams without any reviewer"] = "평가자 없는 팀 {0}개",
+        ["{0} reviewers resigned / no longer managers"] = "퇴사·관리자 아닌 평가자 {0}명",
+        ["nothing needs attention"] = "조치할 사항 없음",
+        ["No reviewer — cases go straight to HR"] = "평가자 없음 — 바로 HR로 이동",
+        ["Search team / line / employee ID..."] = "팀 / 라인 / 사번 검색...",
+        ["Only teams needing attention"] = "확인 필요 팀만",
+        ["No matching teams."] = "일치하는 팀이 없습니다.",
+        ["No one (level skipped)"] = "미배정 (단계 생략)",
+        ["resigned"] = "퇴사",
+        ["no longer a manager"] = "관리자 아님",
+        ["Loading assignments..."] = "배정 정보를 불러오는 중...",
+        ["{0}/{1} levels assigned"] = "{0}/{1}개 단계 배정",
+        ["Active employees"] = "재직 직원",
+        ["Nobody · this level is skipped"] = "미배정 · 이 단계는 생략",
+        ["To review"] = "평가 필요",
+        ["Overdue"] = "기한 초과",
+        ["Reviewed"] = "평가 완료",
+        ["Finalized by HR"] = "HR 확정",
+        ["Contract renewal"] = "재계약",
+        ["Probation"] = "수습",
+        ["Job"] = "담당 업무",
+        ["Ends"] = "만료일",
+        ["HR score"] = "HR 점수",
+        ["Unauthorized absence"] = "무단 결근",
+        ["Disciplinary violations"] = "징계 위반",
+        ["Late arrival / early leave"] = "지각 / 조퇴",
+        ["Attendance rate"] = "출근율",
+        ["Early lunch"] = "조기 식사",
+        ["Missed punch"] = "출퇴근 기록 누락",
+        ["Unconfirmed overtime"] = "잔업 미확인",
+        ["Bonus points"] = "가산점",
+        ["Previous level"] = "이전 단계",
+        ["Review"] = "평가",
+        ["Agree to renew the contract"] = "재계약 동의",
+        ["Do not renew"] = "재계약 비동의",
+        ["Pass"] = "합격",
+        ["Fail"] = "불합격",
+        ["Below line"] = "기준 미달",
+        ["Overdue, not reviewed"] = "기한 초과, 미평가",
+        ["Agree with previous result"] = "이전 결과 동의",
+        ["Current main tasks (3)"] = "현재 주요 업무 (3)",
+        ["Current main tasks"] = "현재 주요 업무",
+        ["Criteria"] = "평가 항목",
+        ["Review submitted"] = "평가가 저장되었습니다",
+        ["Agreed"] = "동의 완료",
+        ["could not be processed"] = "건 처리 실패",
+        ["Main task"] = "주요 업무",
+        ["Description"] = "내용",
+        ["pass from"] = "합격 기준",
+        ["Renew"] = "재계약",
+        ["Not renewed"] = "재계약 안 함",
+        ["Agree all"] = "전체 동의",
+        ["Selected"] = "선택",
+        ["case(s) where the previous level disagreed or the HR score is below the line"] = "건은 이전 단계 비동의 또는 HR 점수 미달",
+        ["Keep the previous level's result for"] = "이전 단계 결과 유지:",
+        ["case(s)"] = "건",
+        ["No cases"] = "해당 없음",
+        ["Previous reviews"] = "이전 평가",
+        ["Your review"] = "나의 평가",
+        ["changed"] = "수정됨",
+        ["HR final result"] = "HR 최종 결과",
+        ["Long leave / maternity"] = "장기 휴가 / 출산",
+        ["Next contract"] = "다음 계약",
+        ["if passed"] = "합격 시",
+        ["indefinite"] = "무기한",
+        ["Please review every criterion"] = "모든 항목을 평가하세요",
+        ["At least {0} points are needed to agree to renew"] = "재계약에 동의하려면 최소 {0}점이 필요합니다",
+        ["pts"] = "점",
+        ["Your score"] = "내 점수",
+        ["The previous level agreed without enough “Yes” criteria — please review in detail"] = "이전 단계가 ‘예’ 항목이 부족한데 동의했습니다 — 직접 평가해 주세요",
+        ["Choose agree or disagree"] = "동의 여부를 선택하세요",
+        ["Enter at least 1 main task"] = "주요 업무를 1개 이상 입력하세요",
+        ["Job description (Staff)"] = "직무 설명 (Staff)",
+        ["Job description - Vietnamese"] = "직무 설명 - 베트남어",
+        ["Job description - English"] = "직무 설명 - 영어",
+        ["Reached the {0}-character limit"] = "{0}자 제한에 도달했습니다",
+        ["optional"] = "선택",
+        ["Enter the job description in English"] = "직무 설명을 영어로 입력하세요",
+        ["Enter the job description in both Vietnamese and English"] = "직무 설명을 베트남어와 영어로 모두 입력하세요",
+        ["Evaluations are confidential — employees are not notified and cannot see results."] = "평가 내용은 기밀이며 직원에게 알림이 가지 않고 결과를 볼 수 없습니다.",
+
+        // ── Trang Hướng dẫn sử dụng (Guide/Index) — tên giống menu Expat ─────
+        ["User Guide"] = "사용 안내",
+        ["Choose a feature to see its guide"] = "안내를 볼 기능을 선택하세요",
+};
+
+    /// <summary>
+    /// Bản tiếng Anh của các câu dài dùng khoá viết tắt ở trên (vì chính khoá không phải câu tiếng Anh).
+    /// Tách riêng để <see cref="T"/> vẫn fallback ra tiếng Anh đọc được khi lang != "ko".
+    /// </summary>
+    private static readonly Dictionary<string, string> EnLong = new(StringComparer.Ordinal)
+    {
+        ["OT_WARN_BEFORE"] = "Note: This employee has {h}h overtime before shift not yet fully clocked — remember to subtract the OT hours when setting Time In.",
+        ["OT_WARN_AFTER"] = "Note: This employee has {h}h overtime after shift not yet fully clocked — remember to add the OT hours when setting Time Out.",
+        ["CT_GP_OK_BODY"] = "The Business Trip request is approved, and its Gate Pass was automatically approved and synced to ERP as well — the employee can exit the gate normally.",
+        ["CT_GP_FAIL_BODY"] = "The Business Trip request is approved, but its linked Gate Pass could not be auto-approved (possible ERP sync error or the Gate Pass was deleted). Please approve it manually so the employee can exit the gate for the trip.",
     };
 }

@@ -349,8 +349,24 @@ function syncTime(prefix) {
     const h = document.getElementById(prefix + 'Hour').value;
     const m = document.getElementById(prefix + 'Min').value;
     document.getElementById(prefix + 'Time').value = h + ':' + m;
+    showRealDayHint(prefix);
 }
 
+// Ca đêm: giờ trước giờ vào ca là SÁNG HÔM SAU ngày ca — ghi rõ ngày thật để NV thấy mình chọn đúng ca chưa.
+// Vụ 23031708 (21/12/2026): ra 05:00 sáng 20/12 nhưng chọn ngày ca 20/12 (= ca tối 20/12, ra 05:00 sáng 21/12) -> ERP tính vắng 8 tiếng.
+function showRealDayHint(prefix) {
+    const hint = document.getElementById(prefix + 'TimeHint');
+    if (!hint) return;
+    let el = document.getElementById(prefix + 'RealDay');
+    if (!el) { el = document.createElement('div'); el.id = prefix + 'RealDay'; el.className = 'time-hint fw-bold text-warning'; hint.after(el); }
+    const v = document.getElementById(prefix + 'Time').value;
+    if (!isNightShift() || !v || !currentDate || !shiftStart || v.replace(':', '') >= shiftStart.replace(':', '')) { el.textContent = ''; return; }
+    const d = new Date(currentDate + 'T00:00:00'); d.setDate(d.getDate() + 1);
+    const dm = String(d.getDate()).padStart(2, '0') + '/' + String(d.getMonth() + 1).padStart(2, '0');
+    const today = new Date(); today.setHours(0, 0, 0, 0);
+    const isTomorrow = d.getTime() - today.getTime() === 86400000;
+    el.textContent = `⚠ ${v} sáng ${dm}${isTomorrow ? ' (ngày mai)' : ''} — thuộc ca đêm ${fmtDate(currentDate).slice(0, 5)}`;
+}
 
 function setTimePicker(prefix, hhmm, locked) {
     const parts = (hhmm || '').split(':');
@@ -371,6 +387,7 @@ function resetTimePicker(prefix) {
     selH.disabled = false; selM.disabled = false;
     selH.classList.remove('auto-time'); selM.classList.remove('auto-time');
     document.getElementById(prefix + 'Time').value = '';
+    showRealDayHint(prefix);
 }
 
 function onDateCardChange(date) {

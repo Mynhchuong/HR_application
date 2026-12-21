@@ -525,7 +525,7 @@ function loadSchedule() {
         success: function(res) {
             if (!res.success) {
                 document.getElementById('scheduleBody').innerHTML =
-                    `<tr><td colspan="9" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`;
+                    `<tr><td colspan="9" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`;
                 MobileTableHelper.refresh('scheduleBody');
                 return;
             }
@@ -667,7 +667,7 @@ function loadGatePass() {
         success: function(res) {
             if (!res.success) {
                 document.getElementById('gpBody').innerHTML =
-                    `<tr><td colspan="7" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`;
+                    `<tr><td colspan="7" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`;
                 MobileTableHelper.refresh('gpBody');
                 return;
             }

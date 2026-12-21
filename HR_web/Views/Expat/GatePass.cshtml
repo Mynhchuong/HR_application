@@ -163,8 +163,8 @@ const GP_TYPE_LABEL = { IN: @TJ("Late Arrival"), OUT: @TJ("Early Leave"), MID: @
 
 function buildRow(item, idx) {
     const dateStr = formatDate(item.OUT_TIME || item.IN_TIME);
-    const outStr  = item.OUT_TIME ? formatTime(item.OUT_TIME) : '-';
-    const inStr   = item.IN_TIME  ? formatTime(item.IN_TIME)  : '-';
+    const outStr  = item.OUT_TIME ? gpClock(item.OUT_TIME, item) : '-';
+    const inStr   = item.IN_TIME  ? gpClock(item.IN_TIME, item)  : '-';
     const gpLabel = GP_TYPE_LABEL[item.GP_TYPE] || item.GP_TYPE || '-';
 
     let statusHtml = `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>@T("Pending")</span>`;
@@ -172,7 +172,7 @@ function buildRow(item, idx) {
     if (item.STATUS === 'REJECTED') statusHtml = `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>@T("Rejected")</span>`;
     // API chỉ trả REAPPROVE_UNTIL khi phiếu còn chờ duyệt và HR đang mở ký lại; qua ngày mà không mở thì chỉ từ chối được
     const reopen  = item.STATUS === 'PENDING' && !!item.REAPPROVE_UNTIL;
-    const expired = item.STATUS === 'PENDING' && !reopen && isPastDay(item.OUT_TIME || item.IN_TIME);
+    const expired = item.STATUS === 'PENDING' && !reopen && isPastDay(item.OUT_TIME || item.IN_TIME, !!item.NIGHT_SHIFT);
     if (reopen) statusHtml += `<div><span class="reap-tag"><i class="bi bi-pen-fill"></i>@T("Re-sign requested by HR") · @T("Due") ${formatDate(item.REAPPROVE_UNTIL)}</span></div>`;
 
     let remarkHtml = '<span class="text-muted text-xs">-</span>';
@@ -307,9 +307,10 @@ function renderPagination() {
     $bar.append(mk('&rsaquo;',currentPage+1,currentPage>=totalPages));
 }
 
-function isPastDay(v) {
+function isPastDay(v, nightShift) {
     if (!v) return false;
     const d = new Date(v); d.setHours(0, 0, 0, 0);
+    if (nightShift) d.setDate(d.getDate() + 1);   // ca đêm: hạn duyệt là hết ngày ca kết thúc (hôm sau) — khớp API Approve
     const t = new Date(); t.setHours(0, 0, 0, 0);
     return d < t;
 }

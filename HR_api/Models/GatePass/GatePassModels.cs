@@ -41,6 +41,7 @@ public class GpMyRequestModel
     public string REQUEST_ID { get; set; } = string.Empty;
     public string? GP_TYPE { get; set; }
     public DateTime? OUT_TIME { get; set; }
+    public string?   NIGHT_STIME { get; set; }   // giờ bắt đầu ca đêm của ngày ca (NULL = không phải ca đêm)
     public DateTime? IN_TIME { get; set; }
     public string? REASON { get; set; }
     public string? REMARK { get; set; }
@@ -65,6 +66,7 @@ public class GpListModel
     public string? WORK_NAME { get; set; }
     public string? GP_TYPE { get; set; }
     public DateTime? OUT_TIME { get; set; }
+    public string?   NIGHT_STIME { get; set; }   // giờ bắt đầu ca đêm của ngày ca (NULL = không phải ca đêm)
     public DateTime? IN_TIME { get; set; }
     public string? REASON { get; set; }
     public string? STATUS { get; set; }

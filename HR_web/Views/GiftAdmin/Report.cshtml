@@ -113,7 +113,8 @@ const CSRF_TOKEN = document.querySelector('input[name="__RequestVerificationToke
 let currentPage = 1, totalPages = 1, totalRecords = 0, pageSize = 50;
 
 const STATUS_LABEL = { READY: 'Sẵn sàng nhận', DELIVERED: 'Đã nhận (chưa xác nhận)', COMPLETED: 'Hoàn tất', EXPIRED: 'Quá hạn' };
-const STATUS_COLOR = { READY: '#3b82f6', DELIVERED: '#f59e0b', COMPLETED: '#10b981', EXPIRED: '#ef4444' };
+const STATUS_COLOR = { READY: '#3b82f6', DELIVERED: '#f59e0b', COMPLETED: '#10b981', EXPIRED: '#ef4444' };   // nền nhạt (thêm 22)
+const STATUS_TEXT  = { READY: '#1d4ed8', DELIVERED: '#b45309', COMPLETED: '#047857', EXPIRED: '#b91c1c' };   // chữ >= 4.5:1 trên nền nhạt
 
 function escHtml(str) { return String(str==null?'':str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function formatDate(s) { if(!s) return '-'; const p = s.split('-'); return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : s; }
@@ -122,7 +123,7 @@ function renderSummaryBar(rows) {
     const counts = { READY: 0, DELIVERED: 0, COMPLETED: 0, EXPIRED: 0 };
     rows.forEach(r => { if (counts[r.STATUS] !== undefined) counts[r.STATUS]++; });
     $('#summaryBar').html(Object.keys(counts).map(k =>
-        `<span class="rp-status-badge" style="background:${STATUS_COLOR[k]}22;color:${STATUS_COLOR[k]};">${STATUS_LABEL[k]}: <strong>${counts[k]}</strong></span>`).join(''));
+        `<span class="rp-status-badge" style="background:${STATUS_COLOR[k]}22;color:${STATUS_TEXT[k]};">${STATUS_LABEL[k]}: <strong>${counts[k]}</strong></span>`).join(''));
 }
 
 function buildRow(item, idx) {
@@ -141,7 +142,7 @@ function buildRow(item, idx) {
         <td class="text-xs">${escHtml(item.BATCH_NAME)}<div class="text-secondary">${escHtml(item.GIFT_ITEM_NAME)}</div></td>
         <td class="text-sm text-nowrap">${formatDate(item.RECEIVE_DATE)}</td>
         <td class="text-sm text-center fw-bold">${item.QTY || 1}</td>
-        <td><span class="rp-status-badge" style="background:${STATUS_COLOR[item.STATUS]}22;color:${STATUS_COLOR[item.STATUS]};">${STATUS_LABEL[item.STATUS] || item.STATUS}</span></td>
+        <td><span class="rp-status-badge" style="background:${STATUS_COLOR[item.STATUS]}22;color:${STATUS_TEXT[item.STATUS]};">${STATUS_LABEL[item.STATUS] || item.STATUS}</span></td>
         <td class="text-xs">${item.DELIVERED_DT ? `${item.DELIVERED_DT}<br><span class="text-secondary">${escHtml(item.DELIVERED_BY_NAME || '')}</span>` : '-'}</td>
         <td class="text-xs">${item.CONFIRM_STATUS === 'CONFIRMED' ? `<span class="text-success"><i class="bi bi-check-circle"></i> ${escHtml(item.CONFIRMED_DT || '')}</span>` : '-'}</td>
     </tr>`;

@@ -63,6 +63,13 @@
     .combo-search { width:100%; box-sizing:border-box; padding:8px 10px; border:none; border-bottom:1px solid #f1f5f9; font-size:.8rem; outline:none; border-radius:10px 10px 0 0; }
     .combo-options { overflow-y:auto; }
     .combo-option { padding:7px 12px; font-size:.8rem; cursor:pointer; }
+    /* Điện thoại: ô lọc 34px chữ ~13px khó bấm/đọc — nâng lên 40px, chữ ~14.5px (rà UI quản lý 21/12/2026) */
+    @@media (max-width: 767.98px) {
+        .filter-select, .search-input, .combo-display { height:40px; font-size:.9rem; }
+        .combo-search, .combo-option { font-size:.9rem; }
+        .combo-option { padding:10px 12px; }
+        .filter-toggle { font-size:.8rem; padding:7px 12px; }
+    }
     .combo-option:hover { background:#fef2f2; }
     .combo-option.active { background:#fee2e2; font-weight:700; }
     .combo-option.placeholder { color:#94a3b8; }
@@ -284,10 +291,10 @@ function buildHardworkDropdown() {
 function renderHardworkOptionsBox(list) {
     const box = document.getElementById('hardworkOptionsBox');
     const current = document.getElementById('hardworkFilter').value;
-    let html = `<div class="combo-option placeholder ${!current?'active':''}" onclick="selectHardwork('','')">-- Công việc thực hiện --</div>`;
+    let html = `<div class="combo-option placeholder ${!current?'active':''}" role="button" tabindex="0" onclick="selectHardwork('','')">-- Công việc thực hiện --</div>`;
     list.forEach(h => {
         const label = h.HARDWORK_TEN || h.INTEREST;
-        html += `<div class="combo-option vni-font ${current===h.INTEREST?'active':''}" onclick="selectHardwork('${h.INTEREST.replace(/'/g,"\\'")}', this.textContent)">${escHtml(label)}</div>`;
+        html += `<div class="combo-option vni-font ${current===h.INTEREST?'active':''}" role="button" tabindex="0" onclick="selectHardwork('${h.INTEREST.replace(/'/g,"\\'")}', this.textContent)">${escHtml(label)}</div>`;
     });
     box.innerHTML = html;
 }

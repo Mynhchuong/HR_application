@@ -7,9 +7,12 @@
 
 /* ── Stats cards: shrink on mobile + tablet (2-per-row range) ──── */
 @media (max-width: 991.98px) {
-    .stats-card .icon { width: 26px; height: 26px; }
+    /* .card-body thêm vào để thắng ".stats-card .icon { width:48px }" mà ~17 view tự khai trong <style> riêng
+       (nạp sau file này) — trước đó icon 48px nằm trong cột ~36px, lẹm ra ngoài thẻ (rà UI quản lý 21/12/2026) */
+    .stats-card .card-body .icon { width: 26px; height: 26px; }
     .stats-card .icon .fs-4 { font-size: .85rem !important; }
     .stats-card .card-body { padding: .5rem !important; }
+    .stats-card .card-body > .row { --bs-gutter-x: 1rem; }   /* hàng lệch ra 12px/bên trong khi lề thẻ chỉ 8px → cột phải lẹm ra ngoài */
     .stats-card h5 { font-size: .85rem; }
     /* Nhường bớt chỗ cho chữ tiêu đề, icon thu hẹp lại */
     .stats-card .row > .col-8 { flex: 0 0 78%; max-width: 78%; min-width: 0; }

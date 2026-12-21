@@ -1,6 +1,5 @@
 @model List<HR_web.Models.Guide.GuideModel>
 @{
-    ViewData["Title"] = "Hướng dẫn sử dụng";
     if (!User.Identity!.IsAuthenticated)
     {
         Layout = "~/Views/Shared/_LayoutPublic.cshtml";
@@ -10,6 +9,8 @@
     var alUser = HR_web.Helpers.AuthHelper.GetCurrentUser(User);
     var alLang = alUser?.Lang is "en" or "ko" ? alUser.Lang : "vi";
     string AL(string vi, string en) => alLang == "vi" ? vi : HR_web.Helpers.ExpatText.T(alLang, en);   // tiếng Hàn: HR_web/Helpers/ExpatText.cs (Ko)
+    // Tiêu đề + câu dẫn theo ngôn ngữ tài khoản — trước viết cứng tiếng Việt, Expat Anh/Hàn thấy tiếng Việt (rà UI 21/12/2026)
+    ViewData["Title"] = AL("Hướng dẫn sử dụng", "User Guide");
     var alTx = new Dictionary<string, string>
     {
         ["checking"] = AL("Đang lấy link...", "Getting your link..."),
@@ -349,8 +350,8 @@
         var guideHeroImg  = guideHeroImgs[new Random().Next(guideHeroImgs.Length)];
     }
     <div class="guide-hero">
-        <h5><i class="bi bi-book-half me-2"></i>Hướng Dẫn Sử Dụng</h5>
-        <small>Chọn chức năng bạn muốn xem hướng dẫn</small>
+        <h5><i class="bi bi-book-half me-2"></i>@AL("Hướng Dẫn Sử Dụng", "User Guide")</h5>
+        <small>@AL("Chọn chức năng bạn muốn xem hướng dẫn", "Choose a feature to see its guide")</small>
         <img src="@Url.Content("~/assets/img/illustrations/" + guideHeroImg)" class="guide-hero-img" alt="" />
     </div>
 

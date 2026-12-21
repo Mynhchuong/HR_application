@@ -151,8 +151,8 @@ const GP_TYPE_LABEL = { IN: 'Đến trễ', OUT: 'Về sớm', MID: 'Ra/Vào tro
 
 function buildRow(item, idx) {
     const dateStr = formatDate(item.OUT_TIME || item.IN_TIME);
-    const outStr  = item.OUT_TIME ? formatTime(item.OUT_TIME) : '-';
-    const inStr   = item.IN_TIME  ? formatTime(item.IN_TIME)  : '-';
+    const outStr  = item.OUT_TIME ? gpClock(item.OUT_TIME, item) : '-';
+    const inStr   = item.IN_TIME  ? gpClock(item.IN_TIME, item)  : '-';
     const gpLabel = GP_TYPE_LABEL[item.GP_TYPE] || item.GP_TYPE || '-';
 
     let statusHtml = `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</span>`;
@@ -184,10 +184,10 @@ function buildRow(item, idx) {
         ? '<span class="text-muted text-xs">-</span>'
         : approveOk && expired
             ? `<div class="text-muted text-xxs mb-1" title="Nhờ HR &quot;Yêu cầu ký lại&quot; nếu cần duyệt"><i class="bi bi-clock-history me-1"></i>Quá ngày</div>
-               <button class="btn btn-xs btn-danger" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i></button>`
+               <button type="button" class="btn btn-sm btn-outline-danger mb-0 text-nowrap" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg me-1"></i>Từ chối</button>`
         : approveOk
-            ? `<button class="btn btn-xs btn-success me-1" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','approve')"><i class="bi bi-check-lg"></i></button>
-               <button class="btn btn-xs btn-danger"  onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i></button>`
+            ? `<button type="button" class="btn btn-sm btn-success mb-0 me-2 text-nowrap" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','approve')"><i class="bi bi-check-lg me-1"></i>Duyệt</button>
+               <button type="button" class="btn btn-sm btn-outline-danger mb-0 text-nowrap" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg me-1"></i>Từ chối</button>`
             : CAN_APPROVE || isSelf
                 ? `<span class="text-warning text-xxs d-inline-block lh-sm" title="Phiếu này cần cấp cao hơn phê duyệt"><i class="bi bi-exclamation-triangle-fill me-1"></i>Cần QLC<br>duyệt</span>`
                 : `<span class="text-muted text-xxs d-inline-block lh-sm" title="Bạn không có quyền duyệt phiếu này"><i class="bi bi-lock-fill me-1"></i>Không có<br>quyền duyệt</span>`;
@@ -228,7 +228,7 @@ function buildRow(item, idx) {
         <td class="px-2 text-sm d-none d-md-table-cell">${signInfo || '<span class="text-muted text-xs">-</span>'}</td>
         <td class="text-center">${statusHtml}</td>
         <td class="text-center">${sigCell}</td>
-        <td class="text-center">${actions}</td>
+        <td class="text-center text-nowrap">${actions}</td>
     </tr>`;
 }
 
@@ -254,7 +254,7 @@ function loadData(page = 1) {
         url: PAGE_URL, type: 'GET', data: getParams(page),
         success: function(res) {
             if (!res.success) {
-                $('#gpTableBody').html(`<tr><td colspan="12" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`);
+                $('#gpTableBody').html(`<tr><td colspan="12" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`);
                 MobileTableHelper.refresh('gpTableBody');
                 return;
             }
@@ -307,7 +307,7 @@ function openAction(id, type) {
     $('#actionModalHeader').removeClass('bg-success bg-danger').addClass(isApprove ? 'bg-success text-white' : 'bg-danger text-white');
     $('#actionModalTitle').text(isApprove ? 'Duyệt Phiếu Ra Vào' : 'Từ Chối Phiếu Ra Vào');
     $('#confirmActionBtn').removeClass('btn-success btn-danger').addClass(isApprove ? 'btn-success' : 'btn-danger');
-    new bootstrap.Modal('#actionModal').show();
+    bootstrap.Modal.getOrCreateInstance('#actionModal').show();
 }
 
 async function submitAction() {

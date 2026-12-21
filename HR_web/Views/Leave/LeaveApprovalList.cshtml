@@ -312,10 +312,10 @@ function buildRow(item, idx) {
         ? '<span class="text-muted text-xs">-</span>'
         : approveOk && isPast
             ? `<span class="text-danger text-xxs d-inline-block lh-sm me-1"><i class="bi bi-clock-history me-1"></i>Đã qua<br>ngày nghỉ</span>
-               <button class="btn btn-xs btn-danger"  onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i></button>`
+               <button type="button" class="btn btn-sm btn-outline-danger mb-0 text-nowrap" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg me-1"></i>Từ chối</button>`
         : approveOk
-            ? `<button class="btn btn-xs btn-success me-1" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','approve')"><i class="bi bi-check-lg"></i></button>
-               <button class="btn btn-xs btn-danger"  onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg"></i></button>`
+            ? `<button type="button" class="btn btn-sm btn-success mb-0 me-2 text-nowrap" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','approve')"><i class="bi bi-check-lg me-1"></i>Duyệt</button>
+               <button type="button" class="btn btn-sm btn-outline-danger mb-0 text-nowrap" onclick="event.stopPropagation();openAction('${item.REQUEST_ID}','reject')"><i class="bi bi-x-lg me-1"></i>Từ chối</button>`
             : `<span class="text-warning text-xxs d-inline-block lh-sm"><i class="bi bi-exclamation-triangle-fill me-1"></i>Cần cấp cao<br>hơn duyệt</span>`;
 
     const reqSig = item.EMPCD
@@ -344,7 +344,7 @@ function buildRow(item, idx) {
         <td class="px-2 text-xs text-nowrap d-none d-md-table-cell text-secondary">${item.CREATED_DATE ? formatDateTime(item.CREATED_DATE) : '-'}</td>
         <td class="text-center">${statusHtml}${signInfo}</td>
         <td class="text-center">${sigCell}</td>
-        <td class="text-center">${actions}</td>
+        <td class="text-center text-nowrap">${actions}</td>
     </tr>`;
 }
 
@@ -372,7 +372,7 @@ function loadData(page = 1) {
         url: PAGE_URL, type: 'GET', data: getParams(page),
         success: function(res) {
             if (!res.success) {
-                $('#lvTableBody').html(`<tr><td colspan="13" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`);
+                $('#lvTableBody').html(`<tr><td colspan="13" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`);
                 MobileTableHelper.refresh('lvTableBody');
                 return;
             }
@@ -419,7 +419,7 @@ function openAction(id, type) {
     $('#actionModalHeader').removeClass('bg-success bg-danger').addClass(isApprove ? 'bg-success text-white' : 'bg-danger text-white');
     $('#actionModalTitle').text(isApprove ? 'Duyệt Đơn Nghỉ Phép' : 'Từ Chối Đơn Nghỉ Phép');
     $('#confirmActionBtn').removeClass('btn-success btn-danger').addClass(isApprove ? 'btn-success' : 'btn-danger');
-    new bootstrap.Modal('#actionModal').show();
+    bootstrap.Modal.getOrCreateInstance('#actionModal').show();
 }
 
 async function submitAction() {
@@ -459,7 +459,7 @@ function showCtGpReminder(gpOk) {
         $('#ctGpReminderBody').text('Đơn Công tác đã duyệt xong, nhưng Gate Pass ra cổng liên kết chưa duyệt được tự động (có thể do lỗi đồng bộ ERP hoặc Gate Pass đã bị xóa). Vui lòng vào duyệt tay để nhân viên có thể ra cổng đi công tác.');
         $('#ctGpReminderLink').attr('href', GP_LIST_URL).show();
     }
-    new bootstrap.Modal('#ctGpReminderModal').show();
+    bootstrap.Modal.getOrCreateInstance('#ctGpReminderModal').show();
 }
 
 $('#filterDept').on('change', function() { $('#filterLine, #filterWork').val(null).trigger('change.select2'); loadData(1); });

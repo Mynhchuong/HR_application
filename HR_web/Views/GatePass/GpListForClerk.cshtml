@@ -99,8 +99,8 @@ const GP_TYPE_LABEL = { IN: 'Đến trễ', OUT: 'Về sớm', MID: 'Ra/Vào tro
 
 function buildRow(item, idx) {
     const dateStr    = formatDate(item.OUT_TIME || item.IN_TIME);
-    const outStr     = item.OUT_TIME ? formatTime(item.OUT_TIME) : '-';
-    const inStr      = item.IN_TIME  ? formatTime(item.IN_TIME)  : '-';
+    const outStr     = item.OUT_TIME ? gpClock(item.OUT_TIME, item) : '-';
+    const inStr      = item.IN_TIME  ? gpClock(item.IN_TIME, item)  : '-';
     const gpLabel    = GP_TYPE_LABEL[item.GP_TYPE] || item.GP_TYPE || '-';
     const approver   = escHtml(item.APPROVER_NAME || item.FINAL_APPROVER || '-');
     const signTime   = item.FINAL_DATE ? formatDateTime(item.FINAL_DATE) : '-';
@@ -169,7 +169,7 @@ function loadData(page = 1) {
         url: PAGE_URL, type: 'GET', data: getParams(page),
         success: function(res) {
             if (!res.success) {
-                $('#gpTableBody').html(`<tr><td colspan="12" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`);
+                $('#gpTableBody').html(`<tr><td colspan="12" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message||'')}</td></tr>`);
                 return;
             }
             const s = res.summary || {};
@@ -234,7 +234,7 @@ $('#exportExcelBtn').on('click', async function() {
             const approver = escHtml(r.APPROVER_NAME || r.FINAL_APPROVER || '');
             const signTime = r.FINAL_DATE ? formatDateTime(r.FINAL_DATE) : '';
             const remark   = escHtml(r.REMARK || '');
-            html += `<tr><td>${i+1}</td><td data-t="s">${escHtml(r.EMPCD||'')}</td><td>${escHtml(r.EMP_NAME||'')}</td><td>${escHtml(r.DEPT_NAME||'')}</td><td>${escHtml(r.LINE_NAME||'')}</td><td>${gp}</td><td>${formatDate(r.OUT_TIME||r.IN_TIME)}</td><td>${r.OUT_TIME?formatTime(r.OUT_TIME):''}</td><td>${r.IN_TIME?formatTime(r.IN_TIME):''}</td><td>${escHtml(r.REASON||'')}</td><td>${s}</td><td>${approver}</td><td>${signTime}</td><td>${remark}</td></tr>`;
+            html += `<tr><td>${i+1}</td><td data-t="s">${escHtml(r.EMPCD||'')}</td><td>${escHtml(r.EMP_NAME||'')}</td><td>${escHtml(r.DEPT_NAME||'')}</td><td>${escHtml(r.LINE_NAME||'')}</td><td>${gp}</td><td>${formatDate(r.OUT_TIME||r.IN_TIME)}</td><td>${r.OUT_TIME?gpClock(r.OUT_TIME, r):''}</td><td>${r.IN_TIME?gpClock(r.IN_TIME, r):''}</td><td>${escHtml(r.REASON||'')}</td><td>${s}</td><td>${approver}</td><td>${signTime}</td><td>${remark}</td></tr>`;
         });
         html += '</tbody></table></body></html>';
         exportHtmlTableToXlsx(html, `GatePass_Export_${$('#filterDate').val()}.xlsx`);

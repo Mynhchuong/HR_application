@@ -23,6 +23,7 @@ public class GpMyRequestModel
     public string REQUEST_ID { get; set; } = string.Empty;
     public string? GP_TYPE { get; set; }
     public DateTime? OUT_TIME { get; set; }
+    public string?   NIGHT_STIME { get; set; }   // giờ bắt đầu ca đêm của ngày ca (NULL = không phải ca đêm) — gpClock hiện "sáng dd/mm"
     public DateTime? IN_TIME { get; set; }
     public string? REASON { get; set; }
     public string? STATUS { get; set; }
@@ -58,6 +59,7 @@ public class GpListModel
     public string? WORK_NAME { get; set; }
     public string? GP_TYPE { get; set; }
     public DateTime? OUT_TIME { get; set; }
+    public string?   NIGHT_STIME { get; set; }   // giờ bắt đầu ca đêm của ngày ca (NULL = không phải ca đêm) — gpClock hiện "sáng dd/mm"
     public DateTime? IN_TIME { get; set; }
     public string? REASON { get; set; }
     public string? STATUS { get; set; }
@@ -69,6 +71,7 @@ public class GpListModel
     public string? REQUESTER_ROLE { get; set; }
     // HR "Yêu cầu ký lại" còn hạn — phiếu qua ngày vẫn duyệt được tới ngày này
     public DateTime? REAPPROVE_UNTIL { get; set; }
+    public bool NIGHT_SHIFT { get; set; }   // ca đêm qua nửa đêm -> phiếu ngày ca hôm qua còn duyệt được hết hôm nay (khớp API Approve)
 }
 
 public class GpSummary
@@ -137,6 +140,7 @@ public class AdminConfirmedGpModel
     public string?   WORK_NAME      { get; set; }
     public string?   GP_TYPE        { get; set; }
     public DateTime? OUT_TIME       { get; set; }
+    public string?   NIGHT_STIME { get; set; }   // giờ bắt đầu ca đêm của ngày ca (NULL = không phải ca đêm) — gpClock hiện "sáng dd/mm"
     public DateTime? IN_TIME        { get; set; }
     public string?   REASON         { get; set; }
     public string?   STATUS         { get; set; }

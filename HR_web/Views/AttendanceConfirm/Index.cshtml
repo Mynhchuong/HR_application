@@ -173,9 +173,9 @@
                 </div>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="doConfirm('REJECTED')"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
-                <button type="button" class="btn btn-sm btn-success" onclick="doConfirm('CONFIRMED')"><i class="bi bi-check-lg me-1"></i>Xác nhận</button>
+                <button type="button" class="btn btn-secondary mb-0" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn mb-0 btn-outline-danger" onclick="doConfirm('REJECTED')"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
+                <button type="button" class="btn mb-0 btn-success" onclick="doConfirm('CONFIRMED')"><i class="bi bi-check-lg me-1"></i>Xác nhận</button>
             </div>
         </div>
     </div>
@@ -200,8 +200,8 @@
                 </div>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                <button type="button" class="btn btn-sm btn-outline-danger" onclick="doQuickReject()"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
+                <button type="button" class="btn btn-secondary mb-0" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn mb-0 btn-outline-danger" onclick="doQuickReject()"><i class="bi bi-x-lg me-1"></i>Từ chối</button>
             </div>
         </div>
     </div>
@@ -227,8 +227,8 @@
                 </div>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-secondary" data-bs-dismiss="modal">Đóng</button>
-                <button type="button" class="btn btn-sm btn-warning" onclick="doHrRequestRedo()"><i class="bi bi-arrow-counterclockwise me-1"></i>Yêu cầu làm lại</button>
+                <button type="button" class="btn btn-secondary mb-0" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn mb-0 btn-warning" onclick="doHrRequestRedo()"><i class="bi bi-arrow-counterclockwise me-1"></i>Yêu cầu làm lại</button>
             </div>
         </div>
     </div>
@@ -414,7 +414,7 @@ function buildRow(item, idx) {
         actionHtml = `<span class="text-xs text-primary"><i class="bi bi-hourglass-split"></i> Đang chờ quản lý xác nhận</span>`;
     } else if (status === 'CONFIRMED') {
         const redoBtn = IS_ADMIN_OR_HR
-            ? `<button type="button" class="btn btn-xs btn-outline-warning ms-2 py-0 px-1" title="Yêu cầu làm lại"
+            ? `<button type="button" class="btn btn-xs btn-outline-warning ms-2 py-0 px-1" title="Yêu cầu làm lại" aria-label="Yêu cầu làm lại"
                     onclick="event.stopPropagation(); openHrRedoModal(${item.CONFIRM_ID}, '${escHtml(item.EMPCD)}', '${escHtml(item.WORK_DATE)}')">
                     <i class="bi bi-arrow-counterclockwise"></i></button>`
             : '';
@@ -443,7 +443,7 @@ function buildRow(item, idx) {
             ${otBadge ? `<div>${otBadge}</div>` : ''}
         </td>
         <td><span class="att-status-badge" style="background:${STATUS_COLOR[status]}22;color:${STATUS_COLOR[status]};">${STATUS_LABEL[status] || status}</span>
-            ${status !== 'MISSING' ? `<button type="button" class="btn btn-xs btn-link p-0 ms-1 att-log-btn" data-empcd="${escHtml(item.EMPCD)}" data-workdate="${escHtml(item.WORK_DATE)}" data-empname="${escHtml(item.EMP_NAME)}" title="Lịch sử đổi ý" onclick="event.stopPropagation();"><i class="bi bi-clock-history"></i></button>` : ''}
+            ${status !== 'MISSING' ? `<button type="button" class="btn btn-xs btn-link p-0 ms-1 att-log-btn" data-empcd="${escHtml(item.EMPCD)}" data-workdate="${escHtml(item.WORK_DATE)}" data-empname="${escHtml(item.EMP_NAME)}" title="Lịch sử đổi ý" aria-label="Lịch sử đổi ý" onclick="event.stopPropagation();"><i class="bi bi-clock-history"></i></button>` : ''}
         </td>
         <td class="text-xs">
             ${item.WORKER_TIME_IN ? `NV: ${item.WORKER_TIME_IN} → ${item.WORKER_TIME_OUT || '--:--'}${item.REQUESTED_DATE ? ` <span class="text-xxs text-secondary">(${escHtml(item.REQUESTED_DATE)})</span>` : ''}<br>` : ''}

@@ -218,10 +218,10 @@ function actionBtns(item) {
 
 function timeCell(item) {
     const t = item.GP_TYPE;
-    if (t === 'IN')  return item.IN_TIME  ? `<span class="text-muted small">Vào:</span> ${formatTime(item.IN_TIME)}`  : '-';
-    if (t === 'OUT') return item.OUT_TIME ? `<span class="text-muted small">Ra:</span> ${formatTime(item.OUT_TIME)}` : '-';
-    const out = item.OUT_TIME ? formatTime(item.OUT_TIME) : '-';
-    const inn = item.IN_TIME  ? formatTime(item.IN_TIME)  : '-';
+    if (t === 'IN')  return item.IN_TIME  ? `<span class="text-muted small">Vào:</span> ${gpClock(item.IN_TIME, item)}`  : '-';
+    if (t === 'OUT') return item.OUT_TIME ? `<span class="text-muted small">Ra:</span> ${gpClock(item.OUT_TIME, item)}` : '-';
+    const out = item.OUT_TIME ? gpClock(item.OUT_TIME, item) : '-';
+    const inn = item.IN_TIME  ? gpClock(item.IN_TIME, item)  : '-';
     return `<span class="text-muted small">Ra:</span> ${out} <span class="text-muted small ms-1">Vào:</span> ${inn}`;
 }
 

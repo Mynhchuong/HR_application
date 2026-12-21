@@ -64,7 +64,7 @@
     .ts-chips { display: flex; gap: 8px; overflow-x: auto; padding: 4px 16px 12px; scrollbar-width: none; }
     .ts-chips::-webkit-scrollbar { display: none; }
     .apv-tab { flex-shrink: 0; cursor: pointer; padding: 8px 14px; border-radius: 999px; font-size: .85rem; font-weight: 700; white-space: nowrap;
-               background: #f1f5f9; color: #475569; border: 1.5px solid #e2e8f0; user-select: none; }
+               background: #f1f5f9; color: #475569; border: 1.5px solid #e2e8f0; user-select: none; font-family: inherit; line-height: 1.2; }   /* <button> */
     .apv-tab.active { background: #1d4ed8; color: #fff; border-color: #1d4ed8; }
     .ts-chip-n { margin-left: 6px; font-size: .75rem; opacity: .75; }
     .ts-chip-n:empty { display: none; }
@@ -290,14 +290,14 @@
                     </div>
                     <div class="ts-search">
                         <i class="bi bi-search"></i>
-                        <input type="search" id="apvEmpFilter" placeholder="Tìm mã NV hoặc tên..." oninput="onApvEmpInput()" autocomplete="off">
+                        <input type="search" id="apvEmpFilter" placeholder="Tìm mã NV hoặc tên…" aria-label="Tìm mã NV hoặc tên" oninput="onApvEmpInput()" autocomplete="off">
                     </div>
                 </div>
                 <div class="ts-chips" id="apvFilterBar">
-                    <span class="apv-tab active" id="apv-all"      onclick="setApvStatus('')">Tất cả</span>
-                    <span class="apv-tab"        id="apv-pending"  onclick="setApvStatus('PENDING')"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</span>
-                    <span class="apv-tab"        id="apv-approved" onclick="setApvStatus('APPROVED')"><i class="bi bi-check-circle me-1"></i>Đã duyệt</span>
-                    <span class="apv-tab"        id="apv-rejected" onclick="setApvStatus('REJECTED')"><i class="bi bi-x-circle me-1"></i>Từ chối</span>
+                    <button type="button" class="apv-tab active" id="apv-all"      onclick="setApvStatus('')" aria-pressed="true">Tất cả</button>
+                    <button type="button" class="apv-tab"        id="apv-pending"  onclick="setApvStatus('PENDING')" aria-pressed="false"><i class="bi bi-hourglass-split me-1"></i>Chờ duyệt</button>
+                    <button type="button" class="apv-tab"        id="apv-approved" onclick="setApvStatus('APPROVED')" aria-pressed="false"><i class="bi bi-check-circle me-1"></i>Đã duyệt</button>
+                    <button type="button" class="apv-tab"        id="apv-rejected" onclick="setApvStatus('REJECTED')" aria-pressed="false"><i class="bi bi-x-circle me-1"></i>Từ chối</button>
                 </div>
 
                 <!-- Web: bảng -->
@@ -427,7 +427,7 @@
                     </select>
                     <div class="ts-search">
                         <i class="bi bi-search"></i>
-                        <input type="search" id="maEmpFilter" placeholder="Tìm mã NV hoặc tên..." oninput="onMaEmpInput()" autocomplete="off">
+                        <input type="search" id="maEmpFilter" placeholder="Tìm mã NV hoặc tên…" aria-label="Tìm mã NV hoặc tên" oninput="onMaEmpInput()" autocomplete="off">
                     </div>
                 </div>
                 <div class="table-responsive px-3">
@@ -976,8 +976,9 @@ function changeApprovalMonth(delta) {
 
 function setApvStatus(s) {
     apvStatus = s;
-    ['all','pending','approved','rejected'].forEach(k => document.getElementById('apv-'+k).classList.remove('active'));
-    document.getElementById('apv-' + (s||'all').toLowerCase()).classList.add('active');
+    ['all','pending','approved','rejected'].forEach(k => { const t = document.getElementById('apv-'+k); t.classList.remove('active'); t.setAttribute('aria-pressed', 'false'); });
+    const on = document.getElementById('apv-' + (s||'all').toLowerCase());
+    on.classList.add('active'); on.setAttribute('aria-pressed', 'true');
     loadApproval(1);
 }
 

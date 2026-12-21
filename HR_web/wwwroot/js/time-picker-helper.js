@@ -213,4 +213,33 @@
 
     window.TimePickerHelper = { init: init, setValue: setValue, getValue: getValue, setRange: setRange };
 
+    // Giờ trên phiếu ra cổng. Phiếu lưu theo NGÀY CA: ca đêm 19/12 ra 05:00 lưu là "19/12 05:00" nhưng thật là 05:00
+    // sáng 20/12. Giờ rơi vào sáng hôm sau (trước giờ vào ca đêm NIGHT_STIME, hoặc đã lưu sang ngày sau) hiện kèm ngày thật
+    // "05:00 (20/12)" — chỉ số, không chữ nên dùng được cả màn Expat. Trước đây chỉ hiện "05:00" cạnh ngày 19/12 làm
+    // quản lý tưởng NV đăng ký sai rồi từ chối (vụ 23031708, 21/12/2026). item = 1 dòng phiếu (OUT_TIME/IN_TIME/NIGHT_STIME).
+    // Ngày giờ THẬT của 1 mốc giờ trên phiếu (Date), null nếu trống
+    function gpRealTime(v, item) {
+        var d = v ? new Date(v) : null;
+        if (!d || isNaN(d)) return null;
+        var w = new Date((item && (item.OUT_TIME || item.IN_TIME)) || v);
+        var sameDay = d.getFullYear() === w.getFullYear() && d.getMonth() === w.getMonth() && d.getDate() === w.getDate();
+        var ns = item && item.NIGHT_STIME ? String(item.NIGHT_STIME).replace(':', '') : '';
+        var hm = ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2);
+        if (sameDay && ns.length === 4 && hm < ns) d.setDate(d.getDate() + 1);
+        return d;
+    }
+
+    // "HH:mm", thêm "(dd/mm)" khi giờ thật rơi sang ngày sau ngày ca
+    function gpClock(v, item) {
+        var d = gpRealTime(v, item);
+        if (!d) return '-';
+        var hhmm = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+        var w = new Date((item && (item.OUT_TIME || item.IN_TIME)) || v);
+        if (d.getFullYear() === w.getFullYear() && d.getMonth() === w.getMonth() && d.getDate() === w.getDate()) return hhmm;
+        var dm = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2);
+        return hhmm + ' <small class="text-warning fw-bold" title="' + dm + '/' + d.getFullYear() + '">(' + dm + ')</small>';
+    }
+    window.gpRealTime = gpRealTime;
+    window.gpClock = gpClock;
+
 }(window, document));

@@ -150,7 +150,7 @@
             success: function(res) {
                 const isSuccess = res.success || res.Success;
                 if (!isSuccess) {
-                    $('#otTableBody').html(`<tr><td colspan="9" class="text-center text-danger py-4">Lỗi: ${res.message || res.Message || 'Dữ liệu không hợp lệ'}</td></tr>`);
+                    $('#otTableBody').html(`<tr><td colspan="9" class="text-center text-danger py-4">Lỗi: ${escHtml(res.message || res.Message || 'Dữ liệu không hợp lệ')}</td></tr>`);
                     return;
                 }
                 const summary = res.summary || res.Summary;

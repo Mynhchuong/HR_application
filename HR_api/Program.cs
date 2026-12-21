@@ -146,6 +146,18 @@ builder.WebHost.ConfigureKestrel(serverOptions =>
 });
 
 
+// Chạy local trên máy dev (lệnh netlocal, 21/12/2026): local dùng chung DB THẬT -> tắt hết job chạy ngầm của HR_api
+// (mail căn tin / Kaizen, nhắc nộp giấy, thông báo đào tạo, đồng bộ TPM...) để không gửi mail / thông báo / ghi DB trùng server.
+// Chỉ có tác dụng khi Development VÀ Local:DisableJobs=true — Production không bao giờ vào nhánh này.
+// Chỉ gỡ job của HR_api (namespace HR_api.* hoặc đăng ký bằng factory), giữ dịch vụ của framework (máy chủ web, DataProtection).
+if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("Local:DisableJobs"))
+{
+    var jobs = builder.Services.Where(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService)
+        && (d.ImplementationType?.Namespace?.StartsWith("HR_api") == true || d.ImplementationFactory != null)).ToList();
+    foreach (var d in jobs) builder.Services.Remove(d);
+    Console.WriteLine($"[Local] Đã tắt {jobs.Count} job chạy ngầm (Local:DisableJobs=true)");
+}
+
 var app = builder.Build();
 
 // Bảo mật 2026-11-21: trang lỗi chi tiết (stack trace, câu SQL) và Swagger (bản đồ toàn bộ API) chỉ bật

@@ -195,3 +195,8 @@ PRODUCTION ORG CHART NOV 2026.xlsx
 FTY ORG CHART NOV 2026.xls
 OFFICE ORG CHART NOV 2026.xlsx
 HR_api/Scripts/create_org_chart.sql
+
+# Công cụ netdev trên Mac (file bấm đúp + cấu hình local / publish) — chỉ dùng máy cá nhân
+*.command
+local.conf
+publish.conf

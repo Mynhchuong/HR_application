@@ -294,7 +294,10 @@ public class LeaveController : ControllerBase
     //   ngày nghỉ cùng năm hiện tại → LEFT_NUM phải đủ cho CẢ đơn (mỗi ngày trừ 1, hụt thì mất các ngày sau)
     //   ngày nghỉ năm khác          → LEFT_NUM chỉ cần > 0 (không bị trừ)
     // Không đủ mà vẫn duyệt thì app báo đã duyệt nhưng ERP thiếu ngày → chặn trước khi gọi SP.
-    private async Task<string?> CheckErpAcceptsAlAsync(string empcd, DateTime fromDate, decimal totalDays)
+    // Ngoại lệ (user chốt 19/12/2026): phép năm của NĂM SAU mà NV đã hết phép năm nay → vẫn cho duyệt / sắp lịch
+    // nhưng CHƯA gọi SP (Defer = true). Sang năm mới ERP có số phép năm đó, HR vào Leave/ErpAbsentManage bấm
+    // khôi phục (erp-missing-insert gọi lại đúng SP_015_NEW) — trigger trừ đúng vào phép năm mới.
+    private async Task<(string? Error, bool Defer)> CheckErpAcceptsAlAsync(string empcd, DateTime fromDate, decimal totalDays)
     {
         var rows = await _oracleService.ExecuteQueryAsync(@"
             SELECT TO_NUMBER(TO_CHAR(SYSDATE,'YYYY')) NOW_Y,
@@ -306,14 +309,17 @@ public class LeaveController : ControllerBase
         var (nowY, left) = rows.FirstOrDefault();
 
         if (left == null)
-            return $"ERP chưa có số phép năm {nowY} của NV này nên chưa ghi được phép năm. Vui lòng báo HR kiểm tra rồi duyệt lại.";
+            return ($"ERP chưa có số phép năm {nowY} của NV này nên chưa ghi được phép năm. Vui lòng báo HR kiểm tra rồi duyệt lại.", false);
         int need = fromDate.Year == nowY ? (int)Math.Ceiling(totalDays) : 1;
         if (left < need)
             return fromDate.Year > nowY
-                ? $"ERP chưa nhận phép năm {fromDate.Year} cho NV đã hết phép năm {nowY}. Vui lòng duyệt lại từ ngày 01/01/{fromDate.Year}."
-                : $"ERP chỉ còn {left} ngày phép năm {nowY} cho NV này, không đủ ghi {totalDays} ngày. Vui lòng báo HR kiểm tra.";
-        return null;
+                ? (null, true)
+                : ($"ERP chỉ còn {left} ngày phép năm {nowY} cho NV này, không đủ ghi {totalDays} ngày. Vui lòng báo HR kiểm tra.", false);
+        return (null, false);
     }
+
+    private static string DeferredAlNote(DateTime fromDate) =>
+        $"Phép năm {fromDate.Year} sẽ ghi vào ERP từ ngày 01/01/{fromDate.Year} (NV đã hết phép năm nay)";
 
     // ─────────────────────────────────────────────────────────────────────────
     // 6 loại nghỉ (thay thế hoàn toàn AL/CL/SL/NPL/OTH) dùng cho SẮP LỊCH (Assign/AdminAssign) —
@@ -1398,15 +1404,17 @@ END;";
             // lúc Submit/Update), vì NV có thể có NHIỀU đơn AL PENDING song song, mỗi đơn riêng lẻ đều
             // hợp lệ lúc nộp (LEFT_NUM chỉ trừ đơn ĐÃ duyệt/đồng bộ ERP), nhưng duyệt hết cả 2 thì
             // tổng vượt số ngày được cấp — ảnh hưởng lương thật nếu lọt qua ERP.
+            bool erpDeferred = false;   // phép năm sau, NV hết phép năm nay -> duyệt trên app, ghi ERP sau 01/01
             if (requestInfo.LeaveType == "AL" && !string.IsNullOrEmpty(requestInfo.Empcd))
             {
                 string? balanceError = await CheckAlBalanceAsync(requestInfo.Empcd, requestInfo.TotalDays, requestInfo.FromDate, requestInfo.ToDate);
                 if (balanceError != null)
                     return Ok(new { success = false, message = balanceError + " (đơn khác của NV có thể đã được duyệt trước, làm giảm số ngày còn lại)" });
 
-                string? erpAlError = await CheckErpAcceptsAlAsync(requestInfo.Empcd, requestInfo.FromDate, requestInfo.TotalDays);
+                var (erpAlError, defer) = await CheckErpAcceptsAlAsync(requestInfo.Empcd, requestInfo.FromDate, requestInfo.TotalDays);
                 if (erpAlError != null)
                     return Ok(new { success = false, message = erpAlError });
+                erpDeferred = defer;
             }
 
             int rows = await _oracleService.ExecuteNonQueryAsync(@"
@@ -1448,7 +1456,7 @@ END;";
                 new OracleParameter("REQUEST_ID", model.REQUEST_ID));
 
             var ld = ldRows.FirstOrDefault();
-            if (ld != null && !string.IsNullOrEmpty(requestInfo.Empcd))
+            if (ld != null && !string.IsNullOrEmpty(requestInfo.Empcd) && !erpDeferred)
             {
                 string erpCd = ld.LeaveType switch { "AL" => "PN", "CL" => "BH", "CT" => "CT", _ => "CP" };
 
@@ -1623,7 +1631,9 @@ END;";
             // Invalidate Home summary cache của approver — số pending vừa giảm 1
             _homeSummarySvc.InvalidateFor(model.APPROVER_EMPCD);
 
-            return Ok(new { success = true, message = "Đã duyệt đơn nghỉ phép", is_ct = isCtApproval && anyGpLinked, ct_gate_pass_ok = ctGatePassOk });
+            return Ok(new { success = true,
+                            message = erpDeferred ? "Đã duyệt đơn nghỉ phép. " + DeferredAlNote(requestInfo.FromDate) : "Đã duyệt đơn nghỉ phép",
+                            is_ct = isCtApproval && anyGpLinked, ct_gate_pass_ok = ctGatePassOk });
         }
         catch (Exception ex)
         {
@@ -1797,14 +1807,16 @@ END;";
                     }
 
                     // Phép năm của năm sau: ERP bỏ qua êm nếu NV đã hết phép năm nay (xem CheckErpAcceptsAlAsync)
+                    bool erpDeferred = false;   // phép năm sau, NV hết phép năm nay -> sắp lịch trên app, ghi ERP sau 01/01
                     if (model.LEAVE_TYPE == "AL")
                     {
-                        string? erpAlError = await CheckErpAcceptsAlAsync(targetEmpcd, fromDate, model.TOTAL_DAYS);
+                        var (erpAlError, defer) = await CheckErpAcceptsAlAsync(targetEmpcd, fromDate, model.TOTAL_DAYS);
                         if (erpAlError != null)
                         {
                             results.Add(new { empcd = targetEmpcd, success = false, message = erpAlError });
                             continue;
                         }
+                        erpDeferred = defer;
                     }
 
                     // Chặn sắp lịch trùng (bug thật 2026-11-11: bấm Sắp lịch nhiều lần cho cùng NV/
@@ -1893,8 +1905,9 @@ END;";
                         r => 1,
                         new OracleParameter("EMPCD", targetEmpcd)
                     )).Any();
-                    string? erpSyncError;
-                    try
+                    string? erpSyncError = null;
+                    // Phép năm sau chờ 01/01 (erpDeferred): chưa gọi SP, HR khôi phục ở Leave/ErpAbsentManage sau
+                    if (!erpDeferred) try
                     {
                         for (var day = fromDate.Date; day <= toDate.Date; day = day.AddDays(1))
                         {
@@ -1938,7 +1951,7 @@ END;";
                     _notiSvc.LeaveAssigned(targetEmpcd, model.ASSIGNER_EMPCD, leaveTypeName, fromDate, toDate);
 
                     results.Add(erpSyncError == null
-                        ? new { empcd = targetEmpcd, success = true, request_id = requestId, message = (string?)null }
+                        ? new { empcd = targetEmpcd, success = true, request_id = requestId, message = erpDeferred ? DeferredAlNote(fromDate) : (string?)null }
                         : new { empcd = targetEmpcd, success = true, request_id = requestId, message = (string?)$"Đã sắp lịch nhưng đồng bộ ERP thất bại: {erpSyncError} — cần tự cập nhật ERP tay." });
                     successCt++;
                 }

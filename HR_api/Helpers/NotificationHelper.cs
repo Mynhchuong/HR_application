@@ -408,7 +408,9 @@ public class NotificationHelper
     /// <summary>
     /// SQL đếm thông báo CHƯA ĐỌC của 1 nhân viên. Nguồn DUY NHẤT — dùng cho cả endpoint
     /// unread-count (NotificationController) lẫn số badge đẩy lên icon app ở đây. Bind:
-    /// EMPCD, EMPCD2, EMPCD3, EMPCD4, EMPCD5 (cùng 1 mã, đặt tên khác vì Oracle lặp bind trong IN/EXISTS).
+    /// EMPCD, EMPCD2, EMPCD3, EMPCD4, EMPCD5 (cùng 1 mã, đặt tên khác vì Oracle lặp bind trong IN/EXISTS)
+    /// + MUTED (1 = NV đang tắt nhận thông báo, lấy bằng PushPrefHelper.IsMutedAsync): khi tắt chỉ đếm thông báo
+    /// ưu tiên CAO — thông báo thường vẫn lưu trong danh sách nhưng coi như đã xem (user chốt 19/12/2026).
     /// </summary>
     public const string UnreadCountSql = @"
                 WITH ME AS (
@@ -434,6 +436,7 @@ public class NotificationHelper
                          SELECT 1 FROM HRMS.HR_SURVEY_RECIPIENT R
                           WHERE TO_CHAR(R.SURVEY_ID) = N.TARGET_VAL AND R.EMPCD = :EMPCD5
                      )) )
+                  AND (:MUTED = 0 OR NVL(N.PRIORITY, 'NORMAL') = 'HIGH')
                   AND NOT EXISTS (
                       SELECT 1 FROM HRMS.HR_NOTIFICATION_LOG L
                       WHERE L.NOTI_ID = N.ID AND L.EMPCD = :EMPCD2 AND L.IS_READ = 1
@@ -454,7 +457,8 @@ public class NotificationHelper
                 new OracleParameter("EMPCD2", empCd),
                 new OracleParameter("EMPCD3", empCd),
                 new OracleParameter("EMPCD4", empCd),
-                new OracleParameter("EMPCD5", empCd));
+                new OracleParameter("EMPCD5", empCd),
+                new OracleParameter("MUTED",  await PushPrefHelper.IsMutedAsync(_oracleService, empCd) ? 1 : 0));
             return rows.FirstOrDefault();
         }
         catch { return null; }

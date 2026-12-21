@@ -129,6 +129,9 @@ public class NotificationController : ControllerBase
             if (!await PushPrefHelper.IsAvailableAsync(_oracleService))
                 return Ok(new { success = false, message = "Chức năng chưa được bật trên hệ thống" });
             var ok = await PushPrefHelper.SetMutedAsync(_oracleService, model.EMPCD, model.MUTED);
+            // Bật lại: thông báo thường đang được coi là đã xem (lúc tắt) -> ghi hẳn đã xem, kẻo bật lên hiện lại cả loạt chưa đọc
+            if (ok && !model.MUTED) await MarkAllReadCoreAsync(model.EMPCD, onlyNormal: true);
+            _cache.Remove(UnreadCountCacheKey(model.EMPCD));
             return Ok(new { success = ok, muted = model.MUTED });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
@@ -163,7 +166,9 @@ public class NotificationController : ControllerBase
                     SELECT N.ID, N.TITLE, N.BODY, N.TITLE_EN, N.BODY_EN,
                            N.NOTI_TYPE, N.TARGET_VAL, N.LINK_ACTION, N.CREATED_DATE,
                            N.PRIORITY, N.SOURCE,
-                           NVL(L.IS_READ, 0) IS_READ_VAL,
+                           -- Đang tắt nhận thông báo: thông báo thường coi như đã xem (khớp UnreadCountSql)
+                           CASE WHEN NVL(L.IS_READ, 0) = 1 OR (:MUTED = 1 AND NVL(N.PRIORITY, 'NORMAL') <> 'HIGH')
+                                THEN 1 ELSE 0 END IS_READ_VAL,
                            -- Thông báo hộp thư / chat AI-CSR: NV không được thấy ai đã trả lời (quy tắc khách hàng)
                            CASE WHEN N.LINK_ACTION LIKE 'inquiry/%' OR N.LINK_ACTION = 'AI_CSR' THEN NULL ELSE U.FULL_NAME  END SENDER_NAME,
                            CASE WHEN N.LINK_ACTION LIKE 'inquiry/%' OR N.LINK_ACTION = 'AI_CSR' THEN NULL ELSE N.CREATED_BY END SENDER_EMPCD,
@@ -227,6 +232,7 @@ public class NotificationController : ControllerBase
             new OracleParameter("EMPCD5", empcd),
             new OracleParameter("D_FROM", OracleDbType.Date) { Value = (object?)date_from?.Date ?? DBNull.Value },
             new OracleParameter("D_TO",   OracleDbType.Date) { Value = (object?)date_to?.Date.AddDays(1) ?? DBNull.Value },
+            new OracleParameter("MUTED",  await PushPrefHelper.IsMutedAsync(_oracleService, empcd) ? 1 : 0),
             new OracleParameter("OFFSET", offset),
             new OracleParameter("PAGE_SIZE", page_size));
 
@@ -277,52 +283,60 @@ public class NotificationController : ControllerBase
             if (string.IsNullOrEmpty(empcd))
                 return Ok(new { success = false, message = "Thiếu mã nhân viên" });
 
-            // Insert log cho tất cả notification chưa đọc của empcd này
-            string sql = @"
-                INSERT INTO HRMS.HR_NOTIFICATION_LOG (NOTI_ID, EMPCD, IS_READ, READ_DATE)
-                WITH ME AS (
-                    SELECT DEPTCD, LINECD, WORKCD FROM HRMS.ECM100
-                    WHERE EMPCD = :EMPCD4 AND ROWNUM = 1
-                )
-                SELECT N.ID, :EMPCD, 1, SYSDATE
-                FROM HRMS.HR_NOTIFICATIONS N
-                WHERE ( N.NOTI_TYPE = 'COMPANY'
-                     OR (N.NOTI_TYPE = 'EMPCD' AND N.TARGET_VAL = :EMPCD2)
-                     OR (N.NOTI_TYPE = 'DEPT'  AND N.TARGET_VAL = (SELECT DEPTCD FROM ME))
-                     OR (N.NOTI_TYPE = 'LINE'  AND N.TARGET_VAL = (SELECT LINECD FROM ME))
-                     OR (N.NOTI_TYPE = 'WORK'  AND N.TARGET_VAL = (SELECT WORKCD FROM ME))
-                     OR (N.NOTI_TYPE = 'MULTI' AND EXISTS (
-                         SELECT 1 FROM HRMS.HR_NOTIFICATION_TARGET T
-                         WHERE T.NOTI_ID = N.ID
-                           AND ( (T.TARGET_TYPE = 'EMPCD' AND T.TARGET_VAL = :EMPCD5)
-                              OR (T.TARGET_TYPE = 'DEPT'  AND T.TARGET_VAL = (SELECT DEPTCD FROM ME))
-                              OR (T.TARGET_TYPE = 'LINE'  AND T.TARGET_VAL = (SELECT LINECD FROM ME))
-                              OR (T.TARGET_TYPE = 'WORK'  AND T.TARGET_VAL = (SELECT WORKCD FROM ME)) )
-                     ))
-                     OR (N.NOTI_TYPE = 'SURVEY' AND EXISTS (
-                         SELECT 1 FROM HRMS.HR_SURVEY_RECIPIENT R
-                          WHERE TO_CHAR(R.SURVEY_ID) = N.TARGET_VAL AND R.EMPCD = :EMPCD6
-                     )) )
-                  AND NOT EXISTS (
-                      SELECT 1 FROM HRMS.HR_NOTIFICATION_LOG L
-                      WHERE L.NOTI_ID = N.ID AND L.EMPCD = :EMPCD3 AND L.IS_READ = 1
-                  )";
-
-            await _oracleService.ExecuteNonQueryAsync(sql,
-                new OracleParameter("EMPCD",  empcd),
-                new OracleParameter("EMPCD2", empcd),
-                new OracleParameter("EMPCD3", empcd),
-                new OracleParameter("EMPCD4", empcd),
-                new OracleParameter("EMPCD5", empcd),
-                new OracleParameter("EMPCD6", empcd));
-
-            _cache.Remove(UnreadCountCacheKey(empcd));
+            await MarkAllReadCoreAsync(empcd, onlyNormal: false);
             return Ok(new { success = true });
         }
         catch (Exception ex)
         {
             return Ok(new { success = false, message = ex.Message });
         }
+    }
+
+    // Insert log đã đọc cho tất cả thông báo chưa đọc của empcd. onlyNormal = bỏ qua thông báo ưu tiên CAO (dùng khi
+    // NV bật lại nhận thông báo: thông báo thường nhận lúc đang tắt đã coi là đã xem thì giữ nguyên là đã xem).
+    private async Task MarkAllReadCoreAsync(string empcd, bool onlyNormal)
+    {
+        const string sql = @"
+            INSERT INTO HRMS.HR_NOTIFICATION_LOG (NOTI_ID, EMPCD, IS_READ, READ_DATE)
+            WITH ME AS (
+                SELECT DEPTCD, LINECD, WORKCD FROM HRMS.ECM100
+                WHERE EMPCD = :EMPCD4 AND ROWNUM = 1
+            )
+            SELECT N.ID, :EMPCD, 1, SYSDATE
+            FROM HRMS.HR_NOTIFICATIONS N
+            WHERE ( N.NOTI_TYPE = 'COMPANY'
+                 OR (N.NOTI_TYPE = 'EMPCD' AND N.TARGET_VAL = :EMPCD2)
+                 OR (N.NOTI_TYPE = 'DEPT'  AND N.TARGET_VAL = (SELECT DEPTCD FROM ME))
+                 OR (N.NOTI_TYPE = 'LINE'  AND N.TARGET_VAL = (SELECT LINECD FROM ME))
+                 OR (N.NOTI_TYPE = 'WORK'  AND N.TARGET_VAL = (SELECT WORKCD FROM ME))
+                 OR (N.NOTI_TYPE = 'MULTI' AND EXISTS (
+                     SELECT 1 FROM HRMS.HR_NOTIFICATION_TARGET T
+                     WHERE T.NOTI_ID = N.ID
+                       AND ( (T.TARGET_TYPE = 'EMPCD' AND T.TARGET_VAL = :EMPCD5)
+                          OR (T.TARGET_TYPE = 'DEPT'  AND T.TARGET_VAL = (SELECT DEPTCD FROM ME))
+                          OR (T.TARGET_TYPE = 'LINE'  AND T.TARGET_VAL = (SELECT LINECD FROM ME))
+                          OR (T.TARGET_TYPE = 'WORK'  AND T.TARGET_VAL = (SELECT WORKCD FROM ME)) )
+                 ))
+                 OR (N.NOTI_TYPE = 'SURVEY' AND EXISTS (
+                     SELECT 1 FROM HRMS.HR_SURVEY_RECIPIENT R
+                      WHERE TO_CHAR(R.SURVEY_ID) = N.TARGET_VAL AND R.EMPCD = :EMPCD6
+                 )) )
+              AND (:ONLY_NORMAL = 0 OR NVL(N.PRIORITY, 'NORMAL') <> 'HIGH')
+              AND NOT EXISTS (
+                  SELECT 1 FROM HRMS.HR_NOTIFICATION_LOG L
+                  WHERE L.NOTI_ID = N.ID AND L.EMPCD = :EMPCD3 AND L.IS_READ = 1
+              )";
+
+        await _oracleService.ExecuteNonQueryAsync(sql,
+            new OracleParameter("EMPCD",  empcd),
+            new OracleParameter("EMPCD2", empcd),
+            new OracleParameter("EMPCD3", empcd),
+            new OracleParameter("EMPCD4", empcd),
+            new OracleParameter("EMPCD5", empcd),
+            new OracleParameter("EMPCD6", empcd),
+            new OracleParameter("ONLY_NORMAL", onlyNormal ? 1 : 0));
+
+        _cache.Remove(UnreadCountCacheKey(empcd));
     }
 
     // ============================================================
@@ -353,7 +367,8 @@ public class NotificationController : ControllerBase
                 new OracleParameter("EMPCD2", empcd),
                 new OracleParameter("EMPCD3", empcd),
                 new OracleParameter("EMPCD4", empcd),
-                new OracleParameter("EMPCD5", empcd));
+                new OracleParameter("EMPCD5", empcd),
+                new OracleParameter("MUTED",  await PushPrefHelper.IsMutedAsync(_oracleService, empcd) ? 1 : 0));
 
             var count = rows.FirstOrDefault();
             _cache.Set(UnreadCountCacheKey(empcd), count, UnreadCountCacheTtl);

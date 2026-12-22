@@ -663,6 +663,9 @@ $(function () {
     if (typeof MobileTableHelper !== 'undefined') MobileTableHelper.init('attTableBody');
     TimePickerHelper.init('cfTimeIn');
     TimePickerHelper.init('cfTimeOut');
+    // Mở từ ô "Chấm công chờ xác nhận" ở Trang chủ (?status=PENDING_MANAGER) -> lọc sẵn trạng thái đó
+    const qsSt = new URLSearchParams(location.search).get('status');
+    if (qsSt && $('#filterStatus option[value="' + qsSt + '"]').length) $('#filterStatus').val(qsSt).trigger('change.select2');
     loadData(1);
     loadSuppPending();
 });

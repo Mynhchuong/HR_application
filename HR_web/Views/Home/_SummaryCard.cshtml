@@ -46,6 +46,20 @@
     string gpUrl    = Url.Action("GpListForSupervisor", "GatePass")!;
     if (isExpat)   gpUrl = Url.Action("GpListForExpat", "GatePass")!;
     if (isHrAdmin) gpUrl = Url.Action("GpListForHR",    "GatePass")!;
+    // Quản lý / Expat (22/12/2026): thêm "chấm công chờ xác nhận" + "đánh giá NV chờ chấm"; ô to, việc cần làm lên đầu
+    var isMgr       = role is "Supervisor" or "DeputyManager" or "Manager" or "Expat";
+    var showAtt     = isMgr;
+    var showEval    = isMgr && HR_web.Helpers.SideMenuBuilder.EvalMenuOn;
+    var attLabel    = isEn ? ExpatText.T(Model.Lang, "Attendance to confirm") : "Chấm công chờ xác nhận";
+    var evalLabel   = isEn ? ExpatText.T(Model.Lang, "Evaluations to score") : "Đánh giá NV chờ chấm";
+    var otNeedLabel = isEn ? ExpatText.T(Model.Lang, "OT to sign") : "Tăng ca cần ký";
+    var hintSign    = isEn ? ExpatText.T(Model.Lang, "Tap to sign") : "Chạm để ký";
+    var hintView    = isEn ? ExpatText.T(Model.Lang, "Tap to view") : "Chạm để xem";
+    var hintConfirm = isEn ? ExpatText.T(Model.Lang, "Tap to confirm") : "Chạm để xác nhận";
+    var hintScore   = isEn ? ExpatText.T(Model.Lang, "Tap to score") : "Chạm để chấm";
+    var doneLabel   = isEn ? ExpatText.T(Model.Lang, "Done") : "Đã xong";
+    string attUrl   = (isExpat ? Url.Action("IndexForExpat", "AttendanceConfirm") : Url.Action("Index", "AttendanceConfirm")) + "?status=PENDING_MANAGER";
+    string evalUrl  = Url.Action("Index", "EvalReview")!;
     string otUrl    = Url.Action("OtListForSupervisor", "OT")!;
     if (isExpat)   otUrl = Url.Action("OtListForExpat", "OT")!;
     if (isHrAdmin) otUrl = Url.Action("OtListForHR",    "OT")!;
@@ -69,70 +83,86 @@
     </div>
 
     <template id="homeSummaryTemplate">
-        <div class="home-summary-grid">
+        @* Ô to, chữ lớn: 1 con số + 1 dòng nhắc. JS đưa ô có việc lên đầu, ô = 0 dồn vào dòng "Đã xong" (quản lý lớn tuổi, 22/12/2026) *@
+        <div class="home-summary-grid hk-grid">
             @if (isClerk)
             {
                 @* Clerk chỉ theo dõi tổng số hôm nay — không phải cần ký *@
-                <div class="home-kpi home-kpi-leave">
-                    <div class="home-kpi-number" data-kpi="leave-today">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("leave-today") @leaveTodayLabel</div>
+                <div class="hk-tile" data-label="@leaveTodayLabel">
+                    <div class="hk-num" data-kpi="leave-today">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("leave-today") @leaveTodayLabel</div>
                 </div>
-                <div class="home-kpi home-kpi-gp">
-                    <div class="home-kpi-number" data-kpi="gp-today">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("gatepass") @gpTodayLabel</div>
+                <div class="hk-tile" data-label="@gpTodayLabel">
+                    <div class="hk-num" data-kpi="gp-today">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("gatepass") @gpTodayLabel</div>
                 </div>
             }
             else
             {
-                <a href="@leaveUrl" class="home-kpi home-kpi-leave">
-                    <div class="home-kpi-number" data-kpi="leave">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("approve-leave") @leaveLabel</div>
+                <a href="@leaveUrl" class="hk-tile" data-label="@leaveLabel">
+                    <div class="hk-num" data-kpi="leave">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("approve-leave") @leaveLabel</div>
+                    <div class="hk-hint">@hintSign ›</div>
                 </a>
-                <a href="@gpUrl" class="home-kpi home-kpi-gp">
-                    <div class="home-kpi-number" data-kpi="gp">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("approve-gp") @gpLabel</div>
+                <a href="@gpUrl" class="hk-tile" data-label="@gpLabel">
+                    <div class="hk-num" data-kpi="gp">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("approve-gp") @gpLabel</div>
+                    <div class="hk-hint">@hintSign ›</div>
                 </a>
             }
-            <a href="@trainingTodayUrl" class="home-kpi home-kpi-training" data-kpi-card="training-today" hidden>
-                <div class="home-kpi-number" data-kpi="training-today">0</div>
-                <div class="home-kpi-label">@Html.Icon3D("training") @trainingTodayLabel</div>
-            </a>
-            <a href="@otUrl" class="home-kpi home-kpi-ot">
-                <div class="home-kpi-ot-numbers">
-                    <span data-kpi="ot-need" class="home-kpi-ot-need">0</span>
-                    <span class="home-kpi-ot-sep">/</span>
-                    <span data-kpi="ot-signed" class="home-kpi-ot-signed">0</span>
-                    <span class="home-kpi-ot-sep">/</span>
-                    <span data-kpi="ot-total" class="home-kpi-ot-total">0</span>
-                </div>
-                <div class="home-kpi-label">
-                    @Html.Icon3D("overtime") @otLabel <small>(@otSubNeed / @otSubSigned / @otSubTotal)</small>
-                </div>
-            </a>
-            @if (!isExpat)
+            @if (showAtt)
             {
-                <button type="button" data-open="leave-doc-missing" class="home-kpi home-kpi-docmissing">
-                    <div class="home-kpi-number" data-kpi="leave-doc-missing">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("doc-missing") @docMissingLabel</div>
-                </button>
+                <a href="@attUrl" class="hk-tile" data-label="@attLabel" data-extra="att">
+                    <div class="hk-num" data-kpi="att-mgr">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("att-missing") @attLabel</div>
+                    <div class="hk-hint">@hintConfirm ›</div>
+                </a>
             }
+            @if (showEval)
+            {
+                <a href="@evalUrl" class="hk-tile" data-label="@evalLabel" data-extra="eval">
+                    <div class="hk-num" data-kpi="eval">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("hr-report") @evalLabel</div>
+                    <div class="hk-hint">@hintScore ›</div>
+                </a>
+            }
+            <a href="@otUrl" class="hk-tile" data-label="@otNeedLabel">
+                <div class="hk-num" data-kpi="ot-need">0</div>
+                <div class="hk-lbl">@Html.Icon3D("overtime") @otNeedLabel</div>
+                <div class="hk-hint hk-hint-muted">@otSubSigned <b data-kpi="ot-signed">0</b> / @otSubTotal <b data-kpi="ot-total">0</b></div>
+            </a>
+            <button type="button" data-open="leave-doc-missing" class="hk-tile" data-label="@docMissingLabel">
+                <div class="hk-num" data-kpi="leave-doc-missing">0</div>
+                <div class="hk-lbl">@Html.Icon3D("doc-missing") @docMissingLabel</div>
+                <div class="hk-hint">@hintView ›</div>
+            </button>
+            <a href="@trainingTodayUrl" class="hk-tile" data-kpi-card="training-today" data-label="@trainingTodayLabel" hidden>
+                <div class="hk-num" data-kpi="training-today">0</div>
+                <div class="hk-lbl">@Html.Icon3D("training") @trainingTodayLabel</div>
+                <div class="hk-hint">@hintView ›</div>
+            </a>
             @if (showHrDash)
             {
-                <a href="@Url.Action("Index", inquiryCtrl, new { status = "OPEN" })" class="home-kpi home-kpi-hrmsg">
-                    <div class="home-kpi-number" data-kpi="hr-msg">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("message") @msgLabel</div>
+                @* HR/CSR: số lấy từ API danh sách (cùng phạm vi phòng) — trước đếm toàn công ty, HR thấy 1 mà bấm vào không có (hội thoại của Căn tin, 22/12/2026) *@
+                <a href="@Url.Action("Index", inquiryCtrl, new { status = "OPEN" })" class="hk-tile" data-label="@msgLabel"@(inquiryCtrl == "HrInquiry" ? " data-extra=inq" : "")>
+                    <div class="hk-num" data-kpi="hr-msg">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("message") @msgLabel</div>
+                    <div class="hk-hint">@hintView ›</div>
                 </a>
-                <a href="@Url.Action("Index", inquiryCtrl, new { status = "OPEN", assigned = "UNASSIGNED" })" class="home-kpi home-kpi-hrinq">
-                    <div class="home-kpi-number" data-kpi="hr-inq">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("inbox") @inqLabel</div>
+                <a href="@Url.Action("Index", inquiryCtrl, new { status = "OPEN", assigned = "UNASSIGNED" })" class="hk-tile" data-label="@inqLabel"@(inquiryCtrl == "HrInquiry" ? " data-extra=inq" : "")>
+                    <div class="hk-num" data-kpi="hr-inq">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("inbox") @inqLabel</div>
+                    <div class="hk-hint">@hintView ›</div>
                 </a>
-                <a href="@Url.Action("Index", "Bulletin")" class="home-kpi home-kpi-hrbull"
+                <a href="@Url.Action("Index", "Bulletin")" class="hk-tile home-kpi-hrbull" data-label="@bullCmtLabel"
                    data-detail-base="@Url.Action("Detail", "Bulletin")">
-                    <div class="home-kpi-number" data-kpi="hr-bull">0</div>
-                    <div class="home-kpi-label">@Html.Icon3D("bulletin-comment") @bullCmtLabel</div>
+                    <div class="hk-num" data-kpi="hr-bull">0</div>
+                    <div class="hk-lbl">@Html.Icon3D("bulletin-comment") @bullCmtLabel</div>
+                    <div class="hk-hint">@hintView ›</div>
                 </a>
             }
         </div>
+        <div class="hk-done" data-done hidden>✓ @doneLabel: <span data-done-list></span></div>
         <div class="home-summary-empty">✓ @(isEn ? ExpatText.T(Model.Lang, "Nothing to handle today") : "Hôm nay không có việc cần xử lý")</div>
         <div class="home-summary-asof" data-summary-asof></div>
     </template>

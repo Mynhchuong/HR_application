@@ -177,3 +177,71 @@ body:has(.home-page) { background: var(--hk-bg); }
 
 /* ── Banner sinh nhật / ngày lương / khoá suất ăn: bo tròn đồng bộ ── */
 .home-birthday-banner, .home-payday-banner, .home-meallock-banner { border-radius: var(--hk-radius) !important; }
+
+/* ─── Tổng quan hôm nay: ô to cho quản lý lớn tuổi (22/12/2026) ───
+   1 con số lớn + tên việc + 1 dòng nhắc. home.js ẩn ô = 0 (gom vào dòng "✓ Đã xong"), ô có việc viền đỏ. */
+.home-summary-grid.hk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.hk-tile { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 14px 16px; border-radius: 16px;
+           background: #fff; border: 2px solid #e2e8f0; text-decoration: none; color: #1e293b; text-align: left; cursor: pointer;
+           min-height: 128px; transition: transform .12s, box-shadow .12s; font: inherit; width: 100%; }
+.hk-tile:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(15,23,42,.08); color: #1e293b; }
+.hk-tile[hidden] { display: none !important; }
+.hk-tile.has-work { border-color: #fca5a5; background: linear-gradient(180deg, #fff 0%, #fff7f7 100%); }
+.hk-num { font-size: 2.4rem; font-weight: 800; line-height: 1; color: #0f172a; }
+.hk-tile.has-work .hk-num { color: #dc2626; }
+.hk-lbl { font-size: 1rem; font-weight: 700; line-height: 1.3; color: #1e293b; display: flex; align-items: center; gap: 6px; }
+.hk-hint { margin-top: auto; font-size: .85rem; font-weight: 700; color: #dc2626; }
+.hk-hint-muted { color: #64748b; font-weight: 600; } .hk-hint-muted b { color: #1e293b; }
+.hk-done { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: #f0fdf4; color: #166534; font-size: .9rem; font-weight: 600; line-height: 1.5; }
+.home-summary-grid.hk-grid.all-zero ~ .home-summary-empty { display: block; text-align: center; color: #16a34a; font-size: 1rem; font-weight: 700; padding: 14px 0 4px; }
+@media (max-width: 639.98px) {
+    .home-summary-grid.hk-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .hk-tile { min-height: 118px; padding: 12px; border-radius: 14px; }
+    .hk-num { font-size: 2.1rem; }
+    .hk-lbl { font-size: .92rem; }
+    .hk-hint { font-size: .8rem; }
+    .hk-done { font-size: .85rem; }
+}
+
+/* ─── Lịch của team + tab [team | của tôi] (22/12/2026) ─── */
+.cal-tabs { display: flex; gap: 6px; margin: 18px 0 10px; padding: 4px; background: #f1f5f9; border-radius: 14px; }
+.cal-tabs button { flex: 1; border: 0; background: transparent; border-radius: 10px; padding: 10px 8px; font-size: 1rem; font-weight: 700; color: #475569; }
+.cal-tabs button.on { background: #fff; color: #0f172a; box-shadow: 0 1px 4px rgba(15,23,42,.12); }
+.tcal .tcal-cell { cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.tcal .tcal-cell.tcal-sel { outline: 2.5px solid #2563eb; outline-offset: -2px; border-radius: 10px; }
+.tcal-badges { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; min-height: 18px; }
+.tb { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 9px;
+      font-size: .72rem; font-weight: 800; color: #fff; line-height: 1; }
+.tb.l { background: #dc2626; } .tb.g { background: #d97706; }
+.tcal-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .85rem; color: #475569; margin: 8px 2px 0; }
+.tcal-legend span { display: inline-flex; align-items: center; gap: 6px; } .tcal-legend .tb { min-width: 14px; height: 14px; }
+.tcal-day { margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px; }
+.tcal-day-h { font-size: 1.05rem; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
+.tcal-hint { font-size: .92rem; color: #64748b; padding: 6px 0; }
+.tcal-sec { font-size: .85rem; font-weight: 800; margin: 10px 0 4px; padding-left: 8px; border-left: 4px solid; }
+.tcal-sec.l { color: #b91c1c; border-color: #dc2626; } .tcal-sec.g { color: #b45309; border-color: #d97706; }
+.tcal-row { padding: 9px 4px; border-bottom: 1px solid #f1f5f9; }
+.tcal-row:last-child { border-bottom: 0; }
+.tcal-name { font-size: 1rem; font-weight: 700; color: #1e293b; }
+.tcal-code { font-size: .78rem; color: #94a3b8; font-weight: 600; font-family: monospace; }
+.tcal-meta { font-size: .88rem; color: #475569; margin-top: 2px; }
+.tcal-pend { color: #b45309; font-weight: 700; }
+@media (max-width: 639.98px) {
+    .tb { min-width: 16px; height: 16px; font-size: .66rem; padding: 0 3px; }
+    .cal-tabs button { font-size: .92rem; padding: 9px 6px; }
+}
+/* Ngày đông người (quản lý 2.000 NV): gom theo tổ, chạm mở — 22/12/2026 */
+.tcal-sum { display: flex; align-items: center; gap: 6px; font-size: .92rem; font-weight: 700; color: #334155; margin: 2px 0 8px; }
+.tcal-q { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 12px; padding: 10px 12px; font-size: 1rem; margin-bottom: 8px; }
+.tcal-q:focus { outline: 0; border-color: #2563eb; }
+.tcal-grps { max-height: 520px; overflow: auto; border: 1px solid #f1f5f9; border-radius: 12px; }
+.tcal-grp { border-bottom: 1px solid #f1f5f9; }
+.tcal-grp:last-child { border-bottom: 0; }
+.tcal-grp > summary { display: flex; align-items: center; gap: 8px; padding: 12px; cursor: pointer; list-style: none; font-size: .98rem; font-weight: 700; color: #1e293b; }
+.tcal-grp > summary::-webkit-details-marker { display: none; }
+.tcal-grp > summary::before { content: '▸'; color: #94a3b8; font-size: 1rem; }
+.tcal-grp[open] > summary::before { content: '▾'; }
+.tcal-grp[open] > summary { background: #f8fafc; }
+.tcal-grp-n { flex: 1; min-width: 0; }
+.tcal-grp-c { display: inline-flex; gap: 4px; flex-shrink: 0; }
+.tcal-grp .tcal-row { padding-left: 26px; }

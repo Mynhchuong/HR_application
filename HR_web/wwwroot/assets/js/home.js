@@ -139,6 +139,7 @@
                 const json = await res.json();
                 if (json.success && json.data) {
                     renderSummary(json.data);
+                    fetchExtras();
                 } else {
                     renderError(json.message);
                 }
@@ -146,6 +147,51 @@
                 console.warn('[home] summary fetch error:', e);
                 renderError(e && e.message);
             }
+        }
+
+        // Số ngoài API tổng hợp (22/12/2026): chấm công chờ quản lý xác nhận + đánh giá NV chờ chấm — gọi song song,
+        // chỉ khi trang có ô đó (quản lý / Expat). Khoảng ngày chấm công khớp mặc định trang Xác nhận chấm công (30 ngày tới hôm qua).
+        const extras = {};
+        async function fetchExtras() {
+            const has = k => !!tpl.content.querySelector(`[data-extra="${k}"]`);
+            if (!has('att') && !has('eval') && !has('inq')) return;
+            const ymd = d => d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+            const t = new Date(), from = new Date(t), to = new Date(t);
+            from.setDate(t.getDate() - 30); to.setDate(t.getDate() - 1);
+            const get = async u => { try { const r = await fetch(ROOT + u, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch { return null; } };
+            const jobs = [];
+            if (has('att'))
+                jobs.push(get(`AttendanceConfirm/GetList?status=PENDING_MANAGER&date_from=${ymd(from)}&date_to=${ymd(to)}&page=1&page_size=1`)
+                    .then(d => { if (d && d.success !== false) extras['att-mgr'] = d.total || 0; }));
+            // HR/CSR: "Tin nhắn mới" + "Tin nhắn chưa xử lý" theo ĐÚNG phạm vi phòng của danh sách HrInquiry (CSR thấy hết,
+            // HR/GA… chỉ hội thoại đã phân cho phòng mình) — số trên ô luôn khớp với những gì bấm vào thấy được
+            if (has('inq')) {
+                jobs.push(get('HrInquiry/GetList?status=OPEN&assignedTo=UNASSIGNED&page=1&pageSize=1').then(d => { if (d && d.success) extras['hr-inq'] = d.total || 0; }));
+                jobs.push(get('HrInquiry/GetList?status=OPEN&page=1&pageSize=1').then(d => { if (d && d.success) extras['hr-msg'] = d.totalUnread || 0; }));
+            }
+            if (has('eval'))
+                jobs.push(get('EvalReview/GetCount').then(d => { if (d) extras['eval'] = d.count || 0; }));
+            await Promise.all(jobs);
+            Object.keys(extras).forEach(k => setNum(k, extras[k]));
+            arrangeTiles();
+        }
+
+        // Ô có việc: hiện, viền nổi bật. Ô = 0: ẩn khỏi lưới, tên dồn vào dòng "✓ Đã xong" (việc cần làm luôn ở trên)
+        function arrangeTiles() {
+            const grid = body.querySelector('.hk-grid'); if (!grid) return;
+            const done = [];
+            let any = false;
+            grid.querySelectorAll('.hk-tile').forEach(t => {
+                const n = parseInt((t.querySelector('.hk-num') || {}).textContent, 10) || 0;
+                const isTraining = t.dataset.kpiCard === 'training-today';
+                t.classList.toggle('has-work', n > 0);
+                t.hidden = n === 0;
+                if (n > 0) any = true;
+                else if (!isTraining && t.dataset.label) done.push(t.dataset.label);
+            });
+            grid.classList.toggle('all-zero', !any);
+            const dRow = body.querySelector('[data-done]');
+            if (dRow) { dRow.hidden = !done.length || !any; dRow.querySelector('[data-done-list]').textContent = done.join(' · '); }
         }
 
         function renderError(msg) {
@@ -186,16 +232,8 @@
             const trainingCard = body.querySelector('[data-kpi-card="training-today"]');
             if (trainingCard) trainingCard.hidden = !(data.TRAINING_TODAY_TOTAL > 0);
 
-            // Điện thoại chỉ hiện mục có số > 0 (CSS ẩn .is-zero) — đánh dấu ở đây
-            const kpis = body.querySelectorAll('.home-kpi');
-            let anyNonZero = false;
-            kpis.forEach(k => {
-                const zero = [...k.querySelectorAll('[data-kpi]')].every(n => (parseInt(n.textContent, 10) || 0) === 0);
-                k.classList.toggle('is-zero', zero);
-                if (!zero && !k.hidden) anyNonZero = true;
-            });
-            const grid = body.querySelector('.home-summary-grid');
-            if (grid) grid.classList.toggle('all-zero', !anyNonZero);
+            Object.keys(extras).forEach(k => setNum(k, extras[k]));   // giữ số chấm công / đánh giá lần trước khi đang tải lại
+            arrangeTiles();
 
             const a = asofEl();
             if (a && data.AS_OF) {
@@ -595,6 +633,147 @@
         // Enter/Space trên ô ngày (role=button): bộ bắt phím chung ở hr-nav.js gọi click() → chạy nhánh click ở trên
 
         loadMonth();
+    })();
+
+    // ─────────────────────────────────────────────────────────
+    // Lịch của team (22/12/2026) — quản lý / Expat: mỗi ngày số người nghỉ (đỏ) + ra cổng (vàng);
+    // chạm 1 ngày -> danh sách hiện ngay dưới lịch (không popup, dễ đọc trên điện thoại cho quản lý lớn tuổi).
+    // Nguồn giống trang "Lịch nghỉ & Cổng": Leave/GetTeamSchedulePage + phiếu ra cổng ĐÃ DUYỆT trong tháng.
+    // ─────────────────────────────────────────────────────────
+    (function initTeamCalendar() {
+        const root = document.getElementById('homeTeamCalendar');
+        if (!root) return;
+        const L = JSON.parse(root.dataset.i18n || '{}');
+        const grid = root.querySelector('[data-tcal-grid]'), titleEl = root.querySelector('[data-tcal-title]'), dayEl = root.querySelector('[data-tcal-day]');
+        const [iy, im] = (root.dataset.initMonth || '').split('-').map(n => parseInt(n, 10));
+        let curY = iy || new Date().getFullYear(), curM = im || (new Date().getMonth() + 1), seq = 0;
+        let byDay = {}, selected = null;
+        const pad = n => ('0' + n).slice(-2);
+        const key = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+        const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        const fmtD = v => { const d = new Date(v); return isNaN(d) ? '' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1); };
+
+        async function load() {
+            const my = ++seq;
+            titleEl.textContent = (L.month || '{m}/{y}').replace('{m}', curM).replace('{y}', curY);
+            grid.classList.add('mycal-loading');
+            const first = new Date(curY, curM - 1, 1), last = new Date(curY, curM, 0);
+            const get = async u => { try { const r = await fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch { return null; } };
+            const [lv, gp] = await Promise.all([
+                get(`${root.dataset.leaveUrl}?month=${curM}&year=${curY}`),
+                get(`${root.dataset.gpUrl}?status=APPROVED&date_from=${key(first)}&date_to=${key(last)}&page=1&page_size=2000`)
+            ]);
+            if (my !== seq) return;
+            const map = {};
+            const add = (k, kind, item) => { (map[k] = map[k] || { leave: [], gp: [] })[kind].push(item); };
+            ((lv && lv.data) || []).forEach(x => {
+                if (!x.FROM_DATE || !x.TO_DATE || x.STATUS === 'REJECTED' || x.STATUS === 'CANCELLED') return;
+                for (let d = new Date(x.FROM_DATE), end = new Date(x.TO_DATE); d <= end; d.setDate(d.getDate() + 1)) {
+                    if (d.getMonth() !== curM - 1) continue;
+                    if (d.getDay() === 0 && x.LEAVE_TYPE !== 'DS') continue;   // Chủ nhật không tính (trừ Dưỡng sức tính theo ngày lịch)
+                    add(key(d), 'leave', x);
+                }
+            });
+            ((gp && gp.data) || []).forEach(x => { const v = x.OUT_TIME || x.IN_TIME; if (v) add(key(new Date(v)), 'gp', x); });
+            byDay = map;
+            grid.classList.remove('mycal-loading');
+            const t = new Date();
+            if (!selected || !selected.startsWith(curY + '-' + pad(curM))) selected = (t.getFullYear() === curY && t.getMonth() + 1 === curM) ? key(t) : null;
+            render();
+        }
+
+        function render() {
+            const first = new Date(curY, curM - 1, 1), days = new Date(curY, curM, 0).getDate(), today = key(new Date());
+            let h = (L.dows || []).map(d => `<div class="mycal-dow">${esc(d)}</div>`).join('');
+            for (let i = 0; i < first.getDay(); i++) h += '<div class="mycal-cell mycal-empty"></div>';
+            for (let d = 1; d <= days; d++) {
+                const dt = new Date(curY, curM - 1, d), k = key(dt), e = byDay[k] || { leave: [], gp: [] };
+                const nl = new Set(e.leave.map(x => x.EMPCD)).size, ng = e.gp.length;
+                h += `<div class="mycal-cell tcal-cell${dt.getDay() === 0 ? ' mycal-sunday' : ''}${k === today ? ' mycal-today' : ''}${k === selected ? ' tcal-sel' : ''}" data-day="${k}" role="button" tabindex="0">
+                    <span class="mycal-daynum">${d}</span><span class="tcal-badges">${nl ? `<span class="tb l">${nl}</span>` : ''}${ng ? `<span class="tb g">${ng}</span>` : ''}</span></div>`;
+            }
+            grid.innerHTML = h;
+            renderDay();
+        }
+
+        // Danh sách 1 ngày. Quản lý lớn (vd 2.044 NV, có ngày 220 người nghỉ — 22/12/2026): từ GROUP_MIN người thì gom theo tổ,
+        // mỗi tổ 1 dòng thu gọn "tổ — N nghỉ · M ra cổng", chạm mới mở; có ô tìm tên / mã. Ít người thì hiện thẳng như cũ.
+        const GROUP_MIN = 15;
+        let dayQuery = '';
+        const norm = v => String(v || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[đĐ]/g, 'd').toLowerCase();
+        function lvRow(x) {
+            return `<div class="tcal-row">
+                <div class="tcal-name"><span class="vni-font">${esc(x.EMP_NAME || x.EMPCD)}</span> <span class="tcal-code">${esc(x.EMPCD)}</span></div>
+                <div class="tcal-meta"><b>${esc((L.leaveTypes || {})[x.LEAVE_TYPE] || x.LEAVE_TYPE || '')}</b> · ${fmtD(x.FROM_DATE)}${fmtD(x.FROM_DATE) !== fmtD(x.TO_DATE) ? ' → ' + fmtD(x.TO_DATE) : ''}${x.TOTAL_DAYS ? ` (${x.TOTAL_DAYS} ${esc(L.days)})` : ''}${x.STATUS === 'PENDING' ? ` · <span class="tcal-pend">${esc(L.pending)}</span>` : ''}</div></div>`;
+        }
+        const clock = (v, x) => v ? (window.gpClock ? window.gpClock(v, x) : new Date(v).toTimeString().slice(0, 5)) : '';
+        function gpRow(x) {
+            return `<div class="tcal-row">
+                <div class="tcal-name"><span class="vni-font">${esc(x.EMP_NAME || x.EMPCD)}</span> <span class="tcal-code">${esc(x.EMPCD)}</span></div>
+                <div class="tcal-meta"><b>${esc((L.gpTypes || {})[x.GP_TYPE] || x.GP_TYPE || '')}</b> · ${[clock(x.OUT_TIME, x), clock(x.IN_TIME, x)].filter(Boolean).join(' → ')}</div></div>`;
+        }
+        const grpName = x => [x.LINE_NAME, x.WORK_NAME].filter(Boolean).join(' · ') || x.DEPT_NAME || '—';
+
+        function renderDay() {
+            if (!selected) { dayEl.innerHTML = `<div class="tcal-hint">${esc(L.pick)}</div>`; return; }
+            const [y, m, d] = selected.split('-').map(Number), dt = new Date(y, m - 1, d);
+            const e = byDay[selected] || { leave: [], gp: [] };
+            const head = (L.dayFmt || '{dow}, {d}/{m}').replace('{dow}', (L.dows || [])[dt.getDay()] || '').replace('{d}', pad(d)).replace('{m}', pad(m));
+            if (!e.leave.length && !e.gp.length) { dayEl.innerHTML = `<div class="tcal-day-h">${esc(head)}</div><div class="tcal-hint">✓ ${esc(L.none)}</div>`; return; }
+            const seen = new Set();
+            const leaves = e.leave.filter(x => !seen.has(x.EMPCD) && seen.add(x.EMPCD));
+            const total = leaves.length + e.gp.length;
+            const sum = `<div class="tcal-sum"><span class="tb l">${leaves.length}</span> ${esc(L.leave)} &nbsp; <span class="tb g">${e.gp.length}</span> ${esc(L.gp)}</div>`;
+
+            if (total < GROUP_MIN) {
+                dayEl.innerHTML = `<div class="tcal-day-h">${esc(head)}</div>` +
+                    (leaves.length ? `<div class="tcal-sec l">${esc(L.leave)} (${leaves.length})</div>${leaves.map(lvRow).join('')}` : '') +
+                    (e.gp.length ? `<div class="tcal-sec g">${esc(L.gp)} (${e.gp.length})</div>${e.gp.map(gpRow).join('')}` : '');
+                return;
+            }
+            // Nhiều người: ô tìm + nhóm theo tổ (đông nhất lên trước)
+            const q = norm(dayQuery.trim());
+            const hit = x => !q || norm(x.EMP_NAME).includes(q) || norm(x.EMPCD).includes(q);
+            const groups = {};
+            leaves.filter(hit).forEach(x => (groups[grpName(x)] = groups[grpName(x)] || { l: [], g: [] }).l.push(x));
+            e.gp.filter(hit).forEach(x => (groups[grpName(x)] = groups[grpName(x)] || { l: [], g: [] }).g.push(x));
+            const names = Object.keys(groups).sort((a, b) => (groups[b].l.length + groups[b].g.length) - (groups[a].l.length + groups[a].g.length) || a.localeCompare(b));
+            const body = names.length ? names.map(n => {
+                const gr = groups[n];
+                return `<details class="tcal-grp"${q ? ' open' : ''}><summary><span class="vni-font tcal-grp-n">${esc(n)}</span>
+                    <span class="tcal-grp-c">${gr.l.length ? `<span class="tb l">${gr.l.length}</span>` : ''}${gr.g.length ? `<span class="tb g">${gr.g.length}</span>` : ''}</span></summary>
+                    ${gr.l.map(lvRow).join('')}${gr.g.map(gpRow).join('')}</details>`;
+            }).join('') : `<div class="tcal-hint">${esc(L.notFound || '—')}</div>`;
+            dayEl.innerHTML = `<div class="tcal-day-h">${esc(head)}</div>${sum}
+                <input type="search" class="tcal-q" data-tcal-q placeholder="${esc(L.search || '')}" value="${esc(dayQuery)}">
+                <div class="tcal-grps">${body}</div>`;
+            const qi = dayEl.querySelector('[data-tcal-q]');
+            qi.addEventListener('input', () => { clearTimeout(qi._t); qi._t = setTimeout(() => { dayQuery = qi.value; const pos = qi.selectionStart; renderDay(); const n = dayEl.querySelector('[data-tcal-q]'); n.focus(); n.setSelectionRange(pos, pos); }, 250); });
+        }
+
+        root.addEventListener('click', e => {
+            const nav = e.target.closest('.mycal-nav');
+            if (nav) { curM += nav.dataset.nav === 'next' ? 1 : -1; if (curM > 12) { curM = 1; curY++; } if (curM < 1) { curM = 12; curY--; } selected = null; load(); return; }
+            const c = e.target.closest('.tcal-cell');
+            if (c) { selected = c.dataset.day; dayQuery = ''; render(); dayEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+        });
+        load();
+    })();
+
+    // Tab [Lịch của tôi | Lịch của team] cho quản lý — mặc định Lịch của tôi, nhớ lựa chọn trên máy (chỉ tiện ích)
+    (function initCalTabs() {
+        const tabs = document.getElementById('calTabs');
+        if (!tabs) return;
+        let cur = 'me';
+        try { cur = localStorage.getItem('home_cal_tab') || 'me'; } catch { }
+        const show = v => {
+            cur = v;
+            document.querySelectorAll('[data-cal-panel]').forEach(p => { p.style.display = p.dataset.calPanel === v ? '' : 'none'; });
+            tabs.querySelectorAll('[data-cal]').forEach(b => b.classList.toggle('on', b.dataset.cal === v));
+            try { localStorage.setItem('home_cal_tab', v); } catch { }
+        };
+        tabs.addEventListener('click', e => { const b = e.target.closest('[data-cal]'); if (b) show(b.dataset.cal); });
+        show(cur === 'team' ? 'team' : 'me');
     })();
 
 })();

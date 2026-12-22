@@ -52,6 +52,25 @@ public class OrgChartController : BaseController
     public async Task<IActionResult> SaveNode([FromBody] NodeReq r) => Content(await _svc.SaveNodeAsync(new
         { r.ChartId, r.Id, r.ParentId, r.Type, r.Level, r.Title, r.Empcd, r.Sort, r.Delete, Actor = Emp }), "application/json");
 
+    public class DeleteNodesReq { public int ChartId { get; set; } public List<int>? Ids { get; set; } }
+
+    // HR xoá nhiều hộp 1 lần (API tự kiểm tra quyền HR theo người đăng nhập)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteNodes([FromBody] DeleteNodesReq r) => Content(await _svc.DeleteNodesAsync(new { r.ChartId, r.Ids, Actor = Emp }), "application/json");
+
+    public class AddRowReq { public string? Empcd { get; set; } public string? Level { get; set; } public string? Title { get; set; } }
+    public class AddNodesReq { public int ChartId { get; set; } public int? ParentId { get; set; } public List<AddRowReq>? Rows { get; set; } public bool Commit { get; set; } }
+
+    // HR thêm nhanh 1 người / dán danh sách cả tổ (Commit=false = xem trước tên + lỗi từng dòng)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> AddNodes([FromBody] AddNodesReq r) => Content(await _svc.AddNodesAsync(new { r.ChartId, r.ParentId, r.Rows, r.Commit, Actor = Emp }), "application/json");
+
+    public class PlaceReq { public int ChartId { get; set; } public int Id { get; set; } public int? ParentId { get; set; } public int? BeforeId { get; set; } }
+
+    // HR kéo thả: đổi cấp trên + vị trí trong 1 lần
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> PlaceNode([FromBody] PlaceReq r) => Content(await _svc.PlaceNodeAsync(new { r.ChartId, r.Id, r.ParentId, r.BeforeId, Actor = Emp }), "application/json");
+
     public class MoveReq { public int ChartId { get; set; } public int Id { get; set; } public int Dir { get; set; } }
 
     [HttpPost, ValidateAntiForgeryToken]

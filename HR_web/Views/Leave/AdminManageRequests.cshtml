@@ -21,6 +21,21 @@
     .count-badge { font-size:.78rem; background:#6366f1; color:#fff; border-radius:12px; padding:1px 9px; font-weight:700; }
     .nav-tabs .nav-link { font-size:.85rem; font-weight:600; }
     .empty-msg { text-align:center; padding:40px; color:#94a3b8; font-size:.85rem; }
+    .flt-main { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+    .flt-q { flex:1 1 220px; max-width:340px; }
+    .flt-dates { display:flex; align-items:center; gap:6px; } .flt-dates input { width:150px; } .flt-dates span { color:#94a3b8; }
+    .flt-quick { display:inline-flex; border:1px solid #cbd5e1; border-radius:8px; overflow:hidden; }
+    .flt-quick button { border:0; background:#fff; font-size:.76rem; font-weight:600; color:#475569; padding:4px 10px; border-left:1px solid #e2e8f0; }
+    .flt-quick button:first-child { border-left:0; } .flt-quick button.on { background:#1e293b; color:#fff; }
+    .flt-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+    .flt-chips button { border:1.5px solid #e2e8f0; background:#fff; border-radius:999px; font-size:.78rem; font-weight:600; color:#334155; padding:3px 12px; }
+    .flt-chips button b { margin-left:4px; } .flt-chips button.on { background:#1e293b; border-color:#1e293b; color:#fff; }
+    .flt-chips button.late { border-color:#fecaca; color:#b91c1c; } .flt-chips button.late.on { background:#dc2626; border-color:#dc2626; color:#fff; }
+    .row-act { display:inline-flex; gap:4px; }
+    .row-act button { border:1px solid #e2e8f0; background:#fff; border-radius:6px; font-size:.72rem; padding:1px 7px; color:#334155; }
+    .row-act button.re { border-color:#fcd34d; background:#fffbeb; color:#92400e; font-weight:600; } .row-act button.del:hover { border-color:#fca5a5; color:#b91c1c; }
+    .dt-tbl th { width:38%; color:#64748b; font-weight:600; font-size:.78rem; background:transparent; position:static; }
+    .dt-tbl td { font-size:.84rem; }
 </style>
 }
 
@@ -60,25 +75,19 @@
 <div class="tab-content">
     <!-- ── LEAVE TAB ─────────────────────────────────────────── -->
     <div class="tab-pane fade show active" id="leaveTab" role="tabpanel">
-        <!-- Filter -->
+        <!-- Filter: hàng chính (tìm + khoảng ngày + ngày nhanh) / Lọc thêm / chip trạng thái — gọn lại 22/12/2026 (HR báo khó thao tác) -->
         <div class="card mb-3">
-            <div class="card-body pb-2">
-                <div class="row g-2">
+            <div class="card-body py-2">
+                <div class="flt-main">
+                    <input type="text" id="lv_search" class="form-control form-control-sm flt-q" placeholder="🔍 Tìm mã NV hoặc tên..." oninput="lvSearchDebounced()">
+                    <div class="flt-dates"><input type="date" id="lv_from" class="form-control form-control-sm" onchange="lvDateChanged()"><span>→</span><input type="date" id="lv_to" class="form-control form-control-sm" onchange="lvDateChanged()"></div>
+                    <div class="flt-quick" id="lv_quick">
+                        <button type="button" data-r="today" onclick="quickRange('lv','today')">Hôm nay</button><button type="button" data-r="week" onclick="quickRange('lv','week')">Tuần này</button><button type="button" data-r="month" onclick="quickRange('lv','month')">Tháng này</button><button type="button" data-r="prev" onclick="quickRange('lv','prev')">Tháng trước</button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-dark mb-0 flt-more-btn" onclick="toggleMore('lv')"><i class="bi bi-funnel me-1"></i>Lọc thêm<span class="badge bg-dark ms-1" id="lv_moreN" style="display:none"></span></button>
+                </div>
+                <div class="row g-2 mt-1" id="lv_more" style="display:none">
                     <div class="col-sm-3">
-                        <label class="filter-label">Tìm Mã NV </label>
-                        <input type="text" id="lv_search" class="form-control form-control-sm" placeholder="🔍 Nhập để tìm..." oninput="lvSearchDebounced()">
-                    </div>
-                    <div class="col-sm-2">
-                        <label class="filter-label">Trạng thái</label>
-                        <select id="lv_status" class="form-select form-select-sm" onchange="loadLeaves()">
-                            <option value="">-- Tất cả --</option>
-                            <option value="PENDING">Chờ duyệt</option>
-                            <option value="APPROVED">Đã duyệt</option>
-                            <option value="ASSIGNED">Đã sắp lịch</option>
-                            <option value="EXPIRED">Quá hạn chưa ký</option>
-                        </select>
-                    </div>
-                    <div class="col-sm-2">
                         <label class="filter-label">Loại nghỉ</label>
                         <select id="lv_leave_type" class="form-select form-select-sm" onchange="lvFilterChanged()">
                             <option value="">-- Tất cả --</option>
@@ -93,27 +102,20 @@
                             <option value="KT">Khám thai (KT)</option>
                         </select>
                     </div>
-                    <div class="col-sm-2">
+                    <div class="col-sm-3">
                         <label class="filter-label">Phòng ban</label>
                         <select id="lv_dept" class="form-select form-select-sm" onchange="onLvDeptChange()"><option value="">-- Tất cả --</option></select>
                     </div>
-                    <div class="col-sm-2">
+                    <div class="col-sm-3">
                         <label class="filter-label">Chuyền</label>
                         <select id="lv_line" class="form-select form-select-sm" onchange="onLvLineChange()"><option value="">-- Tất cả --</option></select>
                     </div>
-                    <div class="col-sm-1">
+                    <div class="col-sm-3">
                         <label class="filter-label">Tổ</label>
                         <select id="lv_work" class="form-select form-select-sm" onchange="lvFilterChanged()"><option value="">-- Tất cả --</option></select>
                     </div>
-                    <div class="col-sm-1">
-                        <label class="filter-label">Từ ngày</label>
-                        <input type="date" id="lv_from" class="form-control form-control-sm" onchange="loadLeaves()">
-                    </div>
-                    <div class="col-sm-1">
-                        <label class="filter-label">Đến ngày</label>
-                        <input type="date" id="lv_to" class="form-control form-control-sm" onchange="loadLeaves()">
-                    </div>
                 </div>
+                <div class="flt-chips" id="lv_chips"></div>
             </div>
         </div>
         <!-- Action bar -->
@@ -149,18 +151,19 @@
                                 <th style="width:36px;"></th>
                                 <th>Mã NV</th>
                                 <th>Họ tên</th>
-                                <th>Phòng / Chuyền / Tổ</th>
                                 <th>Loại phép</th>
                                 <th>Từ ngày</th>
                                 <th>Đến ngày</th>
                                 <th>Số ngày</th>
                                 <th>Nguồn</th>
+                                <th>Tạo lúc</th>
                                 <th>Trạng thái</th>
                                 <th>Ngày XN</th>
+                                <th style="width:90px;"></th>
                             </tr>
                         </thead>
                         <tbody id="lv_tbody">
-                            <tr><td colspan="11" class="empty-msg"><div class="spinner-border spinner-border-sm me-2"></div>Đang tải...</td></tr>
+                            <tr><td colspan="12" class="empty-msg"><div class="spinner-border spinner-border-sm me-2"></div>Đang tải...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -186,44 +189,32 @@
 
     <!-- ── GATE PASS TAB ─────────────────────────────────────── -->
     <div class="tab-pane fade" id="gpTab" role="tabpanel">
-        <!-- Filter -->
+        <!-- Filter: hàng chính (tìm + khoảng ngày + ngày nhanh) / Lọc thêm / chip trạng thái — gọn lại 22/12/2026 (HR báo khó thao tác) -->
         <div class="card mb-3">
-            <div class="card-body pb-2">
-                <div class="row g-2">
+            <div class="card-body py-2">
+                <div class="flt-main">
+                    <input type="text" id="gp_search" class="form-control form-control-sm flt-q" placeholder="🔍 Tìm mã NV hoặc tên..." oninput="gpSearchDebounced()">
+                    <div class="flt-dates"><input type="date" id="gp_from" class="form-control form-control-sm" onchange="gpDateChanged()"><span>→</span><input type="date" id="gp_to" class="form-control form-control-sm" onchange="gpDateChanged()"></div>
+                    <div class="flt-quick" id="gp_quick">
+                        <button type="button" data-r="today" onclick="quickRange('gp','today')">Hôm nay</button><button type="button" data-r="week" onclick="quickRange('gp','week')">Tuần này</button><button type="button" data-r="month" onclick="quickRange('gp','month')">Tháng này</button><button type="button" data-r="prev" onclick="quickRange('gp','prev')">Tháng trước</button>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-outline-dark mb-0 flt-more-btn" onclick="toggleMore('gp')"><i class="bi bi-funnel me-1"></i>Lọc thêm<span class="badge bg-dark ms-1" id="gp_moreN" style="display:none"></span></button>
+                </div>
+                <div class="row g-2 mt-1" id="gp_more" style="display:none">
                     <div class="col-sm-3">
-                        <label class="filter-label">Tìm Mã NV</label>
-                        <input type="text" id="gp_search" class="form-control form-control-sm" placeholder="🔍 Nhập để tìm..." oninput="gpFilterChanged()">
-                    </div>
-                    <div class="col-sm-2">
-                        <label class="filter-label">Trạng thái ERP</label>
-                        <select id="gp_status" class="form-select form-select-sm" onchange="gpFilterChanged()">
-                            <option value="">-- Tất cả --</option>
-                            <option value="confirmed">Đã XN (đã insert ERP)</option>
-                            <option value="pending">Chưa XN (chưa insert ERP)</option>
-                            <option value="expired">Quá ngày chưa ký</option>
-                        </select>
-                    </div>
-                    <div class="col-sm-2">
                         <label class="filter-label">Phòng ban</label>
                         <select id="gp_dept" class="form-select form-select-sm" onchange="onGpDeptChange()"><option value="">-- Tất cả --</option></select>
                     </div>
-                    <div class="col-sm-2">
+                    <div class="col-sm-3">
                         <label class="filter-label">Chuyền</label>
                         <select id="gp_line" class="form-select form-select-sm" onchange="onGpLineChange()"><option value="">-- Tất cả --</option></select>
                     </div>
-                    <div class="col-sm-1">
+                    <div class="col-sm-3">
                         <label class="filter-label">Tổ</label>
                         <select id="gp_work" class="form-select form-select-sm" onchange="gpFilterChanged()"><option value="">-- Tất cả --</option></select>
                     </div>
-                    <div class="col-sm-1">
-                        <label class="filter-label">Từ ngày</label>
-                        <input type="date" id="gp_from" class="form-control form-control-sm" onchange="loadGp()">
-                    </div>
-                    <div class="col-sm-1">
-                        <label class="filter-label">Đến ngày</label>
-                        <input type="date" id="gp_to" class="form-control form-control-sm" onchange="loadGp()">
-                    </div>
                 </div>
+                <div class="flt-chips" id="gp_chips"></div>
             </div>
         </div>
         <!-- Action bar -->
@@ -259,16 +250,17 @@
                                 <th style="width:36px;"></th>
                                 <th>Mã NV</th>
                                 <th>Họ tên</th>
-                                <th>Phòng / Chuyền / Tổ</th>
                                 <th>Loại</th>
                                 <th>Giờ ra</th>
                                 <th>Giờ vào</th>
+                                <th>Tạo lúc</th>
                                 <th>Trạng thái</th>
                                 <th>Ngày XN</th>
+                                <th style="width:90px;"></th>
                             </tr>
                         </thead>
                         <tbody id="gp_tbody">
-                            <tr><td colspan="8" class="empty-msg">Chuyển sang tab Ra vào cổng để tải dữ liệu</td></tr>
+                            <tr><td colspan="10" class="empty-msg">Chuyển sang tab Ra vào cổng để tải dữ liệu</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -295,6 +287,13 @@
     </div>
 </div>
 </div>
+
+<!-- Chi tiết 1 đơn / phiếu (bấm vào dòng) -->
+<div class="modal fade" id="reqDetail" tabindex="-1"><div class="modal-dialog modal-dialog-centered" style="max-width:520px;"><div class="modal-content">
+    <div class="modal-header py-2"><h6 class="modal-title" id="reqDetailTitle" style="font-size:.95rem;font-weight:700;"></h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body py-2"><table class="table table-sm mb-0 dt-tbl"><tbody id="reqDetailBody"></tbody></table></div>
+    <div class="modal-footer py-2" id="reqDetailFoot"></div>
+</div></div></div>
 
 <!-- Confirm delete modal -->
 <div class="modal fade" id="confirmModal" tabindex="-1" aria-hidden="true">
@@ -371,6 +370,62 @@ function statusBadge(s) {
 let lvData = [], lvSelected = new Set(), lvLoaded = false;
 let gpData = [], gpSelected = new Set(), gpLoaded = false;
 let lvPage = 1, lvPageSize = 50;
+let lvSt = '', gpSt = '';   // chip trạng thái đang chọn ('' = tất cả)
+
+// Bộ lọc dùng chung cho bảng / chọn tất cả / Excel — trước chép 3 nơi, "Chọn tất cả" ra cổng còn quên lọc quá ngày.
+// Dữ liệu tải đủ theo khoảng ngày; mọi lọc khác làm ở trình duyệt (đổi lọc không phải tải lại).
+const val = id => document.getElementById(id).value;
+function scopeMatch(p, r) {
+    const kw = val(`${p}_search`).trim().toUpperCase();
+    return (!val(`${p}_dept`) || r.DEPT_ID === val(`${p}_dept`)) && (!val(`${p}_line`) || r.LINE_ID === val(`${p}_line`))
+        && (!val(`${p}_work`) || r.WORK_ID === val(`${p}_work`))
+        && (!kw || r.EMPCD?.toUpperCase().includes(kw) || r.EMP_NAME?.toUpperCase().includes(kw));
+}
+const lvBase = () => lvData.filter(r => scopeMatch('lv', r) && (!val('lv_leave_type') || r.LEAVE_TYPE === val('lv_leave_type')));
+const gpBase = () => gpData.filter(r => scopeMatch('gp', r));
+const lvStMatch = (r, st) => !st || (st === 'EXPIRED' ? isLate(r) : r.STATUS === st);
+const gpStMatch = (r, st) => !st || (st === 'expired' ? isLate(r) : st === 'pending' ? r.STATUS === 'PENDING' : r.STATUS !== 'PENDING');
+const lvFiltered = () => lvBase().filter(r => lvStMatch(r, lvSt));
+const gpFiltered = () => gpBase().filter(r => gpStMatch(r, gpSt));
+
+// Chip trạng thái có số (đếm theo các lọc khác đang bật)
+const CHIPS = {
+    lv: [['', 'Tất cả'], ['PENDING', 'Chờ duyệt'], ['EXPIRED', 'Quá hạn chưa ký', 'late'], ['APPROVED', 'Đã duyệt'], ['ASSIGNED', 'Đã sắp lịch']],
+    gp: [['', 'Tất cả'], ['pending', 'Chưa XN'], ['expired', 'Quá ngày chưa ký', 'late'], ['confirmed', 'Đã XN (đã vào ERP)']]
+};
+function renderChips(p) {
+    const base = p === 'lv' ? lvBase() : gpBase(), match = p === 'lv' ? lvStMatch : gpStMatch, cur = p === 'lv' ? lvSt : gpSt;
+    document.getElementById(`${p}_chips`).innerHTML = CHIPS[p].map(([k, label, cls]) => {
+        const n = base.filter(r => match(r, k)).length;
+        if (cls && !n && cur !== k) return '';   // không có đơn quá hạn thì ẩn chip đỏ
+        return `<button type="button" class="${cls || ''} ${cur === k ? 'on' : ''}" onclick="setSt('${p}','${k}')">${label}<b>${n}</b></button>`;
+    }).join('');
+    const nMore = [p === 'lv' ? 'lv_leave_type' : null, `${p}_dept`, `${p}_line`, `${p}_work`].filter(id => id && val(id)).length;
+    const b = document.getElementById(`${p}_moreN`); b.style.display = nMore ? '' : 'none'; b.textContent = nMore;
+}
+function setSt(p, k) { if (p === 'lv') { lvSt = k; lvFilterChanged(); } else { gpSt = k; gpFilterChanged(); } }
+function toggleMore(p) { const el = document.getElementById(`${p}_more`); el.style.display = el.style.display === 'none' ? '' : 'none'; }
+
+// Ngày nhanh: hôm nay / tuần này (T2–CN) / tháng này / tháng trước — ngày local, không qua toISOString (lệch UTC)
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+function rangeOf(r) {
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    if (r === 'today') return [t, t];
+    if (r === 'week') { const a = new Date(t); a.setDate(t.getDate() - ((t.getDay() + 6) % 7)); const b = new Date(a); b.setDate(a.getDate() + 6); return [a, b]; }
+    if (r === 'prev') return [new Date(t.getFullYear(), t.getMonth() - 1, 1), new Date(t.getFullYear(), t.getMonth(), 0)];
+    return [new Date(t.getFullYear(), t.getMonth(), 1), new Date(t.getFullYear(), t.getMonth() + 1, 0)];
+}
+function markQuick(p) {
+    const f = val(`${p}_from`), t = val(`${p}_to`);
+    document.querySelectorAll(`#${p}_quick button`).forEach(b => { const [a, z] = rangeOf(b.dataset.r); b.classList.toggle('on', ymd(a) === f && ymd(z) === t); });
+}
+function quickRange(p, r) {
+    const [a, b] = rangeOf(r);
+    document.getElementById(`${p}_from`).value = ymd(a); document.getElementById(`${p}_to`).value = ymd(b);
+    markQuick(p); p === 'lv' ? loadLeaves() : loadGp();
+}
+function lvDateChanged() { markQuick('lv'); loadLeaves(); }
+function gpDateChanged() { markQuick('gp'); loadGp(); }
 let gpPage = 1, gpPageSize = 50;
 
 // ── Scope: shared giữa 2 tab ─────────────────────────────────────────────────
@@ -443,6 +498,7 @@ window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('lv_to').value   = monthEnd;
     document.getElementById('gp_from').value = monthStart;
     document.getElementById('gp_to').value   = monthEnd;
+    markQuick('lv'); markQuick('gp');
     await loadScope();
     loadLeaves();
 });
@@ -451,9 +507,11 @@ window.addEventListener('DOMContentLoaded', async () => {
 // LEAVE
 // ════════════════════════════════════════════════════════════════════════════
 let _lvSearchTimer = null;
+let _gpSearchTimer = null;
+function gpSearchDebounced() { clearTimeout(_gpSearchTimer); _gpSearchTimer = setTimeout(gpFilterChanged, 250); }
 function lvSearchDebounced() {
     clearTimeout(_lvSearchTimer);
-    _lvSearchTimer = setTimeout(loadLeaves, 350);
+    _lvSearchTimer = setTimeout(lvFilterChanged, 250);
 }
 
 // Tải hết tất cả các trang (không dừng ở page 1) — tránh ẩn mất dữ liệu khi tổng số bản ghi
@@ -475,7 +533,7 @@ async function fetchAllPages(url, params) {
 
 async function loadLeaves() {
     lvData = []; lvSelected.clear(); lvLoaded = false; lvPage = 1;
-    document.getElementById('lv_tbody').innerHTML = '<tr><td colspan="11" class="empty-msg"><div class="spinner-border spinner-border-sm me-2"></div>Đang tải...</td></tr>';
+    document.getElementById('lv_tbody').innerHTML = '<tr><td colspan="12" class="empty-msg"><div class="spinner-border spinner-border-sm me-2"></div>Đang tải...</td></tr>';
     const params = buildParams('lv');
     try {
         const data = await fetchAllPages(URL_GET_CONFIRMED_LEAVES, params);
@@ -487,33 +545,26 @@ async function loadLeaves() {
 }
 
 function lvSetError(msg) {
-    document.getElementById('lv_tbody').innerHTML = `<tr><td colspan="11" class="empty-msg text-danger">${msg}</td></tr>`;
+    document.getElementById('lv_tbody').innerHTML = `<tr><td colspan="12" class="empty-msg text-danger">${msg}</td></tr>`;
     lvUpdateCounts();
 }
 
-function onLvDeptChange() { document.getElementById('lv_line').value = ''; document.getElementById('lv_work').value = ''; refreshLines('lv'); loadLeaves(); }
-function onLvLineChange() { document.getElementById('lv_work').value = ''; refreshWorks('lv'); loadLeaves(); }
+function onLvDeptChange() { document.getElementById('lv_line').value = ''; document.getElementById('lv_work').value = ''; refreshLines('lv'); lvFilterChanged(); }
+function onLvLineChange() { document.getElementById('lv_work').value = ''; refreshWorks('lv'); lvFilterChanged(); }
+
+// Thời gian NV/quản lý tạo đơn — "dd/mm/yyyy HH:mm"
+function fmtCreated(d) {
+    if (!d) return '—';
+    const x = new Date(d);
+    return isNaN(x) ? '—' : x.toLocaleDateString('vi-VN') + ' ' + String(x.getHours()).padStart(2, '0') + ':' + String(x.getMinutes()).padStart(2, '0');
+}
 
 function renderLeaves() {
-    const leaveType = document.getElementById('lv_leave_type').value;
-    const dept     = document.getElementById('lv_dept').value;
-    const line     = document.getElementById('lv_line').value;
-    const work     = document.getElementById('lv_work').value;
-    const kw       = document.getElementById('lv_search').value.trim().toUpperCase();
-
-    const onlyLate = document.getElementById('lv_status').value === 'EXPIRED';
-    const filtered = lvData.filter(r => {
-        if (onlyLate && !isLate(r)) return false;
-        if (leaveType && r.LEAVE_TYPE !== leaveType) return false;
-        if (dept && r.DEPT_ID !== dept) return false;
-        if (line && r.LINE_ID !== line) return false;
-        if (work && r.WORK_ID !== work) return false;
-        if (kw && !(r.EMPCD?.toUpperCase().includes(kw) || r.EMP_NAME?.toUpperCase().includes(kw))) return false;
-        return true;
-    });
+    const filtered = lvFiltered();
+    renderChips('lv');
 
     if (filtered.length === 0) {
-        document.getElementById('lv_tbody').innerHTML = '<tr><td colspan="11" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
+        document.getElementById('lv_tbody').innerHTML = '<tr><td colspan="12" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
         lvUpdateCounts(0);
         document.getElementById('lv_pageInfo').textContent = '';
         return;
@@ -534,18 +585,19 @@ function renderLeaves() {
             : '<span class="badge badge-source-self">Tự tạo</span>';
         const dept = [r.DEPT_NAME, r.LINE_NAME, r.WORK_NAME].filter(Boolean).join(' / ');
         const fmtDate = d => d ? new Date(d).toLocaleDateString('vi-VN') : '—';
-        html += `<tr class="${selCls}" style="cursor:pointer;" onclick="lvToggle('${r.REQUEST_ID}')">
-            <td><input type="checkbox" ${chk} onclick="event.stopPropagation();lvToggle('${r.REQUEST_ID}')"></td>
+        html += `<tr class="${selCls}" style="cursor:pointer;" onclick="openDetail('lv','${r.REQUEST_ID}')" title="Bấm để xem chi tiết">
+            <td onclick="event.stopPropagation()"><input type="checkbox" ${chk} onclick="lvToggle('${r.REQUEST_ID}')"></td>
             <td style="font-family:monospace;font-size:.75rem;">${r.EMPCD}</td>
-            <td class="emp-name-cell">${r.EMP_NAME || ''}</td>
-            <td style="font-size:.72rem;color:#64748b;">${dept}</td>
+            <td><div class="emp-name-cell">${r.EMP_NAME || ''}</div><div style="font-size:.7rem;color:#64748b;">${dept}</div></td>
             <td><span class="badge bg-secondary">${leaveTypeLabel[r.LEAVE_TYPE] || r.LEAVE_TYPE || ''}</span></td>
             <td>${fmtDate(r.FROM_DATE)}</td>
             <td>${fmtDate(r.TO_DATE)}</td>
             <td style="text-align:center;">${r.TOTAL_DAYS ?? ''}</td>
             <td>${srcBadge}</td>
+            <td style="font-size:.75rem;" class="text-nowrap">${fmtCreated(r.CREATED_DATE)}</td>
             <td>${statusBadge(r.STATUS)}${lateBadge(r)}</td>
             <td style="font-size:.75rem;">${fmtDate(r.FINAL_DATE)}</td>
+            <td class="text-nowrap" onclick="event.stopPropagation()">${rowActs('lv', r)}</td>
         </tr>`;
     });
     document.getElementById('lv_tbody').innerHTML = html;
@@ -564,17 +616,7 @@ function lvToggle(id) {
 }
 
 function lvToggleAll(chk) {
-    const leaveType = document.getElementById('lv_leave_type').value;
-    const dept = document.getElementById('lv_dept').value;
-    const line = document.getElementById('lv_line').value;
-    const work = document.getElementById('lv_work').value;
-    const kw   = document.getElementById('lv_search').value.trim().toUpperCase();
-    const filtered = lvData.filter(r =>
-        (!leaveType || r.LEAVE_TYPE === leaveType) &&
-        (!dept || r.DEPT_ID === dept) &&
-        (!line || r.LINE_ID === line) &&
-        (!work || r.WORK_ID === work) &&
-        (!kw   || r.EMPCD?.toUpperCase().includes(kw) || r.EMP_NAME?.toUpperCase().includes(kw)));
+    const filtered = lvFiltered();
     if (chk.checked) filtered.forEach(r => lvSelected.add(r.REQUEST_ID));
     else             filtered.forEach(r => lvSelected.delete(r.REQUEST_ID));
     renderLeaves();
@@ -596,10 +638,10 @@ function lvUpdateCounts(filteredTotal) {
     document.getElementById('lv_btnReapprove').disabled = !lvData.some(r => lvSelected.has(r.REQUEST_ID) && r.APPROVE_EXPIRED);
 }
 
-async function lvDelete() {
-    if (lvSelected.size === 0) return;
-    const ids = [...lvSelected];
-    const lvItems = lvData.filter(r => lvSelected.has(r.REQUEST_ID));
+async function lvDelete(only) {
+    if (!only && lvSelected.size === 0) return;
+    const ids = only ? [only] : [...lvSelected];
+    const lvItems = lvData.filter(r => ids.includes(r.REQUEST_ID));
     const fmtD = d => d ? new Date(d).toLocaleDateString('vi-VN') : '—';
     const lvHead = `<th class="px-2">Mã NV</th><th class="px-2">Họ tên</th><th class="px-2">Loại</th><th class="px-2">Từ ngày</th><th class="px-2">Đến ngày</th>`;
     const lvRows = () => lvItems.map(r => `<tr>
@@ -617,7 +659,7 @@ async function lvDelete() {
             });
             const data = await res.json();
             if (data.success) {
-                lvSelected.clear();
+                ids.forEach(x => lvSelected.delete(x));
                 await loadLeaves();
                 showToast(`Đã xóa ${data.total_deleted} đơn nghỉ phép. Vui lòng kiểm tra và xóa trên ERP.`, 'success');
             } else {
@@ -652,6 +694,47 @@ async function doReapprove(kind, late, selected, reload) {
     } catch (e) { showToast('Lỗi kết nối: ' + e.message, 'error'); }
 }
 function lvReapprove() { return reapprove('leave', lvData, lvSelected, loadLeaves); }
+
+// Nút trên từng dòng: "Ký lại" (chờ duyệt quá hạn) + xoá — khỏi tick rồi kéo lên thanh trên
+function rowActs(p, r) {
+    return `<span class="row-act">${r.APPROVE_EXPIRED ? `<button type="button" class="re" onclick="rowReapprove('${p}','${r.REQUEST_ID}')" title="Mở 3 ngày cho quản lý ký">Ký lại</button>` : ''}` +
+           `<button type="button" class="del" onclick="${p}Delete('${r.REQUEST_ID}')" title="Xóa khỏi MySamho"><i class="bi bi-trash"></i></button></span>`;
+}
+function rowReapprove(p, id) {
+    bootstrap.Modal.getInstance(document.getElementById('reqDetail'))?.hide();
+    return p === 'lv' ? reapprove('leave', lvData, new Set([id]), loadLeaves) : reapprove('gp', gpData, new Set([id]), loadGp);
+}
+// Bấm 1 dòng: xem đủ thông tin đơn (lý do, người duyệt, giờ duyệt, hạn ký lại...) — ô tick mới là chọn
+function openDetail(p, id) {
+    const r = (p === 'lv' ? lvData : gpData).find(x => x.REQUEST_ID === id); if (!r) return;
+    const d = x => x ? new Date(x).toLocaleDateString('vi-VN') : '—';
+    const dt = x => x ? fmtCreated(x) : '—';
+    const rows = [
+        ['Nhân viên', `<b>${escHtml(r.EMPCD)}</b> · <span class="emp-name-cell">${escHtml(r.EMP_NAME || '')}</span>`],
+        ['Phòng / Chuyền / Tổ', escHtml([r.DEPT_NAME, r.LINE_NAME, r.WORK_NAME].filter(Boolean).join(' / ') || '—')],
+        ...(p === 'lv' ? [
+            ['Loại nghỉ', escHtml(leaveTypeLabel[r.LEAVE_TYPE] || r.LEAVE_TYPE || '')],
+            ['Thời gian', `${d(r.FROM_DATE)} → ${d(r.TO_DATE)} · <b>${r.TOTAL_DAYS ?? ''}</b> ngày`],
+            ['Nguồn', r.SOURCE === 'ASSIGNED' ? 'Quản lý sắp lịch' : 'NV tự tạo']
+        ] : [
+            ['Loại', escHtml(gpLabel[r.GP_TYPE] || r.GP_TYPE || '')],
+            ['Giờ ra', r.OUT_TIME ? dt(gpRealTime(r.OUT_TIME, r)) : '—'],
+            ['Giờ vào', r.IN_TIME ? dt(gpRealTime(r.IN_TIME, r)) : '—']
+        ]),
+        ['Lý do', escHtml(r.REASON || '—')],
+        ['Tạo lúc', dt(r.CREATED_DATE)],
+        ['Trạng thái', statusBadge(r.STATUS) + lateBadge(r)],
+        ['Người duyệt', escHtml(r.FINAL_APPROVER || '—')],
+        ['Duyệt lúc', dt(r.FINAL_DATE)]
+    ];
+    document.getElementById('reqDetailTitle').textContent = p === 'lv' ? 'Chi tiết đơn nghỉ' : 'Chi tiết phiếu ra vào cổng';
+    document.getElementById('reqDetailBody').innerHTML = rows.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('');
+    document.getElementById('reqDetailFoot').innerHTML =
+        (r.APPROVE_EXPIRED ? `<button type="button" class="btn btn-warning btn-sm mb-0 me-auto" onclick="rowReapprove('${p}','${id}')"><i class="bi bi-clock-history me-1"></i>Yêu cầu ký lại</button>` : '') +
+        `<button type="button" class="btn btn-outline-danger btn-sm mb-0" onclick="bootstrap.Modal.getInstance(document.getElementById('reqDetail'))?.hide();${p}Delete('${id}')"><i class="bi bi-trash me-1"></i>Xóa</button>` +
+        `<button type="button" class="btn btn-secondary btn-sm mb-0" data-bs-dismiss="modal">Đóng</button>`;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('reqDetail')).show();
+}
 function gpReapprove() { return reapprove('gp', gpData, gpSelected, loadGp); }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -659,7 +742,7 @@ function gpReapprove() { return reapprove('gp', gpData, gpSelected, loadGp); }
 // ════════════════════════════════════════════════════════════════════════════
 async function loadGp() {
     gpData = []; gpSelected.clear(); gpLoaded = false; gpPage = 1;
-    document.getElementById('gp_tbody').innerHTML = '<tr><td colspan="8" class="empty-msg"><div class="spinner-border spinner-border-sm me-2"></div>Đang tải...</td></tr>';
+    document.getElementById('gp_tbody').innerHTML = '<tr><td colspan="10" class="empty-msg"><div class="spinner-border spinner-border-sm me-2"></div>Đang tải...</td></tr>';
     const params = buildParams('gp');
     try {
         const data = await fetchAllPages(URL_GET_CONFIRMED_GP, params);
@@ -671,7 +754,7 @@ async function loadGp() {
 }
 
 function gpSetError(msg) {
-    document.getElementById('gp_tbody').innerHTML = `<tr><td colspan="8" class="empty-msg text-danger">${msg}</td></tr>`;
+    document.getElementById('gp_tbody').innerHTML = `<tr><td colspan="10" class="empty-msg text-danger">${msg}</td></tr>`;
     gpUpdateCounts();
 }
 
@@ -679,25 +762,11 @@ function onGpDeptChange() { document.getElementById('gp_line').value = ''; docum
 function onGpLineChange() { document.getElementById('gp_work').value = ''; refreshWorks('gp'); gpFilterChanged(); }
 
 function renderGp() {
-    const stFilter = document.getElementById('gp_status').value;
-    const dept     = document.getElementById('gp_dept').value;
-    const line     = document.getElementById('gp_line').value;
-    const work     = document.getElementById('gp_work').value;
-    const kw       = document.getElementById('gp_search').value.trim().toUpperCase();
-
-    const filtered = gpData.filter(r => {
-        if (stFilter === 'confirmed' && r.STATUS === 'PENDING')  return false;
-        if (stFilter === 'pending'   && r.STATUS !== 'PENDING')  return false;
-        if (stFilter === 'expired'   && !isLate(r))              return false;
-        if (dept && r.DEPT_ID !== dept) return false;
-        if (line && r.LINE_ID !== line) return false;
-        if (work && r.WORK_ID !== work) return false;
-        if (kw && !(r.EMPCD?.toUpperCase().includes(kw) || r.EMP_NAME?.toUpperCase().includes(kw))) return false;
-        return true;
-    });
+    const filtered = gpFiltered();
+    renderChips('gp');
 
     if (filtered.length === 0) {
-        document.getElementById('gp_tbody').innerHTML = '<tr><td colspan="8" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
+        document.getElementById('gp_tbody').innerHTML = '<tr><td colspan="10" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
         gpUpdateCounts(0);
         document.getElementById('gp_pageInfo').textContent = '';
         return;
@@ -717,16 +786,17 @@ function renderGp() {
         const chk    = gpSelected.has(r.REQUEST_ID) ? 'checked' : '';
         const selCls = gpSelected.has(r.REQUEST_ID) ? 'table-primary' : '';
         const dept   = [r.DEPT_NAME, r.LINE_NAME, r.WORK_NAME].filter(Boolean).join(' / ');
-        html += `<tr class="${selCls}" style="cursor:pointer;" onclick="gpToggle('${r.REQUEST_ID}')">
-            <td><input type="checkbox" ${chk} onclick="event.stopPropagation();gpToggle('${r.REQUEST_ID}')"></td>
+        html += `<tr class="${selCls}" style="cursor:pointer;" onclick="openDetail('gp','${r.REQUEST_ID}')" title="Bấm để xem chi tiết">
+            <td onclick="event.stopPropagation()"><input type="checkbox" ${chk} onclick="gpToggle('${r.REQUEST_ID}')"></td>
             <td style="font-family:monospace;font-size:.75rem;">${r.EMPCD}</td>
-            <td class="emp-name-cell">${r.EMP_NAME || ''}</td>
-            <td style="font-size:.72rem;color:#64748b;">${dept}</td>
+            <td><div class="emp-name-cell">${r.EMP_NAME || ''}</div><div style="font-size:.7rem;color:#64748b;">${dept}</div></td>
             <td><span class="badge ${gpBadge[r.GP_TYPE] || 'bg-secondary'}">${gpLabel[r.GP_TYPE] || r.GP_TYPE || ''}</span></td>
             <td style="font-size:.75rem;">${fmtDt(gpRealTime(r.OUT_TIME, r))}</td>
             <td style="font-size:.75rem;">${fmtDt(gpRealTime(r.IN_TIME, r))}</td>
+            <td style="font-size:.75rem;" class="text-nowrap">${fmtCreated(r.CREATED_DATE)}</td>
             <td>${statusBadge(r.STATUS)}${lateBadge(r)}</td>
             <td style="font-size:.75rem;">${fmtDate(r.FINAL_DATE)}</td>
+            <td class="text-nowrap" onclick="event.stopPropagation()">${rowActs('gp', r)}</td>
         </tr>`;
     });
     document.getElementById('gp_tbody').innerHTML = html;
@@ -745,18 +815,7 @@ function gpToggle(id) {
 }
 
 function gpToggleAll(chk) {
-    const stFilter = document.getElementById('gp_status').value;
-    const dept = document.getElementById('gp_dept').value;
-    const line = document.getElementById('gp_line').value;
-    const work = document.getElementById('gp_work').value;
-    const kw   = document.getElementById('gp_search').value.trim().toUpperCase();
-    const filtered = gpData.filter(r =>
-        (stFilter !== 'confirmed' || r.STATUS !== 'PENDING') &&
-        (stFilter !== 'pending'   || r.STATUS === 'PENDING') &&
-        (!dept || r.DEPT_ID === dept) &&
-        (!line || r.LINE_ID === line) &&
-        (!work || r.WORK_ID === work) &&
-        (!kw   || r.EMPCD?.toUpperCase().includes(kw) || r.EMP_NAME?.toUpperCase().includes(kw)));
+    const filtered = gpFiltered();
     if (chk.checked) filtered.forEach(r => gpSelected.add(r.REQUEST_ID));
     else             filtered.forEach(r => gpSelected.delete(r.REQUEST_ID));
     renderGp();
@@ -778,10 +837,10 @@ function gpUpdateCounts(filteredTotal) {
     document.getElementById('gp_btnReapprove').disabled = !gpData.some(r => gpSelected.has(r.REQUEST_ID) && r.APPROVE_EXPIRED);
 }
 
-async function gpDelete() {
-    if (gpSelected.size === 0) return;
-    const ids = [...gpSelected];
-    const gpItems = gpData.filter(r => gpSelected.has(r.REQUEST_ID));
+async function gpDelete(only) {
+    if (!only && gpSelected.size === 0) return;
+    const ids = only ? [only] : [...gpSelected];
+    const gpItems = gpData.filter(r => ids.includes(r.REQUEST_ID));
     const fmtDt2 = d => d ? new Date(d).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'}) : '—';
     const gpHead = `<th class="px-2">Mã NV</th><th class="px-2">Họ tên</th><th class="px-2">Loại</th><th class="px-2">Giờ ra</th>`;
     const gpRows = () => gpItems.map(r => `<tr>
@@ -798,7 +857,7 @@ async function gpDelete() {
             });
             const data = await res.json();
             if (data.success) {
-                gpSelected.clear();
+                ids.forEach(x => gpSelected.delete(x));
                 await loadGp();
                 showToast(`Đã xóa ${data.total_deleted} phiếu. Vui lòng kiểm tra và xóa trên ERP.`, 'success');
             } else {
@@ -810,23 +869,13 @@ async function gpDelete() {
 
 // ── Export Excel ─────────────────────────────────────────────────────────────
 function exportLeaves() {
-    const leaveType = document.getElementById('lv_leave_type').value;
-    const dept = document.getElementById('lv_dept').value;
-    const line = document.getElementById('lv_line').value;
-    const work = document.getElementById('lv_work').value;
-    const kw   = document.getElementById('lv_search').value.trim().toUpperCase();
-    const filtered = lvData.filter(r =>
-        (!leaveType || r.LEAVE_TYPE === leaveType) &&
-        (!dept || r.DEPT_ID === dept) &&
-        (!line || r.LINE_ID === line) &&
-        (!work || r.WORK_ID === work) &&
-        (!kw   || r.EMPCD?.toUpperCase().includes(kw) || r.EMP_NAME?.toUpperCase().includes(kw)));
+    const filtered = lvFiltered();
 
     if (!filtered.length) { showToast('Không có dữ liệu để xuất', 'error'); return; }
 
     const fmtDate = d => d ? new Date(d).toLocaleDateString('vi-VN') : '';
     const statusLabel = s => s === 'APPROVED' ? 'Đã XN' : s === 'ASSIGNED' ? 'Đã sắp' : s === 'PENDING' ? 'Chờ duyệt' : s || '';
-    const headers = ['STT','Mã NV','Họ Tên','Phòng Ban','Chuyền','Tổ','Loại Phép','Từ Ngày','Đến Ngày','Số Ngày','Nguồn','Trạng Thái','Ngày XN'];
+    const headers = ['STT','Mã NV','Họ Tên','Phòng Ban','Chuyền','Tổ','Loại Phép','Từ Ngày','Đến Ngày','Số Ngày','Nguồn','Tạo Lúc','Trạng Thái','Ngày XN'];
     let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"/></head><body>';
     html += '<table border="1"><thead><tr>' + headers.map(h => `<th style="background:#d9ead3;font-weight:bold">${h}</th>`).join('') + '</tr></thead><tbody>';
     filtered.forEach((r, i) => {
@@ -842,6 +891,7 @@ function exportLeaves() {
             <td>${fmtDate(r.TO_DATE)}</td>
             <td style="text-align:center">${r.TOTAL_DAYS??''}</td>
             <td>${r.SOURCE==='ASSIGNED'?'Assign':'Tự tạo'}</td>
+            <td>${fmtCreated(r.CREATED_DATE)}</td>
             <td>${statusLabel(r.STATUS)}</td>
             <td>${fmtDate(r.FINAL_DATE)}</td>
         </tr>`;
@@ -851,25 +901,14 @@ function exportLeaves() {
 }
 
 function exportGp() {
-    const stFilter = document.getElementById('gp_status').value;
-    const dept = document.getElementById('gp_dept').value;
-    const line = document.getElementById('gp_line').value;
-    const work = document.getElementById('gp_work').value;
-    const kw   = document.getElementById('gp_search').value.trim().toUpperCase();
-    const filtered = gpData.filter(r =>
-        (stFilter !== 'confirmed' || r.STATUS !== 'PENDING') &&
-        (stFilter !== 'pending'   || r.STATUS === 'PENDING') &&
-        (!dept || r.DEPT_ID === dept) &&
-        (!line || r.LINE_ID === line) &&
-        (!work || r.WORK_ID === work) &&
-        (!kw   || r.EMPCD?.toUpperCase().includes(kw) || r.EMP_NAME?.toUpperCase().includes(kw)));
+    const filtered = gpFiltered();
 
     if (!filtered.length) { showToast('Không có dữ liệu để xuất', 'error'); return; }
 
     const fmtDt   = d => d ? new Date(d).toLocaleString('vi-VN', { dateStyle:'short', timeStyle:'short' }) : '';
     const fmtDate = d => d ? new Date(d).toLocaleDateString('vi-VN') : '';
     const statusLabel = s => s === 'APPROVED' ? 'Đã XN' : s === 'PENDING' ? 'Chưa XN' : s || '';
-    const headers = ['STT','Mã NV','Họ Tên','Phòng Ban','Chuyền','Tổ','Loại','Giờ Ra','Giờ Vào','Trạng Thái','Ngày XN'];
+    const headers = ['STT','Mã NV','Họ Tên','Phòng Ban','Chuyền','Tổ','Loại','Giờ Ra','Giờ Vào','Tạo Lúc','Trạng Thái','Ngày XN'];
     let html = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"/></head><body>';
     html += '<table border="1"><thead><tr>' + headers.map(h => `<th style="background:#cfe2f3;font-weight:bold">${h}</th>`).join('') + '</tr></thead><tbody>';
     filtered.forEach((r, i) => {
@@ -883,6 +922,7 @@ function exportGp() {
             <td>${gpLabel[r.GP_TYPE]||r.GP_TYPE||''}</td>
             <td>${fmtDt(gpRealTime(r.OUT_TIME, r))}</td>
             <td>${fmtDt(gpRealTime(r.IN_TIME, r))}</td>
+            <td>${fmtCreated(r.CREATED_DATE)}</td>
             <td>${statusLabel(r.STATUS)}</td>
             <td>${fmtDate(r.FINAL_DATE)}</td>
         </tr>`;
@@ -893,21 +933,12 @@ function exportGp() {
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 function buildParams(prefix) {
+    // Chỉ khoảng ngày gửi lên API; phòng / chuyền / tổ / loại / tìm / trạng thái lọc ở trình duyệt (lvFiltered / gpFiltered)
     const q = [];
-    const dept   = document.getElementById(`${prefix}_dept`).value;
-    const line   = document.getElementById(`${prefix}_line`).value;
-    const work   = document.getElementById(`${prefix}_work`).value;
-    const from   = document.getElementById(`${prefix}_from`).value;
-    const to     = document.getElementById(`${prefix}_to`).value;
-    const status = document.getElementById(`${prefix}_status`)?.value;
-    const search = document.getElementById(`${prefix}_search`)?.value.trim();
-    if (dept)   q.push(`dept_id=${encodeURIComponent(dept)}`);
-    if (line)   q.push(`line_id=${encodeURIComponent(line)}`);
-    if (work)   q.push(`work_id=${encodeURIComponent(work)}`);
-    if (from)   q.push(`date_from=${encodeURIComponent(from)}`);
-    if (to)     q.push(`date_to=${encodeURIComponent(to)}`);
-    if (status) q.push(`status=${encodeURIComponent(status === 'EXPIRED' ? 'PENDING' : status)}`);   // "Quá hạn chưa ký" lọc thêm ở trình duyệt
-    if (search) q.push(`search=${encodeURIComponent(search)}`);
+    const from = document.getElementById(`${prefix}_from`).value;
+    const to   = document.getElementById(`${prefix}_to`).value;
+    if (from) q.push(`date_from=${encodeURIComponent(from)}`);
+    if (to)   q.push(`date_to=${encodeURIComponent(to)}`);
     // page_size lớn để hầu hết trường hợp chỉ cần 1 lượt gọi API — tránh fetchAllPages() phải
     // lặp nhiều trang, vì mỗi trang sau đều phải quét lại từ đầu (ROWNUM offset), càng nhiều trang
     // càng chậm dần (gần như bình phương số trang).

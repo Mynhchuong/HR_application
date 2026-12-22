@@ -6,11 +6,69 @@
     var initM    = today.Month;
     var monthKey = $"{initY}-{initM:D2}";
     var leaveUrl = Url.Action("LeaveMyRequests", "Leave") + "?openCreate=1";
+
+    // Lịch của team (22/12/2026): quản lý có 2 tab [của tôi | team] (mở sẵn Lịch của tôi — user chốt 22/12), Expat chỉ lịch team (Anh/Hàn).
+    // Dữ liệu dùng lại đúng nguồn trang "Lịch nghỉ & Cổng": đơn nghỉ theo tháng + phiếu ra cổng đã duyệt.
+    var role     = Model.RoleName;
+    var isExpat  = role == "Expat";
+    var hasTeam  = role is "Supervisor" or "DeputyManager" or "Manager" or "Expat" or "Clerk";
+    var lang     = Model.Lang ?? "vi";
+    string T(string vi, string en) => lang == "vi" ? vi : ExpatText.T(lang, en);
+    var gpData   = Url.Action(role == "Clerk" ? "GetClerkPage" : "GetSupervisorPage", "GatePass");
+    var teamFull = isExpat ? Url.Action("TeamCalendarForExpat", "Leave") : Url.Action("TeamCalendar", "Leave");
+    var i18n = System.Text.Json.JsonSerializer.Serialize(new
+    {
+        month = T("Tháng {m}/{y}", "{m}/{y}"),
+        dows = lang == "vi" ? new[] { "CN", "T2", "T3", "T4", "T5", "T6", "T7" }
+                            : new[] { T("CN", "Sun"), T("T2", "Mon"), T("T3", "Tue"), T("T4", "Wed"), T("T5", "Thu"), T("T6", "Fri"), T("T7", "Sat") },
+        leave = T("Nghỉ", "On leave"),
+        gp = T("Ra cổng", "Gate pass"),
+        none = T("Không ai nghỉ hay ra cổng ngày này", "No one on leave or out on this day"),
+        pending = T("chờ duyệt", "pending"),
+        days = T("ngày", "day(s)"),
+        pick = T("Chạm vào 1 ngày để xem ai nghỉ, ai ra cổng", "Tap a day to see who is on leave or out"),
+        search = T("🔍 Tìm tên hoặc mã NV trong ngày này…", "🔍 Search name or code on this day…"),
+        notFound = T("Không tìm thấy ai", "No one found"),
+        dayFmt = T("{dow}, ngày {d}/{m}", "{dow}, {d}/{m}"),
+        leaveTypes = lang == "vi"
+            ? new Dictionary<string, string> { ["AL"] = "Phép năm", ["NL"] = "Không lương", ["SI"] = "Bệnh có giấy", ["DT"] = "Đám tang", ["DC"] = "Đám cưới", ["CT"] = "Công tác", ["VS"] = "Vợ sanh", ["DS"] = "Dưỡng sức", ["KT"] = "Khám thai", ["CL"] = "BHXH", ["SL"] = "Bệnh", ["NPL"] = "Không lương", ["OTH"] = "Khác" }
+            : new Dictionary<string, string> { ["AL"] = T("", "Annual leave"), ["NL"] = T("", "Unpaid leave"), ["SI"] = T("", "Sick leave (with certificate)"), ["DT"] = T("", "Funeral"), ["DC"] = T("", "Wedding"), ["CT"] = T("", "Business trip"), ["VS"] = T("", "Childbirth"), ["DS"] = T("", "Postnatal recovery"), ["KT"] = T("", "Prenatal checkup") },
+        gpTypes = new Dictionary<string, string> { ["OUT"] = T("Ra ngoài", "Out"), ["IN"] = T("Vào trễ", "Late in"), ["MID"] = T("Ra - Vào", "Out & back") }
+    });
 }
 
-<div class="home-feature-heading">Xem lại trong tháng<span class="home-feature-sub">Tăng ca · Nghỉ phép · Ra cổng</span></div>
+@if (hasTeam && !isExpat)
+{
+    <div class="cal-tabs" id="calTabs">
+        <button type="button" data-cal="me">🙋 Lịch của tôi</button>
+        <button type="button" data-cal="team">👥 Lịch của team</button>
+    </div>
+}
 
-<div id="homeMyCalendar" class="home-mycal mc2" data-empcd="@Model.EmpCd" data-init-month="@monthKey">
+@if (hasTeam)
+{
+<div id="homeTeamCalendar" class="home-mycal mc2 tcal" data-cal-panel="team" data-init-month="@monthKey"
+     data-leave-url="@Url.Action("GetTeamSchedulePage", "Leave")" data-gp-url="@gpData" data-i18n="@i18n">
+    <div class="home-mycal-header">
+        <button type="button" class="mycal-nav" data-nav="prev" aria-label="‹">‹</button>
+        <div class="mycal-title">
+            <span class="mycal-title-sub">@T("Lịch của team", "Team calendar")</span>
+            <span class="mycal-title-text" data-tcal-title></span>
+        </div>
+        <button type="button" class="mycal-nav" data-nav="next" aria-label="›">›</button>
+    </div>
+    <div class="home-mycal-grid" data-tcal-grid></div>
+    <div class="tcal-legend"><span><i class="tb l"></i>@T("Số người nghỉ", "On leave")</span><span><i class="tb g"></i>@T("Số người ra cổng", "Gate pass")</span></div>
+    <div class="tcal-day" data-tcal-day></div>
+    <div class="home-mycal-actions"><a href="@teamFull" class="mycal-cta">@T("Xem lịch team đầy đủ", "See full team calendar") ›</a></div>
+</div>
+}
+
+@if (!isExpat)
+{
+<div class="home-feature-heading" data-cal-panel="me">Xem lại trong tháng<span class="home-feature-sub">Tăng ca · Nghỉ phép · Ra cổng</span></div>
+
+<div id="homeMyCalendar" class="home-mycal mc2" data-cal-panel="me" data-empcd="@Model.EmpCd" data-init-month="@monthKey">
     <div class="home-mycal-header">
         <button type="button" class="mycal-nav" data-nav="prev" aria-label="Tháng trước">‹</button>
         <div class="mycal-title">
@@ -57,3 +115,4 @@
         </div>
     </div>
 </div>
+}

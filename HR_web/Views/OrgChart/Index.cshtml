@@ -41,14 +41,63 @@
         ["notFound"] = L("Không tìm thấy", "Not found"),
         ["nResigned"] = L("{n} đã nghỉ", "{n} resigned"),
         ["nextRed"] = L("Tới hộp đã nghỉ kế tiếp", "Next resigned box"),
-        ["st_PENDING"] = L("Chờ duyệt", "Pending"), ["st_APPLIED"] = L("Đã áp dụng", "Applied"), ["st_REJECTED"] = L("Từ chối", "Rejected")
+        ["st_PENDING"] = L("Chờ duyệt", "Pending"), ["st_APPLIED"] = L("Đã áp dụng", "Applied"), ["st_REJECTED"] = L("Từ chối", "Rejected"),
+        ["branchOnly"] = L("Chỉ xem nhánh này", "Show only this branch"),
+        ["viewing"] = L("Đang xem nhánh", "Viewing branch"),
+        ["viewAll"] = L("Xem toàn bộ sơ đồ", "Show whole chart"),
+        ["upLevel"] = L("Lên 1 cấp", "Up one level"),
+        ["fitAll"] = L("Xem toàn bộ", "Fit whole chart"),
+        ["fitTree"] = L("Xem toàn bộ dạng cây", "View whole tree"),
+        ["listView"] = L("Dạng danh sách", "List view"),
+        ["exitFit"] = L("Thoát xem toàn bộ", "Exit full view")
     };
 }
 @Html.AntiForgeryToken()
 <style>
     .oc-page { padding: 1.5rem 1rem 3rem; }
-    .oc-top { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .8rem; }
-    .oc-top select { border: 1.5px solid #e2e8f0; border-radius: 10px; padding: .45rem .7rem; font-size: .88rem; background: #fff; min-width: 240px; max-width: 100%; }
+    /* Tầng 1 */
+    .oc-head { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; margin-bottom: .8rem; }
+    .oc-menu { border-radius: 12px; padding: .35rem; min-width: 230px; box-shadow: 0 8px 24px rgba(0,0,0,.12); border: 1px solid #e2e8f0; }
+    .oc-menu .dropdown-item { border-radius: 8px; font-size: .84rem; font-weight: 600; padding: .45rem .7rem; color: #334155; }
+    /* Tầng 2 + 3 nằm trong khung sơ đồ */
+    .oc-card { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: hidden; }
+    .oc-tools { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem .75rem; border-bottom: 1px solid #f1f5f9; }
+    .oc-grp { display: inline-flex; flex-wrap: wrap; gap: .4rem; align-items: center; }
+    .oc-seg { display: inline-flex; } .oc-seg > .oc-btn { border-radius: 0; margin-left: -1.5px; }
+    .oc-seg > .oc-btn:first-child { border-radius: 10px 0 0 10px; margin-left: 0; } .oc-seg > .oc-btn:last-child { border-radius: 0 10px 10px 0; }
+    .oc-tools .oc-legend { flex-basis: 100%; margin: 0; }
+    .oc-mode { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .5rem .8rem; font-size: .85rem; border-bottom: 1px solid #f1f5f9; border-left: 4px solid; }
+    .oc-mode.pick { background: #fdf2f8; color: #9d174d; border-left-color: #e91e63; }
+    .oc-mode.sel { background: #fef2f2; color: #991b1b; border-left-color: #dc2626; }
+    .oc-mode.branch { background: #eef2ff; color: #3730a3; border-left-color: #6366f1; }
+    .oc-drawer { width: min(460px, 100vw) !important; }
+    /* Chế độ sửa (HR): nút nhanh trên hộp + kéo thả (22/12/2026) */
+    .oc-editsw { display: inline-flex; align-items: center; gap: 6px; }
+    .oc-editsw:has(input:checked) { background: #fdf2f8; border-color: #e91e63; color: #be185d; }
+    .oc-qa { display: none; position: absolute; top: -13px; left: 50%; transform: translateX(-50%); gap: 3px; z-index: 4; white-space: nowrap; }
+    .oc-qa button { width: 26px; height: 26px; border-radius: 50%; border: 1.5px solid #e2e8f0; background: #fff; font-size: .78rem; line-height: 1; padding: 0;
+                    box-shadow: 0 2px 6px rgba(0,0,0,.12); color: #334155; cursor: pointer; }
+    .oc-qa button:hover { border-color: #e91e63; color: #e91e63; } .oc-qa button[data-qa=del]:hover { border-color: #dc2626; color: #dc2626; }
+    .oc-editing .oc-node:hover .oc-qa, .oc-editing .oc-node.qa-on .oc-qa { display: inline-flex; }
+    @@media (hover: none) { .oc-editing .oc-qa { display: inline-flex; } }
+    .oc-mini .oc-qa { top: 50%; left: auto; right: 4px; transform: translateY(-50%); }
+    .oc-row .oc-qa { position: static; transform: none; display: none; flex-shrink: 0; } .oc-editing .oc-row .oc-qa { display: inline-flex; }
+    .oc-editing .oc-node[draggable=true] { cursor: grab; }
+    .oc-node.dragging { opacity: .35; }
+    .oc-node.drop-child { outline: 3px dashed #16a34a; outline-offset: 3px; background: #f0fdf4; }
+    .oc-node.drop-before { box-shadow: -7px 0 0 #16a34a; } .oc-node.drop-after { box-shadow: 7px 0 0 #16a34a; }
+    .oc-mini.drop-before { box-shadow: 0 -6px 0 #16a34a; } .oc-mini.drop-after { box-shadow: 0 6px 0 #16a34a; }
+    .oc-pop { position: absolute; z-index: 1060; width: 290px; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: .6rem; }
+    .oc-pop-h { display: flex; align-items: center; justify-content: space-between; gap: .4rem; font-size: .82rem; margin-bottom: .4rem; }
+    .oc-pop input { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 9px; padding: .4rem .6rem; font-size: .85rem; margin-bottom: .35rem; }
+    .oc-pop-list { max-height: 210px; overflow: auto; margin-bottom: .35rem; }
+    .oc-pop-list div { padding: .35rem .5rem; border-radius: 8px; font-size: .82rem; cursor: pointer; }
+    .oc-pop-list div.on, .oc-pop-list div:hover { background: #fdf2f8; color: #be185d; }
+    .oc-pop-f { display: flex; gap: .4rem; align-items: center; flex-wrap: wrap; }
+    .oc-bulk-tbl { width: 100%; font-size: .8rem; border-collapse: collapse; }
+    .oc-bulk-tbl th { background: #f1f5f9; color: #64748b; font-size: .7rem; padding: .35rem .45rem; text-align: left; }
+    .oc-bulk-tbl td { border-top: 1px solid #f1f5f9; padding: .3rem .45rem; } .oc-bulk-tbl tr.err td { background: #fef2f2; }
+    .oc-head select { border: 1.5px solid #e2e8f0; border-radius: 10px; padding: .45rem .7rem; font-size: .88rem; background: #fff; min-width: 240px; max-width: 100%; }
     .oc-rev { font-size: .78rem; color: #64748b; }
     .oc-btn { border: 1.5px solid #e2e8f0; background: #fff; border-radius: 10px; padding: .4rem .75rem; font-size: .8rem; font-weight: 700; color: #334155; cursor: pointer; }
     .oc-btn:hover { border-color: #94a3b8; }
@@ -60,10 +109,9 @@
     .oc-legend .lp::before { border: 1.5px solid #f59e0b; background: #fffbeb; }
     .oc-panel { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.07); padding: .9rem 1rem; margin-bottom: .9rem; }
     .oc-panel h6 { font-size: .9rem; font-weight: 800; margin: 0 0 .6rem; }
-    .oc-wrap { background: #fff; border-radius: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.07); overflow: auto; position: relative; min-height: 300px; }
+    .oc-wrap { overflow: auto; position: relative; min-height: 300px; }
     /* máy tính: sơ đồ cuộn TRONG khung -> thanh chọn / tìm / nút luôn nhìn thấy khi nhảy tới kết quả */
-    @@media (min-width: 768px) { .oc-wrap { max-height: calc(100vh - 230px); } }
-    .oc-zoom { position: sticky; top: 8px; left: 8px; z-index: 3; display: inline-flex; gap: 4px; margin: 8px; }
+    @@media (min-width: 768px) { .oc-wrap { max-height: calc(100vh - 260px); } }
     .oc-canvas { padding: 10px 24px 40px; transform-origin: 0 0; display: inline-block; min-width: 100%; }
     .oc-empty { padding: 3rem 1rem; text-align: center; color: #94a3b8; }
 
@@ -127,11 +175,20 @@
     .oc-search .n { font-size: .72rem; color: #64748b; white-space: nowrap; }
     .oc-search button { border: 0; background: #f1f5f9; border-radius: 7px; width: 26px; height: 26px; color: #334155; }
     .oc-btn.red { color: #b91c1c; border-color: #fecaca; background: #fef2f2; }
-    /* HR chọn cấp trên ngay trên sơ đồ */
-    .oc-pickbar { position: sticky; top: 0; z-index: 5; background: #fdf2f8; border: 1.5px solid #f9a8d4; color: #9d174d; border-radius: 12px;
-                  padding: .55rem .8rem; margin-bottom: .6rem; font-size: .85rem; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
     .oc-picking .oc-node:hover, .oc-picking .oc-row:hover { outline: 3px dashed #e91e63; outline-offset: 2px; }
     .oc-picking .oc-node.self, .oc-picking .oc-row.self { opacity: .35; }
+    /* Tổ đông người (22/12/2026): từ STACK_MIN NV không có cấp dưới thì xếp thành cột thay vì 1 hàng ngang dài */
+    .oc-stack { display: grid; gap: 6px; padding: 8px; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 12px; }
+    .oc-node.oc-mini { width: 200px; display: flex; align-items: center; gap: 8px; text-align: left; padding: 5px 8px; }
+    .oc-node.oc-mini .oc-av { width: 34px; height: 34px; margin: 0; flex-shrink: 0; font-size: .75rem; }
+    .oc-mini .oc-txt { min-width: 0; flex: 1; }
+    .oc-mini .oc-name, .oc-mini .oc-sub, .oc-mini .oc-fn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .oc-mini .oc-tag { top: -7px; right: -4px; }
+    /* HR chọn nhiều hộp để xoá */
+    .oc-node.sel { outline: 3px solid #dc2626; outline-offset: 2px; }
+    .oc-node.sel::after { content: '✓'; position: absolute; top: -9px; left: -7px; width: 20px; height: 20px; border-radius: 50%; background: #dc2626;
+                          color: #fff; font-size: .7rem; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+    .oc-row.sel { background: #fee2e2 !important; box-shadow: inset 4px 0 0 #dc2626; }
     /* Cài đặt sơ đồ (HR, máy tính) */
     .os-tbl { width: 100%; font-size: .82rem; border-collapse: collapse; }
     .os-tbl th { background: #f1f5f9; color: #64748b; font-size: .7rem; text-transform: uppercase; padding: .45rem .5rem; text-align: left; }
@@ -140,46 +197,122 @@
     .os-scope { display: grid; grid-template-columns: 2fr 2fr 2fr auto; gap: 6px; margin-bottom: 6px; }
     .os-scope select { border: 1.5px solid #e2e8f0; border-radius: 8px; padding: .35rem .5rem; font-size: .82rem; }
     @@media (max-width: 575.98px) { .oc-search { flex: 1 1 100%; } .oc-search input { width: 100%; flex: 1; } }
-    @@media (max-width: 575.98px) { .oc-page { padding: 1rem .5rem 3rem; } .oc-top select { min-width: 0; flex: 1 1 100%; } }
+    @@media (max-width: 575.98px) { .oc-page { padding: 1rem .5rem 3rem; } .oc-head select { min-width: 0; flex: 1 1 100%; } }
 </style>
 
 <div class="oc-page">
-    <div class="oc-top">
-        <h5 class="mb-0 me-2" style="font-weight:800"><i class="bi bi-diagram-3 me-1"></i>@tx["title"]</h5>
+    @* Tầng 1: chọn sơ đồ + việc quản trị (HR gom vào 1 menu) — bố cục gọn 3 tầng 22/12/2026 *@
+    <div class="oc-head">
+        <h5 class="mb-0" style="font-weight:800"><i class="bi bi-diagram-3 me-1"></i>@tx["title"]</h5>
         <select id="ocSel" onchange="loadChart(+this.value)"></select>
         <span class="oc-rev" id="ocRev"></span>
-        <span class="oc-search" id="ocSearch"><i class="bi bi-search" style="color:#94a3b8"></i><input id="ocQ" type="search" placeholder="@tx["search"]" autocomplete="off">
-            <span class="n" id="ocQN"></span><button type="button" onclick="stepHit(-1)" title="▲">‹</button><button type="button" onclick="stepHit(1)" title="▼">›</button></span>
-        <button type="button" class="oc-btn red" id="ocRedBtn" style="display:none" onclick="nextRed()" title="@tx["nextRed"]"><i class="bi bi-person-x me-1"></i><span id="ocRedTx"></span></button>
         <span style="flex:1"></span>
         <button type="button" class="oc-btn" id="ocMyBtn" style="display:none" onclick="toggleMine()"><i class="bi bi-list-check me-1"></i>@tx["myReq"]<span class="bdg" id="ocMyBdg" style="display:none"></span></button>
         @if (isHr)
         {
-            <label class="oc-btn mb-0" style="display:inline-flex;align-items:center;gap:6px"><input type="checkbox" id="ocWorker" onchange="setWorker(this.checked)"> Cho công nhân xem</label>
             <button type="button" class="oc-btn" onclick="toggleQueue()"><i class="bi bi-inbox me-1"></i>Hàng chờ đề xuất<span class="bdg" id="ocQBdg" style="display:none"></span></button>
-            <button type="button" class="oc-btn" onclick="openSettings()"><i class="bi bi-gear me-1"></i>Cài đặt sơ đồ</button>
-            <a class="oc-btn text-decoration-none" id="ocXls" href="@Url.Action("ExportExcel", "OrgChart")" onclick="xlsBusy(this)" title="1 file, mỗi sơ đồ 1 sheet, có ảnh"><i class="bi bi-file-earmark-excel me-1" style="color:#16a34a"></i>Xuất Excel (tất cả)</a>
+            <div class="dropdown">
+                <button type="button" class="oc-btn dropdown-toggle" data-bs-toggle="dropdown" data-bs-auto-close="outside"><i class="bi bi-sliders me-1"></i>Quản trị</button>
+                <div class="dropdown-menu dropdown-menu-end oc-menu">
+                    <button type="button" class="dropdown-item" onclick="closeMenu(this);openSettings()"><i class="bi bi-gear me-2"></i>Cài đặt sơ đồ</button>
+                    <button type="button" class="dropdown-item" id="ocSelBtn" onclick="closeMenu(this);startSelect()"><i class="bi bi-check2-square me-2"></i>Chọn nhiều để xoá</button>
+                    <a class="dropdown-item" id="ocXls" href="@Url.Action("ExportExcel", "OrgChart")" onclick="xlsBusy(this)" title="1 file, mỗi sơ đồ 1 sheet, có ảnh"><i class="bi bi-file-earmark-excel me-2" style="color:#16a34a"></i>Xuất Excel (tất cả)</a>
+                    <div class="dropdown-divider"></div>
+                    <label class="dropdown-item mb-0" style="cursor:pointer"><input type="checkbox" id="ocWorker" class="me-2" onchange="setWorker(this.checked)">Cho công nhân xem</label>
+                </div>
+            </div>
         }
     </div>
-    <div class="oc-legend"><span class="lv">@tx["vacant"]</span><span class="lr">@tx["resigned"]</span><span class="lp">@tx["pending"]</span></div>
 
-    @if (isHr)
-    {
-        <div class="oc-panel" id="ocQueue" style="display:none"><h6>Hàng chờ đề xuất sửa sơ đồ</h6><div id="ocQList"></div></div>
-    }
-    <div class="oc-pickbar" id="ocPick" style="display:none"><i class="bi bi-hand-index"></i>
-        <span>Bấm vào hộp sẽ làm <b>cấp trên</b> của “<b id="ocPickName"></b>”</span><span style="flex:1"></span>
-        <button type="button" class="oc-btn" onclick="cancelPick()">Huỷ</button></div>
-    <datalist id="ocLevels"></datalist>
-    <div class="oc-panel" id="ocMine" style="display:none"><h6>@tx["myReq"]</h6><div id="ocMineList"></div></div>
-
-    <div class="oc-wrap" id="ocWrap">
-        <div class="oc-zoom" id="ocZoom">
-            <button type="button" class="oc-btn" onclick="zoom(-0.1)">−</button><button type="button" class="oc-btn" onclick="zoom(0.1)">+</button>
-            <button type="button" class="oc-btn" onclick="expandAll(true)">@tx["expandAll"]</button><button type="button" class="oc-btn" onclick="expandAll(false)">@tx["collapse"]</button>
+    <div class="oc-card">
+        @* Tầng 2: công cụ xem sơ đồ — tìm, hộp đã nghỉ, mở/thu, zoom, xem toàn bộ *@
+        <div class="oc-tools">
+            <span class="oc-search" id="ocSearch"><i class="bi bi-search" style="color:#94a3b8"></i><input id="ocQ" type="search" placeholder="@tx["search"]" autocomplete="off">
+                <span class="n" id="ocQN"></span><button type="button" onclick="stepHit(-1)" title="▲">‹</button><button type="button" onclick="stepHit(1)" title="▼">›</button></span>
+            <button type="button" class="oc-btn red" id="ocRedBtn" style="display:none" onclick="nextRed()" title="@tx["nextRed"]"><i class="bi bi-person-x me-1"></i><span id="ocRedTx"></span></button>
+            @if (isHr)
+            {
+                <label class="oc-btn mb-0 oc-editsw" id="ocEditSw" title="Hiện nút nhanh trên từng hộp + kéo thả để chuyển / đổi thứ tự"><input type="checkbox" id="ocEdit" onchange="setEdit(this.checked)"><i class="bi bi-pencil-square"></i> Chế độ sửa</label>
+            }
+            <span style="flex:1"></span>
+            <span class="oc-grp" id="ocZoom">
+                <span class="oc-seg"><button type="button" class="oc-btn" onclick="expandAll(true)">@tx["expandAll"]</button><button type="button" class="oc-btn" onclick="expandAll(false)">@tx["collapse"]</button></span>
+                <span class="oc-seg"><button type="button" class="oc-btn" onclick="zoom(-0.1)" title="Ctrl + cuộn chuột / chụm 2 ngón">−</button><span class="oc-btn" id="ocZoomPct" style="cursor:default;min-width:52px;text-align:center">100%</span><button type="button" class="oc-btn" onclick="zoom(0.1)" title="Ctrl + cuộn chuột / mở 2 ngón">+</button></span>
+                <button type="button" class="oc-btn pri" id="ocFitBtn" onclick="fitAll()"><i class="bi bi-arrows-angle-contract me-1"></i>@tx["fitAll"]</button>
+                <button type="button" class="oc-btn pri" id="ocExitFitBtn" style="display:none" onclick="exitFit()"><i class="bi bi-x-lg me-1"></i>@tx["exitFit"]</button>
+                <button type="button" class="oc-btn" id="ocListBtn" style="display:none" onclick="backToList()">@tx["listView"]</button>
+            </span>
+            <div class="oc-legend"><span class="lv">@tx["vacant"]</span><span class="lr">@tx["resigned"]</span><span class="lp">@tx["pending"]</span></div>
         </div>
-        <div class="oc-canvas" id="ocCanvas"><div class="oc-empty">@tx["loading"]</div></div>
+
+        @* Tầng 3: thanh chế độ — chỉ hiện khi đang chọn cấp trên / chọn để xoá / xem riêng 1 nhánh *@
+        <div class="oc-mode pick" id="ocPick" style="display:none"><i class="bi bi-hand-index"></i>
+            <span>Bấm vào hộp sẽ làm <b>cấp trên</b> của “<b id="ocPickName"></b>”</span><span style="flex:1"></span>
+            <button type="button" class="oc-btn" onclick="cancelPick()">Huỷ</button></div>
+        @if (isHr)
+        {
+            <div class="oc-mode sel" id="ocSelBar" style="display:none"><i class="bi bi-check2-square"></i>
+                <span>Bấm vào các hộp cần xoá · đã chọn <b id="ocSelN">0</b> hộp</span><span style="flex:1"></span>
+                <button type="button" class="oc-btn" onclick="clearSelect()">Bỏ chọn</button>
+                <button type="button" class="oc-btn" onclick="endSelect()">Xong</button>
+                <button type="button" class="oc-btn red" id="ocSelDel" onclick="deleteSelected()" disabled><i class="bi bi-trash me-1"></i>Xoá các hộp đã chọn</button></div>
+        }
+        <div class="oc-mode branch" id="ocBranch" style="display:none"><i class="bi bi-diagram-2"></i>
+            <span>@tx["viewing"]: <b id="ocBranchName"></b></span><span style="flex:1"></span>
+            <button type="button" class="oc-btn" id="ocBranchUp" onclick="branchUp()">↑ @tx["upLevel"]</button>
+            <button type="button" class="oc-btn" onclick="showBranch(null)">@tx["viewAll"]</button></div>
+
+        <div class="oc-wrap" id="ocWrap">
+            <div class="oc-canvas" id="ocCanvas"><div class="oc-empty">@tx["loading"]</div></div>
+        </div>
     </div>
+    <datalist id="ocLevels"></datalist>
+</div>
+
+@if (isHr)
+{
+<!-- Ô chọn người ngay tại hộp (thêm cấp dưới / đổi người) — không mở popup -->
+<div class="oc-pop" id="ocPop" style="display:none">
+    <div class="oc-pop-h"><b id="ocPopTitle"></b><button type="button" class="btn-close" style="font-size:.6rem" onclick="closePop()"></button></div>
+    <input id="ocPopQ" autocomplete="off" placeholder="Gõ mã hoặc tên NV...">
+    <div class="oc-pop-list" id="ocPopList"></div>
+    <input id="ocPopLvl" list="ocLevels" maxlength="60" placeholder="Cấp bậc (không bắt buộc)">
+    <div class="oc-pop-f">
+        <button type="button" class="oc-btn" id="ocPopVac">Vị trí trống</button>
+        <button type="button" class="oc-btn" id="ocPopBulk">Thêm nhiều…</button>
+        <span style="flex:1"></span><span class="oc-sub">Enter = chọn</span>
+    </div>
+</div>
+<!-- Dán danh sách để thêm cả tổ -->
+<div class="modal fade" id="ocBulk" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content" style="border-radius:16px">
+    <div class="modal-header py-2"><h6 class="modal-title" style="font-weight:800"><i class="bi bi-people me-1"></i>Thêm nhiều người dưới “<span id="ocBulkPar"></span>”</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="oc-sub mb-1">Dán từ Excel: mỗi dòng 1 người — <b>Mã NV</b> [Tab] <b>Cấp bậc</b> [Tab] <b>Chức năng</b> (2 cột sau không bắt buộc). Chỉ có mã thì dán cả cột mã cũng được. Dòng không có mã = vị trí trống.</div>
+        <textarea id="ocBulkTx" rows="8" class="form-control" style="font-family:monospace;font-size:.85rem" placeholder="23091201&#9;Tổ trưởng&#9;May 1&#10;23091507&#10;23091633"></textarea>
+        <div class="text-end mt-2"><button type="button" class="oc-btn" id="ocBulkPrev">Xem trước</button></div>
+        <div id="ocBulkRes" class="mt-2"></div>
+    </div>
+    <div class="modal-footer py-2"><span class="oc-sub me-auto" id="ocBulkSum"></span>
+        <button type="button" class="oc-btn" data-bs-dismiss="modal">Đóng</button>
+        <button type="button" class="oc-btn pri" id="ocBulkAdd" disabled>Thêm</button></div>
+</div></div></div>
+}
+
+@* Ngăn kéo bên phải: không đẩy sơ đồ xuống như panel cũ *@
+@if (isHr)
+{
+<div class="offcanvas offcanvas-end oc-drawer" tabindex="-1" id="ocQueue">
+    <div class="offcanvas-header py-2"><h6 class="mb-0" style="font-weight:800"><i class="bi bi-inbox me-1"></i>Hàng chờ đề xuất</h6><button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button></div>
+    <div class="offcanvas-body pt-0">
+        <div class="d-flex gap-2 mb-2"><button type="button" class="oc-btn pri" id="ocQTabP" onclick="setQueueTab('PENDING')">Chờ duyệt</button>
+            <button type="button" class="oc-btn" id="ocQTabA" onclick="setQueueTab('')">Xem tất cả</button></div>
+        <div id="ocQList"></div>
+    </div>
+</div>
+}
+<div class="offcanvas offcanvas-end oc-drawer" tabindex="-1" id="ocMine">
+    <div class="offcanvas-header py-2"><h6 class="mb-0" style="font-weight:800"><i class="bi bi-list-check me-1"></i>@tx["myReq"]</h6><button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button></div>
+    <div class="offcanvas-body pt-0"><div id="ocMineList"></div></div>
 </div>
 
 <!-- Chi tiết hộp + đề xuất / sửa trực tiếp -->
@@ -206,7 +339,8 @@
     const URL = { charts: '@Url.Action("Charts", "OrgChart")', chart: '@Url.Action("Chart", "OrgChart")', changes: '@Url.Action("Changes", "OrgChart")',
                   propose: '@Url.Action("Propose", "OrgChart")', decide: '@Url.Action("Decide", "OrgChart")', node: '@Url.Action("SaveNode", "OrgChart")',
                   config: '@Url.Action("SetConfig", "OrgChart")', move: '@Url.Action("MoveNode", "OrgChart")', emp: '@Url.Action("GetEmp", "Dropdown")',
-                  settings: '@Url.Action("ChartSettings", "OrgChart")', chartSave: '@Url.Action("SaveChart", "OrgChart")', chartMove: '@Url.Action("MoveChart", "OrgChart")' };
+                  settings: '@Url.Action("ChartSettings", "OrgChart")', chartSave: '@Url.Action("SaveChart", "OrgChart")', chartMove: '@Url.Action("MoveChart", "OrgChart")',
+                  delMany: '@Url.Action("DeleteNodes", "OrgChart")', addMany: '@Url.Action("AddNodes", "OrgChart")', place: '@Url.Action("PlaceNode", "OrgChart")' };
     const THUMB = document.documentElement.getAttribute('data-ep-thumb') || '';
     const TOKEN = () => document.querySelector('input[name="__RequestVerificationToken"]')?.value || '';
     const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -214,6 +348,12 @@
     const toast = (m, t) => window.showToast ? showToast(m, t || 'info') : null;
     let charts = [], chart = null, nodes = [], byId = {}, kids = {}, open = new Set(), canPropose = false, scale = 1;
     let hitId = null, hits = [], hitIdx = -1, redIdx = -1, pick = null;
+    // selMode: HR đang chọn nhiều hộp để xoá; branchId: đang xem riêng nhánh của hộp này (null = cả sơ đồ)
+    let selMode = false, selected = new Set(), branchId = null;
+    const STACK_MIN = 5;   // từ 5 NV không có cấp dưới thì xếp cột
+    let treeOnMobile = false;
+    let preFit = null;
+    let editMode = false;   // HR bật "Chế độ sửa": nút nhanh trên hộp + kéo thả (máy tính)   // trạng thái trước khi "Xem toàn bộ" (nhánh mở, cỡ zoom, dạng danh sách) để nút Thoát trả lại đúng như cũ   // điện thoại bấm "Xem toàn bộ dạng cây" -> vẽ cây thu nhỏ thay cho danh sách
 
     async function getJson(u) { const r = await fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest' } }); return r.json(); }
     async function postJson(u, body) {
@@ -255,10 +395,13 @@
         $('ocCanvas').innerHTML = `<div class="oc-empty">${TX.loading}</div>`;
         const d = await getJson(`${URL.chart}?id=${id}`);
         if (!d.success) { $('ocCanvas').innerHTML = `<div class="oc-empty">${esc(d.message || '')}</div>`; return; }
+        if (!chart || chart.id !== id) { preFit = null; scale = 1; }   // sang sơ đồ khác: bỏ "Xem toàn bộ", về 100%
         chart = d.chart; nodes = d.nodes || []; canPropose = !!d.canPropose;
         if ([...$('ocSel').options].some(o => +o.value === id)) $('ocSel').value = id;   // mở từ hàng chờ / sơ đồ mới -> ô chọn khớp
         $('ocLevels').innerHTML = (d.levels || []).map(l => `<option value="${esc(l)}"></option>`).join('');
         hits = []; hitIdx = -1; redIdx = -1; hitId = null; $('ocQN').textContent = '';
+        if (!opt || !opt.keepBranch) branchId = null;
+        selected.clear(); updSelBar();
         if (!opt || !opt.keepQuery) $('ocQ').value = '';
         byId = {}; kids = {}; nodes.forEach(n => { byId[n.id] = n; (kids[n.parentId || 0] = kids[n.parentId || 0] || []).push(n); });
         Object.values(kids).forEach(a => a.sort((x, y) => x.sort - y.sort || x.id - y.id));
@@ -280,7 +423,7 @@
         return `<div class="oc-av">${src ? `<img src="${esc(src)}" alt="" loading="lazy" onerror="this.replaceWith(document.createTextNode('${esc(initials(n)).replace(/'/g, '&#39;')}'))">` : esc(initials(n))}</div>`;
     }
     const cls = n => (n.type === 'GROUP' ? 'group' : n.type === 'VACANT' ? 'vacant' : '') + (n.resigned ? ' resigned' : '') + (n.pending ? ' pend' : '') +
-                     (n.id === hitId ? ' hit' : '') + (pick && (n.id === pick.id || isUnder(n.id, pick.id)) ? ' self' : '');
+                     (n.id === hitId ? ' hit' : '') + (pick && (n.id === pick.id || isUnder(n.id, pick.id)) ? ' self' : '') + (selected.has(n.id) ? ' sel' : '');
     // a nằm dưới b (con / cháu)?
     function isUnder(a, b) { for (let x = byId[a], i = 0; x && x.parentId && i < 60; x = byId[x.parentId], i++) if (x.parentId === b) return true; return false; }
     function inner(n) {
@@ -294,17 +437,57 @@
                (n.resigned ? `<span class="oc-tag r">${TX.resigned}</span>` : n.pending ? `<span class="oc-tag p">${TX.pending}</span>` : '');
     }
     const isMobile = () => window.matchMedia('(max-width: 767.98px)').matches;
+    const useList = () => isMobile() && !treeOnMobile;
+    // Thu / phóng bằng transform + bù lề âm để khung cuộn co theo (không thì thu nhỏ vẫn còn khoảng trống cuộn bằng cỡ thật)
+    function applyScale() {
+        const c = $('ocCanvas');
+        c.style.transform = `scale(${scale})`; c.style.marginRight = c.style.marginBottom = '0px';
+        const w = c.offsetWidth, h = c.offsetHeight;
+        c.style.marginRight = `${-w * (1 - scale)}px`; c.style.marginBottom = `${-h * (1 - scale)}px`;
+        updZoomUi();
+    }
+    function updZoomUi() {
+        if ($('ocZoomPct')) $('ocZoomPct').textContent = Math.round(scale * 100) + '%';
+        if ($('ocFitBtn')) { $('ocFitBtn').style.display = preFit ? 'none' : ''; $('ocExitFitBtn').style.display = preFit ? '' : 'none'; }
+        if ($('ocListBtn')) $('ocListBtn').style.display = isMobile() && !preFit ? '' : 'none';
+    }
+
+    // Nút nhanh trên hộp khi bật Chế độ sửa: + thêm cấp dưới · ⇄ đổi người · ✎ sửa đủ · 🗑 xoá
+    const editing = () => IS_HR && editMode && !selMode && !pick;
+    const qa = n => !editing() ? '' : `<div class="oc-qa"><button type="button" data-qa="add" title="Thêm cấp dưới">＋</button>` +
+        (n.type !== 'GROUP' ? `<button type="button" data-qa="swap" title="Đổi người / để trống">⇄</button>` : '') +
+        `<button type="button" data-qa="edit" title="Sửa đầy đủ">✎</button><button type="button" data-qa="del" title="Xoá hộp">🗑</button></div>`;
+    const drag = () => editing() && !isMobile() ? ' draggable="true"' : '';
+
+    // Hộp gọn trong cụm xếp cột: ảnh nhỏ + tên + cấp bậc/chức năng trên 1 dòng
+    function mini(n) {
+        const name = n.type === 'GROUP' ? (n.title || n.level) : n.type === 'VACANT' ? TX.vacant : (n.nameU || n.title || n.empcd || '');
+        const fn = n.type === 'GROUP' ? '' : [n.level, n.type === 'VACANT' || n.nameU ? n.title : ''].filter(Boolean).join(' · ');
+        const code = [n.empcd, n.type !== 'VACANT' ? n.position : ''].filter(Boolean).join(' · ');
+        return `<div class="oc-node oc-mini ${cls(n)}" data-id="${n.id}"${drag()}>${qa(n)}${avatar(n)}<div class="oc-txt"><div class="oc-name">${esc(name)}</div>` +
+               (fn ? `<div class="oc-fn">${esc(fn)}</div>` : '') + (code ? `<div class="oc-code">${esc(code)}</div>` : '') + `</div>` +
+               (n.resigned ? `<span class="oc-tag r">${TX.resigned}</span>` : n.pending ? `<span class="oc-tag p">${TX.pending}</span>` : '') + `</div>`;
+    }
 
     function render() {
-        const roots = kids[0] || [];
+        if (branchId && !byId[branchId]) branchId = null;   // hộp đang xem nhánh vừa bị xoá
+        const roots = branchId ? [byId[branchId]] : (kids[0] || []);
+        const bb = $('ocBranch');
+        bb.style.display = branchId ? '' : 'none';
+        if (branchId) {
+            const b = byId[branchId];
+            $('ocBranchName').textContent = b.type === 'GROUP' ? (b.title || b.level) : b.type === 'VACANT' ? TX.vacant : (b.nameU || b.title || b.empcd);
+            $('ocBranchUp').style.display = b.parentId ? '' : 'none';
+        }
         $('ocCanvas').parentElement.classList.toggle('oc-picking', !!pick);
+        $('ocCanvas').parentElement.classList.toggle('oc-editing', editing());
         if (!roots.length) {
             $('ocCanvas').innerHTML = IS_HR ? `<div class="oc-empty">Sơ đồ chưa có hộp nào.<div class="mt-2"><button type="button" class="oc-btn pri" id="ocFirst">+ Tạo hộp đầu tiên</button></div></div>`
                                             : `<div class="oc-empty">${TX.noChart}</div>`;
             if (IS_HR) $('ocFirst').onclick = () => saveNode({ ParentId: null, Type: 'PERSON', Level: '', Title: '' }, { openNew: true });
             return;
         }
-        if (isMobile()) {
+        if (useList()) {
             $('ocZoom').style.display = 'none';
             const row = (n, depth) => {
                 const ch = kids[n.id] || [], isOpen = open.has(n.id);
@@ -314,34 +497,46 @@
                         <button type="button" class="oc-arrow" data-tgl="${n.id}">${ch.length ? (isOpen ? '▾' : '▸') : ''}</button>
                         ${avatar(n)}<div class="oc-txt"><div class="oc-name">${esc(name)}</div>${sub ? `<div class="oc-sub">${esc(sub)}</div>` : ''}
                         ${n.resigned ? `<span class="oc-st REJECTED">${TX.resigned}</span>` : n.pending ? `<span class="oc-st PENDING">${TX.pending}</span>` : ''}</div>
-                        ${ch.length ? `<span class="oc-code">${ch.length}</span>` : ''}</div>` +
+                        ${ch.length ? `<span class="oc-code">${ch.length}</span>` : ''}${qa(n)}</div>` +
                        (isOpen ? ch.map(c => row(c, depth + 1)).join('') : '');
             };
-            $('ocCanvas').style.transform = '';
-            $('ocCanvas').innerHTML = `<div class="oc-list">${roots.map(r => row(r, 0)).join('')}</div>`;
+            $('ocCanvas').style.transform = ''; $('ocCanvas').style.marginRight = $('ocCanvas').style.marginBottom = '';
+            $('ocCanvas').innerHTML = `<div class="oc-list"><button type="button" class="oc-btn mb-2" onclick="fitAll()"><i class="bi bi-diagram-3 me-1"></i>${TX.fitTree}</button>` +
+                                      `${roots.map(r => row(r, 0)).join('')}</div>`;
             if (focusId) { const el = $('ocCanvas').querySelector(`.oc-row[data-id="${focusId}"]`); if (el) el.scrollIntoView({ block: 'center' }); }
             focusId = null;
             return;
         }
         $('ocZoom').style.display = '';
+        updZoomUi();
         const li = n => {
             const ch = kids[n.id] || [], isOpen = open.has(n.id);
-            return `<li><div class="oc-node ${cls(n)}" data-id="${n.id}">${inner(n)}</div>` +
-                   (ch.length ? `<button type="button" class="oc-tgl" data-tgl="${n.id}">${isOpen ? '−' : '+ ' + ch.length}</button>` : '') +
-                   (ch.length && isOpen ? `<ul>${ch.map(li).join('')}</ul>` : '') + `</li>`;
+            let sub = '';
+            if (ch.length && isOpen) {
+                // NV không có cấp dưới: đủ STACK_MIN người thì gom thành 1 cụm xếp cột (đọc từ trên xuống, tối đa 3 cột ~8 người/cột)
+                const leaves = ch.filter(c => !(kids[c.id] || []).length), branches = ch.filter(c => (kids[c.id] || []).length);
+                if (leaves.length >= STACK_MIN) {
+                    const cols = Math.min(3, Math.ceil(leaves.length / 8)), rows = Math.ceil(leaves.length / cols);
+                    sub = `<ul>${branches.map(li).join('')}<li><div class="oc-stack" style="grid-template-rows:repeat(${rows},auto);grid-auto-flow:column">` +
+                          `${leaves.map(mini).join('')}</div></li></ul>`;
+                } else sub = `<ul>${ch.map(li).join('')}</ul>`;
+            }
+            return `<li><div class="oc-node ${cls(n)}" data-id="${n.id}"${drag()}>${qa(n)}${inner(n)}</div>` +
+                   (ch.length ? `<button type="button" class="oc-tgl" data-tgl="${n.id}">${isOpen ? '−' : '+ ' + ch.length}</button>` : '') + sub + `</li>`;
         };
         $('ocCanvas').innerHTML = `<ul class="oc-tree">${roots.map(li).join('')}</ul>`;
-        $('ocCanvas').style.transform = `scale(${scale})`;
+        applyScale();
         centerOn(focusId || roots[0].id);
         focusId = null;
     }
     // Đưa 1 hộp ra giữa: mở các nhánh cha, viền tím, cuộn tới (cả ngang lẫn dọc)
     function focusOn(id) {
         if (!byId[id]) return;
+        if (branchId && id !== branchId && !isUnder(id, branchId)) branchId = null;   // hộp cần tới nằm ngoài nhánh đang xem -> về cả sơ đồ
         for (let x = byId[id]; x && x.parentId; x = byId[x.parentId]) open.add(x.parentId);
         hitId = id; focusId = id; render();
         const el = $('ocCanvas').querySelector(`[data-id="${id}"]`); if (!el) return;
-        if (isMobile()) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+        if (useList()) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
         // máy tính: chỉ cuộn trong khung sơ đồ (trang đứng yên -> ô tìm / nút ‹ › không trôi mất)
         const w = $('ocWrap'), wr = w.getBoundingClientRect(), r = el.getBoundingClientRect();
         w.scrollTo({ left: w.scrollLeft + r.left - wr.left - (wr.width - r.width) / 2,
@@ -380,7 +575,45 @@
         let x = 0; for (let e = el; e && e !== wrap; e = e.offsetParent) x += e.offsetLeft;
         wrap.scrollLeft = Math.max(0, x * scale + el.offsetWidth * scale / 2 - wrap.clientWidth / 2);
     }
-    window.zoom = d => { scale = Math.min(1.4, Math.max(0.4, +(scale + d).toFixed(2))); $('ocCanvas').style.transform = `scale(${scale})`; };
+    window.zoom = d => { scale = Math.min(1.4, Math.max(0.1, +(scale + d).toFixed(2))); applyScale(); };
+    // "Xem toàn bộ": mở hết các nhánh rồi thu nhỏ cho cả cây (hoặc cả nhánh đang xem) lọt khung — mọi người xem đều dùng được
+    window.fitAll = () => {
+        if (!chart) return;
+        if (!preFit) preFit = { open: new Set(open), scale, list: useList() };
+        treeOnMobile = true; hitId = null;
+        open = new Set(nodes.filter(n => (kids[n.id] || []).length).map(n => n.id));
+        scale = 1; render();
+        const c = $('ocCanvas'), w = $('ocWrap');
+        c.style.marginRight = c.style.marginBottom = '0px'; c.style.transform = 'scale(1)';
+        const cw = c.scrollWidth, ch = c.scrollHeight;
+        const availW = w.clientWidth - 8, availH = (isMobile() ? window.innerHeight * 0.75 : w.clientHeight) - 56;
+        scale = Math.max(0.1, Math.min(1, availW / cw, availH / ch));
+        applyScale(); w.scrollTo({ left: 0, top: 0 });
+    };
+    window.backToList = () => { preFit = null; treeOnMobile = false; scale = 1; render(); };
+    // Thoát "Xem toàn bộ": trả lại nhánh đang mở, cỡ zoom và dạng danh sách (điện thoại) như trước khi bấm
+    window.exitFit = () => {
+        if (!preFit) return;
+        const p = preFit; preFit = null;
+        open = p.open; scale = p.scale; treeOnMobile = !p.list;
+        render(); $('ocWrap').scrollTo({ left: 0, top: 0 });
+    };
+
+    // Zoom bằng cử chỉ: Ctrl/⌘ + cuộn chuột (touchpad chụm 2 ngón cũng gửi kiểu này) và chụm / mở 2 ngón trên điện thoại
+    $('ocWrap').addEventListener('wheel', e => {
+        if (!(e.ctrlKey || e.metaKey) || useList()) return;
+        e.preventDefault();
+        scale = Math.min(1.4, Math.max(0.1, +(scale * (e.deltaY < 0 ? 1.08 : 1 / 1.08)).toFixed(3))); applyScale();
+    }, { passive: false });
+    let pinch = null;
+    const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    $('ocWrap').addEventListener('touchstart', e => { if (e.touches.length === 2 && !useList()) pinch = { d: dist(e.touches), s: scale }; }, { passive: true });
+    $('ocWrap').addEventListener('touchmove', e => {
+        if (!pinch || e.touches.length !== 2) return;
+        e.preventDefault();
+        scale = Math.min(1.4, Math.max(0.1, +(pinch.s * dist(e.touches) / pinch.d).toFixed(3))); applyScale();
+    }, { passive: false });
+    $('ocWrap').addEventListener('touchend', () => { pinch = null; });
     window.expandAll = on => { open = new Set(on ? nodes.filter(n => (kids[n.id] || []).length).map(n => n.id) : (kids[0] || []).map(n => n.id)); render(); };
     let lastMobile = isMobile();
     window.addEventListener('resize', () => { if (isMobile() !== lastMobile) { lastMobile = isMobile(); if (chart) render(); } });
@@ -388,8 +621,14 @@
     $('ocCanvas').addEventListener('click', e => {
         const t = e.target.closest('[data-tgl]');
         if (t) { e.stopPropagation(); const id = +t.dataset.tgl; open.has(id) ? open.delete(id) : open.add(id); focusId = id; render(); return; }
+        const q = e.target.closest('[data-qa]');
+        if (q) { e.stopPropagation(); quickAct(q.dataset.qa, +q.closest('[data-id]').dataset.id); return; }
         const n = e.target.closest('[data-id]'); if (!n) return;
         const id = +n.dataset.id;
+        if (selMode) {   // đang chọn nhiều: bấm hộp = chọn / bỏ chọn, không mở chi tiết
+            selected.has(id) ? selected.delete(id) : selected.add(id);
+            n.classList.toggle('sel', selected.has(id)); updSelBar(); return;
+        }
         if (pick) {
             if (id === pick.id || isUnder(id, pick.id)) { toast('Không chọn được chính hộp này hoặc hộp bên dưới nó', 'warning'); return; }
             const d = pick; d.par = id; endPick(); showNode(d.id, d); return;
@@ -398,7 +637,209 @@
     });
     function endPick() { pick = null; $('ocPick').style.display = 'none'; render(); }
     window.cancelPick = () => { const d = pick; endPick(); if (d) showNode(d.id, d); };
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && pick) cancelPick(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && pick) cancelPick(); else if (e.key === 'Escape' && selMode) endSelect(); });
+
+    // ── HR chọn nhiều hộp rồi xoá 1 lần (22/12/2026) — cấp dưới chuyển lên cấp trên như nút "Xoá hộp" ──
+    function updSelBar() {
+        const bar = $('ocSelBar'); if (!bar) return;
+        bar.style.display = selMode ? '' : 'none';
+        $('ocSelN').textContent = selected.size;
+        $('ocSelDel').disabled = !selected.size;
+    }
+    window.startSelect = () => { if (pick) endPick(); selMode = true; selected.clear(); updSelBar(); $('ocSelBar').scrollIntoView({ block: 'nearest' }); };
+    window.endSelect = () => { selMode = false; selected.clear(); updSelBar(); render(); };
+    window.clearSelect = () => { selected.clear(); updSelBar(); render(); };
+    window.deleteSelected = async () => {
+        const ids = [...selected]; if (!ids.length || !chart) return;
+        const withKids = ids.filter(id => (kids[id] || []).some(c => !selected.has(c.id))).length;
+        const msg = `Xoá ${ids.length} hộp đã chọn?` + (withKids ? ` ${withKids} hộp có cấp dưới — người bên dưới sẽ chuyển lên cấp trên, không mất ai.` : '');
+        if (!(await window.askConfirm?.(msg, { okText: `Xoá ${ids.length} hộp` }))) return;
+        $('ocSelDel').disabled = true;
+        const d = await postJson(URL.delMany, { ChartId: chart.id, Ids: ids });
+        if (!d.success) { toast(d.message || 'Xoá không được', 'error'); $('ocSelDel').disabled = false; return; }
+        toast(d.message || 'Đã xoá', 'success');
+        // giữ chỗ đang xem: cấp trên của hộp đầu tiên còn lại sau khi xoá
+        let keep = byId[ids[0]] ? byId[ids[0]].parentId : null;
+        while (keep && selected.has(keep)) keep = byId[keep] ? byId[keep].parentId : null;
+        selMode = false; selected.clear();
+        await loadChart(chart.id, keep ? { focus: keep, keepBranch: true } : { keepBranch: true });
+        refreshCharts();
+    };
+
+    // ── Xem riêng 1 nhánh (sơ đồ nhiều nhánh như DEV 40 nhánh) ──
+    window.showBranch = id => { branchId = id && byId[id] ? id : null; if (branchId) open.add(branchId); hitId = null; render(); $('ocWrap').scrollTo({ top: 0, left: 0 }); };
+    window.branchUp = () => { const b = byId[branchId]; showBranch(b && b.parentId ? b.parentId : null); };
+
+    // ═══ Chế độ sửa (HR, 22/12/2026 — HR báo thêm / sửa / chuyển khó) ═══
+    const nameOf = x => !x ? '—' : x.type === 'GROUP' ? (x.title || x.level) : x.type === 'VACANT' ? TX.vacant : (x.nameU || x.title || x.empcd);
+    window.setEdit = on => { editMode = !!on; if (!on) closePop(); render(); };
+
+    function quickAct(act, id) {
+        const n = byId[id]; if (!n) return;
+        if (act === 'edit') { closePop(); showNode(id); return; }
+        if (act === 'del') {
+            closePop();
+            const k = (kids[id] || []).length;
+            window.askConfirm?.(`Xoá “${nameOf(n)}”?` + (k ? ` ${k} hộp bên dưới sẽ chuyển lên cấp trên, không mất ai.` : ''), { okText: 'Xoá' })
+                .then(ok => { if (ok) saveNode({ Id: id, Delete: true }); });
+            return;
+        }
+        openPop(act, id);
+    }
+
+    // ── Ô chọn người ngay tại hộp: "add" = thêm cấp dưới (thêm liên tiếp được), "swap" = đổi người / để trống ──
+    let pop = null, popHits = [], popIdx = 0, popT = null;
+    function placePop() {
+        if (!pop) return;
+        const el = $('ocCanvas').querySelector(`[data-id="${pop.id}"]`), box = $('ocPop');
+        if (!el) { closePop(); return; }
+        const r = el.getBoundingClientRect(), w = 290;
+        let left = r.left + window.scrollX + r.width / 2 - w / 2, top = r.bottom + window.scrollY + 8;
+        left = Math.max(window.scrollX + 8, Math.min(left, window.scrollX + document.documentElement.clientWidth - w - 8));
+        box.style.left = left + 'px'; box.style.top = top + 'px';
+    }
+    function openPop(mode, id) {
+        const n = byId[id];
+        pop = { mode, id };
+        $('ocPopTitle').textContent = mode === 'add' ? `Thêm cấp dưới cho ${nameOf(n)}` : `Đổi người: ${nameOf(n)}`;
+        $('ocPopVac').textContent = mode === 'add' ? '+ Vị trí trống' : 'Để trống vị trí';
+        $('ocPopBulk').style.display = mode === 'add' ? '' : 'none';
+        $('ocPopLvl').value = mode === 'swap' ? (n.level || '') : '';
+        $('ocPopQ').value = ''; $('ocPopList').innerHTML = ''; popHits = [];
+        $('ocPop').style.display = ''; placePop(); $('ocPopQ').focus();
+    }
+    window.closePop = () => { pop = null; const b = $('ocPop'); if (b) b.style.display = 'none'; };
+    function drawPopList() {
+        $('ocPopList').innerHTML = popHits.map((h, i) => `<div class="${i === popIdx ? 'on' : ''}" data-pi="${i}"><span class="vni-font">${esc(h.text)}</span></div>`).join('');
+    }
+    async function popCommit(emp) {
+        if (!pop || !chart) return;
+        const p = pop, n = byId[p.id], lvl = $('ocPopLvl').value.trim();
+        if (p.mode === 'swap') {
+            closePop();
+            await saveNode({ Id: n.id, ParentId: n.parentId || null, Type: emp ? 'PERSON' : 'VACANT', Empcd: emp || '', Level: lvl || n.level || '', Title: n.title || '' });
+            return;
+        }
+        const d = await postJson(URL.addMany, { ChartId: chart.id, ParentId: p.id, Rows: [{ Empcd: emp || '', Level: lvl }], Commit: true });
+        if (!d.success) { toast((d.data && d.data[0] && d.data[0].error) || d.message || 'Thêm không được', 'error'); return; }
+        toast(emp ? `Đã thêm ${emp} — gõ tiếp người sau hoặc bấm ✕` : 'Đã thêm vị trí trống', 'success');
+        open.add(p.id);
+        await loadChart(chart.id, { focus: p.id, keepQuery: true, keepBranch: true });
+        refreshCharts();
+        openPop('add', p.id);   // giữ ô mở để thêm liên tiếp cả tổ
+    }
+    if ($('ocPop')) {
+        document.body.appendChild($('ocPop'));   // toạ độ theo trang -> không nằm trong khung có position của layout
+        $('ocPopQ').addEventListener('input', () => {
+            clearTimeout(popT); const v = $('ocPopQ').value.trim();
+            if (v.length < 2) { popHits = []; drawPopList(); return; }
+            popT = setTimeout(async () => {
+                try { const d = await getJson(`${URL.emp}?term=${encodeURIComponent(v)}`); popHits = (d || []).slice(0, 8); popIdx = 0; drawPopList(); } catch { }
+            }, 250);
+        });
+        $('ocPopQ').addEventListener('keydown', e => {
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (popHits.length) { popIdx = (popIdx + (e.key === 'ArrowDown' ? 1 : -1) + popHits.length) % popHits.length; drawPopList(); } }
+            else if (e.key === 'Enter') {
+                e.preventDefault();
+                const v = $('ocPopQ').value.trim();
+                const emp = popHits.length ? String(popHits[popIdx].id) : (/^\d{6,10}$/.test(v) ? v : '');
+                if (emp) popCommit(emp); else toast('Chọn 1 người trong danh sách gợi ý', 'warning');
+            } else if (e.key === 'Escape') closePop();
+        });
+        $('ocPopList').addEventListener('mousedown', e => { const it = e.target.closest('[data-pi]'); if (it) { e.preventDefault(); popCommit(String(popHits[+it.dataset.pi].id)); } });
+        $('ocPopVac').onclick = () => popCommit('');
+        $('ocPopBulk').onclick = () => { const id = pop && pop.id; closePop(); if (id) openBulk(id); };
+        document.addEventListener('mousedown', e => { if (pop && !e.target.closest('#ocPop') && !e.target.closest('[data-qa]')) closePop(); });
+        $('ocWrap').addEventListener('scroll', placePop);
+        window.addEventListener('resize', placePop);
+    }
+
+    // ── Dán danh sách thêm cả tổ ──
+    let bulkPar = null, bulkRows = [];
+    function parseBulk(txt) {
+        const out = [];
+        txt.split(/\r?\n/).forEach(line => {
+            if (!line.trim()) return;
+            if (/^[\d\s,;]+$/.test(line)) { line.split(/[\s,;]+/).filter(Boolean).forEach(c => out.push({ Empcd: c, Level: '', Title: '' })); return; }   // 1 dòng nhiều mã
+            const c = line.split('\t').map(x => x.trim());
+            out.push({ Empcd: /^\d{4,10}$/.test(c[0] || '') ? c[0] : '', Level: (/^\d{4,10}$/.test(c[0] || '') ? c[1] : c[0]) || '', Title: (/^\d{4,10}$/.test(c[0] || '') ? c[2] : c[1]) || '' });
+        });
+        return out;
+    }
+    function openBulk(parentId) {
+        bulkPar = parentId; bulkRows = [];
+        $('ocBulkPar').textContent = nameOf(byId[parentId]); $('ocBulkTx').value = ''; $('ocBulkRes').innerHTML = ''; $('ocBulkSum').textContent = ''; $('ocBulkAdd').disabled = true;
+        bootstrap.Modal.getOrCreateInstance($('ocBulk')).show();
+        setTimeout(() => $('ocBulkTx').focus(), 300);
+    }
+    if ($('ocBulk')) {
+        $('ocBulkTx').addEventListener('input', () => { $('ocBulkAdd').disabled = true; $('ocBulkSum').textContent = 'Bấm "Xem trước" để kiểm tra tên'; });
+        $('ocBulkPrev').onclick = async () => {
+            bulkRows = parseBulk($('ocBulkTx').value);
+            if (!bulkRows.length) { toast('Chưa dán dòng nào', 'warning'); return; }
+            const d = await postJson(URL.addMany, { ChartId: chart.id, ParentId: bulkPar, Rows: bulkRows, Commit: false });
+            if (!d.success) { toast(d.message || 'Lỗi', 'error'); return; }
+            $('ocBulkRes').innerHTML = `<table class="oc-bulk-tbl"><thead><tr><th>#</th><th>Mã NV</th><th>Họ tên</th><th>Cấp bậc</th><th>Chức năng</th><th></th></tr></thead><tbody>` +
+                d.data.map(r => `<tr class="${r.error ? 'err' : ''}"><td>${r.row}</td><td>${esc(r.empcd || '—')}</td><td>${r.empcd ? esc(r.name || '') : `<i class="oc-sub">${TX.vacant}</i>`}</td>` +
+                    `<td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td><td>${r.error ? `<b class="text-danger">${esc(r.error)}</b>` : r.warning ? `<span class="text-warning">${esc(r.warning)}</span>` : '✓'}</td></tr>`).join('') + '</tbody></table>';
+            $('ocBulkSum').textContent = d.errors ? `${d.errors} dòng lỗi — sửa rồi bấm Xem trước lại` : `${d.data.length} dòng hợp lệ`;
+            $('ocBulkAdd').disabled = !!d.errors;
+            $('ocBulkAdd').textContent = `Thêm ${d.data.length} hộp`;
+        };
+        $('ocBulkAdd').onclick = async () => {
+            $('ocBulkAdd').disabled = true;
+            const d = await postJson(URL.addMany, { ChartId: chart.id, ParentId: bulkPar, Rows: bulkRows, Commit: true });
+            if (!d.success) { toast(d.message || 'Lỗi', 'error'); $('ocBulkAdd').disabled = false; return; }
+            bootstrap.Modal.getInstance($('ocBulk'))?.hide();
+            toast(d.message || 'Đã thêm', 'success');
+            open.add(bulkPar);
+            await loadChart(chart.id, { focus: bulkPar, keepQuery: true, keepBranch: true });
+            refreshCharts();
+        };
+    }
+
+    // ── Kéo thả (máy tính): thả giữa hộp = làm cấp dưới hộp đó; thả mép trái / phải (thẻ trong cụm: mép trên / dưới) = đứng trước / sau ──
+    let dragId = null, dropT = null, dropZone = null;
+    const clearDrop = () => { $('ocCanvas').querySelectorAll('.drop-child,.drop-before,.drop-after').forEach(x => x.classList.remove('drop-child', 'drop-before', 'drop-after')); };
+    $('ocCanvas').addEventListener('dragstart', e => {
+        const el = e.target.closest('.oc-node[draggable=true]'); if (!el) return;
+        dragId = +el.dataset.id; el.classList.add('dragging'); closePop();
+        e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragId));
+    });
+    $('ocCanvas').addEventListener('dragover', e => {
+        if (!dragId) return;
+        const el = e.target.closest('.oc-node'); clearDrop(); dropT = null;
+        if (!el) return;
+        const tid = +el.dataset.id;
+        if (tid === dragId || isUnder(tid, dragId)) return;   // không thả vào chính nó / cấp dưới của nó
+        e.preventDefault();
+        const r = el.getBoundingClientRect(), vert = el.classList.contains('oc-mini');
+        const f = vert ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
+        dropZone = f < (vert ? .3 : .25) ? 'before' : f > (vert ? .7 : .75) ? 'after' : 'child';
+        if (dropZone !== 'child' && !byId[tid].parentId && branchId === tid) dropZone = 'child';   // gốc nhánh đang xem: chỉ thả vào trong
+        dropT = tid; el.classList.add('drop-' + dropZone);
+    });
+    $('ocCanvas').addEventListener('dragleave', e => { if (!e.relatedTarget || !$('ocCanvas').contains(e.relatedTarget)) clearDrop(); });
+    $('ocCanvas').addEventListener('drop', async e => {
+        e.preventDefault();
+        const id = dragId, tid = dropT, zone = dropZone; clearDrop(); dragId = null; dropT = null;
+        if (!id || !tid || !chart) return;
+        const t = byId[tid];
+        let parentId, beforeId = null;
+        if (zone === 'child') parentId = tid;
+        else {
+            parentId = t.parentId || null;
+            const sib = (kids[parentId || 0] || []).filter(x => x.id !== id);
+            beforeId = zone === 'before' ? tid : ((sib[sib.findIndex(x => x.id === tid) + 1] || {}).id || null);
+        }
+        const d = await postJson(URL.place, { ChartId: chart.id, Id: id, ParentId: parentId, BeforeId: beforeId });
+        if (!d.success) { toast(d.message || 'Chuyển không được', 'error'); render(); return; }
+        toast(zone === 'child' ? `Đã chuyển “${nameOf(byId[id])}” xuống dưới “${nameOf(t)}”` : 'Đã đổi vị trí', 'success');
+        if (parentId) open.add(parentId);
+        await loadChart(chart.id, { focus: id, keepQuery: true, keepBranch: true });
+        refreshCharts();
+    });
+    $('ocCanvas').addEventListener('dragend', () => { clearDrop(); dragId = null; $('ocCanvas').querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
 
     // ── Chi tiết hộp ──
     // draft: giá trị HR đang sửa dở (khi quay lại từ "Chọn trên sơ đồ")
@@ -412,6 +853,8 @@
                 ${n.position ? `<div>${esc(n.position)}</div>` : ''}${n.empcd ? `<div class="oc-code">${esc(n.empcd)}</div>` : ''}
                 ${parent ? `<div class="oc-sub">↑ ${esc(nm(parent))}</div>` : ''}
                 ${n.resigned ? `<div class="text-danger fw-bold">${TX.resigned}</div>` : ''}${n.pending ? `<div class="text-warning fw-bold">${TX.pending}</div>` : ''}</div></div>`;
+        if ((kids[n.id] || []).length && branchId !== n.id)
+            html += `<button type="button" class="oc-btn mb-2" id="oBranch"><i class="bi bi-diagram-2 me-1"></i>${TX.branchOnly} (${(kids[n.id] || []).length})</button>`;
         // HR sửa trực tiếp ở phần dưới -> không hiện phần "Đề xuất sửa" (tự đề xuất rồi tự duyệt là thừa, rối)
         if (canPropose && !IS_HR) {
             const acts = ['CHANGE_EMP', 'SET_VACANT', 'EDIT_TITLE', 'ADD', 'REMOVE', 'OTHER'].filter(a => !(n.type === 'GROUP' && (a === 'CHANGE_EMP' || a === 'SET_VACANT')));
@@ -440,6 +883,7 @@
                     <button type="button" class="oc-btn pri" id="hSave">Lưu</button></div></div>`;
         }
         $('ocMBody').innerHTML = html;
+        if ($('oBranch')) $('oBranch').onclick = () => { bootstrap.Modal.getInstance($('ocModal'))?.hide(); showBranch(n.id); };
         if (canPropose && !IS_HR) {
             const sync = () => {
                 const a = $('pAct').value;
@@ -531,7 +975,7 @@
                 <span class="oc-st ${c.status}">${TX['st_' + c.status] || c.status}</span></div>
                 <div class="b"><b>${esc(ACT(c.action))}</b>${c.nodeId ? ` — ${esc(cur)}${target ? ' · ' + esc(target) : ''}` : ''}${want ? ` → <b>${esc(want)}</b>` : ''}</div>
                 ${c.note ? `<div class="oc-sub">“${esc(c.note)}”</div>` : ''}${c.hrNote ? `<div class="oc-sub">HR: ${esc(c.hrNote)}</div>` : ''}
-                ${withActs ? `<div class="acts mt-1"><button type="button" class="oc-btn pri" data-ok="${c.id}">Duyệt</button><button type="button" class="oc-btn" data-no="${c.id}">Từ chối</button>
+                ${withActs ? `<div class="acts mt-1">${c.status === 'PENDING' ? `<button type="button" class="oc-btn pri" data-ok="${c.id}">Duyệt</button><button type="button" class="oc-btn" data-no="${c.id}">Từ chối</button>` : ''}
                 <button type="button" class="oc-btn" data-go="${c.chartId}" data-node="${c.nodeId || ''}">Xem trên sơ đồ</button></div>` : ''}</div>`;
     }
     async function loadMine() {
@@ -541,17 +985,25 @@
         $('ocMyBdg').style.display = pend ? '' : 'none'; $('ocMyBdg').textContent = pend;
         $('ocMineList').innerHTML = list.length ? list.map(c => chgHtml(c, false)).join('') : '<div class="oc-sub">—</div>';
     }
-    window.toggleMine = () => { const p = $('ocMine'); p.style.display = p.style.display === 'none' ? '' : 'none'; };
+    window.toggleMine = () => bootstrap.Offcanvas.getOrCreateInstance($('ocMine')).toggle();
+    // Hàng chờ HR: "Chờ duyệt" (mặc định) hoặc "Xem tất cả" (cả đã duyệt / từ chối, 300 gần nhất) để xem lại + chỉnh trên sơ đồ (22/12/2026)
+    let qTab = 'PENDING';
+    window.setQueueTab = t => { qTab = t; $('ocQTabP').classList.toggle('pri', t === 'PENDING'); $('ocQTabA').classList.toggle('pri', t !== 'PENDING'); loadQueue(); };
     async function loadQueue() {
-        const d = await getJson(`${URL.changes}?status=PENDING`);
+        const d = await getJson(`${URL.changes}?status=${qTab}`);
         const list = d.data || [];
-        $('ocQBdg').style.display = list.length ? '' : 'none'; $('ocQBdg').textContent = list.length;
-        $('ocQList').innerHTML = list.length ? list.map(c => chgHtml(c, true)).join('') : '<div class="oc-sub">Không có đề xuất nào đang chờ.</div>';
+        const nPend = list.filter(c => c.status === 'PENDING').length;
+        if (qTab === 'PENDING' || nPend) { $('ocQBdg').style.display = nPend ? '' : 'none'; $('ocQBdg').textContent = nPend; }
+        $('ocQTabP').textContent = 'Chờ duyệt' + (qTab === 'PENDING' ? ` (${nPend})` : '');
+        $('ocQList').innerHTML = list.length ? list.map(c => chgHtml(c, true)).join('')
+            : `<div class="oc-sub">${qTab === 'PENDING' ? 'Không có đề xuất nào đang chờ.' : 'Chưa có đề xuất nào.'}</div>`;
     }
-    window.toggleQueue = () => { const p = $('ocQueue'); p.style.display = p.style.display === 'none' ? '' : 'none'; };
+    window.toggleQueue = () => bootstrap.Offcanvas.getOrCreateInstance($('ocQueue')).toggle();
+    window.closeMenu = el => bootstrap.Dropdown.getInstance(el.closest('.dropdown').querySelector('[data-bs-toggle]'))?.hide();
     document.addEventListener('click', async e => {
         const ok = e.target.closest('[data-ok]'), no = e.target.closest('[data-no]'), go = e.target.closest('[data-go]');
         if (go) {
+            document.querySelectorAll('.oc-drawer.show').forEach(o => bootstrap.Offcanvas.getInstance(o)?.hide());   // đóng ngăn kéo để thấy sơ đồ
             $('ocSel').value = go.dataset.go;
             await loadChart(+go.dataset.go, { focus: +go.dataset.node || null });
             $('ocWrap').scrollIntoView({ block: 'start', behavior: 'smooth' });

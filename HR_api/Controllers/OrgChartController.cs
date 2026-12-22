@@ -494,6 +494,157 @@ public class OrgChartController : ControllerBase
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
 
+    public class DeleteManyBody { public int ChartId { get; set; } public List<int>? Ids { get; set; } public string? Actor { get; set; } }
+
+    // POST apiHR/OrgChart/node-delete-many — HR xoá nhiều hộp 1 lần (yêu cầu 22/12/2026). Mỗi hộp xử lý y như "Xoá hộp":
+    // ẩn hộp, cấp dưới chuyển lên cấp trên của nó (không mất ai). Chọn cả cha lẫn con thì con lên tiếp cấp trên còn lại.
+    // Cả lượt chung 1 transaction + 1 lần tăng số lần sửa sơ đồ.
+    [HttpPost("node-delete-many")]
+    public async Task<IActionResult> DeleteNodes([FromBody] DeleteManyBody b)
+    {
+        try
+        {
+            var v = await GetViewerAsync(b.Actor);
+            if (v == null || !v.IsHr) return Ok(new { success = false, message = "Chỉ HR được xoá hộp" });
+            var ids = (b.Ids ?? new()).Distinct().ToList();
+            if (ids.Count == 0) return Ok(new { success = false, message = "Chưa chọn hộp nào" });
+            await using var tx = await _db.BeginTransactionAsync();
+            int n = 0;
+            foreach (var id in ids)
+            {
+                bool inChart = (await _db.ExecuteQueryAsync(tx,
+                    "SELECT COUNT(*) N FROM HRMS.HR_ORG_NODE WHERE ID = :N AND CHART_ID = :C AND IS_ACTIVE = 1",
+                    r => Convert.ToInt32(r["N"]), new OracleParameter("N", id), new OracleParameter("C", b.ChartId))).FirstOrDefault() > 0;
+                if (!inChart) continue;
+                await RemoveNodeAsync(tx, id, v.Empcd);
+                n++;
+            }
+            if (n == 0) return Ok(new { success = false, message = "Các hộp đã chọn không còn trong sơ đồ này" });
+            await BumpRevisionAsync(tx, b.ChartId, v.Empcd);
+            await tx.CommitAsync();
+            return Ok(new { success = true, deleted = n, message = $"Đã xoá {n} hộp" });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    // ── Thao tác nhanh cho HR (22/12/2026: HR báo thêm / sửa / chuyển khó) ───────────────────────────────
+
+    public class AddRow { public string? Empcd { get; set; } public string? Level { get; set; } public string? Title { get; set; } }
+    public class AddManyBody { public int ChartId { get; set; } public int? ParentId { get; set; } public List<AddRow>? Rows { get; set; } public bool Commit { get; set; } public string? Actor { get; set; } }
+
+    // POST apiHR/OrgChart/node-add-many — thêm 1 hoặc nhiều người làm cấp dưới của ParentId (dán danh sách cả tổ / ô thêm nhanh).
+    // Commit=false: chỉ tra tên + báo lỗi từng dòng để HR xem trước; Commit=true: thêm hết (chỉ khi không dòng nào lỗi), xếp cuối nhóm.
+    // Dòng không có mã = vị trí trống (giữ cấp bậc / chức năng).
+    [HttpPost("node-add-many")]
+    public async Task<IActionResult> AddNodes([FromBody] AddManyBody b)
+    {
+        try
+        {
+            var v = await GetViewerAsync(b.Actor);
+            if (v == null || !v.IsHr) return Ok(new { success = false, message = "Chỉ HR được sửa trực tiếp" });
+            var rows = (b.Rows ?? new()).Select(r => new AddRow { Empcd = r.Empcd?.Trim(), Level = Cut(r.Level?.Trim(), 60), Title = Cut(r.Title?.Trim(), 200) })
+                                        .Where(r => !string.IsNullOrEmpty(r.Empcd) || !string.IsNullOrEmpty(r.Level) || !string.IsNullOrEmpty(r.Title)).ToList();
+            if (rows.Count == 0) return Ok(new { success = false, message = "Chưa có dòng nào" });
+            if (rows.Count > 300) return Ok(new { success = false, message = "Tối đa 300 dòng mỗi lần" });
+
+            // tên + đang làm của các mã (IN tối đa 1000 -> chia 500)
+            var info = new Dictionary<string, (string? Name, bool Active)>();
+            foreach (var chunk in rows.Where(r => !string.IsNullOrEmpty(r.Empcd)).Select(r => r.Empcd!).Distinct().Chunk(500))
+            {
+                var ps = chunk.Select((e, i) => new OracleParameter($"E{i}", e)).ToArray();
+                foreach (var x in await _db.ExecuteQueryAsync($"SELECT EMPCD, CNAME, JEAJIKGB FROM HRMS.ECM100 WHERE EMPCD IN ({string.Join(",", ps.Select(p => ":" + p.ParameterName))})",
+                             r => (E: r["EMPCD"].ToString()!, N: U(r["CNAME"]), A: S(r["JEAJIKGB"]) == "Y"), ps))
+                    info[x.E] = (x.N, x.A);
+            }
+            var inChartNow = (await _db.ExecuteQueryAsync("SELECT EMPCD FROM HRMS.HR_ORG_NODE WHERE CHART_ID = :C AND IS_ACTIVE = 1 AND EMPCD IS NOT NULL",
+                r => r["EMPCD"].ToString()!, new OracleParameter("C", b.ChartId))).ToHashSet();
+            var seen = new HashSet<string>();
+            var result = rows.Select((r, i) =>
+            {
+                string? err = null, warn = null; string? name = null;
+                if (!string.IsNullOrEmpty(r.Empcd))
+                {
+                    if (!info.TryGetValue(r.Empcd, out var x)) err = "Không có mã NV này";
+                    else { name = x.Name; if (!x.Active) warn = "NV đã nghỉ việc"; }
+                    if (!seen.Add(r.Empcd)) err ??= "Mã bị lặp trong danh sách";
+                    else if (inChartNow.Contains(r.Empcd)) warn = (warn == null ? "" : warn + "; ") + "Đã có trong sơ đồ này";
+                }
+                return new { row = i + 1, empcd = r.Empcd, name, level = r.Level, title = r.Title, error = err, warning = warn };
+            }).ToList();
+            int errs = result.Count(x => x.error != null);
+            if (!b.Commit) return Ok(new { success = true, committed = false, errors = errs, data = result });
+            if (errs > 0) return Ok(new { success = false, message = $"Còn {errs} dòng lỗi — sửa rồi thêm lại", data = result });
+
+            await using var tx = await _db.BeginTransactionAsync();
+            if (b.ParentId != null && (await _db.ExecuteQueryAsync(tx, "SELECT COUNT(*) N FROM HRMS.HR_ORG_NODE WHERE ID = :N AND CHART_ID = :C AND IS_ACTIVE = 1",
+                    r => Convert.ToInt32(r["N"]), new OracleParameter("N", b.ParentId), new OracleParameter("C", b.ChartId))).FirstOrDefault() == 0)
+                return Ok(new { success = false, message = "Cấp trên không thuộc sơ đồ này" });
+            int sort = (await _db.ExecuteQueryAsync(tx, $"SELECT NVL(MAX(SORT_ORDER), -10) M FROM HRMS.HR_ORG_NODE WHERE CHART_ID = :C AND IS_ACTIVE = 1 AND {(b.ParentId == null ? "PARENT_ID IS NULL" : "PARENT_ID = :P")}",
+                r => Convert.ToInt32(r["M"]), b.ParentId == null ? new[] { new OracleParameter("C", b.ChartId) } : new[] { new OracleParameter("C", b.ChartId), new OracleParameter("P", b.ParentId) })).FirstOrDefault();
+            var ids = new List<int>();
+            foreach (var r in rows)
+            {
+                sort += 10;
+                var outId = new OracleParameter("OUT_ID", OracleDbType.Decimal, System.Data.ParameterDirection.Output);
+                await _db.ExecuteNonQueryAsync(tx, @"
+                    INSERT INTO HRMS.HR_ORG_NODE (CHART_ID, PARENT_ID, NODE_TYPE, LEVEL_NAME, TITLE, EMPCD, SORT_ORDER, UPDT_ID)
+                    VALUES (:C, :P, :T, :L, :TT, :E, :S, :U) RETURNING ID INTO :OUT_ID",
+                    new OracleParameter("C", b.ChartId), new OracleParameter("P", (object?)b.ParentId ?? DBNull.Value),
+                    new OracleParameter("T", string.IsNullOrEmpty(r.Empcd) ? "VACANT" : "PERSON"),
+                    new OracleParameter("L", OracleDbType.NVarchar2) { Value = (object?)r.Level ?? DBNull.Value },
+                    new OracleParameter("TT", OracleDbType.NVarchar2) { Value = (object?)r.Title ?? DBNull.Value },
+                    new OracleParameter("E", string.IsNullOrEmpty(r.Empcd) ? DBNull.Value : r.Empcd), new OracleParameter("S", sort),
+                    new OracleParameter("U", v.Empcd), outId);
+                if (outId.Value is Oracle.ManagedDataAccess.Types.OracleDecimal od && !od.IsNull) ids.Add((int)od.Value);
+            }
+            await BumpRevisionAsync(tx, b.ChartId, v.Empcd);
+            await tx.CommitAsync();
+            return Ok(new { success = true, committed = true, ids, message = $"Đã thêm {ids.Count} hộp" });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
+    public class PlaceBody { public int ChartId { get; set; } public int Id { get; set; } public int? ParentId { get; set; } public int? BeforeId { get; set; } public string? Actor { get; set; } }
+
+    // POST apiHR/OrgChart/node-place — kéo thả: đặt hộp Id làm cấp dưới của ParentId (null = gốc), đứng ngay trước BeforeId
+    // (null = cuối nhóm). Đổi cấp trên + thứ tự trong 1 lần, đánh lại thứ tự cả nhóm mới 0, 10, 20...
+    [HttpPost("node-place")]
+    public async Task<IActionResult> PlaceNode([FromBody] PlaceBody b)
+    {
+        try
+        {
+            var v = await GetViewerAsync(b.Actor);
+            if (v == null || !v.IsHr) return Ok(new { success = false, message = "Chỉ HR được sửa trực tiếp" });
+            await using var tx = await _db.BeginTransactionAsync();
+            async Task<bool> InChart(int nid) => (await _db.ExecuteQueryAsync(tx,
+                "SELECT COUNT(*) N FROM HRMS.HR_ORG_NODE WHERE ID = :N AND CHART_ID = :C AND IS_ACTIVE = 1",
+                r => Convert.ToInt32(r["N"]), new OracleParameter("N", nid), new OracleParameter("C", b.ChartId))).FirstOrDefault() > 0;
+            if (!await InChart(b.Id)) return Ok(new { success = false, message = "Hộp không thuộc sơ đồ này" });
+            if (b.ParentId != null)
+            {
+                if (!await InChart(b.ParentId.Value)) return Ok(new { success = false, message = "Cấp trên không thuộc sơ đồ này" });
+                if (await IsDescendantAsync(tx, b.ParentId.Value, b.Id)) return Ok(new { success = false, message = "Không thể đặt vào chính hộp này hoặc hộp bên dưới nó" });
+            }
+            var sib = (await _db.ExecuteQueryAsync(tx, $@"
+                SELECT ID FROM HRMS.HR_ORG_NODE WHERE CHART_ID = :C AND IS_ACTIVE = 1 AND ID <> :ME AND {(b.ParentId == null ? "PARENT_ID IS NULL" : "PARENT_ID = :P")}
+                 ORDER BY SORT_ORDER, ID",
+                r => Convert.ToInt32(r["ID"]),
+                b.ParentId == null ? new[] { new OracleParameter("C", b.ChartId), new OracleParameter("ME", b.Id) }
+                                   : new[] { new OracleParameter("C", b.ChartId), new OracleParameter("ME", b.Id), new OracleParameter("P", b.ParentId) })).ToList();
+            int at = b.BeforeId == null ? -1 : sib.IndexOf(b.BeforeId.Value);
+            if (at < 0) sib.Add(b.Id); else sib.Insert(at, b.Id);
+            await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_ORG_NODE SET PARENT_ID = :P, UPDT_ID = :U, UPDT_DT = SYSDATE WHERE ID = :N",
+                new OracleParameter("P", (object?)b.ParentId ?? DBNull.Value), new OracleParameter("U", v.Empcd), new OracleParameter("N", b.Id));
+            for (int k = 0; k < sib.Count; k++)
+                await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_ORG_NODE SET SORT_ORDER = :S WHERE ID = :N",
+                    new OracleParameter("S", k * 10), new OracleParameter("N", sib[k]));
+            await BumpRevisionAsync(tx, b.ChartId, v.Empcd);
+            await tx.CommitAsync();
+            return Ok(new { success = true });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
+    }
+
     public class MoveBody { public int ChartId { get; set; } public int Id { get; set; } public int Dir { get; set; } public string? Actor { get; set; } }
 
     // POST apiHR/OrgChart/node-move — HR đổi chỗ 1 hộp với hộp bên cạnh cùng cấp trên (Dir -1 sang trái, +1 sang phải).

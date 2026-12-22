@@ -3,7 +3,45 @@
 }
 
 <style>
-.inqhr-page { max-width: 1100px; margin: 0 auto; padding-bottom: 3rem; }
+.inqhr-page { max-width: 1400px; margin: 0 auto; padding-bottom: 3rem; }
+
+/* ── Kiểu Power BI (22/12/2026): thanh lọc dính + mục lục, nền xám, các ô trắng cùng kiểu xếp lưới 12 cột ── */
+.pb-bar { position: sticky; top: var(--pb-top, 74px); z-index: 30; background: #fff; border: 1px solid #e3e6ea; border-radius: 10px;
+          padding: .55rem .8rem; margin-bottom: .8rem; box-shadow: 0 2px 10px rgba(15,23,42,.06); }
+.pb-bar-row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+.pb-bar .rpt-quick { margin-left: auto; }
+.pb-nav { display: flex; gap: .25rem; overflow-x: auto; margin-top: .45rem; padding-top: .45rem; border-top: 1px solid #f1f5f9; scrollbar-width: thin; }
+.pb-nav:empty { display: none; }
+.pb-nav a { white-space: nowrap; font-size: .76rem; font-weight: 700; color: #64748b; text-decoration: none; padding: .25rem .65rem; border-radius: 6px; }
+.pb-nav a:hover { background: #f1f5f9; color: #1e293b; }
+.pb-nav a.on { background: #1e293b; color: #fff; }
+#rptContent { background: #eef0f3; border-radius: 12px; padding: .9rem; }
+.pb-sec { scroll-margin-top: var(--pb-off, 180px); margin-bottom: 1.2rem; }
+.pb-sec:last-child { margin-bottom: 0; }
+.pb-sec-h { display: flex; align-items: center; gap: .4rem; font-size: .95rem; font-weight: 800; color: #1e293b; margin: 0 0 .55rem .1rem; }
+.pb-sec-h .material-symbols-rounded { font-size: 1.15rem; color: #dc2626; }
+.pb-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: .75rem; }
+.pb-tile { background: #fff; border: 1px solid #e3e6ea; border-radius: 8px; padding: .8rem .9rem; min-width: 0; }
+.pb-tile-h { font-size: .8rem; font-weight: 700; color: #334155; margin-bottom: .5rem; }
+.s3 { grid-column: span 3; } .s4 { grid-column: span 4; } .s6 { grid-column: span 6; } .s8 { grid-column: span 8; } .s12 { grid-column: span 12; }
+.pb-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .75rem; }
+.pb-kpis .db-card { border: 1px solid #e3e6ea; border-top: 3px solid #dc2626; border-radius: 8px; box-shadow: none; }
+.pb-tile .db-card, .pb-tile .rpt-card { box-shadow: none; border: 1px solid #f1f5f9; }
+.pb-tile .rpt-closed-by { box-shadow: none; margin: 0; padding: .3rem 0; }
+.pb-tile .rpt-highlights { margin: 0; }
+.pb-tile .rpt-hl { box-shadow: none; border: 1px solid #f1f5f9; padding: .6rem .7rem; }
+.pb-tile .rpt-table-wrap { box-shadow: none; border: 1px solid #f1f5f9; margin: 0 0 .6rem; }
+.pb-tile .rpt-cards { margin-bottom: .6rem; }
+.pb-scroll { max-height: 460px; overflow: auto; border: 1px solid #f1f5f9; border-radius: 6px; }
+.pb-scroll thead th { position: sticky; top: 0; z-index: 1; }
+.pb-scroll tfoot td { position: sticky; bottom: 0; background: #f8fafc; }
+.pb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.pb-sub-h { font-size: .74rem; font-weight: 800; color: #64748b; margin: .5rem 0 0; }
+.pb-tile-tools { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-bottom: .55rem; scroll-margin-top: var(--pb-off, 180px); }
+.pb-mini-btn { border: 1px solid #e2e8f0; background: #fff; border-radius: 8px; padding: .3rem .65rem; font-size: .75rem; font-weight: 700; color: #334155; }
+.pb-mini-btn:hover { border-color: #94a3b8; }
+@@media (max-width: 992px) { .s3, .s4 { grid-column: span 6; } .s6, .s8 { grid-column: span 12; } .pb-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@@media (max-width: 576px) { .pb-grid > * { grid-column: span 12; } .pb-two { grid-template-columns: 1fr; } .pb-bar .rpt-quick { margin-left: 0; } #rptContent { padding: .5rem; } }
 
 .rpt-export-btn {
     background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.35);
@@ -216,20 +254,22 @@
         ActionHtml = "<button class=\"rpt-export-btn\" id=\"btnExport\" onclick=\"exportExcel()\" title=\"Xuất Excel\"><span class=\"material-symbols-rounded\" style=\"font-size:1.1rem;vertical-align:middle\">download</span> Excel</button>"
     })
 
-    <!-- Filter -->
-    <div class="rpt-ctrl">
-        <label style="font-size:.78rem;font-weight:700;color:#475569">Từ</label>
-        <input type="date" id="fldFrom" class="rpt-date-input">
-        <span class="rpt-arrow">→</span>
-        <label style="font-size:.78rem;font-weight:700;color:#475569">Đến</label>
-        <input type="date" id="fldTo"   class="rpt-date-input">
-        <button class="rpt-apply" onclick="onApply()">
-            <span class="material-symbols-rounded" style="font-size:1rem">search</span>
-            Áp dụng
-        </button>
-        <div class="rpt-quick" style="margin-left:auto">
-            <button class="rpt-quick-btn" onclick="quickRange('month')">Tháng này</button>
+    <!-- Thanh lọc dính (kiểu Power BI, 22/12/2026): khoảng ngày + ngày nhanh + mục lục nhảy tới từng phần -->
+    <div class="pb-bar" id="pbBar">
+        <div class="pb-bar-row">
+            <input type="date" id="fldFrom" class="rpt-date-input">
+            <span class="rpt-arrow">→</span>
+            <input type="date" id="fldTo"   class="rpt-date-input">
+            <button class="rpt-apply" onclick="onApply()"><span class="material-symbols-rounded" style="font-size:1rem">search</span> Áp dụng</button>
+            <div class="rpt-quick" id="pbQuick">
+                <button class="rpt-quick-btn" data-r="week" onclick="quickRange('week')">Tuần này</button>
+                <button class="rpt-quick-btn" data-r="month" onclick="quickRange('month')">Tháng này</button>
+                <button class="rpt-quick-btn" data-r="prev" onclick="quickRange('prev')">Tháng trước</button>
+                <button class="rpt-quick-btn" data-r="q3" onclick="quickRange('q3')">3 tháng</button>
+                <button class="rpt-quick-btn" data-r="year" onclick="quickRange('year')">Năm nay</button>
+            </div>
         </div>
+        <nav class="pb-nav" id="pbNav"></nav>
     </div>
 
     <div id="rptContent">
@@ -295,10 +335,20 @@ function pct(part, total) { if (!total) return 0; return Math.round(part / total
 function esc(s) { return (s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
 // Quick ranges
+function rangeOf(kind) {
+    const now = new Date(); now.setHours(0, 0, 0, 0);
+    if (kind === 'week') { const a = new Date(now); a.setDate(now.getDate() - ((now.getDay() + 6) % 7)); return [a, now]; }
+    if (kind === 'prev') return [new Date(now.getFullYear(), now.getMonth() - 1, 1), new Date(now.getFullYear(), now.getMonth(), 0)];
+    if (kind === 'q3')   return [new Date(now.getFullYear(), now.getMonth() - 2, 1), now];
+    if (kind === 'year') return [new Date(now.getFullYear(), 0, 1), now];
+    return [startOfMonth(now), now];   // tháng này: ngày 1 -> hôm nay
+}
+function markQuick() {
+    const f = document.getElementById('fldFrom').value, t = document.getElementById('fldTo').value;
+    document.querySelectorAll('#pbQuick [data-r]').forEach(b => { const [a, z] = rangeOf(b.dataset.r); b.classList.toggle('active', fmtDateISO(a) === f && fmtDateISO(z) === t); });
+}
 function quickRange(kind) {
-    const now = new Date();
-    let s, e;
-    if (kind === 'month') { s = startOfMonth(now); e = endOfMonth(now); }
+    const [s, e] = rangeOf(kind);
     document.getElementById('fldFrom').value = fmtDateISO(s);
     document.getElementById('fldTo').value   = fmtDateISO(e);
     loadReport();
@@ -384,6 +434,7 @@ const dashCard = (val, lbl, sub, color) => `<div class="db-card"><div class="db-
 async function loadReport() {
     const f = document.getElementById('fldFrom').value;
     const t = document.getElementById('fldTo').value;
+    markQuick();
 
     document.getElementById('rptContent').innerHTML =
         `<div class="rpt-loading">
@@ -610,7 +661,7 @@ async function exportUnresolved() {
 function buildAiSectionHtml(ai) {
     if (!ai || ai.success !== true) return '';
     const s = ai.summary ?? {};
-    let html = `<div class="rpt-section-title"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">smart_toy</span> AI SAMHO - CSR</div>`;
+    let html = '';
 
     html += `<div class="rpt-cards" style="grid-template-columns:repeat(5,1fr)">
         <div class="rpt-card"><div class="rpt-card-val" style="color:#7c3aed">${s.total ?? 0}</div><div class="rpt-card-lbl">Tổng đoạn chat</div></div>
@@ -643,10 +694,14 @@ function renderPage(data, d, f, t) {
     document.getElementById('heroPeriod').textContent = `${d.from ?? data.from ?? '—'} → ${d.to ?? data.to ?? '—'}`;
     const total = s.total ?? 0, closed = s.cntClosed ?? 0;
     const repeatByTopic = {}; (d.repeat.topics ?? []).forEach(x => repeatByTopic[x.topicCd] = x);
+    // Bố cục kiểu Power BI (22/12/2026): các phần xếp dọc, mỗi phần 1 lưới ô cùng kiểu; mục lục trên thanh lọc nhảy tới từng phần
+    const sec = (id, icon, title, inner, extra) => `<section class="pb-sec" id="sec-${id}" data-title="${esc(title)}">
+        <div class="pb-sec-h"><span class="material-symbols-rounded">${icon}</span>${title}${extra || ''}</div><div class="pb-grid">${inner}</div></section>`;
+    const tile = (span, title, body, note) => `<div class="pb-tile s${span}">${title ? `<div class="pb-tile-h">${title}</div>` : ''}${note ? `<div class="db-note">${note}</div>` : ''}${body}</div>`;
     let html = '';
 
-    // ─── Chỉ số chính (mỗi chỉ số 1 lần)
-    html += `<div class="db-cards kpi">
+    // ═══ 1. TỔNG QUAN ═══
+    let ov = `<div class="pb-kpis s12">
         ${dashCard(dashN(total), 'Hội thoại', `${dashN(s.cntDirect)} công khai (${dashPct(s.cntDirect, total)}) · ${dashN(s.cntAnon)} ẩn danh (${dashPct(s.cntAnon, total)})`)}
         ${dashCard(dashN(s.cntOpen), 'Đang mở', `<a href="#" class="rpt-open-link" onclick="showOpenList('replied');return false" title="Xem danh sách">${dashN(cs.openReplied)} đã trả lời</a> · <a href="#" class="rpt-open-link" style="color:${cs.openNoReply ? '#dc2626' : 'inherit'};font-weight:800" onclick="showOpenList('unreplied');return false" title="Xem danh sách">${dashN(cs.openNoReply)} chưa phản hồi</a>`, '#d97706')}
         ${dashCard(dashN(closed), 'Đã đóng', dashPct(closed, total), '#16a34a')}
@@ -660,15 +715,13 @@ function renderPage(data, d, f, t) {
             <div class="db-val" style="color:#7c3aed" id="rpCardVal">${dashN(d.repeat.employees)}</div><div class="db-lbl">Người lặp lại</div>
             <div class="db-sub" id="rpCardSub">${dashN(d.repeat.cases)} hội thoại · <b style="color:#7c3aed">Xem chi tiết ›</b></div></div>
     </div>`;
-
-    // ─── Ai đóng hội thoại
+    // Ai đóng hội thoại
     const tc = (s.closedByHr ?? 0) + (s.closedByCsr ?? 0) + (s.closedByEmp ?? 0) + (s.closedByAdmin ?? 0);
     if (tc > 0) {
         const cb = (v, col, lbl) => `<div class="rpt-cb-item"><div class="rpt-cb-val" style="color:${col}">${v ?? 0} <span style="font-size:.75rem;color:#94a3b8">(${pct(v ?? 0, tc)}%)</span></div><div class="rpt-cb-lbl">${lbl}</div></div>`;
-        html += `<div class="rpt-closed-by">${cb(s.closedByHr, '#dc2626', 'HR đóng')}${cb(s.closedByCsr, '#0ea5e9', 'CSR đóng')}${cb(s.closedByEmp, '#16a34a', 'NV tự đóng')}${cb(s.closedByAdmin, '#7c3aed', 'Admin đóng')}</div>`;
+        ov += tile(6, 'Ai đóng hội thoại', `<div class="rpt-closed-by">${cb(s.closedByHr, '#dc2626', 'HR đóng')}${cb(s.closedByCsr, '#0ea5e9', 'CSR đóng')}${cb(s.closedByEmp, '#16a34a', 'NV tự đóng')}${cb(s.closedByAdmin, '#7c3aed', 'Admin đóng')}</div>`);
     }
-
-    // ─── Hài lòng cao nhất / thấp nhất (cần ≥ 5 hội thoại đã đóng)
+    // Hài lòng cao nhất / thấp nhất (cần ≥ 5 hội thoại đã đóng)
     const rated = (data.byHr ?? []).filter(h => (h.cntClosed ?? 0) >= 5).sort((a, b) => satPct(b) - satPct(a));
     const topRated = rated[0] ?? null, bottomRated = rated.length > 1 ? rated[rated.length - 1] : null;
     const hl = (cls, icon, label, h) => h
@@ -676,37 +729,41 @@ function renderPage(data, d, f, t) {
             <div class="rpt-hl-body"><div class="rpt-hl-label">${label}</div><div class="rpt-hl-name vni-font">${esc(h.hrName ?? '—')}</div>
             <div class="rpt-hl-meta">${esc(h.hrCd ?? '')} · ${h.handled ?? 0} hội thoại</div></div><div class="rpt-hl-rating ${cls}">${Math.round(satPct(h))}%</div></div>`
         : `<div class="rpt-hl ${cls}"><div class="rpt-hl-body"><div class="rpt-hl-label">${label}</div><div class="rpt-hl-meta">Chưa đủ dữ liệu</div></div></div>`;
-    html += `<div class="rpt-highlights">${hl('top', 'emoji_events', 'Hài lòng cao nhất', topRated)}${hl('bottom', 'trending_down', 'Hài lòng thấp nhất', bottomRated && bottomRated.hrCd !== topRated?.hrCd ? bottomRated : null)}</div>`;
+    ov += tile(tc > 0 ? 6 : 12, 'Mức hài lòng theo người xử lý', `<div class="rpt-highlights">${hl('top', 'emoji_events', 'Cao nhất', topRated)}${hl('bottom', 'trending_down', 'Thấp nhất', bottomRated && bottomRated.hrCd !== topRated?.hrCd ? bottomRated : null)}</div>`);
+    html += sec('overview', 'dashboard', 'Tổng quan', ov);
 
-    // ─── Biểu đồ theo ngày (đúng từ ngày → đến ngày của bộ lọc)
-    html += `<div class="db-box" style="margin-bottom:.9rem"><h6>Diễn biến theo ngày</h6><div style="height:300px"><canvas id="chartDaily"></canvas></div></div>`;
-    html += `<div class="db-box" style="margin-bottom:.9rem"><h6>Theo tháng</h6>
-        <div style="height:230px"><canvas id="chartMonthly"></canvas></div>
-        <div style="font-size:.78rem;font-weight:800;color:#64748b;margin:.6rem 0 0">Còn tồn cuối tháng</div>
-        <div style="height:120px"><canvas id="chartBacklog"></canvas></div></div>`;
-    html += `<div class="db-box" style="margin-bottom:.9rem"><h6>Chủ đề theo thời gian</h6><div style="height:280px"><canvas id="chartSeriesTopic"></canvas></div></div>`;
+    // ═══ 2. XU HƯỚNG ═══
+    html += sec('trend', 'show_chart', 'Xu hướng',
+        tile(12, 'Diễn biến theo ngày', `<div style="height:300px"><canvas id="chartDaily"></canvas></div>`) +
+        tile(6, 'Theo tháng', `<div style="height:230px"><canvas id="chartMonthly"></canvas></div>
+            <div class="pb-sub-h">Còn tồn cuối tháng</div><div style="height:120px"><canvas id="chartBacklog"></canvas></div>`) +
+        tile(6, 'Chủ đề theo thời gian', `<div style="height:378px"><canvas id="chartSeriesTopic"></canvas></div>`));
 
-    // ─── Phản hồi đầu trung bình theo loại (CSR 2026-12-01: "chỉ cần trung bình") — giờ thực từ lúc tạo hội thoại
-    //     tới tin trả lời / bản nháp đầu tiên của phòng xử lý
+    // ═══ 3. PHẢN HỒI & GIẢI QUYẾT ═══
+    let rs = '';
     const frb = d.firstRespBy;
     if (frb && frb.types && frb.types.some(x => x.key !== 'NONE' && x.answered > 0)) {
         const deptName = n => n === 'Canteen' ? 'Căn tin' : n;
         const frT = frb.types.filter(x => x.key !== 'NONE');
-        html += `<div class="db-box" style="margin-bottom:.9rem"><h6>Thời gian phản hồi đầu trung bình</h6>
-            <div class="db-cards" style="margin:.5rem 0">${frT.map(x => dashCard(dashHours(x.actAvgH), DASH_TYPES[x.key] || x.key,
+        rs += tile(6, 'Thời gian phản hồi đầu trung bình', `
+            <div class="db-cards" style="margin:.3rem 0 .6rem">${frT.map(x => dashCard(dashHours(x.actAvgH), DASH_TYPES[x.key] || x.key,
                 `${dashN(x.answered)} hội thoại đã phản hồi`, { GRIEVANCE: '#dc2626', OPINION: '#6366f1' }[x.key])).join('')}</div>
-            <div style="height:200px"><canvas id="chartFirstResp"></canvas></div>
+            <div style="height:170px"><canvas id="chartFirstResp"></canvas></div>
             ${frb.roles && frb.roles.length ? `<div class="table-responsive mt-2"><table class="table table-sm align-middle mb-0" style="font-size:.82rem">
             <thead><tr class="text-secondary"><th>Phòng phản hồi</th><th class="text-end">Kiến nghị</th><th class="text-end">Ý kiến</th></tr></thead>
             <tbody>${frb.roles.map(r => `<tr><td><b>${esc(deptName(r.dept))}</b></td>
                 <td class="text-end">${r.grievance ? dashHours(r.grievanceAvgH) : '—'}</td>
-                <td class="text-end">${r.opinion ? dashHours(r.opinionAvgH) : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}
-        </div>`;
+                <td class="text-end">${r.opinion ? dashHours(r.opinionAvgH) : '—'}</td></tr>`).join('')}</tbody></table></div>` : ''}`);
     }
-
-    // ─── Các khối phân tích
-    const devTotal = d.devices.reduce((a, x) => a + x.count, 0);
     const onTimePct = r.withDeadline ? Math.round(r.onTime * 100 / r.withDeadline) : null;
+    rs += tile(rs ? 6 : 12, 'Thời gian giải quyết',
+        dashBars([['Dưới 1 giờ', r.buckets[0]], ['1 – 4 giờ', r.buckets[1]], ['4 – 24 giờ', r.buckets[2]], ['1 – 3 ngày', r.buckets[3]], ['Trên 3 ngày', r.buckets[4]]], x => x[0], x => x[1]) +
+        (onTimePct == null ? '' : `<div class="db-note" style="margin-top:.5rem">Trả lời tin đầu đúng hạn: <b>${onTimePct}%</b> (${dashN(r.onTime)}/${dashN(r.withDeadline)} hội thoại có hạn)${r.late ? ` · <b style="color:#dc2626">${dashN(r.late)} trễ</b>` : ''}${r.pending ? ` · ${dashN(r.pending)} chưa tới hạn` : ''}</div>`) +
+        (d.overdueByPic.length ? `<div class="db-note"><b>Quá hạn trả lời (chưa trả lời tin đầu) theo phòng:</b> ${d.overdueByPic.map(x => esc(x.pic) + ' (' + x.count + ')').join(' · ')}</div>` : ''));
+    html += sec('response', 'timer', 'Phản hồi & giải quyết', rs);
+
+    // ═══ 4. PHÂN BỔ ═══
+    const devTotal = d.devices.reduce((a, x) => a + x.count, 0);
     const SEXN = { F: 'Nữ', M: 'Nam', '?': 'Không rõ' }, SEXC = { F: '#ec4899', M: '#3b82f6', '?': '#94a3b8' };
     const aSex = {}, hSex = {}; let hTot = 0; (d.activeBySex || []).forEach(x => aSex[x.sex] = x.count); (d.headBySex || []).forEach(x => { hSex[x.sex] = x.count; hTot += x.count; });
     const sexItems = ['F', 'M', '?'].filter(k => aSex[k] || (k === 'F' || k === 'M')).map(k => ({ name: SEXN[k], value: aSex[k] || 0, color: SEXC[k], note: k === '?' ? '' : `(toàn NV ${dashPct(hSex[k] || 0, hTot)})` }));
@@ -714,17 +771,9 @@ function renderPage(data, d, f, t) {
     const closedByType = d.byType.filter(x => x.key !== 'NONE' && x.count > 0)
         .map(x => `${esc(DASH_TYPES[x.key] || x.key)} <b style="color:#16a34a">${dashPct(x.closed ?? 0, x.count)}</b> (${dashN(x.closed ?? 0)}/${dashN(x.count)})`).join(' · ');
     const typeItems = d.byType.map(x => ({ name: DASH_TYPES[x.key] || x.key, value: x.count, color: { GRIEVANCE: '#dc2626', OPINION: '#6366f1', NONE: '#cbd5e1' }[x.key] || '#94a3b8' }));
-    const sevItems = d.bySeverity.map(x => ({ name: x.name || (x.key === 'NONE' ? 'Chưa phân loại (đơn cũ)' : x.key), value: x.count, color: DASH_SEV_COLOR[x.key] || '#94a3b8' }));
-    // Mức độ sử dụng My Samho (yêu cầu CSR 2026-11-12).
-    // Tổng NV = người đang làm (ECM100.JEAJIKGB='Y') + người nghỉ việc trong kỳ (RETDAT trong kỳ — đã rời nhóm đang làm nên không trùng).
-    // Chốt lại 2026-11-12: khối này hiện 4 ô Tổng / Đã dùng / Nghỉ việc / NV mới và KHÔNG in dòng phép cộng nữa.
-    //   → "NV mới vào làm" đã nằm sẵn trong nhóm đang làm, nên 4 ô này KHÔNG cộng ra Tổng. Phần đối chiếu cộng khớp
-    //     (ô "Chưa dùng" + dòng "Cộng kiểm tra") vẫn còn trong bản xuất Excel ở AdminInquiryController.
-    // Yêu cầu 2026-11-12: "ĐÃ DÙNG MY SAMHO + NGHỈ VIỆC TRONG KỲ = TỔNG NHÂN VIÊN" phải khớp.
-    //   → ô "Đã dùng" lấy TRỌN nhóm đang làm (headcount), không trừ ra 14 người chưa đăng nhập, để phép cộng đúng.
-    //   → Số đăng nhập THẬT vẫn giữ ở useLoggedIn và hiện ở phụ đề + tooltip, đừng xoá: báo cáo này gửi khách,
-    //     nói "đã dùng" mà gồm cả người chưa từng đăng nhập thì phải có chỗ tra lại cho đúng.
-    //     (Đã kiểm 2026-11-12: 14 người này KHÔNG phải NV mới — vào làm từ 2007 đến 07/2026.)
+    // Mức độ sử dụng My Samho (yêu cầu CSR 2026-11-12): Tổng = đang làm + nghỉ việc trong kỳ; "Đã dùng" lấy TRỌN nhóm đang làm (headcount)
+    // để cộng khớp Tổng, số đăng nhập THẬT (useLoggedIn) vẫn hiện ở phụ đề + tooltip — báo cáo gửi khách, phải tra lại được (đã kiểm 2026-11-12).
+    // Đối chiếu cộng khớp ("Chưa dùng" + "Cộng kiểm tra") nằm trong bản xuất Excel ở AdminInquiryController.
     const useLoggedIn = pop.loggedIn ?? 0;
     const useUsed     = pop.headcount ?? 0;
     const useNotLogged= Math.max(0, useUsed - useLoggedIn);
@@ -732,50 +781,34 @@ function renderPage(data, d, f, t) {
     const useHired    = d.accounts.hired ?? 0;
     const useTotal    = (pop.headcount ?? 0) + useResigned;
     const stat = (v, l, sub, col, tip) => `<div class="db-stat"${tip ? ` title="${esc(tip)}"` : ''}><div class="v"${col ? ` style="color:${col}"` : ''}>${v}</div><div class="l">${l}</div>${sub ? `<div class="s">${sub}</div>` : ''}</div>`;
-    html += `<div class="db-grid">
-        <div class="db-box"><h6>Thiết bị người dùng</h6>
-            ${dashBars(d.devices, x => DASH_DEV[x.device] || x.device, x => x.count, null, x => `${dashN(x.count)} · ${dashPct(x.count, devTotal)}`)}</div>
-        <div class="db-box"><h6>Công khai / Ẩn danh</h6>
-            ${dashStack([{ name: 'Công khai', value: s.cntDirect ?? 0, color: '#6366f1' }, { name: 'Ẩn danh', value: s.cntAnon ?? 0, color: '#475569' }], total)}</div>
-        <div class="db-box"><h6>Giới tính người liên hệ</h6>
-            ${dashStack(sexItems, d.activeUsers)}</div>
-        <div class="db-box"><h6>Mức độ sử dụng My Samho</h6>
-            <div class="db-stats" style="margin-top:.4rem">
+    // Mức độ theo từng loại báo cáo — 2 biểu đồ tròn Kiến nghị / Ý kiến (CSR 14/12/2026)
+    const sevBox = (type, title, color, id) => `<div><div style="text-align:center;font-weight:800;font-size:.9rem;color:${color};margin-bottom:.3rem">${title}
+            <span style="font-weight:600;color:#64748b;font-size:.78rem">· ${dashN((d.bySeverityType || []).filter(x => x.type === type).reduce((a, x) => a + x.count, 0))} hội thoại</span></div>
+        ${(d.bySeverityType || []).some(x => x.type === type && x.count) ? `<div style="height:240px"><canvas id="${id}"></canvas></div>` : '<div class="db-note" style="text-align:center">Chưa có</div>'}</div>`;
+    html += sec('mix', 'donut_large', 'Phân bổ',
+        tile(4, 'Thiết bị người dùng', dashBars(d.devices, x => DASH_DEV[x.device] || x.device, x => x.count, null, x => `${dashN(x.count)} · ${dashPct(x.count, devTotal)}`)) +
+        tile(4, 'Công khai / Ẩn danh', dashStack([{ name: 'Công khai', value: s.cntDirect ?? 0, color: '#6366f1' }, { name: 'Ẩn danh', value: s.cntAnon ?? 0, color: '#475569' }], total)) +
+        tile(4, 'Giới tính người liên hệ', dashStack(sexItems, d.activeUsers)) +
+        tile(6, 'Mức độ sử dụng My Samho', `<div class="db-stats" style="margin-top:.4rem">
                 ${stat(dashN(useTotal), 'Tổng nhân viên', 'đang làm + nghỉ việc trong kỳ')}
                 ${stat(dashN(useUsed), 'Đã dùng My Samho', `${dashPct(useUsed, useTotal)}${useNotLogged ? ` · ${dashN(useNotLogged)} chưa đăng nhập` : ''}`, '#4f46e5',
                     useNotLogged ? `Tính trọn ${dashN(useUsed)} nhân viên đang làm để cộng khớp Tổng nhân viên. Thực tế có ${dashN(useLoggedIn)} người đã đăng nhập My Samho, còn ${dashN(useNotLogged)} người chưa đăng nhập lần nào.` : null)}
                 ${stat(dashN(useResigned), 'Nghỉ việc trong kỳ', `${dashN(d.accounts.resignedLocked)} đã khóa tài khoản`, '#dc2626')}
                 ${stat(dashN(useHired), 'NV mới vào làm', `${dashN(d.accounts.hiredUsed)} đã dùng · trong kỳ`, '#16a34a')}
-            </div></div>
-        <div class="db-box"><h6>Thời gian giải quyết</h6>
-            ${dashBars([['Dưới 1 giờ', r.buckets[0]], ['1 – 4 giờ', r.buckets[1]], ['4 – 24 giờ', r.buckets[2]], ['1 – 3 ngày', r.buckets[3]], ['Trên 3 ngày', r.buckets[4]]], x => x[0], x => x[1])}
-            ${onTimePct == null ? '' : `<div class="db-note" style="margin-top:.5rem">Trả lời tin đầu đúng hạn: <b>${onTimePct}%</b> (${dashN(r.onTime)}/${dashN(r.withDeadline)} hội thoại có hạn)${r.late ? ` · <b style="color:#dc2626">${dashN(r.late)} trễ</b>` : ''}${r.pending ? ` · ${dashN(r.pending)} chưa tới hạn` : ''}</div>`}
-            ${d.overdueByPic.length ? `<div class="db-note"><b>Quá hạn trả lời (chưa trả lời tin đầu) theo phòng:</b> ${d.overdueByPic.map(x => esc(x.pic) + ' (' + x.count + ')').join(' · ')}</div>` : ''}</div>
-        <div class="db-box"><h6>Phân loại</h6>
-            <div class="db-sub-h" style="margin-top:.3rem">Loại báo cáo</div>${dashStack(typeItems)}
-            ${closedByType ? `<div class="db-note" style="margin:.35rem 0 .2rem">Đã đóng: ${closedByType}</div>` : ''}
-        </div>
-    </div>`;
-    // Mức độ theo từng loại báo cáo — khung riêng rộng cả hàng, 2 biểu đồ tròn cạnh nhau (CSR 14/12/2026)
-    const sevBox = (type, title, color, id) => `<div><div style="text-align:center;font-weight:800;font-size:.9rem;color:${color};margin-bottom:.3rem">${title}
-            <span style="font-weight:600;color:#64748b;font-size:.78rem">· ${dashN((d.bySeverityType || []).filter(x => x.type === type).reduce((a, x) => a + x.count, 0))} hội thoại</span></div>
-        ${(d.bySeverityType || []).some(x => x.type === type && x.count) ? `<div style="height:260px"><canvas id="${id}"></canvas></div>` : '<div class="db-note" style="text-align:center">Chưa có</div>'}</div>`;
-    html += `<div class="db-box" style="margin-top:.9rem"><h6>Mức độ theo loại báo cáo</h6>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-top:.4rem">
-            ${sevBox('GRIEVANCE', 'Kiến nghị', '#dc2626', 'chartSevG')}${sevBox('OPINION', 'Ý kiến', '#6366f1', 'chartSevO')}
-        </div></div>`;
+            </div>`) +
+        tile(6, 'Loại báo cáo', dashStack(typeItems) + (closedByType ? `<div class="db-note" style="margin:.35rem 0 .2rem">Đã đóng: ${closedByType}</div>` : '')) +
+        tile(12, 'Mức độ theo loại báo cáo', `<div class="pb-two">${sevBox('GRIEVANCE', 'Kiến nghị', '#dc2626', 'chartSevG')}${sevBox('OPINION', 'Ý kiến', '#6366f1', 'chartSevO')}</div>`));
 
-    // ─── Bảng theo chủ đề (đã gộp: tỷ lệ, nhiều/ít nhất, lặp lại, đánh giá)
-    html += `<div class="rpt-section-title"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">topic</span> Chi tiết theo chủ đề</div>`;
-    if (!data.byTopic || data.byTopic.length === 0) {
-        html += `<div class="rpt-table-wrap"><div class="rpt-empty">Không có dữ liệu</div></div>`;
-    } else {
+    // ═══ 5. CHỦ ĐỀ (bảng cuộn trong ô, tiêu đề cột dính) ═══
+    let tp;
+    if (!data.byTopic || data.byTopic.length === 0) tp = `<div class="rpt-empty">Không có dữ liệu</div>`;
+    else {
         const maxT = Math.max(1, ...data.byTopic.map(x => x.total));
-        html += `<div class="rpt-table-wrap"><table class="rpt-table compact">
+        tp = `<div class="pb-scroll"><table class="rpt-table compact">
             <thead><tr><th>Chủ đề</th><th>Số hội thoại</th><th class="num">Mở</th><th class="num">Đóng</th><th class="num" title="Cùng nhân viên, cùng chủ đề, từ 2 hội thoại — chỉ hội thoại công khai">Lặp lại</th>${RATING_TH}</tr></thead><tbody>`;
         for (const x of data.byTopic) {
             const rp = repeatByTopic[x.topicCd];
-            html += `<tr>
+            tp += `<tr>
                 <td><span class="topic-dot" style="background:${x.color ?? '#94a3b8'}"></span>${esc(x.topicName ?? x.topicCd)}</td>
                 <td><div style="display:flex;align-items:center;gap:.5rem"><div class="db-bar-track" style="width:90px;flex:none"><div class="db-bar-fill" style="width:${x.total * 100 / maxT}%;background:${x.color ?? '#6366f1'}"></div></div><b>${dashN(x.total)}</b><span style="color:#94a3b8;font-size:.72rem">${pct(x.total, total)}%</span></div></td>
                 <td class="num" style="color:#16a34a">${x.cntOpen}</td>
@@ -784,19 +817,19 @@ function renderPage(data, d, f, t) {
                 ${ratingCells(x)}
             </tr>`;
         }
-        html += `</tbody></table></div>`;
+        tp += `</tbody></table></div>`;
     }
+    html += sec('topic', 'topic', 'Chi tiết theo chủ đề', tile(12, '', tp));
 
-    // ─── Bảng người tham gia xử lý
-    html += `<div class="rpt-section-title"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">manage_accounts</span> Chi tiết người tham gia xử lý</div>`;
-    if (!data.byHr || data.byHr.length === 0) {
-        html += `<div class="rpt-table-wrap"><div class="rpt-empty">Không có dữ liệu</div></div>`;
-    } else {
+    // ═══ 6. NGƯỜI XỬ LÝ ═══
+    let hrHtml;
+    if (!data.byHr || data.byHr.length === 0) hrHtml = `<div class="rpt-empty">Không có dữ liệu</div>`;
+    else {
         const maxH = Math.max(1, ...data.byHr.map(x => x.handled));
-        html += `<div class="rpt-table-wrap"><table class="rpt-table compact">
+        hrHtml = `<div class="pb-scroll"><table class="rpt-table compact">
             <thead><tr><th>Người xử lý</th><th>Tham gia</th><th class="num">Đã đóng</th>${RATING_TH}<th class="num">TG xử lý TB</th></tr></thead><tbody>`;
         for (const h of data.byHr) {
-            html += `<tr>
+            hrHtml += `<tr>
                 <td><span class="vni-font" style="font-weight:700;color:#1e293b">${esc(h.hrName ?? '—')}</span> ${h.hrCd ? `<span style="font-size:.72rem;color:#94a3b8;margin-left:4px">${esc(h.hrCd)}</span>` : ''}</td>
                 <td><div style="display:flex;align-items:center;gap:.5rem"><div class="db-bar-track" style="width:90px;flex:none"><div class="db-bar-fill" style="width:${h.handled * 100 / maxH}%"></div></div><b>${dashN(h.handled)}</b></div></td>
                 <td class="num" style="color:#64748b">${h.cntClosed}</td>
@@ -804,41 +837,72 @@ function renderPage(data, d, f, t) {
                 <td class="num" style="color:#0ea5e9">${fmtMinutes(h.avgHandleMin)}</td>
             </tr>`;
         }
-        // Dòng tổng: % hài lòng của TẤT CẢ nhân viên (yêu cầu CSR 2026-11-12).
-        // Lấy từ summary toàn kỳ, KHÔNG cộng các dòng trên — cộng dòng sẽ sai theo cả 2 chiều:
-        //   • thiếu: hội thoại nhân viên tự đóng, không ai trong HR/CSR tham gia thì không có dòng nào chứa nó;
-        //   • trùng: 1 hội thoại nhiều người cùng xử lý thì bị đếm ở nhiều dòng.
-        html += `</tbody><tfoot><tr style="background:#f8fafc;border-top:2px solid #e2e8f0;font-weight:800">
+        // Dòng tổng: % hài lòng của TẤT CẢ nhân viên (yêu cầu CSR 2026-11-12) — lấy từ summary toàn kỳ, KHÔNG cộng các dòng trên
+        // (thiếu hội thoại NV tự đóng không ai tham gia; trùng hội thoại nhiều người cùng xử lý).
+        hrHtml += `</tbody><tfoot><tr style="background:#f8fafc;border-top:2px solid #e2e8f0;font-weight:800">
                 <td style="font-weight:800;color:#1e293b">TẤT CẢ nhân viên</td>
                 <td><b>${dashN(total)}</b> <span style="font-size:.72rem;color:#94a3b8;font-weight:600">hội thoại</span></td>
                 <td class="num" style="color:#64748b">${dashN(closed)}</td>
                 ${ratingCells(s)}
                 <td class="num" style="color:#0ea5e9">${fmtMinutes(s.avgHandleMin)}</td>
-            </tr></tfoot></table></div>`;
-        html += `<div class="db-note" style="margin-top:.4rem">Dòng <b>TẤT CẢ nhân viên</b> tính trên toàn bộ ${dashN(total)} hội thoại trong kỳ (gồm cả hội thoại nhân viên tự đóng, không ai trong HR/CSR tham gia), nên không bằng tổng các dòng ở trên.</div>`;
+            </tr></tfoot></table></div>
+            <div class="db-note" style="margin:.4rem 0 0">Dòng <b>TẤT CẢ nhân viên</b> tính trên toàn bộ ${dashN(total)} hội thoại trong kỳ (gồm cả hội thoại nhân viên tự đóng, không ai trong HR/CSR tham gia), nên không bằng tổng các dòng ở trên.</div>`;
     }
+    html += sec('hr', 'manage_accounts', 'Người tham gia xử lý', tile(12, '', hrHtml));
 
-    // ─── Chưa có phản hồi (tải riêng, có phân trang)
-    html += `<div class="rpt-section-title" style="display:flex;align-items:center;justify-content:space-between">
-        <span id="rptOpenList"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">forum</span> Hội thoại đang mở
+    // ═══ 7. HỘI THOẠI ĐANG MỞ (tải riêng, có phân trang) ═══
+    html += sec('open', 'forum', 'Hội thoại đang mở', tile(12, '',
+        `<div class="pb-tile-tools" id="rptOpenList">
             <button type="button" class="rpt-quick-btn ${unresolvedMode === 'unreplied' ? 'active' : ''}" data-open-mode="unreplied" onclick="showOpenList('unreplied', false)">Chưa phản hồi (${dashN(cs.openNoReply)})</button>
-            <button type="button" class="rpt-quick-btn ${unresolvedMode === 'replied' ? 'active' : ''}" data-open-mode="replied" onclick="showOpenList('replied', false)">Đã trả lời (${dashN(cs.openReplied)})</button></span>
-        <button class="rpt-export-btn" id="btnExportUnresolved" onclick="exportUnresolved()" style="font-size:.72rem;padding:.3rem .7rem;${unresolvedMode === 'replied' ? 'display:none' : ''}">
-            <span class="material-symbols-rounded" style="font-size:.95rem;vertical-align:middle">download</span> Xuất Excel
-        </button>
-    </div>`;
-    html += `<div class="rpt-table-wrap" id="rptUnresolvedBox"><div class="rpt-loading" style="padding:1.2rem"><span class="material-symbols-rounded" style="font-size:1.4rem;color:#dc2626">hourglass_top</span></div></div>`;
-    html += `<div id="rptUnresolvedPaging" style="text-align:right;margin:.4rem 0 1rem"></div>`;
+            <button type="button" class="rpt-quick-btn ${unresolvedMode === 'replied' ? 'active' : ''}" data-open-mode="replied" onclick="showOpenList('replied', false)">Đã trả lời (${dashN(cs.openReplied)})</button>
+            <span style="flex:1"></span>
+            <button class="pb-mini-btn" id="btnExportUnresolved" onclick="exportUnresolved()" style="${unresolvedMode === 'replied' ? 'display:none' : ''}"><span class="material-symbols-rounded" style="font-size:.95rem;vertical-align:middle">download</span> Xuất Excel</button>
+        </div>
+        <div class="pb-scroll" id="rptUnresolvedBox"><div class="rpt-loading" style="padding:1.2rem"><span class="material-symbols-rounded" style="font-size:1.4rem;color:#dc2626">hourglass_top</span></div></div>
+        <div id="rptUnresolvedPaging" style="text-align:right;margin-top:.4rem"></div>`));
 
-    html += buildAiSectionHtml(data.ai);
+    // ═══ 8. AI SAMHO - CSR ═══
+    const aiHtml = buildAiSectionHtml(data.ai);
+    if (aiHtml) html += sec('ai', 'smart_toy', 'AI SAMHO - CSR', tile(12, '', aiHtml));
 
-    html += `<div class="rpt-section-title"><span class="material-symbols-rounded" style="font-size:.85rem;vertical-align:middle">reviews</span> Chi tiết đánh giá</div>`;
-    html += `<div class="rpt-table-wrap" id="rptRatingBox"><div class="rpt-loading" style="padding:1.2rem"><span class="material-symbols-rounded" style="font-size:1.4rem;color:#dc2626">hourglass_top</span></div></div>`;
+    // ═══ 9. ĐÁNH GIÁ ═══
+    html += sec('rating', 'reviews', 'Chi tiết đánh giá', tile(12, '', `<div id="rptRatingBox"><div class="rpt-loading" style="padding:1.2rem"><span class="material-symbols-rounded" style="font-size:1.4rem;color:#dc2626">hourglass_top</span></div></div>`));
 
     document.getElementById('rptContent').innerHTML = html;
+    buildNav();
     renderCharts(d, f, t);
     refreshRepeatCard();
 }
+
+// Mục lục trên thanh lọc: bấm nhảy tới phần, phần đang xem được tô đậm (kiểu Power BI, 22/12/2026)
+let navObs = null;
+function buildNav() {
+    const nav = document.getElementById('pbNav'), secs = [...document.querySelectorAll('.pb-sec')];
+    nav.innerHTML = secs.map(x => `<a href="#${x.id}" data-sec="${x.id}">${esc(x.dataset.title)}</a>`).join('');
+    nav.onclick = e => { const a = e.target.closest('a[data-sec]'); if (!a) return; e.preventDefault(); document.getElementById(a.dataset.sec).scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+    if (navObs) navObs.disconnect();
+    if (!('IntersectionObserver' in window)) return;
+    const vis = new Map();
+    navObs = new IntersectionObserver(entries => {
+        entries.forEach(en => vis.set(en.target.id, en.isIntersecting));
+        const cur = secs.find(x => vis.get(x.id));
+        nav.querySelectorAll('a').forEach(a => a.classList.toggle('on', !!cur && a.dataset.sec === cur.id));
+        const on = nav.querySelector('a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }, { rootMargin: `-${stickyOff()}px 0px -55% 0px` });
+    secs.forEach(x => navObs.observe(x));
+}
+// Thanh lọc dính ngay dưới thanh tiêu đề của layout (cao ~74px, đo thật để khỏi bị che)
+function stickyOff() {
+    const head = document.querySelector('.main-header')?.offsetHeight || 0, bar = document.getElementById('pbBar')?.offsetHeight || 0;
+    return head + bar + 12;
+}
+function placeBar() {
+    const head = document.querySelector('.main-header')?.offsetHeight || 0;
+    document.documentElement.style.setProperty('--pb-top', head + 'px');
+    document.documentElement.style.setProperty('--pb-off', stickyOff() + 'px');
+}
+window.addEventListener('resize', placeBar);
+placeBar();
 
 function renderCharts(d, f, t) {
     if (chartDaily)       { chartDaily.destroy();       chartDaily       = null; }

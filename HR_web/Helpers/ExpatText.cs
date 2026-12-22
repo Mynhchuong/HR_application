@@ -1882,6 +1882,18 @@ public static class ExpatText
         // ── Trang Hướng dẫn sử dụng (Guide/Index) — tên giống menu Expat ─────
         ["User Guide"] = "사용 안내",
         ["Choose a feature to see its guide"] = "안내를 볼 기능을 선택하세요",
+
+        // ── Chữ ký: hướng dẫn chụp (Expat/Profile) ─────────────────────────
+        ["Sign with a dark pen on white paper (a small piece is fine) and take a close-up photo. You can take a new photo or choose one from your gallery."] = "흰 종이(작은 조각도 괜찮음)에 진한 펜으로 서명한 뒤 가까이서 촬영하세요. 새로 촬영하거나 앨범에서 선택할 수 있습니다.",
+
+        // ── Chữ ký: lý do bị chặn (Helpers/SignatureCheck.Message) ───────────
+        ["No signature found in the photo. Sign clearly with a dark pen on white paper, then take the photo again."] = "사진에서 서명을 찾을 수 없습니다. 흰 종이에 진한 펜으로 또렷하게 서명한 뒤 다시 촬영하세요.",
+        ["The photo is too dark. Take it in a bright place, on white paper."] = "사진이 너무 어둡습니다. 밝은 곳에서 흰 종이에 촬영하세요.",
+        ["This photo does not look like a signature. Take a photo of only your signature on white paper (no faces or objects)."] = "서명 사진이 아닌 것 같습니다. 흰 종이에 쓴 서명만 촬영하세요 (얼굴·물건·화면 제외).",
+        ["The signature is too faint. Sign with a dark pen and keep the phone steady."] = "서명이 너무 흐립니다. 진한 펜으로 서명하고 휴대폰을 흔들리지 않게 잡으세요.",
+        ["Too much ink or the photo is not of a signature. Sign once on a clean white sheet and take the photo close up."] = "선이 너무 많거나 서명 사진이 아닙니다. 깨끗한 흰 종이에 한 번만 서명하고 가까이서 촬영하세요.",
+        ["This photo cannot be used as a signature."] = "이 사진은 서명으로 사용할 수 없습니다.",
+        ["Only photos (JPG, PNG, HEIC) are accepted."] = "사진(JPG, PNG, HEIC)만 업로드할 수 있습니다.",
 };
 
     /// <summary>

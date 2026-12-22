@@ -59,6 +59,20 @@ public static class AuthHelper
         await httpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
     }
 
+    // Đổi cờ SIGNATUREBLOB trong claim UserInfo (SessionValidator gọi khi cờ trên DB khác cookie). Trả true nếu có đổi.
+    public static bool TrySetSignatureFlag(ClaimsIdentity identity, string flag)
+    {
+        var claim = identity.FindFirst(UserInfoClaimType);
+        if (claim == null) return false;
+        UserInfoModel? user;
+        try { user = JsonConvert.DeserializeObject<UserInfoModel>(claim.Value); } catch { return false; }
+        if (user == null || user.SIGNATUREBLOB == flag) return false;
+        user.SIGNATUREBLOB = flag;
+        identity.RemoveClaim(claim);
+        identity.AddClaim(new Claim(UserInfoClaimType, JsonConvert.SerializeObject(user)));
+        return true;
+    }
+
     /// <summary>
     /// Lấy UserInfoModel từ Claims trong Cookie 
     /// </summary>

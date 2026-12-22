@@ -255,6 +255,7 @@ public static class SideMenuBuilder
                 {
                     new SideMenuItem { Title = "Quản lý Tài khoản",   Url = "~/User/UserManager",            Icon = "manage_accounts",          Group = "account" },
                     new SideMenuItem { Title = "Toàn bộ nhân viên",   Url = "~/Employee/AllEmployees",       Icon = "groups",                   Group = "account" },
+                    new SideMenuItem { Title = "Quản lý chữ ký",      Url = "~/SignatureAdmin/Index",        Icon = "draw",                     Group = "account" },
                     new SideMenuItem { Title = "Sơ đồ tổ chức",       Url = "~/OrgChart/Index",              Icon = "account_tree",             Group = "account" },
                     new SideMenuItem { Title = "Phân Quyền Phạm Vi",   Url = "~/UserDept/Index",              Icon = "shield",                  Group = "account" },
                     new SideMenuItem { Title = "Quản lý Phiếu lương",  Url = "~/Payslip/Admin",              Icon = "account_balance_wallet",   Group = "account" },

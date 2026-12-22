@@ -55,15 +55,20 @@ public class AccountService
     {
         public bool success { get; set; }
         public bool active { get; set; }
+        public string? signature { get; set; }
     }
 
     // Kiểm tra giữa phiên: tài khoản còn active + còn đi làm không (JEAJIKGB/IS_ACTIVE).
     // Lỗi kết nối -> coi như còn active (fail-open), tránh văng logout hàng loạt khi API tạm gián đoạn.
-    public async Task<bool> CheckActiveAsync(string empCd)
+    public async Task<bool> CheckActiveAsync(string empCd) => (await CheckSessionAsync(empCd)).Active;
+
+    // Như CheckActiveAsync + cờ chữ ký hiện tại trên DB (null = lỗi kết nối / API cũ chưa trả → giữ nguyên trong cookie)
+    public async Task<(bool Active, string? Signature)> CheckSessionAsync(string empCd)
     {
-        if (string.IsNullOrWhiteSpace(empCd)) return false;
+        if (string.IsNullOrWhiteSpace(empCd)) return (false, null);
         var result = await _api.GetAsync<CheckActiveResponse>("Account/check-active", $"empcd={Uri.EscapeDataString(empCd)}");
-        return result?.success != true || result.active;
+        if (result?.success != true) return (true, null);   // fail-open như cũ
+        return (result.active, result.signature);
     }
     #endregion
 

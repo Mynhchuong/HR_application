@@ -34,7 +34,7 @@ public static class SessionValidator
         }
 
         var accountService = context.HttpContext.RequestServices.GetRequiredService<AccountService>();
-        bool active = await accountService.CheckActiveAsync(empCd);
+        var (active, signature) = await accountService.CheckSessionAsync(empCd);
 
         if (!active)
         {
@@ -42,6 +42,10 @@ public static class SessionValidator
             await context.HttpContext.SignOutAsync(CookieAuthenticationDefaults.AuthenticationScheme);
             return;
         }
+
+        // HR xoá chữ ký (trang Quản lý chữ ký) → cờ trên DB = N: cập nhật vào cookie để RequireUpdateProfileFilter bắt
+        // ký lại ngay (trước phải chờ đăng nhập lại, tối đa 24h). Chiều N → Y cũng đồng bộ luôn.
+        if (signature is "Y" or "N") AuthHelper.TrySetSignatureFlag(identity, signature);
 
         // Cập nhật mốc check gần nhất, KHÔNG đổi ExpiresUtc (giữ nguyên hạn tuyệt đối 24h)
         var oldClaim = identity.FindFirst(AuthHelper.LastActiveCheckClaimType);

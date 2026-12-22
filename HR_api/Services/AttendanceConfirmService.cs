@@ -848,7 +848,8 @@ public class AttendanceConfirmService
 
     // ─────────────────────────────────────────────────────────────────────────
     // HR/Admin yêu cầu làm lại 1 bản ghi ĐÃ CONFIRMED (NV khai sai hoặc quản lý xác nhận nhầm, phát
-    // hiện sau khi đã chốt) — tái dùng trạng thái REJECTED sẵn có (SubmitWorkerAsync chỉ chặn resubmit
+    // hiện sau khi đã chốt) — hoặc ĐANG CHỜ QUẢN LÝ (PENDING_MANAGER): HR thấy NV khai sai thì yêu cầu làm lại
+    // ngay, không phải chờ quản lý xác nhận xong (yêu cầu HR 22/12/2026) — tái dùng trạng thái REJECTED sẵn có (SubmitWorkerAsync chỉ chặn resubmit
     // khi status = CONFIRMED, cho qua khi REJECTED), KHÔNG thêm trạng thái mới (yêu cầu HR 2026-10-07).
     // NV tự khai lại từ đầu, quản lý PHẢI xác nhận lại qua đúng quy trình cũ — không tự CONFIRMED.
     // ─────────────────────────────────────────────────────────────────────────
@@ -873,17 +874,18 @@ public class AttendanceConfirmService
             return Fail(existing.EMPCD, null, "Ngày này nhân viên đi công tác — không cần làm lại xác nhận chấm công");
 
         if (existing == null) return Fail("", null, "Không tìm thấy bản ghi");
-        if (existing.STATUS != "CONFIRMED") return Fail(existing.EMPCD, null, "Chỉ áp dụng cho bản ghi đã xác nhận");
+        if (existing.STATUS is not ("CONFIRMED" or "PENDING_MANAGER"))
+            return Fail(existing.EMPCD, null, "Chỉ áp dụng cho bản ghi nhân viên đã khai (đang chờ quản lý hoặc đã xác nhận)");
 
         await _oracleService.ExecuteNonQueryAsync(@"
             UPDATE HRMS.HR_ATT_CONFIRM
                SET CONFIRM_STATUS = 'REJECTED', NOTE = :NOTE, CONFIRMED_BY = :ACTOR, CONFIRMED_DATE = SYSDATE, UPDT_ID = :ACTOR2
-             WHERE ID = :ID",
+             WHERE ID = :ID AND CONFIRM_STATUS IN ('CONFIRMED', 'PENDING_MANAGER')",
             new OracleParameter("NOTE", note), new OracleParameter("ACTOR", actorEmpcd),
             new OracleParameter("ACTOR2", actorEmpcd), new OracleParameter("ID", confirmId));
 
         _log.Log(AttendanceConfirmLogHelper.LogAction.HR_REOPEN, confirmId, existing.EMPCD, existing.WorkDate,
-            "CONFIRMED", "REJECTED", $"HR yêu cầu làm lại: {note}", actorEmpcd);
+            existing.STATUS, "REJECTED", $"HR yêu cầu làm lại: {note}", actorEmpcd);
 
         _notiSvc.AttendanceConfirmHrReopened(existing.EMPCD, actorEmpcd, existing.WorkDate, note);
 

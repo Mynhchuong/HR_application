@@ -1,0 +1,239 @@
+@{
+    ViewData["Title"] = "Quản lý chữ ký";
+}
+@* Quản lý chữ ký (HR, 22/12/2026) — trang chỉ HR dùng (máy tính). 2 việc:
+   1. Nhập số thẻ → xem chữ ký + máy chấm có giống chữ ký không → Yêu cầu ký lại (cờ DB = N, GIỮ ảnh cũ cho đơn cũ).
+   2. Dán danh sách số thẻ (HR gửi) → xem lại tên/ảnh → yêu cầu ký lại hàng loạt.
+   3. Quét toàn bộ chữ ký đang có → danh sách ảnh nghi không phải chữ ký (Helpers/SignatureCheck) → xem / yêu cầu ký lại.
+   Máy chỉ bắt được ảnh RÕ RÀNG không phải chữ ký (selfie, đồ vật, giấy trắng, tối/mờ); chữ viết bừa trên giấy vẫn lọt. *@
+@section Styles {
+<style>
+    .sg-hd-btn { background: #fff; color: #344767; font-weight: 600; height: 34px; }
+    .sg-lookup input { border: 1px solid #94a3b8 !important; border-radius: 8px; padding: .4rem .7rem !important; max-width: 220px; font-size: 1rem; }
+    .sg-img { max-width: 360px; max-height: 180px; object-fit: contain; background: #fff; border: 1px dashed #cbd5e1; border-radius: 10px; padding: 6px; }
+    .sg-thumb { width: 140px; height: 60px; object-fit: contain; background: #fff; border: 1px solid #e2e8f0; border-radius: 6px; }
+    .sg-ok { background: #dcfce7; color: #166534; } .sg-bad { background: #fee2e2; color: #991b1b; }
+    .sg-badge { display: inline-block; border-radius: 6px; padding: .1rem .5rem; font-size: .78rem; font-weight: 700; }
+    .sg-metrics { font-size: .74rem; color: #64748b; }
+    #sgScanBody td { vertical-align: middle; font-size: .84rem; }
+</style>
+}
+@Html.AntiForgeryToken()
+<div class="container-fluid py-4">
+    <!-- 1. Tra cứu + xoá theo số thẻ -->
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-primary shadow-primary border-radius-lg pt-3 pb-2 px-3">
+                <h6 class="text-white mb-0"><i class="bi bi-pen me-1"></i> Quản lý chữ ký</h6>
+            </div>
+        </div>
+        <div class="card-body pt-4">
+            <form class="sg-lookup d-flex align-items-center gap-2 flex-wrap" id="sgLookupForm" autocomplete="off">
+                <label for="sgEmp" class="fw-bold mb-0">Số thẻ nhân viên</label>
+                <input type="text" id="sgEmp" class="form-control" inputmode="numeric" placeholder="VD: 24092522" spellcheck="false" />
+                <button type="submit" class="btn btn-primary mb-0"><i class="bi bi-search me-1"></i> Xem chữ ký</button>
+            </form>
+            <div id="sgResult" class="mt-3"></div>
+        </div>
+    </div>
+
+    <!-- 2. Yêu cầu ký lại hàng loạt -->
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-warning shadow-warning border-radius-lg pt-3 pb-2 px-3">
+                <h6 class="text-white mb-0"><i class="bi bi-list-check me-1"></i> Yêu cầu ký lại hàng loạt</h6>
+            </div>
+        </div>
+        <div class="card-body pt-4">
+            <label for="sgBulk" class="fw-bold mb-1">Dán danh sách số thẻ (mỗi dòng 1 người, có đuôi .jpg cũng được)</label>
+            <textarea id="sgBulk" class="form-control" rows="5" style="border:1px solid #94a3b8 !important;border-radius:8px;padding:.5rem .7rem !important;font-family:monospace;" placeholder="03042834&#10;04090622.jpg&#10;…"></textarea>
+            <button type="button" class="btn btn-outline-primary mt-2 mb-0" id="sgBulkPreviewBtn"><i class="bi bi-eye me-1"></i> Xem lại danh sách</button>
+            <div id="sgBulkResult" class="mt-3"></div>
+        </div>
+    </div>
+
+    <!-- 3. Quét toàn bộ -->
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-dark shadow-dark border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><i class="bi bi-funnel me-1"></i> Chữ ký nghi không đúng</h6>
+                <button type="button" class="btn btn-sm mb-0 sg-hd-btn" id="sgScanBtn"><i class="bi bi-arrow-repeat me-1"></i> Quét toàn bộ chữ ký</button>
+            </div>
+        </div>
+        <div class="card-body pt-4">
+            <div class="text-sm text-secondary mb-2" id="sgScanInfo">Bấm "Quét toàn bộ chữ ký" để máy kiểm lại mọi ảnh chữ ký đang có (mất 1–3 phút).</div>
+            <div class="progress mb-3 d-none" id="sgProgressWrap" style="height:8px;"><div class="progress-bar bg-primary" id="sgProgress" style="width:0%"></div></div>
+            <div class="table-responsive">
+                <table class="table align-items-center mb-0">
+                    <thead><tr>
+                        <th class="text-xs">Số thẻ</th><th class="text-xs">Ảnh</th><th class="text-xs">Lý do</th>
+                        <th class="text-xs">Số đo</th><th class="text-xs">Cập nhật</th><th class="text-xs text-end">Thao tác</th>
+                    </tr></thead>
+                    <tbody id="sgScanBody"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const URL = {
+        lookup: '@Url.Action("Lookup", "SignatureAdmin")',
+        require: '@Url.Action("RequireResign", "SignatureAdmin")',
+        bulkPreview: '@Url.Action("BulkPreview", "SignatureAdmin")',
+        bulkRequire: '@Url.Action("BulkRequire", "SignatureAdmin")',
+        scan:   '@Url.Action("StartScan", "SignatureAdmin")',
+        status: '@Url.Action("ScanStatus", "SignatureAdmin")',
+        img:    '@Url.Action("GetSignature", "Image")'
+    };
+    const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
+    const REASON = { BLANK: 'Không thấy nét chữ ký', DARK: 'Ảnh quá tối', BUSY: 'Giống ảnh chụp (người / đồ vật / màn hình)',
+                     FAINT: 'Nét quá mờ', TOO_MUCH: 'Quá nhiều nét / không phải chữ ký' };
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmtDt = s => { if (!s) return '-'; const d = new Date(s); return isNaN(d) ? '-' : d.toLocaleDateString('vi-VN') + ' ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); };
+    const metrics = c => `mực ${(c.inkRatio * 100).toFixed(1)}% · nền ${c.bgMean} (lệch ${c.bgStd}) · tương phản ${c.contrast} · màu ${(c.colorRatio * 100).toFixed(1)}% · nét ${c.thickness}`;
+
+    // ── 1. Tra cứu ──────────────────────────────────────────────
+    const box = document.getElementById('sgResult');
+    async function lookup(emp) {
+        emp = (emp || '').trim();
+        if (!emp) { showToast('Nhập số thẻ nhân viên', 'warning'); return; }
+        document.getElementById('sgEmp').value = emp;
+        box.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>';
+        try {
+            const d = await (await fetch(URL.lookup + '?empCd=' + encodeURIComponent(emp))).json();
+            if (!d.success) { box.innerHTML = `<div class="text-danger">${esc(d.message)}</div>`; return; }
+            const c = d.check;
+            const verdict = !d.hasFile ? '<span class="sg-badge sg-bad">Chưa có ảnh chữ ký</span>'
+                : c && c.ok ? '<span class="sg-badge sg-ok">Máy chấm: giống chữ ký</span>'
+                : `<span class="sg-badge sg-bad">Máy chấm: nghi không phải chữ ký — ${esc(REASON[c?.reason] || c?.reason || '')}</span>`;
+            box.innerHTML = `<div class="d-flex gap-4 flex-wrap align-items-start">
+                <div>${d.hasFile ? `<img class="sg-img" src="${esc(d.imageUrl)}" alt="Chữ ký ${esc(d.empCd)}">` : '<div class="sg-img d-flex align-items-center justify-content-center text-muted" style="width:360px;height:120px;">Không có ảnh</div>'}</div>
+                <div>
+                    <div class="fw-bold" style="font-size:1.05rem;"><span class="vni-font">${esc(d.fullName)}</span> · ${esc(d.empCd)}</div>
+                    <div class="mt-1">${verdict}</div>
+                    ${c ? `<div class="sg-metrics mt-1">${metrics(c)}</div>` : ''}
+                    <div class="sg-metrics mt-1">Cập nhật: ${fmtDt(d.updated)} · Cờ hệ thống: ${esc(d.flag || '-')}</div>
+                    <button type="button" class="btn btn-outline-danger mt-3 mb-0" id="sgDelBtn" ${d.flag === 'N' ? 'disabled' : ''}>
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> ${d.flag === 'N' ? 'Đang chờ nhân viên ký lại' : 'Yêu cầu nhân viên ký lại'}</button>
+                </div></div>`;
+            document.getElementById('sgDelBtn').onclick = () => requireOne(d.empCd, d.fullName);
+        } catch { box.innerHTML = '<div class="text-danger">Lỗi kết nối</div>'; }
+    }
+    document.getElementById('sgLookupForm').addEventListener('submit', e => { e.preventDefault(); lookup(document.getElementById('sgEmp').value); });
+
+    // ── Yêu cầu ký lại 1 người (giữ ảnh cũ) ────────────────────────
+    async function requireOne(emp, name) {
+        const ok = await askConfirm(`Yêu cầu ${name ? name + ' (' + emp + ')' : emp} cập nhật lại chữ ký?\nNhân viên sẽ phải chụp chữ ký mới mới dùng tiếp được app. Ảnh cũ vẫn giữ cho các đơn đã duyệt.`,
+            { title: 'Yêu cầu ký lại', okText: 'Yêu cầu ký lại', okClass: 'btn-warning', icon: 'draw', iconColor: '#b45309', iconBg: '#fef3c7' });
+        if (!ok) return;
+        try {
+            const res = await fetch(URL.require, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token }, body: JSON.stringify({ EmpCd: emp }) });
+            const d = await res.json();
+            showToast(d.message || (d.success ? 'Đã yêu cầu' : 'Lỗi'), d.success ? 'success' : 'error');
+            if (d.success) {
+                document.querySelector(`#sgScanBody tr[data-emp="${CSS.escape(emp)}"]`)?.remove();
+                if (document.getElementById('sgEmp').value.trim() === emp) lookup(emp);
+            }
+        } catch { showToast('Lỗi kết nối', 'error'); }
+    }
+
+    // ── Hàng loạt: dán danh sách → xem lại (tên, ảnh) → yêu cầu ────────
+    const bulkBox = document.getElementById('sgBulkResult');
+    const parseList = () => document.getElementById('sgBulk').value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+    document.getElementById('sgBulkPreviewBtn').addEventListener('click', async () => {
+        const list = parseList();
+        if (!list.length) { showToast('Dán danh sách số thẻ trước', 'warning'); return; }
+        bulkBox.innerHTML = '<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div> <span class="text-sm text-muted">Đang tra tên…</span></div>';
+        try {
+            const res = await fetch(URL.bulkPreview, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token }, body: JSON.stringify({ EmpCds: list }) });
+            const d = await res.json();
+            if (!d.success) { bulkBox.innerHTML = `<div class="text-danger">${esc(d.message)}</div>`; return; }
+            const rows = d.data, good = rows.filter(r => r.found), bad = rows.filter(r => !r.found);
+            const skipped = list.length - rows.length;
+            bulkBox.innerHTML = `
+                <div class="text-sm mb-2"><b>${good.length}</b> người sẽ được yêu cầu ký lại${bad.length ? ` · <span class="text-danger">${bad.length} số thẻ không có tài khoản (bỏ qua): ${bad.map(r => esc(r.empCd)).join(', ')}</span>` : ''}${skipped > 0 ? ` · ${skipped} dòng trùng/không hợp lệ đã bỏ` : ''}</div>
+                <div class="table-responsive" style="max-height:420px;overflow:auto;"><table class="table table-sm align-items-center mb-2"><tbody>
+                ${good.map(r => `<tr data-emp="${esc(r.empCd)}"><td class="fw-bold">${esc(r.empCd)}</td><td class="vni-font">${esc(r.fullName)}</td>
+                    <td><img class="sg-thumb" loading="lazy" src="${URL.img}?empCd=${encodeURIComponent(r.empCd)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'text-muted text-xs',textContent:'Không có ảnh'}))"></td>
+                    <td class="text-xs">${r.flag === 'N' ? '<span class="sg-badge sg-bad">Đang chờ ký lại</span>' : ''}</td><td class="text-xs bk-res"></td></tr>`).join('')}
+                </tbody></table></div>
+                ${good.length ? `<button type="button" class="btn btn-warning mb-0" id="sgBulkGo"><i class="bi bi-arrow-counterclockwise me-1"></i> Yêu cầu ${good.length} người ký lại</button>` : ''}`;
+            const go = document.getElementById('sgBulkGo');
+            if (go) go.onclick = () => bulkGo(good.map(r => r.empCd), go);
+        } catch { bulkBox.innerHTML = '<div class="text-danger">Lỗi kết nối</div>'; }
+    });
+    async function bulkGo(emps, btn) {
+        const ok = await askConfirm(`Yêu cầu ${emps.length} nhân viên cập nhật lại chữ ký?\nHọ sẽ phải chụp chữ ký mới mới dùng tiếp được app. Ảnh cũ vẫn giữ cho các đơn đã duyệt.`,
+            { title: 'Yêu cầu ký lại hàng loạt', okText: `Yêu cầu ${emps.length} người`, okClass: 'btn-warning', icon: 'draw', iconColor: '#b45309', iconBg: '#fef3c7' });
+        if (!ok) return;
+        btn.disabled = true; btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span> Đang gửi…';
+        try {
+            const res = await fetch(URL.bulkRequire, { method: 'POST', headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token }, body: JSON.stringify({ EmpCds: emps }) });
+            const d = await res.json();
+            if (!d.success) { showToast(d.message || 'Lỗi', 'error'); btn.disabled = false; btn.textContent = 'Thử lại'; return; }
+            d.data.forEach(r => {
+                const cell = bulkBox.querySelector(`tr[data-emp="${CSS.escape(r.empCd)}"] .bk-res`);
+                if (cell) cell.innerHTML = r.ok ? '<span class="sg-badge sg-ok">Đã yêu cầu</span>' : '<span class="sg-badge sg-bad">Lỗi</span>';
+                if (r.ok) document.querySelector(`#sgScanBody tr[data-emp="${CSS.escape(r.empCd)}"]`)?.remove();
+            });
+            showToast(`Đã yêu cầu ${d.ok}/${d.total} người ký lại`, d.ok === d.total ? 'success' : 'warning');
+            btn.remove();
+        } catch { showToast('Lỗi kết nối', 'error'); btn.disabled = false; btn.textContent = 'Thử lại'; }
+    }
+
+    // ── 2. Quét ─────────────────────────────────────────────────
+    let timer = null;
+    function render(s) {
+        const wrap = document.getElementById('sgProgressWrap'), bar = document.getElementById('sgProgress'), info = document.getElementById('sgScanInfo');
+        document.getElementById('sgScanBtn').disabled = s.running;
+        if (s.running) {
+            wrap.classList.remove('d-none');
+            bar.style.width = (s.total ? Math.round(s.done * 100 / s.total) : 0) + '%';
+            info.textContent = `Đang quét… ${s.done}/${s.total} ảnh — đã thấy ${s.items.length} ảnh nghi.`;
+        } else if (s.finishedAt) {
+            wrap.classList.add('d-none');
+            info.textContent = s.error ? `Quét lỗi: ${s.error}`
+                : `Quét xong ${s.total} ảnh lúc ${fmtDt(s.finishedAt)} — ${s.items.length} ảnh nghi không phải chữ ký` + (s.errors ? `, ${s.errors} ảnh không đọc được.` : '.');
+        }
+        const body = document.getElementById('sgScanBody');
+        if (!s.items.length) { body.innerHTML = s.finishedAt ? '<tr><td colspan="6" class="text-center text-muted py-4">Không có ảnh nghi</td></tr>' : ''; return; }
+        body.innerHTML = s.items.map(i => `<tr data-emp="${esc(i.empCd)}">
+            <td class="fw-bold">${esc(i.empCd)}</td>
+            <td><img class="sg-thumb" loading="lazy" src="${URL.img}?empCd=${encodeURIComponent(i.empCd)}&v=${new Date(i.updated).getTime()}" alt="Chữ ký ${esc(i.empCd)}"></td>
+            <td><span class="sg-badge sg-bad">${esc(REASON[i.reason] || i.reason)}</span></td>
+            <td class="sg-metrics">${metrics(i)}</td>
+            <td class="sg-metrics">${fmtDt(i.updated)}</td>
+            <td class="text-end text-nowrap">
+                <button type="button" class="btn btn-sm btn-outline-secondary mb-0 me-1" data-act="view">Xem</button>
+                <button type="button" class="btn btn-sm btn-outline-danger mb-0" data-act="req"><i class="bi bi-arrow-counterclockwise me-1"></i>Yêu cầu ký lại</button>
+            </td></tr>`).join('');
+    }
+    document.getElementById('sgScanBody').addEventListener('click', e => {
+        const b = e.target.closest('button[data-act]'); if (!b) return;
+        const emp = b.closest('tr').dataset.emp;
+        if (b.dataset.act === 'view') { lookup(emp); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+        else requireOne(emp, '');
+    });
+    async function poll() {
+        try {
+            const d = await (await fetch(URL.status)).json();
+            if (d.success) { render(d.data); if (d.data.running) { timer = setTimeout(poll, 2000); return; } }
+        } catch { }
+        timer = null;
+    }
+    document.getElementById('sgScanBtn').addEventListener('click', async () => {
+        try {
+            await fetch(URL.scan, { method: 'POST', headers: { 'RequestVerificationToken': token } });
+            if (!timer) poll();
+        } catch { showToast('Lỗi kết nối', 'error'); }
+    });
+    poll();   // mở trang: hiện kết quả lượt quét trước (nếu có) / tiếp tục theo dõi lượt đang chạy
+
+    const q = new URLSearchParams(location.search).get('empCd');
+    if (q) lookup(q);
+})();
+</script>
+}

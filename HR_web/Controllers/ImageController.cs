@@ -884,10 +884,11 @@ public class ImageController : BaseController
             return RedirectToAction("ProfileUser", "Profile");
         }
 
+        // Cho chọn ảnh từ thư viện (user 22/12/2026): nhận JPG/PNG/HEIC — luôn lưu lại thành JPG
         string ext = Path.GetExtension(file.FileName).ToLower();
-        if (ext != ".jpg" && ext != ".jpeg")
+        if (ext is not (".jpg" or ".jpeg" or ".png" or ".heic" or ".heif"))
         {
-            TempData["ErrorMessage"] = isExpat ? "Only JPG files are accepted." : "Chỉ chấp nhận file JPG.";
+            TempData["ErrorMessage"] = isExpat ? ExpatText.T(CurrentUser?.UiLang, "Only photos (JPG, PNG, HEIC) are accepted.") : "Chỉ nhận ảnh (JPG, PNG, HEIC).";
             return RedirectToAction("ProfileUser", "Profile");
         }
 
@@ -902,22 +903,31 @@ public class ImageController : BaseController
             // ảnh chụp camera thật có thể vài MB, không cần giữ nguyên cho 1 tấm chữ ký — resize còn
             // tối đa 1200px cạnh dài + nén JPEG q=85, theo đúng pattern UploadHomeBanner đã dùng.
             using (var stream = file.OpenReadStream())
-            using (var image = await LoadImageWithHeicFallbackAsync(stream))
+            using (var loaded = await LoadImageWithHeicFallbackAsync(stream))
+            using (var image = loaded.CloneAs<SixLabors.ImageSharp.PixelFormats.Rgba32>())
             {
                 image.Mutate(x => x.AutoOrient());
+                if (Math.Max(image.Width, image.Height) > 1600)
+                    image.Mutate(x => x.Resize(new ResizeOptions { Size = new SixLabors.ImageSharp.Size(1600, 1600), Mode = ResizeMode.Max }));
 
-                int w = image.Width, h = image.Height;
-                int maxSide = Math.Max(w, h);
-                if (maxSide > 1200)
+                // Kiểm ảnh có giống chữ ký không (Helpers/SignatureCheck) — không đạt thì CHẶN, báo lý do + cách chụp lại
+                SignatureCheck.FlattenOnWhite(image);
+                var check = SignatureCheck.Analyze(image);
+                if (!check.Ok)
                 {
-                    double scale = 1200.0 / maxSide;
-                    image.Mutate(x => x.Resize((int)Math.Round(w * scale), (int)Math.Round(h * scale)));
+                    var sigMsg = SignatureCheck.Message(check.Reason, isExpat);
+                    TempData["ErrorMessage"] = isExpat ? ExpatText.T(CurrentUser?.UiLang, sigMsg) : sigMsg;   // Expat Hàn: câu Hàn ở ExpatText.Ko
+                    return RedirectToAction("ProfileUser", "Profile");
                 }
+                // Cắt sát chữ ký (bỏ mặt bàn quanh mẩu giấy) + nền trắng — chữ ký in trên phiếu gọn, rõ
+                SignatureCheck.Clean(image, check);
+                if (Math.Max(image.Width, image.Height) > 1200)
+                    image.Mutate(x => x.Resize(new ResizeOptions { Size = new SixLabors.ImageSharp.Size(1200, 1200), Mode = ResizeMode.Max }));
 
                 using (new NetworkShareHelper(ShareRoot, ShareCred))
                 {
                     await using var fs = new FileStream(savePath, FileMode.Create);
-                    await image.SaveAsJpegAsync(fs, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 85 });
+                    await image.SaveAsJpegAsync(fs, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 90 });
                 }
             }
 

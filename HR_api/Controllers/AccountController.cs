@@ -1187,14 +1187,15 @@ public class AccountController : ControllerBase
             return Ok(new { success = true, active = false });
 
         var rows = await _oracleService.ExecuteQueryAsync(@"
-            SELECT U.IS_ACTIVE, E.JEAJIKGB
+            SELECT U.IS_ACTIVE, E.JEAJIKGB, U.SIGNATUREBLOB
             FROM HRMS.HR_USERS U
             LEFT JOIN HRMS.ECM100 E ON E.EMPCD = U.EMPCD
             WHERE U.EMPCD = :EMPCD",
             r => new
             {
                 IsActive = r["IS_ACTIVE"] == DBNull.Value ? 1 : Convert.ToInt32(r["IS_ACTIVE"]),
-                Jeajikgb = r["JEAJIKGB"] == DBNull.Value ? null : r["JEAJIKGB"].ToString()
+                Jeajikgb = r["JEAJIKGB"] == DBNull.Value ? null : r["JEAJIKGB"].ToString(),
+                Signature = r["SIGNATUREBLOB"] == DBNull.Value ? null : r["SIGNATUREBLOB"].ToString()
             },
             new OracleParameter("EMPCD", empcd));
 
@@ -1202,7 +1203,8 @@ public class AccountController : ControllerBase
         // Không có trong HR_USERS nữa (bị xoá) -> coi như không active
         // Có JEAJIKGB (là nhân viên ECM100) nhưng khác 'Y' -> đã nghỉ việc
         bool active = u != null && u.IsActive == 1 && (u.Jeajikgb == null || u.Jeajikgb == "Y");
-        return Ok(new { success = true, active });
+        // signature: cờ chữ ký hiện tại — HR xoá chữ ký (SignatureAdmin) thì HR_web bắt NV ký lại ngay trong phiên (22/12/2026)
+        return Ok(new { success = true, active, signature = u?.Signature });
     }
 
     // ─────────────────────────────────────────────

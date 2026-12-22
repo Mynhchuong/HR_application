@@ -385,6 +385,12 @@ function buildRow(item, idx) {
     const canConfirm = status === 'PENDING_MANAGER' && canConfirmGlobal && !isSelf;
 
     let actionHtml = '-';
+    // HR/Admin: yêu cầu NV làm lại — cả khi đang chờ quản lý (không phải chờ xác nhận xong, HR 22/12/2026) lẫn đã xác nhận
+    const redoBtn = IS_ADMIN_OR_HR && (status === 'PENDING_MANAGER' || status === 'CONFIRMED')
+        ? `<button type="button" class="btn btn-sm btn-outline-warning ms-1 mb-0 text-nowrap" title="Yêu cầu nhân viên khai lại"
+                onclick="event.stopPropagation(); openHrRedoModal(${item.CONFIRM_ID}, '${escHtml(item.EMPCD)}', '${escHtml(item.WORK_DATE)}')">
+                <i class="bi bi-arrow-counterclockwise me-1"></i>Làm lại</button>`
+        : '';
     const shiftInfo = item.SHIFT_STIME ? `${escHtml(item.SHIFT_CD || '')} (${item.SHIFT_STIME} - ${item.SHIFT_ETIME || '?'})${item.IS_NIGHT_SHIFT ? ' · ca đêm' : ''}` : (item.SHIFT_CD || '');
     // Nổi bật ngay trên list — không phải mở popup xác nhận mới thấy có tăng ca (yêu cầu 2026-09-22).
     const otBadge = item.SHIFT_TYPE === 'OT_BEFORE'
@@ -405,19 +411,14 @@ function buildRow(item, idx) {
             <i class="bi bi-check2-circle"></i> Xác nhận</button>
             <button type="button" class="btn btn-sm btn-outline-danger ms-1" data-confirm-id="${item.CONFIRM_ID}"
                 onclick="event.stopPropagation(); openQuickReject(this)" title="Từ chối nhanh, không cần chỉnh giờ — NV sẽ khai lại">
-            <i class="bi bi-x-lg"></i> Từ chối</button>`;
+            <i class="bi bi-x-lg"></i> Từ chối</button>${redoBtn}`;
     } else if (status === 'PENDING_WORKER') {
         actionHtml = `<span class="text-xs text-warning"><i class="bi bi-hourglass-split"></i> Đang chờ NV</span>`;
     } else if (status === 'PENDING_MANAGER' && isSelf) {
-        actionHtml = `<span class="text-xs text-primary" title="Không thể tự xác nhận công của chính mình — cần cấp trên xác nhận"><i class="bi bi-person-fill-lock"></i> Cần cấp trên xác nhận</span>`;
+        actionHtml = `<span class="text-xs text-primary" title="Không thể tự xác nhận công của chính mình — cần cấp trên xác nhận"><i class="bi bi-person-fill-lock"></i> Cần cấp trên xác nhận</span>${redoBtn}`;
     } else if (status === 'PENDING_MANAGER') {
-        actionHtml = `<span class="text-xs text-primary"><i class="bi bi-hourglass-split"></i> Đang chờ quản lý xác nhận</span>`;
+        actionHtml = `<span class="text-xs text-primary"><i class="bi bi-hourglass-split"></i> Đang chờ quản lý xác nhận</span>${redoBtn}`;
     } else if (status === 'CONFIRMED') {
-        const redoBtn = IS_ADMIN_OR_HR
-            ? `<button type="button" class="btn btn-xs btn-outline-warning ms-2 py-0 px-1" title="Yêu cầu làm lại" aria-label="Yêu cầu làm lại"
-                    onclick="event.stopPropagation(); openHrRedoModal(${item.CONFIRM_ID}, '${escHtml(item.EMPCD)}', '${escHtml(item.WORK_DATE)}')">
-                    <i class="bi bi-arrow-counterclockwise"></i></button>`
-            : '';
         actionHtml = `<span class="text-xs text-success"><i class="bi bi-check-circle"></i> <span class="vni-font">${escHtml(item.CONFIRMED_BY_NAME || '')}</span> (${escHtml(item.CONFIRMED_BY || '')})</span>${redoBtn}`;
     } else if (status === 'REJECTED') {
         actionHtml = `<span class="text-xs text-danger"><i class="bi bi-x-circle"></i> Đã từ chối</span>`;

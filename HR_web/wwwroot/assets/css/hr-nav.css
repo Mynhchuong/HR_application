@@ -962,3 +962,92 @@ html, body { overscroll-behavior-y: none; }
     #hr-sidebar .menu-pin-btn:hover { color: #f59e0b; border-color: #fcd34d; background: #fffbeb; }
     #hr-sidebar .menu-pin-btn .material-symbols-rounded { font-size: .95rem; }
 }
+
+/* Mục bấm thẳng ở cấp nhóm (Trang chủ — 22/12/2026): nhìn giống tiêu đề nhóm nhưng không có mũi tên, bấm là vào trang.
+   Phải ghi đè .nav-link.active chung (nền tím + chữ TRẮNG) — trước đó đang xem Trang chủ thì chữ trắng trên nền sáng, không đọc được. */
+#hr-sidebar .menu-direct > .nav-link {
+    border-radius: 14px !important; border: 0 !important; background: transparent !important; box-shadow: none !important; transform: none !important;
+}
+#hr-sidebar .menu-direct > .nav-link .nav-link-text { color: #1e293b !important; font-size: .95rem !important; font-weight: 800 !important; }
+#hr-sidebar .menu-direct > .nav-link:hover,
+#hr-sidebar .menu-direct > .nav-link.active { background: var(--mt-bg, #f1f5f9) !important; }
+#hr-sidebar .menu-direct > .nav-link.active .nav-link-text { color: var(--mt, #4338ca) !important; }
+#hr-sidebar .menu-direct > .nav-link.active .menu-icon-shell { background: #fff !important; }
+/* Icon Material (chưa có bản 3D) trong ô nhóm đang mở: ô nền trắng (app-k) → icon trắng thành ô trống. Tô màu nhóm. */
+#hr-sidebar .nav-link[aria-expanded="true"] .menu-icon-shell .material-symbols-rounded { color: var(--mt, #4338ca) !important; }
+@media (max-width: 991.98px) {
+    #hr-sidebar .menu-direct > .nav-link {
+        margin: .15rem .5rem !important; padding: .55rem .6rem !important; border-radius: 14px;
+        background: #eef2ff !important; border: 1px solid #e0e7ff; box-shadow: none !important;
+    }
+    #hr-sidebar .menu-direct > .nav-link .nav-link-text {
+        text-transform: uppercase; letter-spacing: .03em; font-size: .9rem !important; font-weight: 800 !important; color: #3730a3 !important;
+    }
+    #hr-sidebar .menu-direct > .nav-link.active { background: #e0e7ff !important; }
+}
+
+/* ═══════════ Máy tính màn hẹp 992–1299px: menu thu còn HÀNG BIỂU TƯỢNG (22/12/2026) ═══════════
+   body.hr-menu-rail do hr-nav.js bật (mặc định ở màn hẹp, ☰ để mở menu đủ). Rê / bấm biểu tượng nhóm → bảng trang con
+   nổi bên phải, có tên nhóm ở đầu; Trang chủ rê vào hiện nhãn tên. Bảng nổi dùng position:fixed nên #hr-sidebar phải
+   bỏ transform (transform làm fixed bị cắt theo khung menu). Gỡ: xoá khối này + initRail trong hr-nav.js. */
+@media (min-width: 992px) and (max-width: 1299.98px) {
+    body.hr-menu-rail #hr-sidebar { width: 72px !important; transform: none !important; overflow-x: hidden; overflow-y: auto; scrollbar-width: none; }
+    body.hr-menu-rail #hr-sidebar::-webkit-scrollbar { display: none; }
+    body.hr-menu-rail .main-content, body.hr-menu-rail #hr-sidebar + .main-content { margin-left: 72px !important; }
+
+    body.hr-menu-rail #hr-sidebar .navbar-brand { padding: 1rem 0 !important; justify-content: center; }
+    body.hr-menu-rail #hr-sidebar .navbar-brand > .d-flex.flex-column { display: none !important; }
+    body.hr-menu-rail #hr-sidebar .navbar-brand > div:first-child { margin: 0 !important; }
+    body.hr-menu-rail #hr-sidebar .sidenav-search-wrap,
+    body.hr-menu-rail #hr-sidebar #sidenavFavorites,
+    body.hr-menu-rail #hr-sidebar #sidenavFrequent,
+    body.hr-menu-rail #hr-sidebar > hr.horizontal { display: none !important; }
+
+    /* Tiêu đề nhóm / Trang chủ: chỉ còn ô biểu tượng giữa cột */
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item { position: static; margin-top: .3rem !important; }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .nav-link {
+        margin: 0 auto !important; width: 54px; height: 50px; padding: 0 !important; justify-content: center !important; position: relative;
+    }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .nav-link > .d-flex { justify-content: center; }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .nav-link .menu-icon-shell { margin: 0 !important; }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .nav-link .nav-link-text,
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .nav-link > .material-symbols-rounded { display: none !important; }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item.rail-open > .nav-link { box-shadow: 0 0 0 2px var(--mt, #6366f1) !important; }
+    /* Số chưa xử lý của nhóm → chấm số nhỏ góc trên phải biểu tượng */
+    body.hr-menu-rail #hr-sidebar .menu-group-badge {
+        position: absolute; top: 1px; right: 0; margin: 0; padding: 0 5px; font-size: .6rem; line-height: 1.5; box-shadow: 0 0 0 2px #fff;
+    }
+
+    /* Nhãn tên khi rê vào Trang chủ (mục bấm thẳng) */
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .menu-direct.rail-open > .nav-link .nav-link-text {
+        display: block !important; position: fixed; left: 80px; top: var(--rail-top, 80px); z-index: 1045;
+        background: #1e293b; color: #fff !important; font-size: .85rem !important; font-weight: 700; text-transform: none;
+        padding: .5rem .8rem; border-radius: 10px; white-space: nowrap; box-shadow: 0 8px 24px rgba(15,23,42,.18); pointer-events: none;
+    }
+
+    /* Bảng trang con nổi */
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .collapse { display: none !important; }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item.rail-open > .collapse {
+        display: block !important; height: auto !important; position: fixed; left: 72px; top: var(--rail-top, 80px); z-index: 1045;
+        width: 280px; max-height: calc(100vh - 16px); overflow-y: auto; padding: .5rem !important; margin-left: 6px;
+        background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 16px 40px rgba(15,23,42,.18);
+    }
+    /* vùng đệm vô hình 6px giữa cột và bảng → rê chuột qua không bị tắt giữa chừng */
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item.rail-open > .collapse::after {
+        content: ''; position: absolute; left: -8px; top: 0; bottom: 0; width: 8px;
+    }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .collapse::before {
+        content: attr(data-rail-title); display: block; padding: .35rem .5rem .5rem; margin-bottom: .25rem;
+        font-size: .78rem; font-weight: 800; text-transform: uppercase; letter-spacing: .03em;
+        color: var(--mt, #3730a3); border-bottom: 1px solid #f1f5f9;
+    }
+    /* Theme theo mùa làm mờ mép dưới danh sách bằng mask-image — mask cắt luôn bảng nổi → tắt khi là hàng biểu tượng */
+    body.hr-menu-rail #hr-sidebar > #sidenav-collapse-main { -webkit-mask-image: none !important; mask-image: none !important; }
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .collapse > .navbar-nav {
+        margin: 0 !important; padding-left: 0 !important; border-left: 0 !important;
+    }
+}
+@media (min-width: 992px) and (max-width: 1299.98px) and (prefers-reduced-motion: no-preference) {
+    body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item.rail-open > .collapse { animation: hrRailIn .14s ease-out; }
+}
+@keyframes hrRailIn { from { opacity: 0; transform: translateX(-6px); } to { opacity: 1; transform: none; } }

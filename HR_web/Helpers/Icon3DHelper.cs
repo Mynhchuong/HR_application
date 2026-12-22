@@ -37,7 +37,7 @@ public static class Icon3DHelper
         ["notifications"] = "bell", ["devices"] = "m-devices", ["support_agent"] = "csr-agent", ["bolt"] = "m-bolt",
         ["topic"] = "m-topic", ["forward_to_inbox"] = "hr-send", ["lightbulb"] = "kaizen", ["business_center"] = "hr-inquiry",
         ["today"] = "menu", ["date_range"] = "attendance-history", ["admin_panel_settings"] = "settings",
-        ["edit_notifications"] = "inquiry-grievance", ["contact_page"] = "cccd-scan",
+        ["edit_notifications"] = "inquiry-grievance", ["contact_page"] = "cccd-scan", ["apps"] = "m-bolt",
     };
 
     public static bool HasMenu3D(string? material) => material != null && MenuMap.ContainsKey(material);

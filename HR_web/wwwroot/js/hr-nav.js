@@ -35,12 +35,22 @@
         if (btnToggle) btnToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
     }
 
+    // Máy tính màn hẹp 992–1299px (22/12/2026): ☰ đổi giữa menu đủ ↔ hàng biểu tượng (rê vào hiện tên + trang con),
+    // không ẩn hẳn. Mặc định hàng biểu tượng — nhường chỗ cho bảng/biểu mẫu. Màn rộng giữ như cũ (đủ ↔ ẩn).
+    function isNarrowDesktop() { return window.innerWidth >= 992 && window.innerWidth < 1300; }
+    function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+    function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+
     function toggleSidebar() {
         if (isMobile()) {
             setMobileSidebar(!body.classList.contains("hr-mobile-open"));
+        } else if (isNarrowDesktop()) {
+            body.classList.toggle("hr-menu-rail");
+            lsSet("hr_menu_rail", body.classList.contains("hr-menu-rail") ? "1" : "0");
+            closeRailFlyouts();
         } else {
             body.classList.toggle("hr-menu-hidden");
-            localStorage.setItem("hr_menu_hidden", body.classList.contains("hr-menu-hidden"));
+            lsSet("hr_menu_hidden", body.classList.contains("hr-menu-hidden"));
         }
     }
     // Để nút "Menu" ở mobile-bottom-nav (và bất kỳ nút nào khác sau này) gọi được.
@@ -49,12 +59,56 @@
     function syncDesktopState() {
         if (!isMobile()) {
             setMobileSidebar(false);
-            if (localStorage.getItem("hr_menu_hidden") === "true") {
-                body.classList.add("hr-menu-hidden");
-            } else {
-                body.classList.remove("hr-menu-hidden");
-            }
+            var narrow = isNarrowDesktop();
+            body.classList.toggle("hr-menu-hidden", !narrow && lsGet("hr_menu_hidden") === "true");
+            body.classList.toggle("hr-menu-rail", narrow && lsGet("hr_menu_rail") !== "0");
         }
+        if (!body.classList.contains("hr-menu-rail")) closeRailFlyouts();
+    }
+
+    // ── Hàng biểu tượng: rê / bấm biểu tượng nhóm → bảng trang con nổi bên phải (position fixed, canh theo dòng) ──
+    function railOn() { return body && body.classList.contains("hr-menu-rail") && isNarrowDesktop(); }
+    function closeRailFlyouts(except) {
+        document.querySelectorAll('#sidenav-collapse-main > ul > .nav-item.rail-open').forEach(function (li) {
+            if (li !== except) li.classList.remove('rail-open');
+        });
+    }
+    function openRailFlyout(li) {
+        closeRailFlyouts(li);
+        li.classList.add('rail-open');
+        var pop = li.querySelector(':scope > .collapse') || li.querySelector(':scope > .nav-link .nav-link-text');
+        if (!pop) return;
+        var top = li.getBoundingClientRect().top;
+        var h = pop.getBoundingClientRect().height;
+        li.style.setProperty('--rail-top', Math.max(8, Math.min(top, window.innerHeight - h - 8)) + 'px');
+    }
+    function initRail() {
+        var root = document.getElementById('sidenav-collapse-main');
+        if (!root) return;
+        root.querySelectorAll(':scope > ul > .nav-item').forEach(function (li) {
+            var head = li.querySelector(':scope > .nav-link');
+            var pop = li.querySelector(':scope > .collapse');
+            if (head && pop) {
+                var t = head.querySelector('.nav-link-text');
+                if (t) pop.setAttribute('data-rail-title', t.textContent.trim());
+            }
+            var hideT;
+            li.addEventListener('mouseenter', function () { if (!railOn()) return; clearTimeout(hideT); openRailFlyout(li); });
+            li.addEventListener('mouseleave', function () { if (!railOn()) return; hideT = setTimeout(function () { li.classList.remove('rail-open'); }, 180); });
+        });
+        // Bấm tiêu đề nhóm khi đang là hàng biểu tượng: không mở/thu nhóm (Bootstrap), chỉ bật/tắt bảng nổi (máy cảm ứng)
+        root.addEventListener('click', function (e) {
+            if (!railOn()) return;
+            var head = e.target.closest('[data-bs-toggle="collapse"]');
+            if (!head) return;
+            e.preventDefault(); e.stopPropagation();
+            var li = head.parentElement;
+            if (li.classList.contains('rail-open')) li.classList.remove('rail-open'); else openRailFlyout(li);
+        }, true);
+        document.addEventListener('click', function (e) {
+            if (railOn() && !e.target.closest('#sidenav-collapse-main')) closeRailFlyouts();
+        });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeRailFlyouts(); });
     }
 
     function initSidebarToggle() {
@@ -64,6 +118,7 @@
         backdrop = document.querySelector(".hr-backdrop");
 
         syncDesktopState();
+        initRail();
 
         if (btnToggle) {
             btnToggle.addEventListener("click", function (e) {
@@ -102,7 +157,7 @@
         }
         window.addEventListener("resize", function () {
             if (!isMobile()) syncDesktopState();
-            else body.classList.remove("hr-menu-hidden");
+            else { body.classList.remove("hr-menu-hidden"); body.classList.remove("hr-menu-rail"); closeRailFlyouts(); }
         });
     }
 
@@ -300,53 +355,13 @@
             .sort(function (a, b) { return (usage[b].n - usage[a].n) || ((usage[b].l || 0) - (usage[a].l || 0)); })
             .slice(0, n).map(function (u) { return valid[u]; });
     }
-    function iconHtml(icon) {
-        return window.MENU_IC3D && window.MENU_IC3D[icon] && window.ic3d
-            ? window.ic3d(window.MENU_IC3D[icon])
-            : '<i class="material-symbols-rounded no-ic3d">' + escHtml(icon || 'apps') + '</i>';
-    }
-    function tilesHtml(items) {
-        return items.map(function (m) {
-            return '<a class="hr-tile" href="' + escHtml(m.url) + '"><span class="hr-tile-ic">' + iconHtml(m.icon) +
-                   '</span><span class="hr-tile-tx">' + escHtml(m.title) + '</span></a>';
-        }).join('');
-    }
-    function renderFrequent() {
-        var fav = document.getElementById('sidenavFavorites');
-        if (!fav) return;
-        var box = document.getElementById('sidenavFrequent');
-        if (!box) {
-            box = document.createElement('div');
-            box.id = 'sidenavFrequent';
-            fav.parentNode.insertBefore(box, fav);
-        }
-        var top = topUsed(4);
-        if (top.length < 2) { box.style.display = 'none'; return; }   // mới dùng 0-1 trang thì chưa cần
-        box.style.display = '';
-        box.innerHTML = '<div class="hr-freq-head">' + NAV_LBL.freq + '</div><div class="hr-tiles hr-tiles-4">' + tilesHtml(top) + '</div>';
-    }
 
-    // ───────────────────── (3) Nhớ nhóm menu đang mở ─────────────────────
+    // ───────────────────── (3) Nhóm menu: tự đóng / mở (22/12/2026) ─────────────────────
+    // Thôi nhớ các nhóm đang mở qua mỗi lần vào (mở dồn, menu dài cả màn hình). Giờ: server mở sẵn nhóm của trang đang xem,
+    // mở nhóm khác thì nhóm cũ tự đóng (data-bs-parent trong _SideNav). Xoá dữ liệu nhớ cũ trên máy.
     var OPEN_KEY = 'hr_menu_open';
     function initRememberGroups() {
-        var root = document.getElementById('sidenav-collapse-main');
-        if (!root) return;
-        var saved = [];
-        try { saved = JSON.parse(localStorage.getItem(OPEN_KEY) || '[]'); } catch (e) { }
-        saved.forEach(function (id) {
-            var el = document.getElementById(id);
-            if (!el || !root.contains(el) || el.classList.contains('show')) return;
-            el.classList.add('show');
-            var a = root.querySelector('[href="#' + id + '"]');
-            if (a) a.setAttribute('aria-expanded', 'true');
-        });
-        function save() {
-            var ids = [];
-            root.querySelectorAll('.collapse.show[id]').forEach(function (c) { ids.push(c.id); });
-            try { localStorage.setItem(OPEN_KEY, JSON.stringify(ids)); } catch (e) { }
-        }
-        root.addEventListener('shown.bs.collapse', save);
-        root.addEventListener('hidden.bs.collapse', save);
+        try { localStorage.removeItem(OPEN_KEY); } catch (e) { }
     }
 
     // ───────────────────── (4) Chấm đỏ trên tiêu đề nhóm khi mục con có số chưa xử lý ─────────────────────
@@ -401,14 +416,12 @@
             });
             if (items.length) groupsHtml += '<section class="hr-ag-group"><h6>' + escHtml(title.trim()) + '</h6><div class="hr-tiles">' + items.join('') + '</div></section>';
         });
-        var top = topUsed(4);
         sheet.innerHTML =
             '<div class="hr-ag-panel" role="dialog" aria-modal="true">' +
                 '<div class="hr-ag-head"><b>' + NAV_LBL.menu + '</b>' +
                     '<button type="button" class="hr-ag-close" aria-label="Close"><i class="material-symbols-rounded no-ic3d">close</i></button></div>' +
                 '<div class="hr-ag-search"><i class="material-symbols-rounded no-ic3d">search</i><input type="text" placeholder="' + escHtml(NAV_LBL.search) + '" autocomplete="off"></div>' +
                 '<div class="hr-ag-body">' +
-                    (top.length >= 2 ? '<section class="hr-ag-group hr-ag-freq"><h6>⭐ ' + NAV_LBL.freq + '</h6><div class="hr-tiles">' + tilesHtml(top) + '</div></section>' : '') +
                     groupsHtml +
                     '<div class="hr-ag-none" style="display:none">' + NAV_LBL.none + '</div>' +
                 '</div>' +
@@ -602,7 +615,6 @@
         initPins();
         initSidenavSearch();
         trackUsage();
-        renderFrequent();
         initRememberGroups();
         initGroupBadges();
         initPalette();

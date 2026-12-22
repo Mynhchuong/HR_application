@@ -308,6 +308,22 @@ html[data-theme] #hr-sidebar [class*="menu-theme-"] .menu-child-item .nav-link.a
 html[data-theme] #hr-sidebar .menu-pin-btn { color: var(--on-sub) !important; }
 html[data-theme] #hr-sidebar .menu-pin-btn:hover { color: var(--on) !important; background: var(--glass) !important; }
 html[data-theme] #hr-sidebar .menu-pin-btn.pinned { color: #fbbf24 !important; }
+html[data-theme] #hr-sidebar .menu-pin-btn { background: transparent !important; border-color: var(--glass) !important; }   /* ô trắng của bản máy tính lồi trên nền tối */
+/* Ô icon nhóm đang mở: app-k cho nền trắng → nền kính như các nhóm khác */
+html[data-theme] #hr-sidebar .nav-link[aria-expanded="true"] .menu-icon-shell { background: var(--glass) !important; }
+html[data-theme] #hr-sidebar .nav-link[aria-expanded="true"] .menu-icon-shell .material-symbols-rounded { color: var(--on) !important; }
+/* Trang chủ (mục bấm thẳng, 22/12/2026): chữ sáng, đang xem = nền kính (trước nền xám sáng + chữ trắng → không thấy) */
+html[data-theme] #hr-sidebar .menu-direct > .nav-link { background: transparent !important; border: 0 !important; }
+html[data-theme] #hr-sidebar .menu-direct > .nav-link:hover,
+html[data-theme] #hr-sidebar .menu-direct > .nav-link.active { background: var(--glass) !important; }
+html[data-theme] #hr-sidebar .menu-direct > .nav-link .nav-link-text,
+html[data-theme] #hr-sidebar .menu-direct > .nav-link.active .nav-link-text { color: var(--on) !important; }
+html[data-theme] #hr-sidebar .menu-direct > .nav-link.active .menu-icon-shell { background: var(--glass) !important; }
+/* Hàng biểu tượng (máy tính màn hẹp): bảng trang con nổi dùng nền theme, chữ sáng */
+html[data-theme] body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .collapse {
+    background: var(--side) !important; border-color: var(--glass) !important;
+}
+html[data-theme] body.hr-menu-rail #sidenav-collapse-main > .navbar-nav > .nav-item > .collapse::before { color: var(--on) !important; border-bottom-color: var(--glass) !important; }
 
 /* Bảng "Tất cả chức năng" (nút Menu ☰ thanh dưới, điện thoại) — cùng bộ với menu trái (user 09/12):
    nền theme + hạt rơi + cảnh ở đáy (khối riêng, danh sách cuộn phía trên), chữ / ô kính theo theme */

@@ -28,17 +28,25 @@ public static class SideMenuBuilder
         bool isCongDoan      = user.HasRole("Công đoàn");                 // role phòng ban Công đoàn — như GA (2026-12-01)
         bool isLean          = user.HasRole("Lean");                      // role phòng ban Lean (Bản tin + khóa học)
 
-        return new List<SideMenuItem>
+        var all = new List<SideMenuItem>
         {
+            // Trang chủ = 1 mục bấm thẳng (22/12/2026: trước là nhóm, phải mở ra rồi bấm "Tổng quan" — trang dùng nhiều nhất tốn 2 chạm)
             new SideMenuItem
             {
-                Id = "Home",
+                Id = "HomeLink",
                 Title = "Trang chủ",
                 Icon = "home",
+                Url = "~/Home/Index",
+                VisibleWhen = () => !isExpat && !isCanteen,
+            },
+            new SideMenuItem
+            {
+                Id = "Utility",
+                Title = "Tiện ích",
+                Icon = "apps",
                 VisibleWhen = () => !isExpat && !isCanteen,
                 Children = new List<SideMenuItem>
                 {
-                    new SideMenuItem { Title = "Tổng quan",           Url = "~/Home/Index",           Icon = "dashboard"     },
                     new SideMenuItem { Title = "Thực đơn",   Url = "~/Menu/Today",    Icon = "restaurant"  },
                     new SideMenuItem { Title = "Bản tin",            Url = "~/Bulletin/Index",       Icon = "campaign"      },
                     new SideMenuItem { Title = "Quy định công ty",   Url = "~/Policy/Index",         Icon = "policy"        },
@@ -111,11 +119,11 @@ public static class SideMenuBuilder
                 {
                     new SideMenuItem { Title = "Home", TitleKo = "홈", Url = "~/Home/Index", Icon = "home" },
 
-                    new SideMenuItem { Title = "OT List",            TitleKo = "연장근무 목록",     Url = "~/OT/OtListForExpat",               Icon = "view_list",       Group = "attendance" },
-                    new SideMenuItem { Title = "Attendance Confirm", TitleKo = "근태 확인",         Url = "~/AttendanceConfirm/IndexForExpat", Icon = "schedule",        Group = "attendance" },
-                    new SideMenuItem { Title = "Gate Pass Approval", TitleKo = "출입증 승인",       Url = "~/GatePass/GpListForExpat",         Icon = "door_front",      Group = "attendance" },
+                    new SideMenuItem { Title = "OT List",            TitleKo = "연장근무 목록",     Url = "~/OT/OtListForExpat",               Icon = "view_list",       Group = "attendance", BadgeId = "sideMgrOtBadge" },
+                    new SideMenuItem { Title = "Attendance Confirm", TitleKo = "근태 확인",         Url = "~/AttendanceConfirm/IndexForExpat", Icon = "schedule",        Group = "attendance", BadgeId = "sideMgrAttBadge" },
+                    new SideMenuItem { Title = "Gate Pass Approval", TitleKo = "출입증 승인",       Url = "~/GatePass/GpListForExpat",         Icon = "door_front",      Group = "attendance", BadgeId = "sideMgrGpBadge" },
 
-                    new SideMenuItem { Title = "Leave Approval",         TitleKo = "휴가 승인",     Url = "~/Leave/LeaveApprovalForExpat",  Icon = "event_available", Group = "leave" },
+                    new SideMenuItem { Title = "Leave Approval",         TitleKo = "휴가 승인",     Url = "~/Leave/LeaveApprovalForExpat",  Icon = "event_available", Group = "leave", BadgeId = "sideMgrLeaveBadge" },
                     new SideMenuItem { Title = "Leave & Gate Calendar",  TitleKo = "휴가·출입 일정", Url = "~/Leave/TeamCalendarForExpat",   Icon = "calendar_month",  Group = "leave" },
 
                     new SideMenuItem { Title = "Employee Evaluation",       TitleKo = "직원 평가",  Url = "~/EvalReview/Index",        Icon = "fact_check",       Group = "leave", BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
@@ -153,41 +161,28 @@ public static class SideMenuBuilder
                 }
             },
 
-            new SideMenuItem
-            {
-                Id = "Supervisor",
-                Title = "Giám sát",
-                Icon = "engineering",
-                VisibleWhen = () => isSupervisor,
-                Children = new List<SideMenuItem>
-                {
-                    new SideMenuItem { Title = "Danh sách Tăng ca",   Url = "~/OT/OtListForSupervisor",        Icon = "view_list"      },
-                    new SideMenuItem { Title = "Xác nhận chấm công",  Url = "~/AttendanceConfirm/Index",       Icon = "schedule"        },
-                    new SideMenuItem { Title = "Duyệt ra vào cổng",   Url = "~/GatePass/GpListForSupervisor",  Icon = "door_front"     },
-                    new SideMenuItem { Title = "Lịch nghỉ & Cổng",   Url = "~/Leave/TeamCalendar",            Icon = "calendar_month" },
-                    new SideMenuItem { Title = "Duyệt lịch nghỉ",     Url = "~/Leave/TeamSchedule",            Icon = "event_available" },
-                    new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",              Icon = "fact_check", BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
-                    new SideMenuItem { Title = "DS nhân viên",          Url = "~/Employee/MyTeam",               Icon = "groups"          },
-                    new SideMenuItem { Title = "Sơ đồ tổ chức",        Url = "~/OrgChart/Index",            Icon = "account_tree"   },
-                }
-            },
-
+            // Giám sát / Phó QL / Quản lý — 1 bản dùng chung (22/12/2026, trước chép 2 bản y hệt). Việc cần duyệt lên đầu,
+            // có số đỏ (lấy chung số của Trang chủ, xem _Layout refreshAllBadges). "Duyệt đơn nghỉ phép" = trang duyệt thật
+            // (LeaveApprovalList — Trang chủ / thông báo cũng mở trang này); TeamSchedule là trang SẮP LỊCH nghỉ.
             new SideMenuItem
             {
                 Id = "Manager",
-                Title = "Quản lý",
-                Icon = "supervisor_account",
-                VisibleWhen = () => isManager || isDeputyManager,
+                Title = isSupervisor ? "Giám sát" : "Quản lý",
+                Icon = isSupervisor ? "engineering" : "supervisor_account",
+                VisibleWhen = () => isSupervisor || isManager || isDeputyManager,
                 Children = new List<SideMenuItem>
                 {
-                    new SideMenuItem { Title = "Danh sách Tăng ca",   Url = "~/OT/OtListForSupervisor",        Icon = "view_list"      },
-                    new SideMenuItem { Title = "Xác nhận chấm công",  Url = "~/AttendanceConfirm/Index",       Icon = "schedule"        },
-                    new SideMenuItem { Title = "Duyệt ra vào cổng",   Url = "~/GatePass/GpListForSupervisor",  Icon = "door_front"     },
-                    new SideMenuItem { Title = "Lịch nghỉ & Cổng",   Url = "~/Leave/TeamCalendar",            Icon = "calendar_month" },
-                    new SideMenuItem { Title = "Duyệt lịch nghỉ",     Url = "~/Leave/TeamSchedule",            Icon = "event_available" },
-                    new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",              Icon = "fact_check", BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)
-                    new SideMenuItem { Title = "DS nhân viên",          Url = "~/Employee/MyTeam",               Icon = "groups"          },
-                    new SideMenuItem { Title = "Sơ đồ tổ chức",        Url = "~/OrgChart/Index",            Icon = "account_tree"   },
+                    new SideMenuItem { Title = "Duyệt đơn nghỉ phép", Url = "~/Leave/LeaveApprovalList",       Icon = "event_available", BadgeId = "sideMgrLeaveBadge", Group = "approve" },
+                    new SideMenuItem { Title = "Duyệt ra vào cổng",   Url = "~/GatePass/GpListForSupervisor",  Icon = "door_front",      BadgeId = "sideMgrGpBadge",    Group = "approve" },
+                    new SideMenuItem { Title = "Danh sách Tăng ca",   Url = "~/OT/OtListForSupervisor",        Icon = "view_list",       BadgeId = "sideMgrOtBadge",    Group = "approve" },
+                    new SideMenuItem { Title = "Xác nhận chấm công",  Url = "~/AttendanceConfirm/Index",       Icon = "schedule",        BadgeId = "sideMgrAttBadge",   Group = "approve" },
+                    new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",              Icon = "fact_check",      BadgeId = "sideEvalBadge",     Group = "approve", VisibleWhen = () => EvalMenuOn },
+
+                    new SideMenuItem { Title = "Sắp lịch nghỉ",       Url = "~/Leave/TeamSchedule",            Icon = "edit_calendar",   Group = "leave" },
+                    new SideMenuItem { Title = "Lịch nghỉ & Cổng",    Url = "~/Leave/TeamCalendar",            Icon = "calendar_month",  Group = "leave" },
+
+                    new SideMenuItem { Title = "DS nhân viên",        Url = "~/Employee/MyTeam",               Icon = "groups",          Group = "system" },
+                    new SideMenuItem { Title = "Sơ đồ tổ chức",       Url = "~/OrgChart/Index",                Icon = "account_tree",    Group = "system" },
                 }
             },
 
@@ -440,5 +435,13 @@ public static class SideMenuBuilder
                 ]
             },
         };
+
+        // Thứ tự theo vai trò (22/12/2026): Trang chủ → nhóm công việc của vai trò (Quản lý / HR / CSR / Thư ký…) →
+        // Cá nhân → Bảo trì → Tiện ích. Công nhân không có nhóm vai trò nên vẫn là Trang chủ → Cá nhân → …
+        string[] tail = { "Worker", "Maintenance", "Utility" };
+        return all.Where(m => m.Id == "HomeLink")
+                  .Concat(all.Where(m => m.Id != "HomeLink" && !tail.Contains(m.Id)))
+                  .Concat(tail.Select(id => all.FirstOrDefault(m => m.Id == id)).Where(m => m != null)!)
+                  .ToList()!;
     }
 }

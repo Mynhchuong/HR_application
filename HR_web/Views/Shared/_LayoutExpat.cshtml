@@ -372,6 +372,8 @@
     <link href="~/assets/css/app-k.css" rel="stylesheet" asp-append-version="true" />
 </head>
 <body class="bg-gray-100">
+    @* Đặt trạng thái menu trước khi vẽ trang (22/12/2026) — tránh menu đủ hiện rồi mới thu về hàng biểu tượng / ẩn. Logic đầy đủ ở hr-nav.js *@
+    <script>(function(){try{var w=innerWidth,b=document.body;if(w<992)return;if(w<1300){if(localStorage.getItem('hr_menu_rail')!=='0')b.classList.add('hr-menu-rail');}else if(localStorage.getItem('hr_menu_hidden')==='true')b.classList.add('hr-menu-hidden');}catch(e){}})();</script>
 
     <!-- Sidenav Backdrop for mobile -->
     <div class="hr-backdrop"></div>
@@ -989,6 +991,22 @@
 
             // Đánh giá tái ký / thử việc — số hồ sơ đang chờ chính quản lý này chấm (menu "Đánh giá nhân viên")
             if (@(SideMenuBuilder.EvalMenuOn ? "true" : "false")) loadBadge('@Url.Action("GetCount","EvalReview")', 'sideEvalBadge', function(d) { return d.count || 0; });   // menu đánh giá HĐ: SideMenuBuilder.EvalMenuOn
+            // Menu quản lý / Expat (22/12/2026): số việc cần duyệt — 1 lần gọi Home/Summary (cùng số với ô Trang chủ, server có cache)
+            // + chấm công chờ quản lý xác nhận (khoảng mặc định của trang Xác nhận chấm công: 30 ngày tới hôm qua).
+            if (!/\/(gift|survey|profile)(\/|$)/i.test(window.location.pathname)) {
+                fetch('@Url.Action("Summary","Home")').then(function(r) { return r.json(); }).then(function(j) {
+                    var d = (j && j.data) || {};
+                    setMenuBadge('sideMgrLeaveBadge', d.LEAVE_PENDING || 0);
+                    setMenuBadge('sideMgrGpBadge', d.GP_PENDING || 0);
+                    setMenuBadge('sideMgrOtBadge', d.OT_NEED_SIGN || 0);
+                }).catch(function() {});
+            }
+            (function() {
+                function ymd(x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
+                var t = new Date(), f = new Date(t), e = new Date(t); f.setDate(t.getDate() - 30); e.setDate(t.getDate() - 1);
+                loadBadge('@Url.Action("GetList","AttendanceConfirm")?status=PENDING_MANAGER&page=1&page_size=1&date_from=' + ymd(f) + '&date_to=' + ymd(e),
+                    'sideMgrAttBadge', function(d) { return d.total || 0; });
+            })();
 
             // Expat KHÔNG có các mục "Xác nhận Tăng ca"/"Xác nhận chấm công"/"Nhận quà"/"Hộp thư
             // phản ánh" trong menu (xem SideMenuBuilder, nhánh Id="Expat") nên bỏ hẳn các badge đó —

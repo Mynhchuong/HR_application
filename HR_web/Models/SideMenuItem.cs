@@ -31,6 +31,7 @@ public static class MenuGroupCatalog
 {
     public static readonly Dictionary<string, (string Label, string Color, string LabelEn, string LabelKo)> Styles = new()
     {
+        ["approve"]    = ("Cần duyệt / xử lý",     "#dc2626", "To approve",           "승인 대기"),      // đỏ — menu quản lý (22/12/2026)
         ["leave"]      = ("Nghỉ phép",            "#10b981", "Leave",                "휴가"),           // xanh lá
         ["attendance"] = ("Tăng ca / Ra vào cổng", "#f97316", "Overtime / Gate Pass", "연장근무 / 출입"), // cam
         ["gift"]       = ("Quà",                   "#db2777", "Gifts",                "선물"),           // hồng

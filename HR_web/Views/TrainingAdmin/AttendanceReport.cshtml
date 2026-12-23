@@ -126,6 +126,20 @@
             }
 
             reportData = json.data;
+            // Lớp ONLINE không điểm danh (xem hết video mới được thi) — báo rõ thay vì hiện 0% cho cả lớp
+            if (reportData.IS_ONLINE) {
+                document.getElementById('st-students').textContent = reportData.STUDENTS.length;
+                document.getElementById('st-sessions').textContent = (reportData.SESSIONS || []).length;
+                document.getElementById('st-avg').textContent = '—';
+                document.getElementById('st-low').textContent = '—';
+                wrap.innerHTML = `
+                    <div class="text-center py-4 shadow-sm" style="border-radius: 12px; background:#eef6ff; border:1px solid #cfe2ff;">
+                        <i class="bi bi-camera-video text-primary mb-2" style="font-size: 2.5rem;"></i>
+                        <p class="mb-1 text-dark fw-bold">Lớp học online — không điểm danh.</p>
+                        <p class="mb-0 text-dark small">Học viên phải xem hết video bài giảng mới được làm bài thi; kết quả xem ở Báo cáo lớp / Chứng chỉ.</p>
+                    </div>`;
+                return;
+            }
             renderAttendanceReport();
         }
 

@@ -3,6 +3,7 @@ namespace HR_api.Models.Training;
 // HR_TRAINING_SESSION — buổi học (full CRUD ở Phase 2, khác ClassSessionLightModel chỉ read-only ở Class detail)
 public class SessionModel
 {
+    public string? DELIVERY_MODE { get; set; }   // ONLINE / OFFLINE (lớp) — chỉ GetDetailAsync điền
     public int    ID { get; set; }
     public int    CLASS_ID { get; set; }
     public int    SESSION_NO { get; set; }

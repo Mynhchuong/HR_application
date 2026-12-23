@@ -58,6 +58,11 @@ public class TrainingSessionService
         var s = list.FirstOrDefault();
         if (s == null) return null;
 
+        // Lớp online không điểm danh → trang buổi học của học viên khỏi ghi "Chưa điểm danh"
+        s.DELIVERY_MODE = (await _db.ExecuteQueryAsync(
+            "SELECT DELIVERY_MODE FROM HRMS.HR_TRAINING_CLASS WHERE ID = :CID",
+            r => r["DELIVERY_MODE"]?.ToString(), new OracleParameter("CID", s.CLASS_ID))).FirstOrDefault();
+
         if (!string.IsNullOrWhiteSpace(empcd))
         {
             s.ATTENDANCE_STATUS = (await _db.ExecuteQueryAsync(@"

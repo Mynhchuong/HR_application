@@ -409,7 +409,8 @@ public class TrainingController : ControllerBase
         }
 
         var data = await _attempt.GetMyResultAsync(id, empcd);
-        return Ok(new { success = data != null, data });
+        // Chưa có lượt làm nào (vd lớp đã chốt mà NV chưa thi) → báo rõ thay vì "Lỗi tải kết quả."
+        return Ok(new { success = data != null, data, message = data == null ? "Bạn chưa làm bài thi này nên chưa có kết quả." : null });
     }
 
     // ═══════════════════════════════════════════════════════════════

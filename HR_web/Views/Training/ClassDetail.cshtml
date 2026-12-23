@@ -348,11 +348,11 @@
                         <div class="tk-sub mt-1">${when(now)}</div>${st.lockNote || ''}${btn}</div>`);
             }
             todoTests.forEach(t => {
-                const deadline = !t.HAS_PENDING_GRANT && t.AVAILABLE_TO ? `<div class="tk-sub mt-1"><i class="bi bi-alarm me-1"></i>Hạn: ${new Date(t.AVAILABLE_TO).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>` : '';
+                const deadline = !t.HAS_PENDING_GRANT && t.AVAILABLE_TO ? `<div class="tk-sub mt-1"><i class="bi bi-alarm me-1"></i>Hạn: ${fmtDeadline(t.AVAILABLE_TO)}</div>` : '';
                 items.push(`<div class="cd-todo-item">
-                        <div class="cd-todo-k is-red"><i class="bi bi-pencil-square"></i>${t.HAS_PENDING_GRANT ? 'ĐƯỢC THI LẠI' : 'BÀI THI CHƯA LÀM'}</div>
+                        <div class="cd-todo-k is-red"><i class="bi bi-pencil-square"></i>${t.HAS_PENDING_GRANT ? 'ĐƯỢC THI LẠI' : canSelfRetake(t) ? 'CHƯA ĐẠT — ĐƯỢC THI LẠI' : 'BÀI THI CHƯA LÀM'}</div>
                         <div class="cd-todo-name">${escHtml(t.TITLE)}</div>${deadline}
-                        <a class="tk-btn is-primary is-block is-lg" href="${window.TRAINING_URLS.testDoTemplate.replace('__ID__', t.ID)}">${t.HAS_PENDING_GRANT ? 'Làm bài lại' : 'Làm bài thi'}</a></div>`);
+                        <a class="tk-btn is-primary is-block is-lg" href="${window.TRAINING_URLS.testDoTemplate.replace('__ID__', t.ID)}">${t.HAS_PENDING_GRANT || canSelfRetake(t) ? 'Làm bài lại' : 'Làm bài thi'}</a></div>`);
             });
             const enr = classData.myEnrollment;
             if (classData.cls.STATUS === 'IN_PROGRESS' && enr && enr.REQUIRE_POST_REVIEW && !enr.HAS_REVIEWED) {
@@ -433,7 +433,7 @@
                     </div>
                     <div class="mt-3">
                         <div class="tk-progress-label"><span>Đã học</span><b>${cls.COMPLETED_SESSIONS}/${cls.TOTAL_SESSIONS} buổi · ${pct}%</b></div>
-                        <div class="tk-progress"><i style="width:${pct}%"></i></div>
+                        <div class="tk-progress ${pct >= 100 ? 'is-green' : ''}"><i style="width:${pct}%"></i></div>
                     </div>
                 </div>
             `;
@@ -710,10 +710,10 @@
                         const done = t.ATTEMPT_STATUS === 'SUBMITTED' || t.ATTEMPT_STATUS === 'AUTO_SUBMITTED' || t.ATTEMPT_STATUS === 'GRADED';
                         const closed = t.STATUS === 'CLOSED' || (t.AVAILABLE_TO && new Date(t.AVAILABLE_TO) < new Date());
                         // Lượt thi lại HR cấp làm được cả khi bài đã khoá (HR chốt 10/12/2026)
-                        return t.HAS_PENDING_GRANT ? t.STATUS !== 'DRAFT' : (!done && !closed);
+                        return t.HAS_PENDING_GRANT ? t.STATUS !== 'DRAFT' : ((!done && !closed) || canSelfRetake(t));
                     });
                     const sub = document.getElementById('tests-sub');
-                    if (todoTests.length) { sub.textContent = `Còn ${todoTests.length} bài chưa làm`; sub.className = 'is-red'; }
+                    if (todoTests.length) { sub.textContent = `Còn ${todoTests.length} bài cần làm`; sub.className = 'is-red'; }
                     else { sub.textContent = allTests.length ? `${allTests.length} bài · đã làm hết` : 'Chưa có bài thi'; sub.className = allTests.length ? 'is-green' : ''; }
                     renderTodo();
                     renderTestsList();
@@ -758,6 +758,16 @@
                             : '';
                         const borderClass = isFinalTest ? 'border-start border-danger border-3' : '';
 
+                        // Đạt / Không đạt (chỉ khi đã chấm xong + bài có điểm đạt) — trước chỉ ghi "Đã nộp" màu xanh
+                        // kể cả khi 0/10, công nhân tưởng mình đã qua.
+                        const graded = isDone && t.IS_GRADED === 1 && t.SCORE != null;
+                        const hasPass = t.PASS_SCORE != null && Number(t.PASS_SCORE) > 0;
+                        const passed = graded && hasPass && Number(t.SCORE) >= Number(t.PASS_SCORE);
+                        const failed = graded && hasPass && !passed;
+                        // Trượt mà bài còn mở + còn lượt (MAX_ATTEMPTS) → server cho TỰ thi lại, trước đây không có nút
+                        const attemptsLeft = (t.MAX_ATTEMPTS || 1) - (t.MY_ATTEMPT_NO || 0);
+                        const canRetake = canSelfRetake(t);
+
                         let actionBtn = '';
                         // HR chốt 10/12/2026: lượt thi lại HR cấp làm được cả khi bài đã KHOÁ / lớp đã chốt (server cho phép)
                         if (t.HAS_PENDING_GRANT && t.STATUS !== 'DRAFT') {
@@ -767,6 +777,15 @@
                                 <a href="${window.TRAINING_URLS.testDoTemplate.replace('__ID__', t.ID)}" class="btn btn-sm btn-primary w-100 rounded-2 fw-bold">
                                     <i class="bi bi-arrow-repeat me-1"></i>Làm bài lại
                                 </a>
+                            `;
+                        } else if (canRetake) {
+                            actionBtn = `
+                                <div class="d-flex gap-2">
+                                    <a href="${window.TRAINING_URLS.testDoTemplate.replace('__ID__', t.ID)}" class="btn btn-sm btn-primary flex-fill rounded-2 fw-bold">
+                                        <i class="bi bi-arrow-repeat me-1"></i>Thi lại (còn ${attemptsLeft} lượt)
+                                    </a>
+                                    <a href="${window.TRAINING_URLS.testResultTemplate.replace('__ID__', t.ID)}" class="btn btn-sm btn-outline-info flex-fill rounded-2 fw-bold">Xem kết quả</a>
+                                </div>
                             `;
                         } else if (isDone) {
                             actionBtn = `
@@ -793,15 +812,15 @@
                         // chỉ tính từ lúc bấm "Làm bài lại" — xem StartAttemptAsync) — ẩn đi tránh
                         // hiểu lầm "đã hết hạn" trong khi nút làm lại vẫn bấm được.
                         const deadlineText = (!isDone && !t.HAS_PENDING_GRANT && t.AVAILABLE_TO)
-                            ? `<p class="text-muted small mb-2"><i class="bi bi-alarm me-1"></i>Hạn nộp: <strong class="${isClosed ? 'text-danger' : 'text-dark'}">${new Date(t.AVAILABLE_TO).toLocaleString('vi-VN')}</strong></p>`
+                            ? `<p class="text-muted small mb-2"><i class="bi bi-alarm me-1"></i>Hạn nộp: <strong class="${isClosed ? 'text-danger' : 'text-dark'}">${fmtDeadline(t.AVAILABLE_TO)}</strong></p>`
                             : '';
                         const scoreText = !isDone
                             ? `Số câu hỏi: ${t.QUESTION_COUNT}`
                             : (pendingGrade
                                 ? `<span class="text-warning fw-bold">Chưa chấm điểm</span>`
-                                : `Điểm: <strong class="text-primary">${t.SCORE ?? '-'} / ${t.MAX_SCORE ?? '-'}</strong>`);
-                        const statusBadgeClass = t.HAS_PENDING_GRANT ? 'bg-info' : (isDone ? (pendingGrade ? 'bg-secondary' : 'bg-success') : (isClosed ? 'bg-danger' : 'bg-warning'));
-                        const statusBadgeLabel = t.HAS_PENDING_GRANT ? 'Được cấp thi lại' : (isDone ? (pendingGrade ? 'Chờ chấm tự luận' : 'Đã nộp') : (isClosed ? 'Đã hết hạn' : 'Chưa làm'));
+                                : `Điểm: <strong class="${passed ? 'text-success' : failed ? 'text-danger' : 'text-primary'}">${t.SCORE ?? '-'} / ${t.MAX_SCORE ?? '-'}</strong>${hasPass ? ` <span class="text-muted">· cần ${t.PASS_SCORE}</span>` : ''}`);
+                        const statusBadgeClass = t.HAS_PENDING_GRANT ? 'bg-info' : (isDone ? (pendingGrade ? 'bg-secondary' : failed ? 'bg-danger' : 'bg-success') : (isClosed ? 'bg-danger' : 'bg-warning'));
+                        const statusBadgeLabel = t.HAS_PENDING_GRANT ? 'Được cấp thi lại' : (isDone ? (pendingGrade ? 'Chờ chấm tự luận' : passed ? 'Đạt' : failed ? 'Không đạt' : 'Đã nộp') : (isClosed ? 'Đã hết hạn' : 'Chưa làm'));
 
                         wrap.innerHTML += `
                             <div class="card border p-3 mb-3 rounded-3 shadow-sm ${borderClass}">
@@ -822,6 +841,23 @@
         //  TÀI LIỆU HỌC TẬP — gộp từ Materials.cshtml, dùng chung classData
         //  đã tải sẵn (không cần fetch riêng — đỡ 1 request/mobile).
         // ═══════════════════════════════════════════════════════════
+
+        // Đã nộp + chấm xong + dưới điểm đạt, bài còn mở và còn lượt (MAX_ATTEMPTS) → học viên tự thi lại được
+        function canSelfRetake(t) {
+            const done = t.ATTEMPT_STATUS === 'SUBMITTED' || t.ATTEMPT_STATUS === 'AUTO_SUBMITTED' || t.ATTEMPT_STATUS === 'GRADED';
+            if (!done || t.HAS_PENDING_GRANT || t.IS_GRADED !== 1 || t.SCORE == null) return false;
+            if (t.PASS_SCORE == null || !(Number(t.PASS_SCORE) > 0) || Number(t.SCORE) >= Number(t.PASS_SCORE)) return false;
+            if (t.STATUS === 'CLOSED' || (t.AVAILABLE_TO && new Date(t.AVAILABLE_TO) < new Date())) return false;
+            return (t.MAX_ATTEMPTS || 1) - (t.MY_ATTEMPT_NO || 0) > 0;
+        }
+
+        // "14:17 · 24/12/2026" — cùng kiểu ngày dd/MM/yyyy như các chỗ khác trên trang
+        function fmtDeadline(v) {
+            const d = new Date(v);
+            if (isNaN(d)) return '';
+            const p = n => String(n).padStart(2, '0');
+            return `${p(d.getHours())}:${p(d.getMinutes())} · ${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+        }
 
         function renderMaterials() {
             const mList = document.getElementById('materials-list');

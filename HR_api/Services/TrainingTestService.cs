@@ -34,7 +34,7 @@ public class TrainingTestService
                    CL.CLASS_NAME, CO.TITLE COURSE_TITLE,
                    (SELECT COUNT(*) FROM HRMS.HR_TRAINING_TEST_QUESTION Q WHERE Q.TEST_ID = T.ID) QUESTION_COUNT,
                    (SELECT COUNT(*) FROM HRMS.HR_TRAINING_TEST_ATTEMPT A WHERE A.TEST_ID = T.ID) ATTEMPT_COUNT,
-                   ATT.STATUS AS ATTEMPT_STATUS, ATT.SCORE AS SCORE, ATT.MAX_SCORE AS MAX_SCORE, ATT.IS_GRADED AS IS_GRADED,
+                   ATT.STATUS AS ATTEMPT_STATUS, ATT.SCORE AS SCORE, ATT.MAX_SCORE AS MAX_SCORE, ATT.IS_GRADED AS IS_GRADED, ATT.ATTEMPT_NO AS MY_ATTEMPT_NO,
                    (SELECT COUNT(*) FROM HRMS.HR_TRAINING_RETAKE_GRANT G
                      WHERE G.TEST_ID = T.ID AND G.EMPCD = :P_EMP AND G.STATUS = 'PENDING') AS PENDING_GRANT_CNT
               FROM HRMS.HR_TRAINING_TEST T
@@ -45,7 +45,7 @@ public class TrainingTestService
               -- Lọc lượt gần nhất trong inline view TRƯỚC khi join (ORA-01799: Oracle không cho
               -- outer join khi ON clause chứa subquery so sánh trực tiếp).
               LEFT JOIN (
-                  SELECT A.TEST_ID, A.EMPCD, A.STATUS, A.SCORE, A.MAX_SCORE, A.IS_GRADED
+                  SELECT A.TEST_ID, A.EMPCD, A.STATUS, A.SCORE, A.MAX_SCORE, A.IS_GRADED, A.ATTEMPT_NO
                     FROM HRMS.HR_TRAINING_TEST_ATTEMPT A
                    WHERE A.EMPCD = :P_EMP
                      AND A.ATTEMPT_NO = (SELECT MAX(A2.ATTEMPT_NO) FROM HRMS.HR_TRAINING_TEST_ATTEMPT A2
@@ -426,6 +426,9 @@ public class TrainingTestService
         t.MAX_SCORE      = r["MAX_SCORE"] is DBNull ? null : Convert.ToDecimal(r["MAX_SCORE"]);
         t.IS_GRADED      = r["IS_GRADED"] is DBNull ? null : Convert.ToInt32(r["IS_GRADED"]);
         t.HAS_PENDING_GRANT = !(r["PENDING_GRANT_CNT"] is DBNull) && Convert.ToInt32(r["PENDING_GRANT_CNT"]) > 0;
+        // Lượt gần nhất của học viên → trang lớp biết còn tự thi lại được không (MAX_ATTEMPTS)
+        for (int i = 0; i < r.FieldCount; i++)
+            if (r.GetName(i) == "MY_ATTEMPT_NO") { t.MY_ATTEMPT_NO = r.IsDBNull(i) ? null : Convert.ToInt32(r.GetValue(i)); break; }
         return t;
     }
 

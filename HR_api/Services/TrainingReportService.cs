@@ -18,7 +18,7 @@ public class TrainingReportService
     public async Task<ReportClassModel?> GetClassReportAsync(int classId)
     {
         var meta = (await _db.ExecuteQueryAsync(@"
-            SELECT CL.ID, CL.CLASS_NAME, CL.STATUS, CL.START_DATE, CL.END_DATE,
+            SELECT CL.ID, CL.CLASS_NAME, CL.STATUS, CL.START_DATE, CL.END_DATE, CL.DELIVERY_MODE,
                    CO.TITLE COURSE_TITLE,
                    (SELECT EC.CNAME FROM HRMS.HR_TRAINING_CLASS_TEACHER T JOIN HRMS.ECM100 EC ON EC.EMPCD = T.EMPCD WHERE T.CLASS_ID = CL.ID AND T.IS_PRIMARY = 1 AND ROWNUM = 1) AS PRIMARY_TEACHER,
                    (SELECT COUNT(*) FROM HRMS.HR_TRAINING_SESSION S WHERE S.CLASS_ID = CL.ID) AS TOTAL_SESSIONS,
@@ -32,6 +32,7 @@ public class TrainingReportService
                 ID           = Convert.ToInt32(r["ID"]),
                 NAME         = r["CLASS_NAME"]?.ToString() ?? "",
                 ST           = r["STATUS"]?.ToString() ?? "",
+                DM           = r["DELIVERY_MODE"]?.ToString(),
                 COURSE       = r["COURSE_TITLE"]?.ToString() ?? "",
                 START_DT     = r["START_DATE"] as DateTime?,
                 END_DT       = r["END_DATE"] as DateTime?,
@@ -44,18 +45,19 @@ public class TrainingReportService
 
         var counts = (await _db.ExecuteQueryAsync(@"
             SELECT
-                SUM(CASE WHEN STATUS = 'ENROLLED'  THEN 1 ELSE 0 END) ENROLLED_CNT,
+                SUM(CASE WHEN STATUS IN ('ENROLLED','COMPLETED','FAILED') THEN 1 ELSE 0 END) ENROLLED_CNT,   -- sĩ số: lớp chốt xong HV chuyển COMPLETED/FAILED (trước 23/12/2026 ra 0)
                 SUM(CASE WHEN SOURCE = 'ASSIGNED'  AND STATUS <> 'REJECTED' THEN 1 ELSE 0 END) ASSIGNED_CNT,
                 SUM(CASE WHEN SOURCE = 'SELF_REGISTER' AND STATUS <> 'REJECTED' THEN 1 ELSE 0 END) SELF_CNT,
                 SUM(CASE WHEN STATUS = 'DROPPED'   THEN 1 ELSE 0 END) DROPPED_CNT,
                 SUM(CASE WHEN STATUS = 'COMPLETED' THEN 1 ELSE 0 END) COMPLETED_CNT,
                 SUM(CASE WHEN STATUS = 'FAILED'    THEN 1 ELSE 0 END) FAILED_CNT,
                 SUM(CASE WHEN IS_CERTIFIED = 1     THEN 1 ELSE 0 END) CERT_CNT,
-                CAST(SUM(CASE WHEN ATTENDANCE_PERCENT >= 100 THEN 1 ELSE 0 END) AS NUMBER(10)) EXC_ATT_CNT,
-                CAST(SUM(CASE WHEN ATTENDANCE_PERCENT < 80 THEN 1 ELSE 0 END) AS NUMBER(10)) RISK_ATT_CNT,
-                ROUND(AVG(ATTENDANCE_PERCENT), 2) AVG_ATT,
+                CAST(SUM(CASE WHEN STATUS IN ('ENROLLED','COMPLETED','FAILED') AND ATT >= 100 THEN 1 ELSE 0 END) AS NUMBER(10)) EXC_ATT_CNT,
+                CAST(SUM(CASE WHEN STATUS IN ('ENROLLED','COMPLETED','FAILED') AND ATT < 80 THEN 1 ELSE 0 END) AS NUMBER(10)) RISK_ATT_CNT,
+                ROUND(AVG(ATT), 2) AVG_ATT,
                 ROUND(AVG(FINAL_SCORE), 2) AVG_SC
-              FROM HRMS.HR_TRAINING_ENROLLMENT
+              FROM (SELECT E.*, CASE WHEN CL.DELIVERY_MODE = 'ONLINE' THEN NULL ELSE E.ATTENDANCE_PERCENT END ATT
+                      FROM HRMS.HR_TRAINING_ENROLLMENT E JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = E.CLASS_ID)
              WHERE CLASS_ID = :CID",
             r => new
             {
@@ -97,8 +99,9 @@ public class TrainingReportService
                    COUNT(CASE WHEN E.STATUS IN ('ENROLLED','COMPLETED','FAILED') THEN 1 END) ENROLLED_CNT,
                    COUNT(CASE WHEN E.STATUS = 'COMPLETED' THEN 1 END) COMPLETED_CNT,
                    COUNT(CASE WHEN E.IS_CERTIFIED = 1     THEN 1 END) CERT_CNT,
-                   ROUND(AVG(E.ATTENDANCE_PERCENT), 2) AVG_ATT
+                   ROUND(AVG(CASE WHEN CL.DELIVERY_MODE = 'ONLINE' THEN NULL ELSE E.ATTENDANCE_PERCENT END), 2) AVG_ATT
               FROM HRMS.HR_TRAINING_CLASS_GROUP G
+              JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = G.CLASS_ID
               LEFT JOIN HRMS.HR_TRAINING_ENROLLMENT E ON E.GROUP_ID = G.ID
              WHERE G.CLASS_ID = :CID
              GROUP BY G.ID, G.GROUP_NAME
@@ -119,6 +122,7 @@ public class TrainingReportService
             CLASS_NAME            = meta.NAME,
             COURSE_TITLE          = meta.COURSE,
             CLASS_STATUS          = meta.ST,
+            DELIVERY_MODE         = meta.DM,
             START_DATE            = meta.START_DT,
             END_DATE              = meta.END_DT,
             PRIMARY_TEACHER_NAME  = meta.TEACHER,
@@ -159,14 +163,14 @@ public class TrainingReportService
         // Từng lớp trong khóa — LEFT JOIN để lớp chưa có ai enroll vẫn hiện dòng (số 0), không bị mất khỏi báo cáo.
         var classes = await _db.ExecuteQueryAsync(@"
             SELECT CL.ID CLASS_ID, CL.CLASS_NAME, CL.STATUS,
-                   SUM(CASE WHEN E.STATUS = 'ENROLLED'  THEN 1 ELSE 0 END) ENROLLED_CNT,
+                   SUM(CASE WHEN E.STATUS IN ('ENROLLED','COMPLETED','FAILED') THEN 1 ELSE 0 END) ENROLLED_CNT,
                    SUM(CASE WHEN E.SOURCE = 'ASSIGNED'  AND E.STATUS <> 'REJECTED' THEN 1 ELSE 0 END) ASSIGNED_CNT,
                    SUM(CASE WHEN E.SOURCE = 'SELF_REGISTER' AND E.STATUS <> 'REJECTED' THEN 1 ELSE 0 END) SELF_CNT,
                    SUM(CASE WHEN E.STATUS = 'DROPPED'   THEN 1 ELSE 0 END) DROPPED_CNT,
                    SUM(CASE WHEN E.STATUS = 'COMPLETED' THEN 1 ELSE 0 END) COMPLETED_CNT,
                    SUM(CASE WHEN E.STATUS = 'FAILED'    THEN 1 ELSE 0 END) FAILED_CNT,
                    SUM(CASE WHEN E.IS_CERTIFIED = 1     THEN 1 ELSE 0 END) CERT_CNT,
-                   ROUND(AVG(E.ATTENDANCE_PERCENT), 2) AVG_ATT,
+                   ROUND(AVG(CASE WHEN CL.DELIVERY_MODE = 'ONLINE' THEN NULL ELSE E.ATTENDANCE_PERCENT END), 2) AVG_ATT,
                    ROUND(AVG(E.FINAL_SCORE), 2) AVG_SC
               FROM HRMS.HR_TRAINING_CLASS CL
               LEFT JOIN HRMS.HR_TRAINING_ENROLLMENT E ON E.CLASS_ID = CL.ID
@@ -193,14 +197,14 @@ public class TrainingReportService
         // cộng các AVG từng lớp, vì các lớp có thể lệch sĩ số nên trung bình-của-trung-bình sẽ sai).
         var total = (await _db.ExecuteQueryAsync(@"
             SELECT
-                SUM(CASE WHEN E.STATUS = 'ENROLLED'  THEN 1 ELSE 0 END) ENROLLED_CNT,
+                SUM(CASE WHEN E.STATUS IN ('ENROLLED','COMPLETED','FAILED') THEN 1 ELSE 0 END) ENROLLED_CNT,
                 SUM(CASE WHEN E.SOURCE = 'ASSIGNED'  AND E.STATUS <> 'REJECTED' THEN 1 ELSE 0 END) ASSIGNED_CNT,
                 SUM(CASE WHEN E.SOURCE = 'SELF_REGISTER' AND E.STATUS <> 'REJECTED' THEN 1 ELSE 0 END) SELF_CNT,
                 SUM(CASE WHEN E.STATUS = 'DROPPED'   THEN 1 ELSE 0 END) DROPPED_CNT,
                 SUM(CASE WHEN E.STATUS = 'COMPLETED' THEN 1 ELSE 0 END) COMPLETED_CNT,
                 SUM(CASE WHEN E.STATUS = 'FAILED'    THEN 1 ELSE 0 END) FAILED_CNT,
                 SUM(CASE WHEN E.IS_CERTIFIED = 1     THEN 1 ELSE 0 END) CERT_CNT,
-                ROUND(AVG(E.ATTENDANCE_PERCENT), 2) AVG_ATT,
+                ROUND(AVG(CASE WHEN CL.DELIVERY_MODE = 'ONLINE' THEN NULL ELSE E.ATTENDANCE_PERCENT END), 2) AVG_ATT,
                 ROUND(AVG(E.FINAL_SCORE), 2) AVG_SC
               FROM HRMS.HR_TRAINING_ENROLLMENT E
               JOIN HRMS.HR_TRAINING_CLASS CL ON CL.ID = E.CLASS_ID
@@ -302,6 +306,11 @@ public class TrainingReportService
 
     public async Task<ReportAttendanceMatrix> GetAttendanceMatrixAsync(int classId)
     {
+        // Lớp ONLINE không điểm danh (xem hết video mới được thi) → không tính / không ghi % chuyên cần.
+        // Trước 23/12/2026 trang này ghi 0% vào ENROLLMENT → chứng chỉ online in "Chuyên cần 0.0%".
+        bool isOnline = (await _db.ExecuteQueryAsync(
+            "SELECT DELIVERY_MODE FROM HRMS.HR_TRAINING_CLASS WHERE ID = :CID",
+            r => r["DELIVERY_MODE"]?.ToString(), new OracleParameter("CID", classId))).FirstOrDefault() == "ONLINE";
         var sessions = await _db.ExecuteQueryAsync(@"
             SELECT S.ID, S.SESSION_NO, S.SESSION_DATE, S.TOPIC, S.STATUS,
                    S.GROUP_ID, G.GROUP_NAME
@@ -403,6 +412,12 @@ public class TrainingReportService
             // Tính tỷ lệ % điểm danh thời gian thực:
             // 1. Nếu đã có buổi học diễn ra (totalHeldSessions > 0), tính % = (số buổi có mặt / tổng số buổi đã học) * 100%.
             // 2. Nếu chưa có buổi nào diễn ra nhưng DB đã có lưu ATTENDANCE_PERCENT, dùng DB value.
+            if (isOnline)
+            {
+                m.ATTENDANCE_PERCENT = null;
+                students.Add(m);
+                continue;
+            }
             if (totalHeldSessions > 0)
             {
                 m.ATTENDANCE_PERCENT = Math.Round((decimal)presentSessions * 100m / totalHeldSessions, 1);
@@ -423,7 +438,7 @@ public class TrainingReportService
                     UPDATE HRMS.HR_TRAINING_ENROLLMENT
                        SET ATTENDANCE_PERCENT = :ATT
                      WHERE CLASS_ID = :CID AND EMPCD = :EMP",
-                    new OracleParameter("ATT", m.ATTENDANCE_PERCENT),
+                    new OracleParameter("ATT", m.ATTENDANCE_PERCENT ?? 0m),
                     new OracleParameter("CID", classId),
                     new OracleParameter("EMP", m.EMPCD));
             }
@@ -431,7 +446,7 @@ public class TrainingReportService
             students.Add(m);
         }
 
-        return new ReportAttendanceMatrix { SESSIONS = sessions, STUDENTS = students };
+        return new ReportAttendanceMatrix { SESSIONS = sessions, STUDENTS = students, IS_ONLINE = isOnline };
     }
 
     // ═══════════════════════════════════════════════════════════════

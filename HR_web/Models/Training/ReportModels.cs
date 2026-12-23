@@ -5,6 +5,7 @@ namespace HR_web.Models.Training;
 public class ReportClassModel
 {
     public int    CLASS_ID { get; set; }
+    public string? DELIVERY_MODE { get; set; }   // ONLINE: không điểm danh → chuyên cần để trống
     public string CLASS_NAME { get; set; } = "";
     public string COURSE_TITLE { get; set; } = "";
     public string? CLASS_STATUS { get; set; }
@@ -87,6 +88,7 @@ public class ReportAttendanceMatrix
 {
     public List<AttendanceMatrixSession> SESSIONS { get; set; } = new();
     public List<AttendanceMatrixStudent> STUDENTS { get; set; } = new();
+    public bool IS_ONLINE { get; set; }   // lớp online không điểm danh → % chuyên cần để trống
 }
 public class AttendanceMatrixSession
 {
@@ -104,7 +106,7 @@ public class AttendanceMatrixStudent
     public string? EMP_NAME { get; set; }
     public int?   GROUP_ID { get; set; }
     public string? GROUP_NAME { get; set; }
-    public decimal ATTENDANCE_PERCENT { get; set; }
+    public decimal? ATTENDANCE_PERCENT { get; set; }
     public Dictionary<string, string> STATUS_PER_SESSION { get; set; } = new();
     // JSON deserialize sẽ decode int keys → string. Convert khi query.
     public Dictionary<string, bool> SELF_CHECKIN_PER_SESSION { get; set; } = new();

@@ -147,6 +147,11 @@
                 attWrap.className = 'tk-title mb-0 ' + color;
                 attWrap.innerText = text;
                 actionArea.className = 'd-none';
+            } else if (s.DELIVERY_MODE === 'ONLINE') {
+                // Lớp online: học bằng video, không điểm danh — đừng để công nhân tưởng mình bị thiếu điểm danh
+                attWrap.className = 'tk-title mb-0 text-muted';
+                attWrap.innerText = 'Lớp online — không cần điểm danh';
+                actionArea.className = 'd-none';
             } else {
                 attWrap.className = 'tk-title mb-3';
                 attWrap.innerText = 'Chưa điểm danh';

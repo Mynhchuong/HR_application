@@ -86,6 +86,10 @@
             if (item.STATUS === 'COMPLETED') return { text: 'Hoàn thành', cls: 'is-green', order: 2 };
             if (item.STATUS === 'FAILED')    return { text: 'Không đạt',  cls: 'is-red',   order: 3 };
             if (item.CLASS_STATUS === 'SCHEDULED') return { text: 'Sắp học', cls: 'is-violet', order: 1 };
+            if (item.CLASS_STATUS === 'CANCELLED') return { text: 'Lớp đã huỷ', cls: '', order: 4 };
+            // Lớp đã học xong nhưng HR chưa chốt kết quả → đừng ghi "Đang học" (công nhân tưởng còn phải học)
+            if (item.CLASS_STATUS === 'COMPLETED' || item.CLASS_STATUS === 'CLOSED')
+                return { text: 'Chờ kết quả', cls: 'is-orange', order: 1.5 };
             return { text: 'Đang học', cls: 'is-blue', order: 0 };
         }
 
@@ -116,7 +120,7 @@
                         const st = classState(item);
                         const total = item.TOTAL_SESSIONS || 0, done = item.COMPLETED_SESSIONS || 0;
                         const pct = total > 0 ? Math.round(done / total * 100) : 0;
-                        const finished = item.STATUS === 'COMPLETED' || item.STATUS === 'FAILED';
+                        const finished = item.STATUS === 'COMPLETED' || item.STATUS === 'FAILED' || st.order > 1;
                         const chips = [
                             `<span class="tk-chip ${st.cls}">${st.text}</span>`,
                             item.CLASS_MODE === 'EXPRESS' ? `<span class="tk-chip is-orange">Học nhanh</span>` : '',
@@ -138,7 +142,7 @@
                                 </div>
                                 <div class="mt-3">
                                     <div class="tk-progress-label"><span>Tiến độ</span><b>${done}/${total} buổi</b></div>
-                                    <div class="tk-progress ${finished ? 'is-green' : ''}"><i style="width:${pct}%"></i></div>
+                                    <div class="tk-progress ${finished || pct >= 100 ? 'is-green' : ''}"><i style="width:${pct}%"></i></div>
                                 </div>
                                 ${review}
                                 <a href="${url}" class="tk-btn ${finished ? '' : 'is-primary'} is-block mt-3">

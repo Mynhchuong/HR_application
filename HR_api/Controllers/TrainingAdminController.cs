@@ -903,8 +903,17 @@ public partial class TrainingAdminController : ControllerBase
         List<OracleParameter>? scopeParams = null;
         string? searchEmpcd = empcd;
 
-        var isHrOrAdmin = await _auth.IsHrOrAdminAsync(loginUser);
-        if (!isHrOrAdmin)
+        // Xem chứng chỉ CỦA CHÍNH MÌNH (Đào tạo của tôi / CertificateView) → không lọc phạm vi: trước 23/12/2026
+        // NV role CSR/Lean bị lọc theo role tạo khoá, quản lý bị lọc theo tổ mình quản → không thấy chứng chỉ
+        // của bản thân ("Không tìm thấy chứng chỉ", ô Chứng chỉ = 0).
+        bool viewingSelf = !string.IsNullOrEmpty(empcd) && string.Equals(empcd.Trim(), loginUser.Trim(), StringComparison.OrdinalIgnoreCase);
+
+        var isHrOrAdmin = !viewingSelf && await _auth.IsHrOrAdminAsync(loginUser);
+        if (viewingSelf)
+        {
+            searchEmpcd = loginUser;
+        }
+        else if (!isHrOrAdmin)
         {
             var hasScope = await _team.HasScopeAsync(loginUser);
             if (hasScope)

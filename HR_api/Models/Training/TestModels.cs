@@ -27,6 +27,7 @@ public class TestModel
 
     // Student attempt info (§6) — ATTEMPT_STATUS/SCORE/... luôn là LƯỢT GẦN NHẤT của học viên.
     public string?   ATTEMPT_STATUS { get; set; }
+    public int?      MY_ATTEMPT_NO  { get; set; }   // số thứ tự lượt gần nhất của học viên (1, 2...)
     public decimal?  SCORE { get; set; }
     public decimal?  MAX_SCORE { get; set; }
     public int?      IS_GRADED { get; set; }

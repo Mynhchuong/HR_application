@@ -160,6 +160,7 @@
             if (!json.success || !json.data) return renderErr('Không có dữ liệu tổng quan.');
             
             const d = json.data;
+            const isOnline = d.DELIVERY_MODE === 'ONLINE';
             const compPct = d.ENROLLED_COUNT > 0 ? Math.round((d.COMPLETED_COUNT / d.ENROLLED_COUNT) * 100) : 0;
             const certPct = d.ENROLLED_COUNT > 0 ? Math.round((d.CERTIFIED_COUNT / d.ENROLLED_COUNT) * 100) : 0;
             const sessPct = d.TOTAL_SESSIONS > 0 ? Math.round((d.COMPLETED_SESSIONS / d.TOTAL_SESSIONS) * 100) : 0;
@@ -250,13 +251,13 @@
                         
                         <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-info">${d.SELF_REGISTER_COUNT}</div><div class="lbl">Tự đăng ký</div></div></div>
                         <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-warning">${d.DROPPED_COUNT}</div><div class="lbl">Bị gỡ khỏi lớp</div></div></div>
-                        <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-success">${num(d.AVG_ATTENDANCE_PERCENT?.toFixed?.(1))}%</div><div class="lbl">Chuyên cần TB</div></div></div>
+                        <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-success">${isOnline ? '—' : (d.AVG_ATTENDANCE_PERCENT == null ? '-' : d.AVG_ATTENDANCE_PERCENT.toFixed(1) + '%')}</div><div class="lbl">Chuyên cần TB${isOnline ? ' (lớp online không điểm danh)' : ''}</div></div></div>
                         <div class="col-6 col-md-3"><div class="kpi-box"><div class="val text-primary">${num(d.AVG_FINAL_SCORE?.toFixed?.(1))}</div><div class="lbl">Điểm tổng kết TB</div></div></div>
                     </div>
                 </div>
 
-                <!-- 4. Quality & Risk Highlights Card -->
-                <div class="row g-3 mb-4">
+                <!-- 4. Quality & Risk Highlights Card (lớp online không điểm danh → ẩn) -->
+                <div class="row g-3 mb-4 ${isOnline ? 'd-none' : ''}">
                     <div class="col-12 col-md-6">
                         <div class="card border-0 shadow-sm p-3 h-100" style="border-radius: 14px; border-left: 4px solid #198754 !important;">
                             <div class="d-flex align-items-center gap-3">

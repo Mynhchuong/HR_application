@@ -172,9 +172,33 @@ public class TrainingService
         catch { return false; }
     }
 
+    // T = object/JObject (các proxy trả thẳng cho JS): API báo lỗi (403 không có quyền, 500...) thì trả lại
+    // NGUYÊN thông báo của API + status/denied, KHÔNG trả null — trước 23/12/2026 JS đọc null.success bị lỗi,
+    // trang Đào tạo đứng ở "Đang tải…" hoặc để trống mà không báo gì.
     public async Task<T?> GetFromApiAsync<T>(string endpoint, string q = "")
     {
-        return await _api.GetAsync<T>(endpoint, q);
+        if (typeof(T) != typeof(object) && typeof(T) != typeof(Newtonsoft.Json.Linq.JObject))
+            return await _api.GetAsync<T>(endpoint, q);
+
+        var resp = await _api.GetAsync_Raw(endpoint, q);
+        string? body = null;
+        try { if (resp != null) body = await resp.Content.ReadAsStringAsync(); } catch { }
+        Newtonsoft.Json.Linq.JObject? obj = null;
+        try { if (!string.IsNullOrWhiteSpace(body)) obj = Newtonsoft.Json.Linq.JToken.Parse(body) as Newtonsoft.Json.Linq.JObject; } catch { }
+
+        if (resp != null && resp.IsSuccessStatusCode)
+            return obj == null ? default : (T)(object)obj;
+
+        int code = resp == null ? 0 : (int)resp.StatusCode;
+        obj ??= new Newtonsoft.Json.Linq.JObject();
+        obj["success"] = false;
+        obj["status"]  = code;
+        if (code == 401 || code == 403) obj["denied"] = true;
+        if (string.IsNullOrWhiteSpace(obj.Value<string>("message")))
+            obj["message"] = code == 403 ? "Bạn không có quyền xem nội dung này."
+                           : code == 0   ? "Không kết nối được máy chủ, vui lòng thử lại."
+                           : $"Máy chủ đang lỗi (mã {code}), vui lòng thử lại sau.";
+        return (T)(object)obj;
     }
 
     public async Task<HttpResponseMessage?> PostToApiAsync(string endpoint, object data)

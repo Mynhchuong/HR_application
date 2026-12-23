@@ -385,6 +385,15 @@
                 </div>
             }
 
+            @* Ảnh bị chặn (SignatureCheck) → khung lỗi + ảnh mẫu to cho NV chụp lại đúng (user 22/12/2026) *@
+            @if (TempData["SigRejected"] is string sigErr)
+            {
+                <div class="alert mb-2 text-start" style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;border-radius:12px;font-size:.9rem;">
+                    <b>@sigErr</b>
+                    <div class="mt-2" style="color:#475569;">Chụp giống ảnh mẫu: chữ ký trên giấy trắng, chụp gần, đủ sáng.</div>
+                    <img src="~/assets/img/signature-sample.jpg" alt="Ảnh mẫu chụp chữ ký" class="w-100 mt-2" style="border-radius:10px;max-width:420px;" />
+                </div>
+            }
             <form asp-controller="Image" asp-action="UploadSignature" method="post" enctype="multipart/form-data" id="sigForm">
                 <input type="hidden" name="empCd" value="@Model.EmpCd" />
                 <input type="file" id="fileInput" name="file" accept="image/*" style="display:none;" onchange="if (this.files.length) { window.showLoading && showLoading(); document.getElementById('sigForm').submit(); }" />
@@ -393,6 +402,7 @@
                 </button>
             </form>
             <div class="text-muted small mb-2" style="line-height:1.4;">Ký bằng bút mực đậm trên giấy trắng (mẩu giấy nhỏ cũng được), chụp gần cho rõ. Chụp mới hoặc chọn ảnh có sẵn đều được.</div>
+            <img src="~/assets/img/signature-sample.jpg" alt="Ảnh mẫu" class="mb-2" style="width:160px;border-radius:8px;border:1px solid #e2e8f0;" />
 
             <button type="button" class="btn-password" data-bs-toggle="modal" data-bs-target="#changePassModal">
                 <span class="material-symbols-rounded align-middle me-1">lock_reset</span> Đổi mật khẩu

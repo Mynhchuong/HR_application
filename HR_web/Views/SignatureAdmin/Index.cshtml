@@ -5,7 +5,8 @@
    1. Nhập số thẻ → xem chữ ký + máy chấm có giống chữ ký không → Yêu cầu ký lại (cờ DB = N, GIỮ ảnh cũ cho đơn cũ).
    2. Dán danh sách số thẻ (HR gửi) → xem lại tên/ảnh → yêu cầu ký lại hàng loạt.
    3. Quét toàn bộ chữ ký đang có → danh sách ảnh nghi không phải chữ ký (Helpers/SignatureCheck) → xem / yêu cầu ký lại.
-   Máy chỉ bắt được ảnh RÕ RÀNG không phải chữ ký (selfie, đồ vật, giấy trắng, tối/mờ); chữ viết bừa trên giấy vẫn lọt. *@
+   Quy tắc (user chốt 22/12/2026): bắt buộc ký trên GIẤY TRẮNG, còn lại dễ dãi — chặn ảnh tối, không có giấy trắng, không
+   thấy nét, chữ ký quá nhỏ. Selfie trước tường trắng hay chữ viết bừa trên giấy trắng vẫn có thể lọt. *@
 @section Styles {
 <style>
     .sg-hd-btn { background: #fff; color: #344767; font-weight: 600; height: 34px; }
@@ -89,11 +90,11 @@
         img:    '@Url.Action("GetSignature", "Image")'
     };
     const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
-    const REASON = { BLANK: 'Không thấy nét chữ ký', DARK: 'Ảnh quá tối', BUSY: 'Giống ảnh chụp (người / đồ vật / màn hình)',
-                     FAINT: 'Nét quá mờ', TOO_MUCH: 'Quá nhiều nét / không phải chữ ký' };
+    const REASON = { BLANK: 'Không thấy nét chữ ký', DARK: 'Ảnh quá tối', NOPAPER: 'Không ký trên giấy trắng', SMALL: 'Chữ ký quá nhỏ' };
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmtDt = s => { if (!s) return '-'; const d = new Date(s); return isNaN(d) ? '-' : d.toLocaleDateString('vi-VN') + ' ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); };
-    const metrics = c => `mực ${(c.inkRatio * 100).toFixed(1)}% · nền ${c.bgMean} (lệch ${c.bgStd}) · tương phản ${c.contrast} · màu ${(c.colorRatio * 100).toFixed(1)}% · nét ${c.thickness}`;
+    // Số đo của Helpers/SignatureCheck (bản "bắt buộc giấy trắng"): bgStd = khung chữ ký/ảnh, colorRatio = tỉ lệ giấy trắng
+    const metrics = c => `giấy trắng ${(c.colorRatio * 100).toFixed(0)}% · nét ${(c.inkRatio * 100).toFixed(2)}% · khung chữ ký ${c.bgStd}% ảnh · độ sáng ${c.bgMean}`;
 
     // ── 1. Tra cứu ──────────────────────────────────────────────
     const box = document.getElementById('sgResult');

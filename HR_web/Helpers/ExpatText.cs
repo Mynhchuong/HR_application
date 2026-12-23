@@ -1894,6 +1894,15 @@ public static class ExpatText
         ["Too much ink or the photo is not of a signature. Sign once on a clean white sheet and take the photo close up."] = "선이 너무 많거나 서명 사진이 아닙니다. 깨끗한 흰 종이에 한 번만 서명하고 가까이서 촬영하세요.",
         ["This photo cannot be used as a signature."] = "이 사진은 서명으로 사용할 수 없습니다.",
         ["Only photos (JPG, PNG, HEIC) are accepted."] = "사진(JPG, PNG, HEIC)만 업로드할 수 있습니다.",
+
+        // ── Chữ ký: ảnh mẫu + lý do bị chặn (bản giấy trắng 22/12/2026) ───────
+        ["Take the photo like the example: signature on white paper, close up, in good light."] = "예시처럼 촬영하세요: 흰 종이에 서명, 가까이서, 밝은 곳에서.",
+        ["Example signature photo"] = "서명 사진 예시",
+        ["Example"] = "예시",
+        ["Please sign on WHITE paper and take the photo again (see the example)."] = "흰 종이에 서명한 뒤 다시 촬영하세요 (예시 참고).",
+        ["No signature found in the photo. Sign with a pen and take the photo again."] = "사진에서 서명을 찾을 수 없습니다. 펜으로 서명한 뒤 다시 촬영하세요.",
+        ["The photo is too dark. Take it in a brighter place."] = "사진이 너무 어둡습니다. 더 밝은 곳에서 촬영하세요.",
+        ["The signature is too small. Move the phone closer so the signature is bigger in the photo."] = "서명이 너무 작습니다. 휴대폰을 가까이 대고 서명이 크게 보이도록 촬영하세요.",
 };
 
     /// <summary>

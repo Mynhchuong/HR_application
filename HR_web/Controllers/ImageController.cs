@@ -917,6 +917,7 @@ public class ImageController : BaseController
                 {
                     var sigMsg = SignatureCheck.Message(check.Reason, isExpat);
                     TempData["ErrorMessage"] = isExpat ? ExpatText.T(CurrentUser?.UiLang, sigMsg) : sigMsg;   // Expat Hàn: câu Hàn ở ExpatText.Ko
+                    TempData["SigRejected"] = TempData["ErrorMessage"];   // trang Hồ sơ hiện khung lỗi + ảnh mẫu chụp đúng
                     return RedirectToAction("ProfileUser", "Profile");
                 }
                 // Cắt sát chữ ký (bỏ mặt bàn quanh mẩu giấy) + nền trắng — chữ ký in trên phiếu gọn, rõ

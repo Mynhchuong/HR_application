@@ -94,6 +94,14 @@ public class SurveyAdminController : ControllerBase
         return Ok(new { success = true, data });
     }
 
+    // GET /apiHR/SurveyAdmin/report/groups?id= → số liệu theo phòng / chuyền / tổ (1 dòng = 1 tổ)
+    [HttpGet("report/groups")]
+    public async Task<IActionResult> ReportGroups([FromQuery] int id)
+    {
+        var data = await _report.GetGroupStatsAsync(id);
+        return Ok(new { success = true, data });
+    }
+
     // GET /apiHR/SurveyAdmin/report/all-answers?id=
     [HttpGet("report/all-answers")]
     public async Task<IActionResult> ReportAllAnswers([FromQuery] int id)

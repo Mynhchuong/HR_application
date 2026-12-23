@@ -30,12 +30,17 @@ public class SurveyReportQuestionModel
     public List<SurveyReportOptionModel> OPTIONS { get; set; } = new();
     public int[]?   RATING_DIST   { get; set; }   // Rating: 5 buckets [1sao..5sao]
     public int      TEXT_COUNT    { get; set; }
+    public string?  IMAGE_FILE    { get; set; }
+    public int?     SHOW_IF_QID   { get; set; }
+    public string?  SHOW_IF_OPTS  { get; set; }
+    public string?  SHOW_IF_LABEL { get; set; }   // "Chỉ hỏi người chọn "A" ở câu 2"
 }
 
 public class SurveyReportOptionModel
 {
     public int    OPTION_ID   { get; set; }
     public string OPTION_TEXT { get; set; } = "";
+    public string? IMAGE_FILE { get; set; }
     public int    COUNT       { get; set; }
 }
 
@@ -157,4 +162,26 @@ public class SurveyPersonalDataUpdateModel
     public string? OLD_VALUE     { get; set; }   // HR đã import từ Excel, null nếu thiếu
     public string? NEW_VALUE     { get; set; }   // NV khai (sửa lại hoặc tự nhập)
     public string  KIND          { get; set; } = "";   // "Báo sai" | "Tự khai do thiếu dữ liệu"
+}
+
+// Report so sánh theo phòng / chuyền / tổ (yêu cầu HR 23/12/2026). 1 dòng = 1 tổ (DEPTCD+LINECD+WORKCD
+// hiện tại trong ECM100); trả TỔNG + SỐ ĐẾM (không trả trung bình) để web cộng dồn lên chuyền / phòng.
+public class SurveyGroupStatModel
+{
+    public string? DEPTCD      { get; set; }
+    public string? DEPT_NAME   { get; set; }
+    public string? LINECD      { get; set; }
+    public string? LINE_NAME   { get; set; }
+    public string? WORKCD      { get; set; }
+    public string? WORK_NAME   { get; set; }
+    public int     TOTAL       { get; set; }   // người nhận
+    public int     SUBMITTED   { get; set; }   // đã nộp + tự nộp lúc hết hạn
+    public int     ILLITERATE  { get; set; }
+    public int     PENDING     { get; set; }   // chưa làm + đang làm dở
+    public decimal SUM_SCORE   { get; set; }   // QUIZ
+    public int     SCORED      { get; set; }
+    public int     PASS_COUNT  { get; set; }
+    public decimal MAX_SCORE   { get; set; }
+    // Câu đánh giá sao: QUESTION_ID → [tổng sao, số người trả lời]
+    public Dictionary<int, decimal[]> RATING { get; set; } = new();
 }

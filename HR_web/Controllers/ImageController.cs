@@ -289,6 +289,54 @@ public class ImageController : BaseController
         return ServeNetworkImage(Path.Combine(PolicyFolder, fileName), fileName);
     }
 
+    // ── Ảnh câu hỏi / đáp án Survey (HR 23/12/2026) ─────────────────────────
+    // Thư mục: appsettings Survey:ImageFolder (mặc định \\192.168.1.5\vserp_picture\SURVEY\IMG). Trình duyệt đã
+    // thu nhỏ ~1280px trước khi gửi; ở đây vẫn giới hạn 1600px cho ảnh gửi thẳng. Tên file = guid → API chỉ nhận
+    // đúng dạng này (SurveyAdminService.SafeImage). Chỉ lưu vào câu hỏi khi survey DRAFT/SCHEDULED (luật của API).
+    private static readonly string[] SurveyImageExts = { ".jpg", ".jpeg", ".png", ".webp" };
+    private string SurveyImageFolder() =>
+        HttpContext.RequestServices.GetService<IConfiguration>()?["Survey:ImageFolder"] is { Length: > 0 } f ? f : ShareRoot + @"\SURVEY\IMG";
+
+    [HttpPost]
+    [Authorize(Roles = "Admin,HR,CSR")]
+    [ValidateAntiForgeryToken]
+    public async Task<IActionResult> UploadSurveyImage(IFormFile? file)
+    {
+        if (file == null || file.Length == 0)
+            return Json(new { success = false, message = "Chưa chọn ảnh!" });
+        var ext = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!SurveyImageExts.Contains(ext))
+            return Json(new { success = false, message = "Chỉ nhận ảnh JPG, PNG, WebP!" });
+        if (file.Length > ImageMaxBytes)
+            return Json(new { success = false, message = "Ảnh không được vượt quá 10 MB!" });
+
+        var folder   = SurveyImageFolder();
+        var fileName = Guid.NewGuid().ToString("N") + (ext == ".jpeg" ? ".jpg" : ext);
+        try
+        {
+            using (new NetworkShareHelper(ShareRoot, ShareCred))
+            {
+                Directory.CreateDirectory(folder);
+                await ResizeAndSaveImageAsync(file, ext, Path.Combine(folder, fileName));
+            }
+            return Json(new { success = true, fileName });
+        }
+        catch (Exception ex)
+        {
+            return Json(new { success = false, message = $"Lỗi lưu ảnh: {ex.Message}" });
+        }
+    }
+
+    // Ai đăng nhập cũng xem được (công nhân làm survey); file không đổi nội dung (tên guid) → cache lâu
+    [HttpGet]
+    [ResponseCache(Duration = 604800, Location = ResponseCacheLocation.Client)]
+    public IActionResult GetSurveyImage(string fileName)
+    {
+        if (string.IsNullOrWhiteSpace(fileName) || !SurveyImageExts.Contains(Path.GetExtension(fileName).ToLowerInvariant()))
+            return NotFound();
+        return ServeNetworkImage(Path.Combine(SurveyImageFolder(), fileName), fileName);
+    }
+
     // ── Ảnh Bulletin (cover + ảnh trong nội dung TipTap) ────────────────────
     [HttpPost]
     [Authorize(Roles = "Admin,HR,CSR,Lean")]

@@ -82,12 +82,15 @@ public class SurveyReportService
 
         // Per-question aggregation
         const string sqlQ = @"
-            SELECT ID, QUESTION_TEXT, QUESTION_TYPE, DISPLAY_ORDER, POINTS
+            SELECT ID, QUESTION_TEXT, QUESTION_TYPE, DISPLAY_ORDER, POINTS, IMAGE_FILE, SHOW_IF_QID, SHOW_IF_OPTS
               FROM HRMS.HR_SURVEY_QUESTION
              WHERE SURVEY_ID = :ID
              ORDER BY DISPLAY_ORDER, ID";
         var questions = await _db.ExecuteQueryAsync(sqlQ, r => new SurveyReportQuestionModel
         {
+            IMAGE_FILE    = r["IMAGE_FILE"]   == DBNull.Value ? null : r["IMAGE_FILE"].ToString(),
+            SHOW_IF_QID   = r["SHOW_IF_QID"]  == DBNull.Value ? null : Convert.ToInt32(r["SHOW_IF_QID"]),
+            SHOW_IF_OPTS  = r["SHOW_IF_OPTS"] == DBNull.Value ? null : r["SHOW_IF_OPTS"].ToString(),
             QUESTION_ID   = Convert.ToInt32(r["ID"]),
             QUESTION_TEXT = r["QUESTION_TEXT"]?.ToString() ?? "",
             QUESTION_TYPE = r["QUESTION_TYPE"]?.ToString() ?? "",
@@ -105,8 +108,26 @@ public class SurveyReportService
                 q.TEXT_COUNT = await GetTextCountAsync(q.QUESTION_ID);
         }
 
+        // Câu rẽ nhánh: % trong report tính trên số lượt trả lời câu đó (chỉ người được hỏi — câu bị ẩn đã bị
+        // xoá câu trả lời lúc nộp), ghi rõ điều kiện để HR đọc đúng
+        var byQid = questions.ToDictionary(x => x.QUESTION_ID);
+        foreach (var q in questions)
+        {
+            if (q.SHOW_IF_QID is not int pid || !byQid.TryGetValue(pid, out var parent)) continue;
+            var want = HR_api.Helpers.SurveyBranch.ParseIds(q.SHOW_IF_OPTS);
+            var names = parent.OPTIONS.Where(o => want.Contains(o.OPTION_ID)).Select(o => "\"" + o.OPTION_TEXT + "\"");
+            q.SHOW_IF_LABEL = $"Chỉ hỏi người chọn {string.Join(" / ", names)} ở câu {parent.DISPLAY_ORDER}";
+        }
+
         overview.QUESTIONS = questions;
         return overview;
+    }
+
+    // Đáp án chỉ có ảnh lưu OPTION_TEXT = " " (23/12/2026) → report/Excel gọi là "Hình N" theo thứ tự đáp án
+    internal static string OptionLabel(object text, object order)
+    {
+        var t = text == DBNull.Value ? null : text?.ToString()?.Trim();
+        return string.IsNullOrEmpty(t) ? "Hình " + (order == DBNull.Value ? "" : Convert.ToString(order)) : t;
     }
 
     private async Task<List<SurveyReportOptionModel>> GetOptionAggregateAsync(int questionId)
@@ -114,14 +135,15 @@ public class SurveyReportService
         // Đếm số lần chọn theo option (parse CSV ANSWER_OPTION_IDS)
         // Đơn giản: load answers + options, aggregate ở app.
         const string sqlO = @"
-            SELECT ID, OPTION_TEXT
+            SELECT ID, OPTION_TEXT, DISPLAY_ORDER, IMAGE_FILE
               FROM HRMS.HR_SURVEY_OPTION
              WHERE QUESTION_ID = :QID
              ORDER BY DISPLAY_ORDER, ID";
         var opts = await _db.ExecuteQueryAsync(sqlO, r => new
         {
-            Id   = Convert.ToInt32(r["ID"]),
-            Text = r["OPTION_TEXT"]?.ToString() ?? "",
+            Id    = Convert.ToInt32(r["ID"]),
+            Text  = OptionLabel(r["OPTION_TEXT"], r["DISPLAY_ORDER"]),
+            Image = r["IMAGE_FILE"] == DBNull.Value ? null : r["IMAGE_FILE"].ToString(),
         }, new OracleParameter("QID", questionId));
 
         const string sqlA = @"
@@ -147,6 +169,7 @@ public class SurveyReportService
         {
             OPTION_ID   = o.Id,
             OPTION_TEXT = o.Text,
+            IMAGE_FILE  = o.Image,
             COUNT       = counts.GetValueOrDefault(o.Id),
         }).ToList();
     }
@@ -327,7 +350,8 @@ public class SurveyReportService
                AND (:P_LINE IS NULL OR EC.LINECD = :P_LINE)
                AND (:P_WORK IS NULL OR EC.WORKCD = :P_WORK)
                AND (:P_EMP  IS NULL OR EC.EMPCD  = :P_EMP)
-               AND (:P_STAT IS NULL OR NVL(RESP.STATUS,'NOT_STARTED') = :P_STAT)";
+               AND (:P_STAT IS NULL OR NVL(RESP.STATUS,'NOT_STARTED') = :P_STAT
+                    OR (:P_STAT = 'PENDING' AND NVL(RESP.STATUS,'NOT_STARTED') IN ('NOT_STARTED','IN_PROGRESS')))";
 
             countSql = @"
             SELECT COUNT(*) AS CNT
@@ -357,7 +381,8 @@ public class SurveyReportService
                AND (:P_LINE IS NULL OR EC.LINECD = :P_LINE)
                AND (:P_WORK IS NULL OR EC.WORKCD = :P_WORK)
                AND (:P_EMP  IS NULL OR R.EMPCD   = :P_EMP)
-               AND (:P_STAT IS NULL OR NVL(RESP.STATUS,'NOT_STARTED') = :P_STAT)";
+               AND (:P_STAT IS NULL OR NVL(RESP.STATUS,'NOT_STARTED') = :P_STAT
+                    OR (:P_STAT = 'PENDING' AND NVL(RESP.STATUS,'NOT_STARTED') IN ('NOT_STARTED','IN_PROGRESS')))";
 
             countSql = @"
             SELECT COUNT(*) AS CNT FROM HRMS.HR_SURVEY_RECIPIENT R
@@ -511,7 +536,7 @@ public class SurveyReportService
             {
                 ID            = Convert.ToInt32(r["ID"]),
                 QUESTION_ID   = Convert.ToInt32(r["QUESTION_ID"]),
-                OPTION_TEXT   = r["OPTION_TEXT"]?.ToString() ?? "",
+                OPTION_TEXT   = OptionLabel(r["OPTION_TEXT"], r["DISPLAY_ORDER"]),
                 DISPLAY_ORDER = Convert.ToInt32(r["DISPLAY_ORDER"]),
                 IS_CORRECT    = r["IS_CORRECT"] == DBNull.Value ? null : Convert.ToInt32(r["IS_CORRECT"]),
             }, new OracleParameter("SID", surveyId));
@@ -591,19 +616,106 @@ public class SurveyReportService
     }
 
     // ═══════════════════════════════════════════════════════════════
+    //  THEO PHÒNG / CHUYỀN / TỔ — tỉ lệ đã nộp, điểm quiz, sao TB (HR 23/12/2026)
+    //  Phòng/chuyền/tổ lấy theo ECM100 HIỆN TẠI (HR chốt: NV chuyển phòng tính vào phòng mới).
+    //  Tập người nhận giống Overview/Participants: ALL = NV đang làm trừ miễn, còn lại = HR_SURVEY_RECIPIENT.
+    // ═══════════════════════════════════════════════════════════════
+    public async Task<List<SurveyGroupStatModel>> GetGroupStatsAsync(int surveyId)
+    {
+        var mode = (await _db.ExecuteQueryAsync(
+            "SELECT RECIPIENT_MODE FROM HRMS.HR_SURVEY WHERE ID = :ID",
+            r => r["RECIPIENT_MODE"]?.ToString() ?? "ALL",
+            new OracleParameter("ID", surveyId))).FirstOrDefault();
+        if (mode == null) return new();
+
+        string baseSql = mode == "ALL"
+            ? @"SELECT EC.EMPCD, EC.DEPTCD, EC.LINECD, EC.WORKCD FROM HRMS.ECM100 EC
+                 WHERE (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
+                   AND NOT EXISTS (SELECT 1 FROM HRMS.HR_SURVEY_EXEMPT EX
+                                    WHERE EX.EMPCD = EC.EMPCD AND EX.IS_ACTIVE = 1
+                                      AND EX.EFFECTIVE_DATE <= TRUNC(SYSDATE))"
+            : @"SELECT RC.EMPCD, EC.DEPTCD, EC.LINECD, EC.WORKCD FROM HRMS.HR_SURVEY_RECIPIENT RC
+                  LEFT JOIN HRMS.ECM100 EC ON EC.EMPCD = RC.EMPCD
+                 WHERE RC.SURVEY_ID = :ID";
+
+        string sql = $@"
+            SELECT G.*,
+                   (SELECT MIN(EA1.DEPTNM) FROM HRMS.EAM410 EA1 WHERE EA1.DEPTCD = G.DEPTCD AND EA1.USEYN = 'Y') AS DEPT_NAME,
+                   (SELECT MIN(EA2.TEAMNM) FROM HRMS.EAM410 EA2 WHERE EA2.DEPTCD = G.DEPTCD AND EA2.LINECD = G.LINECD AND EA2.USEYN = 'Y') AS LINE_NAME,
+                   (SELECT MIN(EA3.WORKNM) FROM HRMS.EAM410 EA3 WHERE EA3.DEPTCD = G.DEPTCD AND EA3.LINECD = G.LINECD AND EA3.WORKCD = G.WORKCD AND EA3.USEYN = 'Y') AS WORK_NAME
+              FROM (
+                SELECT B.DEPTCD, B.LINECD, B.WORKCD,
+                       COUNT(*) AS TOTAL,
+                       SUM(CASE WHEN R.STATUS IN ('SUBMITTED','AUTO_SUBMITTED') THEN 1 ELSE 0 END) AS SUBMITTED,
+                       SUM(CASE WHEN R.STATUS = 'ILLITERATE_SKIP' THEN 1 ELSE 0 END) AS ILLITERATE,
+                       SUM(CASE WHEN R.STATUS IS NULL OR R.STATUS = 'IN_PROGRESS' THEN 1 ELSE 0 END) AS PENDING,
+                       SUM(CASE WHEN R.STATUS IN ('SUBMITTED','AUTO_SUBMITTED') THEN NVL(R.SCORE,0) ELSE 0 END) AS SUM_SCORE,
+                       SUM(CASE WHEN R.STATUS IN ('SUBMITTED','AUTO_SUBMITTED') AND R.SCORE IS NOT NULL THEN 1 ELSE 0 END) AS SCORED,
+                       SUM(CASE WHEN R.STATUS IN ('SUBMITTED','AUTO_SUBMITTED') AND R.IS_PASS = 1 THEN 1 ELSE 0 END) AS PASS_COUNT,
+                       MAX(R.MAX_SCORE) AS MAX_SCORE
+                  FROM ({baseSql}) B
+                  LEFT JOIN HRMS.HR_SURVEY_RESPONSE R ON R.SURVEY_ID = :ID AND R.EMPCD = B.EMPCD
+                 GROUP BY B.DEPTCD, B.LINECD, B.WORKCD
+              ) G
+             ORDER BY G.DEPTCD, G.LINECD, G.WORKCD";
+
+        var rows = await _db.ExecuteQueryAsync(sql, r => new SurveyGroupStatModel
+        {
+            DEPTCD     = r["DEPTCD"]    as string,
+            DEPT_NAME  = r["DEPT_NAME"] as string,
+            LINECD     = r["LINECD"]    as string,
+            LINE_NAME  = r["LINE_NAME"] as string,
+            WORKCD     = r["WORKCD"]    as string,
+            WORK_NAME  = r["WORK_NAME"] as string,
+            TOTAL      = Convert.ToInt32(r["TOTAL"]),
+            SUBMITTED  = Convert.ToInt32(r["SUBMITTED"]),
+            ILLITERATE = Convert.ToInt32(r["ILLITERATE"]),
+            PENDING    = Convert.ToInt32(r["PENDING"]),
+            SUM_SCORE  = Convert.ToDecimal(r["SUM_SCORE"]),
+            SCORED     = Convert.ToInt32(r["SCORED"]),
+            PASS_COUNT = Convert.ToInt32(r["PASS_COUNT"]),
+            MAX_SCORE  = r["MAX_SCORE"] == DBNull.Value ? 0 : Convert.ToDecimal(r["MAX_SCORE"]),
+        }, new OracleParameter("ID", surveyId));
+
+        // Sao TB từng câu RATING theo tổ — chỉ bài đã nộp của người trong tập người nhận
+        string sqlRating = $@"
+            SELECT B.DEPTCD, B.LINECD, B.WORKCD, A.QUESTION_ID,
+                   SUM(A.ANSWER_NUMBER) AS S, COUNT(*) AS C
+              FROM ({baseSql}) B
+              JOIN HRMS.HR_SURVEY_RESPONSE R ON R.SURVEY_ID = :ID AND R.EMPCD = B.EMPCD
+                                             AND R.STATUS IN ('SUBMITTED','AUTO_SUBMITTED')
+              JOIN HRMS.HR_SURVEY_ANSWER A ON A.RESPONSE_ID = R.ID AND A.ANSWER_NUMBER IS NOT NULL
+              JOIN HRMS.HR_SURVEY_QUESTION Q ON Q.ID = A.QUESTION_ID AND Q.QUESTION_TYPE = 'RATING'
+             GROUP BY B.DEPTCD, B.LINECD, B.WORKCD, A.QUESTION_ID";
+        var ratings = await _db.ExecuteQueryAsync(sqlRating, r => new
+        {
+            Key = $"{r["DEPTCD"]}|{r["LINECD"]}|{r["WORKCD"]}",
+            Qid = Convert.ToInt32(r["QUESTION_ID"]),
+            S   = Convert.ToDecimal(r["S"]),
+            C   = Convert.ToDecimal(r["C"]),
+        }, new OracleParameter("ID", surveyId));
+
+        var byKey = rows.ToDictionary(x => $"{x.DEPTCD}|{x.LINECD}|{x.WORKCD}");
+        foreach (var x in ratings)
+            if (byKey.TryGetValue(x.Key, out var g)) g.RATING[x.Qid] = new[] { x.S, x.C };
+
+        return rows;
+    }
+
+    // ═══════════════════════════════════════════════════════════════
     //  ALL ANSWERS for Excel export: returns per-respondent, per-question answers
     // ═══════════════════════════════════════════════════════════════
     public async Task<List<SurveyFullAnswerRecordModel>> GetAllAnswersAsync(int surveyId)
     {
         const string sqlOpt = @"
-            SELECT O.ID, O.OPTION_TEXT
+            SELECT O.ID, O.OPTION_TEXT, O.DISPLAY_ORDER
               FROM HRMS.HR_SURVEY_OPTION O
               JOIN HRMS.HR_SURVEY_QUESTION Q ON Q.ID = O.QUESTION_ID
              WHERE Q.SURVEY_ID = :SID";
         var optRows = await _db.ExecuteQueryAsync(sqlOpt, r => new
         {
             Id   = Convert.ToInt32(r["ID"]),
-            Text = r["OPTION_TEXT"]?.ToString() ?? "",
+            Text = OptionLabel(r["OPTION_TEXT"], r["DISPLAY_ORDER"]),
         }, new OracleParameter("SID", surveyId));
         var optDict = optRows.ToDictionary(o => o.Id, o => o.Text);
 

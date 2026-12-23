@@ -255,7 +255,11 @@ public class SurveyAdminController : BaseController
             TempData["ErrorMessage"] = "Không tìm thấy survey";
             return RedirectToAction("Index");
         }
-        var vm = new SurveyReportViewModel { Overview = overview };
+        var vm = new SurveyReportViewModel
+        {
+            Overview = overview,
+            Groups   = SurveyGroupNode.Build(await _report.GetGroupStatsAsync(id)),
+        };
         if (overview.SURVEY_TYPE == "QUIZ")
             vm.Quiz = await _report.GetQuizAsync(id);
         return View(vm);
@@ -502,6 +506,8 @@ public class SurveyAdminController : BaseController
             if (quiz != null) BuildQuizSheet(wb, overview, quiz);
         }
 
+        BuildGroupSheet(wb, overview, SurveyGroupNode.Build(await _report.GetGroupStatsAsync(id)));
+
         // Sheet "Cần cập nhật" — chỉ thêm nếu survey có câu hỏi CONFIRM_PERSONAL (yêu cầu 2026-10-22).
         if (overview.QUESTIONS.Any(q => q.QUESTION_TYPE == "CONFIRM_PERSONAL"))
         {
@@ -738,6 +744,63 @@ public class SurveyAdminController : BaseController
         ws.Columns().AdjustToContents(1, 100);
     }
 
+    // Sheet "Theo phòng" — phòng (đậm) → chuyền → tổ, cùng số liệu với bảng trên trang Report (HR 23/12/2026)
+    private static void BuildGroupSheet(XLWorkbook wb, SurveyReportOverviewModel o, List<SurveyGroupNode> groups)
+    {
+        var ws = wb.Worksheets.Add("Theo phòng");
+        bool isQuiz = o.SURVEY_TYPE == "QUIZ";
+        var ratingQs = o.QUESTIONS.Where(q => q.QUESTION_TYPE == "RATING").ToList();
+
+        var headers = new List<string> { "Phòng", "Chuyền", "Tổ", "Người nhận", "Đã nộp", "% đã nộp", "Chưa nộp", "Không biết chữ" };
+        if (isQuiz) headers.AddRange(new[] { "Điểm TB", "% đạt" });
+        headers.AddRange(ratingQs.Select(q => $"Câu {q.DISPLAY_ORDER} (sao TB)"));
+        for (int i = 0; i < headers.Count; i++)
+        {
+            var c = ws.Cell(1, i + 1);
+            c.Value = headers[i];
+            c.Style.Font.Bold = true;
+            c.Style.Fill.BackgroundColor = XLColor.FromHtml("#4f46e5");
+            c.Style.Font.FontColor = XLColor.White;
+        }
+
+        int row = 2;
+        void Write(SurveyGroupNode n)
+        {
+            ws.Cell(row, n.Level + 1).Value = n.Name;
+            ws.Cell(row, 4).Value = n.TOTAL;
+            ws.Cell(row, 5).Value = n.SUBMITTED;
+            ws.Cell(row, 6).Value = n.DonePct / 100;
+            ws.Cell(row, 6).Style.NumberFormat.Format = "0.0%";
+            ws.Cell(row, 7).Value = n.PENDING;
+            ws.Cell(row, 8).Value = n.ILLITERATE;
+            int col = 9;
+            if (isQuiz)
+            {
+                if (n.AvgScore is decimal avg) ws.Cell(row, col).Value = avg;
+                if (n.PassPct is double pp) { ws.Cell(row, col + 1).Value = pp / 100; ws.Cell(row, col + 1).Style.NumberFormat.Format = "0.0%"; }
+                col += 2;
+            }
+            foreach (var q in ratingQs)
+            {
+                if (n.AvgRating(q.QUESTION_ID) is decimal r) ws.Cell(row, col).Value = r;
+                col++;
+            }
+            if (n.Level == 0)
+            {
+                ws.Range(row, 1, row, headers.Count).Style.Font.Bold = true;
+                ws.Range(row, 1, row, headers.Count).Style.Fill.BackgroundColor = XLColor.FromHtml("#eef2ff");
+            }
+            row++;
+            foreach (var c in n.Children) Write(c);
+        }
+        foreach (var g in groups) Write(g);
+
+        ws.Range(1, 1, 1, headers.Count).SetAutoFilter();
+        ws.SheetView.FreezeRows(1);
+        ws.Column(1).Width = 28; ws.Column(2).Width = 24; ws.Column(3).Width = 24;
+        for (int i = 4; i <= headers.Count; i++) ws.Column(i).Width = 13;
+    }
+
     private static void BuildQuizSheet(XLWorkbook wb, SurveyReportOverviewModel o, SurveyReportQuizModel q)
     {
         var ws = wb.Worksheets.Add("Quiz");
@@ -843,6 +906,9 @@ public class SurveyAdminController : BaseController
         public int      IS_REQUIRED   { get; set; } = 1;
         public int      DISPLAY_ORDER { get; set; }
         public decimal  POINTS        { get; set; }
+        public string?  IMAGE_FILE    { get; set; }
+        public int?       SHOW_IF_QIDX   { get; set; }   // rẽ nhánh theo VỊ TRÍ câu/đáp án (ID đổi khi lưu)
+        public List<int>? SHOW_IF_OPTIDX { get; set; }
         public List<OptionVm> OPTIONS { get; set; } = new();
     }
     public class OptionVm
@@ -851,6 +917,7 @@ public class SurveyAdminController : BaseController
         public string  OPTION_TEXT   { get; set; } = "";
         public int     DISPLAY_ORDER { get; set; }
         public int     IS_CORRECT    { get; set; }
+        public string? IMAGE_FILE    { get; set; }
     }
     public class ScopeVm
     {

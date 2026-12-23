@@ -48,6 +48,9 @@ public class SurveyQuestionModel
     public decimal POINTS        { get; set; }
     public List<SurveyOptionModel> OPTIONS { get; set; } = new();
     public string? PERSONAL_VALUE { get; set; }   // chỉ có với QUESTION_TYPE=CONFIRM_PERSONAL
+    public string? IMAGE_FILE     { get; set; }   // ảnh minh hoạ (Image/GetSurveyImage)
+    public int?    SHOW_IF_QID    { get; set; }   // rẽ nhánh: chỉ hiện khi câu này chọn 1 trong SHOW_IF_OPTS
+    public string? SHOW_IF_OPTS   { get; set; }
 }
 
 public class SurveyOptionModel
@@ -57,6 +60,7 @@ public class SurveyOptionModel
     public string OPTION_TEXT   { get; set; } = "";
     public int    DISPLAY_ORDER { get; set; }
     public int?   IS_CORRECT    { get; set; }
+    public string? IMAGE_FILE   { get; set; }   // đáp án chỉ có ảnh: OPTION_TEXT = " "
 }
 
 public class SurveyResponseModel

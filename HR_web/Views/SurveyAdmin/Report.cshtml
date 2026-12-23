@@ -164,6 +164,89 @@
                 }
             </div>
 
+            @* ── Theo phòng → chuyền → tổ (HR 23/12/2026): % thấp lên trước, bấm "Chưa nộp" ra danh sách cần nhắc ── *@
+            @if (Model.Groups.Any())
+            {
+                var ratingQs = o.QUESTIONS.Where(q => q.QUESTION_TYPE == "RATING").ToList();
+                var showIlli = Model.Groups.Any(g => g.ILLITERATE > 0);
+                <div class="card mb-3">
+                    <div class="card-header py-2 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                        <span class="fw-semibold"><i class="bi bi-diagram-3 me-2 text-primary"></i>Theo phòng / chuyền / tổ</span>
+                        <div class="d-flex gap-2">
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="grpExpandAll">Mở hết</button>
+                            <button type="button" class="btn btn-sm btn-outline-secondary" id="grpCollapseAll">Thu gọn</button>
+                        </div>
+                    </div>
+                    <div class="table-responsive sa-report-scroll">
+                        <table class="table table-sm sa-table sa-grp-table align-middle mb-0">
+                            <thead>
+                                <tr>
+                                    <th>Phòng / Chuyền / Tổ</th>
+                                    <th class="text-end">Người nhận</th>
+                                    <th class="text-end">Đã nộp</th>
+                                    <th style="min-width:160px">% đã nộp</th>
+                                    <th class="text-end">Chưa nộp</th>
+                                    @if (showIlli) { <th class="text-end">Không biết chữ</th> }
+                                    @if (isQuiz) { <th class="text-end">Điểm TB</th><th class="text-end">% đạt</th> }
+                                    @foreach (var rq in ratingQs)
+                                    {
+                                        <th class="text-end" title="@rq.QUESTION_TEXT">Câu @rq.DISPLAY_ORDER ★</th>
+                                    }
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{
+                                    void Row(HR_web.Models.Survey.SurveyGroupNode n, string? parentKey)
+                                    {
+                                        var key = $"{n.DEPTCD}|{n.LINECD}|{n.WORKCD}";
+                                        var tone = n.DonePct < 50 ? "low" : n.DonePct < 80 ? "mid" : "ok";
+                                        <tr class="sa-grp-row lv@(n.Level)" data-key="@key" data-parent="@parentKey" @(n.Level > 0 ? "hidden" : "")>
+                                            <td>
+                                                <span class="sa-grp-name">
+                                                    @if (n.Children.Any())
+                                                    {
+                                                        <button type="button" class="sa-grp-toggle" aria-expanded="false" aria-label="Mở @n.Name"><i class="bi bi-chevron-right"></i></button>
+                                                    }
+                                                    else { <span class="sa-grp-toggle-space"></span> }
+                                                    @n.Name
+                                                </span>
+                                            </td>
+                                            <td class="text-end">@n.TOTAL</td>
+                                            <td class="text-end">@n.SUBMITTED</td>
+                                            <td>
+                                                <div class="sa-grp-bar"><span class="@tone" style="width:@(n.DonePct.ToString(System.Globalization.CultureInfo.InvariantCulture))%"></span></div>
+                                                <span class="sa-grp-pct @tone">@n.DonePct%</span>
+                                            </td>
+                                            <td class="text-end">
+                                                @if (n.PENDING > 0)
+                                                {
+                                                    <a class="sa-grp-pending" title="Xem danh sách chưa nộp"
+                                                       href="@Url.Action("Participants", new { id = o.SURVEY_ID, deptcd = n.DEPTCD, linecd = n.LINECD, workcd = n.WORKCD, status = "PENDING" })">@n.PENDING</a>
+                                                }
+                                                else { <span class="text-muted">0</span> }
+                                            </td>
+                                            @if (showIlli) { <td class="text-end">@n.ILLITERATE</td> }
+                                            @if (isQuiz)
+                                            {
+                                                <td class="text-end">@(n.AvgScore?.ToString() ?? "—")</td>
+                                                <td class="text-end">@(n.PassPct is double pp ? pp + "%" : "—")</td>
+                                            }
+                                            @foreach (var rq in ratingQs)
+                                            {
+                                                var avg = n.AvgRating(rq.QUESTION_ID);
+                                                <td class="text-end @(avg < 3 ? "text-danger fw-semibold" : "")">@(avg?.ToString("0.0") ?? "—")</td>
+                                            }
+                                        </tr>
+                                        foreach (var c in n.Children) Row(c, key);
+                                    }
+                                    foreach (var g in Model.Groups) Row(g, null);
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            }
+
             <!-- Per-question -->
             <h5 class="mt-4 mb-3"><i class="bi bi-list-check me-2"></i>Chi tiết theo câu hỏi</h5>
             @foreach (var q in o.QUESTIONS)
@@ -179,6 +262,10 @@
                                 <span class="badge bg-info">@q.POINTS đ</span>
                             }
                         </div>
+                        @if (!string.IsNullOrEmpty(q.SHOW_IF_LABEL))
+                        {
+                            <div class="small text-primary mb-2"><i class="bi bi-signpost-split me-1"></i>@q.SHOW_IF_LABEL — % tính trên người được hỏi câu này</div>
+                        }
 
                         @if (q.OPTIONS != null && q.OPTIONS.Any())
                         {
@@ -190,7 +277,15 @@
                                     var widthPct = maxCnt > 0 ? (op.COUNT * 100 / Math.Max(maxCnt, 1)) : 0;
                                     var realPct = Math.Round(op.COUNT * 100.0 / totalCnt, 1);
                                     <div class="sa-answer-bar-row">
-                                        <div class="sa-answer-bar-label">@op.OPTION_TEXT</div>
+                                        <div class="sa-answer-bar-label">
+                                            @if (!string.IsNullOrEmpty(op.IMAGE_FILE))
+                                            {
+                                                <a href="@Url.Action("GetSurveyImage", "Image", new { fileName = op.IMAGE_FILE })" target="_blank" rel="noopener">
+                                                    <img class="sa-answer-thumb" src="@Url.Action("GetSurveyImage", "Image", new { fileName = op.IMAGE_FILE })" alt="" loading="lazy" />
+                                                </a>
+                                            }
+                                            @op.OPTION_TEXT
+                                        </div>
                                         <div class="sa-answer-bar-wrap">
                                             <div class="sa-answer-bar" style="width: @(widthPct)%"></div>
                                         </div>
@@ -373,6 +468,29 @@ document.querySelectorAll('.sa-opt-detail').forEach(btn => {
         }
     });
 });
+
+// ── Bảng theo phòng: mở / thu từng cấp ──
+(function () {
+    const rows = [...document.querySelectorAll('.sa-grp-row')];
+    if (!rows.length) return;
+    const childrenOf = key => rows.filter(r => r.dataset.parent === key);
+    function setOpen(row, open) {
+        const btn = row.querySelector('.sa-grp-toggle');
+        if (btn) btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+        childrenOf(row.dataset.key).forEach(c => {
+            c.hidden = !open;
+            if (!open) setOpen(c, false);   // thu cha thì thu luôn cấp dưới
+        });
+    }
+    rows.forEach(r => r.querySelector('.sa-grp-toggle')?.addEventListener('click', e => {
+        e.stopPropagation();
+        setOpen(r, e.currentTarget.getAttribute('aria-expanded') !== 'true');
+    }));
+    document.getElementById('grpExpandAll')?.addEventListener('click', () =>
+        rows.forEach(r => { r.hidden = false; r.querySelector('.sa-grp-toggle')?.setAttribute('aria-expanded', 'true'); }));
+    document.getElementById('grpCollapseAll')?.addEventListener('click', () =>
+        rows.filter(r => !r.dataset.parent).forEach(r => setOpen(r, false)));
+})();
 
 function esc(s) { return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 

@@ -4498,3 +4498,9 @@ DROP INDEX HRMS.UQ_INQUIRY_ANON_OPEN;
 -- ĐÃ CHẠY 09/12/2026 (user chạy, đã kiểm cột tồn tại).
 -- ALTER TABLE HRMS.HR_UI_THEME ADD FX_SECONDS NUMBER(4);
 -- 0 / NULL = rơi liên tục; N = mỗi lần mở trang rơi N giây rồi mờ dần dừng.
+
+
+=== 23/12/2026 — Survey: ảnh câu hỏi/đáp án + rẽ nhánh (ĐÃ CHẠY) ===
+ALTER TABLE HRMS.HR_SURVEY_QUESTION ADD (IMAGE_FILE NVARCHAR2(200), SHOW_IF_QID NUMBER, SHOW_IF_OPTS VARCHAR2(500));
+ALTER TABLE HRMS.HR_SURVEY_OPTION   ADD (IMAGE_FILE NVARCHAR2(200));
+-- Ảnh lưu \\192.168.1.5\vserp_picture\SURVEY\IMG (cần tạo thư mục). SHOW_IF_*: câu chỉ hiện khi câu trước chọn đáp án (chỉ POLL).

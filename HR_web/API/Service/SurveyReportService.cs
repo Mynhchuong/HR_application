@@ -27,6 +27,12 @@ public class SurveyReportService
         return r?.success == true ? r.data : null;
     }
 
+    public async Task<List<SurveyGroupStatModel>> GetGroupStatsAsync(int surveyId)
+    {
+        var r = await _api.GetAsync<R<List<SurveyGroupStatModel>>>("SurveyAdmin/report/groups", $"id={surveyId}");
+        return r?.success == true ? r.data ?? new() : new();
+    }
+
     public async Task<List<SurveyReportIlliterateModel>> GetIlliterateAsync(int? surveyId, string? deptcd, string? linecd, string? workcd)
     {
         var qs = new List<string>();

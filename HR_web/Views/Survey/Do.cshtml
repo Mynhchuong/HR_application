@@ -7,9 +7,11 @@
     var isQuiz      = Model?.Survey?.SURVEY_TYPE == "QUIZ";
     var questions   = Model?.Survey?.QUESTIONS ?? new();
     // Answers đã save từ trước (resume)
-    var answersJson = Newtonsoft.Json.JsonConvert.SerializeObject(Model?.Response?.ANSWERS ?? new());
+    // EscapeHtml: câu hỏi / câu trả lời có "</script>" hoặc "<" không cắt ngang thẻ script bên dưới
+    var jsonOpt     = new Newtonsoft.Json.JsonSerializerSettings { StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml };
+    var answersJson = Newtonsoft.Json.JsonConvert.SerializeObject(Model?.Response?.ANSWERS ?? new(), jsonOpt);
     var surveyId    = Model?.Survey?.ID ?? 0;
-    var mascotName  = Random.Shared.Next(2) == 0 ? "survey_boy.png" : "survey_girl.png";
+    var mascotName  = Random.Shared.Next(2) == 0 ? "survey_boy.webp" : "survey_girl.webp";
 }
 
 @section Styles {
@@ -196,14 +198,16 @@ else
                 surveyId: @surveyId,
                 type:     @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.Survey.SURVEY_TYPE)),
                 lang:     @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(Model.Survey.LANG)),
-                questions:@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(questions)),
+                questions:@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(questions, jsonOpt)),
                 answers:  @Html.Raw(answersJson),
                 urls: {
                     saveAnswer: '@Url.Action("SaveAnswer", "Survey")',
+                    image:      '@Url.Action("GetSurveyImage", "Image")',
                     submit:     '@Url.Action("Submit", "Survey")',
                     skip:       '@Url.Action("Skip", "Survey")',
                     testSubmit: '@Url.Action("TestSubmit", "SurveyAdmin")',
                     homeIndex:  '@Url.Action("Index", "Home")',
+                    login:      '@Url.Action("Login", "Account")',
                     adminIndex: '@Url.Action("Index", "SurveyAdmin")',
                 }
             };

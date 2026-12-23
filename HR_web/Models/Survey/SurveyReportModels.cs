@@ -32,12 +32,17 @@ public class SurveyReportQuestionModel
     public List<SurveyReportOptionModel> OPTIONS { get; set; } = new();
     public int[]?   RATING_DIST   { get; set; }
     public int      TEXT_COUNT    { get; set; }
+    public string?  IMAGE_FILE    { get; set; }
+    public int?     SHOW_IF_QID   { get; set; }
+    public string?  SHOW_IF_OPTS  { get; set; }
+    public string?  SHOW_IF_LABEL { get; set; }   // "Chỉ hỏi người chọn "A" ở câu 2"
 }
 
 public class SurveyReportOptionModel
 {
     public int    OPTION_ID   { get; set; }
     public string OPTION_TEXT { get; set; } = "";
+    public string? IMAGE_FILE { get; set; }
     public int    COUNT       { get; set; }
 }
 
@@ -123,6 +128,7 @@ public class SurveyReportViewModel
 {
     public SurveyReportOverviewModel? Overview     { get; set; }
     public SurveyReportQuizModel?     Quiz         { get; set; }
+    public List<SurveyGroupNode>      Groups       { get; set; } = new();   // theo phòng → chuyền → tổ
     public string?                    Error        { get; set; }
 }
 
@@ -223,4 +229,101 @@ public class SurveyPersonalDataUpdateModel
     public string? OLD_VALUE     { get; set; }
     public string? NEW_VALUE     { get; set; }
     public string  KIND          { get; set; } = "";
+}
+
+// Theo phòng / chuyền / tổ — khớp HR_api SurveyGroupStatModel (1 dòng = 1 tổ, web cộng dồn lên chuyền / phòng)
+public class SurveyGroupStatModel
+{
+    public string? DEPTCD      { get; set; }
+    public string? DEPT_NAME   { get; set; }
+    public string? LINECD      { get; set; }
+    public string? LINE_NAME   { get; set; }
+    public string? WORKCD      { get; set; }
+    public string? WORK_NAME   { get; set; }
+    public int     TOTAL       { get; set; }   // người nhận
+    public int     SUBMITTED   { get; set; }   // đã nộp + tự nộp lúc hết hạn
+    public int     ILLITERATE  { get; set; }
+    public int     PENDING     { get; set; }   // chưa làm + đang làm dở
+    public decimal SUM_SCORE   { get; set; }   // QUIZ
+    public int     SCORED      { get; set; }
+    public int     PASS_COUNT  { get; set; }
+    public decimal MAX_SCORE   { get; set; }
+    // Câu đánh giá sao: QUESTION_ID → [tổng sao, số người trả lời]
+    public Dictionary<int, decimal[]> RATING { get; set; } = new();
+}
+
+// Cây phòng → chuyền → tổ cộng dồn từ các dòng SurveyGroupStatModel. Dùng chung cho trang Report và Excel.
+// Mỗi cấp sắp % đã nộp THẤP lên trước để HR thấy ngay chỗ cần đôn đốc.
+public class SurveyGroupNode
+{
+    public int     Level      { get; set; }   // 0 phòng, 1 chuyền, 2 tổ
+    public string? DEPTCD     { get; set; }
+    public string? LINECD     { get; set; }
+    public string? WORKCD     { get; set; }
+    public string  Name       { get; set; } = "";
+    public int     TOTAL      { get; set; }
+    public int     SUBMITTED  { get; set; }
+    public int     ILLITERATE { get; set; }
+    public int     PENDING    { get; set; }
+    public decimal SUM_SCORE  { get; set; }
+    public int     SCORED     { get; set; }
+    public int     PASS_COUNT { get; set; }
+    public Dictionary<int, decimal[]> RATING { get; set; } = new();
+    public List<SurveyGroupNode> Children { get; set; } = new();
+
+    public double   DonePct  => TOTAL == 0 ? 0 : Math.Round(SUBMITTED * 100.0 / TOTAL, 1);
+    public decimal? AvgScore => SCORED == 0 ? null : Math.Round(SUM_SCORE / SCORED, 1);
+    public double?  PassPct  => SCORED == 0 ? null : Math.Round(PASS_COUNT * 100.0 / SCORED, 1);
+    public decimal? AvgRating(int qid) =>
+        RATING.TryGetValue(qid, out var v) && v.Length == 2 && v[1] > 0 ? Math.Round(v[0] / v[1], 2) : null;
+
+    public static List<SurveyGroupNode> Build(IEnumerable<SurveyGroupStatModel> rows)
+    {
+        static string Label(string? code, string? name) =>
+            string.IsNullOrWhiteSpace(code) ? "(Chưa có)" : string.IsNullOrWhiteSpace(name) ? code : $"{code} · {name}";
+
+        List<SurveyGroupNode> Group(IEnumerable<SurveyGroupStatModel> src, int level)
+        {
+            Func<SurveyGroupStatModel, string?> key = level switch
+            {
+                0 => r => r.DEPTCD,
+                1 => r => r.LINECD,
+                _ => r => r.WORKCD,
+            };
+            return src.GroupBy(key).Select(g =>
+            {
+                var f = g.First();
+                var n = new SurveyGroupNode
+                {
+                    Level      = level,
+                    DEPTCD     = f.DEPTCD,
+                    LINECD     = level >= 1 ? f.LINECD : null,
+                    WORKCD     = level >= 2 ? f.WORKCD : null,
+                    Name       = level switch
+                    {
+                        0 => Label(f.DEPTCD, f.DEPT_NAME),
+                        1 => Label(f.LINECD, f.LINE_NAME),
+                        _ => Label(f.WORKCD, f.WORK_NAME),
+                    },
+                    TOTAL      = g.Sum(x => x.TOTAL),
+                    SUBMITTED  = g.Sum(x => x.SUBMITTED),
+                    ILLITERATE = g.Sum(x => x.ILLITERATE),
+                    PENDING    = g.Sum(x => x.PENDING),
+                    SUM_SCORE  = g.Sum(x => x.SUM_SCORE),
+                    SCORED     = g.Sum(x => x.SCORED),
+                    PASS_COUNT = g.Sum(x => x.PASS_COUNT),
+                };
+                foreach (var kv in g.SelectMany(x => x.RATING))
+                {
+                    var cur = n.RATING.GetValueOrDefault(kv.Key) ?? new decimal[2];
+                    n.RATING[kv.Key] = new[] { cur[0] + kv.Value[0], cur[1] + kv.Value[1] };
+                }
+                if (level < 2) n.Children = Group(g, level + 1);
+                return n;
+            })
+            .OrderBy(n => n.DonePct).ThenBy(n => n.Name)
+            .ToList();
+        }
+        return Group(rows, 0);
+    }
 }

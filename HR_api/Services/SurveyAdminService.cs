@@ -72,7 +72,8 @@ public class SurveyAdminService
 
         // Questions + options
         const string sqlQ = @"
-            SELECT ID, SURVEY_ID, QUESTION_TEXT, QUESTION_TYPE, IS_REQUIRED, DISPLAY_ORDER, POINTS
+            SELECT ID, SURVEY_ID, QUESTION_TEXT, QUESTION_TYPE, IS_REQUIRED, DISPLAY_ORDER, POINTS,
+                   IMAGE_FILE, SHOW_IF_QID, SHOW_IF_OPTS
               FROM HRMS.HR_SURVEY_QUESTION
              WHERE SURVEY_ID = :SID
              ORDER BY DISPLAY_ORDER, ID";
@@ -85,12 +86,15 @@ public class SurveyAdminService
             IS_REQUIRED   = Convert.ToInt32(r["IS_REQUIRED"]),
             DISPLAY_ORDER = Convert.ToInt32(r["DISPLAY_ORDER"]),
             POINTS        = Convert.ToDecimal(r["POINTS"] is DBNull ? 0 : r["POINTS"]),
+            IMAGE_FILE    = r["IMAGE_FILE"]   == DBNull.Value ? null : r["IMAGE_FILE"].ToString(),
+            SHOW_IF_QID   = r["SHOW_IF_QID"]  == DBNull.Value ? null : Convert.ToInt32(r["SHOW_IF_QID"]),
+            SHOW_IF_OPTS  = r["SHOW_IF_OPTS"] == DBNull.Value ? null : r["SHOW_IF_OPTS"].ToString(),
         }, new OracleParameter("SID", id));
 
         if (questions.Count > 0)
         {
             const string sqlO = @"
-                SELECT O.ID, O.QUESTION_ID, O.OPTION_TEXT, O.DISPLAY_ORDER, O.IS_CORRECT
+                SELECT O.ID, O.QUESTION_ID, O.OPTION_TEXT, O.DISPLAY_ORDER, O.IS_CORRECT, O.IMAGE_FILE
                   FROM HRMS.HR_SURVEY_OPTION O
                   JOIN HRMS.HR_SURVEY_QUESTION Q ON Q.ID = O.QUESTION_ID
                  WHERE Q.SURVEY_ID = :SID
@@ -102,6 +106,7 @@ public class SurveyAdminService
                 OPTION_TEXT   = r["OPTION_TEXT"]?.ToString() ?? "",
                 DISPLAY_ORDER = Convert.ToInt32(r["DISPLAY_ORDER"]),
                 IS_CORRECT    = Convert.ToInt32(r["IS_CORRECT"]),
+                IMAGE_FILE    = r["IMAGE_FILE"] == DBNull.Value ? null : r["IMAGE_FILE"].ToString(),
             }, new OracleParameter("SID", id));
 
             var byQuestion = options.GroupBy(o => o.QUESTION_ID).ToDictionary(g => g.Key, g => g.ToList());
@@ -219,7 +224,7 @@ public class SurveyAdminService
                 new OracleParameter("ID",             req.ID.Value));
 
             surveyId = req.ID.Value;
-            await ReplaceQuestionsAsync(txU, surveyId, req.QUESTIONS);
+            await ReplaceQuestionsAsync(txU, surveyId, req.QUESTIONS, req.SURVEY_TYPE);
             await ReplaceScopesAsync(txU, surveyId, req.SCOPES);
             await txU.CommitAsync();
             return surveyId;
@@ -252,7 +257,7 @@ public class SurveyAdminService
                 outId);
 
             surveyId = outId.Value is OracleDecimal od && !od.IsNull ? (int)od.Value : 0;
-            await ReplaceQuestionsAsync(txI, surveyId, req.QUESTIONS);
+            await ReplaceQuestionsAsync(txI, surveyId, req.QUESTIONS, req.SURVEY_TYPE);
             await ReplaceScopesAsync(txI, surveyId, req.SCOPES);
             await txI.CommitAsync();
             return surveyId;
@@ -262,7 +267,7 @@ public class SurveyAdminService
     // Chạy trong transaction của SaveAsync: 1 connection cho cả khảo sát (trước đây mỗi câu/đáp án mở 1
     // connection riêng — 30 câu x 5 đáp án ~180 connection) và lỗi giữa chừng thì không để lại khảo sát
     // lưu dở (2026-11-26, HR báo nhập 30 câu lưu không được).
-    private async Task ReplaceQuestionsAsync(OracleTxScope tx, int surveyId, List<SaveQuestionRequest> questions)
+    private async Task ReplaceQuestionsAsync(OracleTxScope tx, int surveyId, List<SaveQuestionRequest> questions, string surveyType)
     {
         // Xoá cũ (option + personal-data xoá theo cascade thủ công vì không có ON DELETE CASCADE).
         // HR_SURVEY_PERSONAL_DATA có FK vào HR_SURVEY_QUESTION (CONFIRM_PERSONAL) — phải xoá TRƯỚC
@@ -283,9 +288,13 @@ public class SurveyAdminService
             "DELETE FROM HRMS.HR_SURVEY_QUESTION WHERE SURVEY_ID = :SID",
             new OracleParameter("SID", surveyId));
 
+        // ID câu / đáp án sinh mới mỗi lần lưu → nhớ vị trí trong payload → ID mới để ghi điều kiện rẽ nhánh
+        var qidByIdx   = new Dictionary<int, int>();
+        var optIdByIdx = new Dictionary<int, Dictionary<int, int>>();
         int qOrder = 0;
-        foreach (var q in questions)
+        for (int qi = 0; qi < questions.Count; qi++)
         {
+            var q = questions[qi];
             // Skip câu hỏi trống — DDL CHECK QUESTION_TEXT NOT NULL, Oracle treat '' = NULL
             var qText = q.QUESTION_TEXT?.Trim();
             if (string.IsNullOrEmpty(qText)) continue;
@@ -293,9 +302,9 @@ public class SurveyAdminService
 
             const string sqlQ = @"
                 INSERT INTO HRMS.HR_SURVEY_QUESTION
-                    (SURVEY_ID, QUESTION_TEXT, QUESTION_TYPE, IS_REQUIRED, DISPLAY_ORDER, POINTS, INST_DT)
+                    (SURVEY_ID, QUESTION_TEXT, QUESTION_TYPE, IS_REQUIRED, DISPLAY_ORDER, POINTS, IMAGE_FILE, INST_DT)
                 VALUES
-                    (:SID, :QTEXT, :QTYPE, :REQ, :ORD, :PTS, SYSDATE)
+                    (:SID, :QTEXT, :QTYPE, :REQ, :ORD, :PTS, :IMG, SYSDATE)
                 RETURNING ID INTO :OUT_ID";
             var outQid = new OracleParameter("OUT_ID", OracleDbType.Decimal, ParameterDirection.Output);
             await _db.ExecuteNonQueryAsync(tx, sqlQ,
@@ -305,25 +314,65 @@ public class SurveyAdminService
                 new OracleParameter("REQ",   q.IS_REQUIRED),
                 new OracleParameter("ORD",   qOrder),
                 new OracleParameter("PTS",   q.POINTS),
+                new OracleParameter("IMG",   OracleDbType.NVarchar2) { Value = (object?)SafeImage(q.IMAGE_FILE) ?? DBNull.Value },
                 outQid);
 
             int qid = outQid.Value is OracleDecimal od && !od.IsNull ? (int)od.Value : 0;
+            qidByIdx[qi] = qid;
 
-            var opts = q.OPTIONS.Select(o => (Text: o.OPTION_TEXT?.Trim(), o.IS_CORRECT))
-                                .Where(o => !string.IsNullOrEmpty(o.Text)).ToArray();
+            // Đáp án chỉ có ảnh (HR 23/12/2026): OPTION_TEXT NOT NULL ('' = NULL trong Oracle) → lưu 1 dấu cách
+            var opts = q.OPTIONS.Select((o, oi) => (Idx: oi, Text: o.OPTION_TEXT?.Trim(), Img: SafeImage(o.IMAGE_FILE), o.IS_CORRECT))
+                                .Where(o => !string.IsNullOrEmpty(o.Text) || o.Img != null).ToArray();
             if (opts.Length == 0) continue;
             const string sqlO = @"
                 INSERT INTO HRMS.HR_SURVEY_OPTION
-                    (QUESTION_ID, OPTION_TEXT, DISPLAY_ORDER, IS_CORRECT)
+                    (QUESTION_ID, OPTION_TEXT, DISPLAY_ORDER, IS_CORRECT, IMAGE_FILE)
                 VALUES
-                    (:QID, :TEXT, :ORD, :CORR)";
+                    (:QID, :TEXT, :ORD, :CORR, :IMG)";
             await _db.ExecuteBulkInsertAsync(tx, sqlO, opts.Length,
                 new OracleParameter("QID",  OracleDbType.Int32)     { Value = Enumerable.Repeat(qid, opts.Length).ToArray() },
-                new OracleParameter("TEXT", OracleDbType.NVarchar2) { Value = opts.Select(o => o.Text!).ToArray() },
+                new OracleParameter("TEXT", OracleDbType.NVarchar2) { Value = opts.Select(o => string.IsNullOrEmpty(o.Text) ? " " : o.Text!).ToArray() },
                 new OracleParameter("ORD",  OracleDbType.Int32)     { Value = Enumerable.Range(1, opts.Length).ToArray() },
-                new OracleParameter("CORR", OracleDbType.Int32)     { Value = opts.Select(o => o.IS_CORRECT).ToArray() });
+                new OracleParameter("CORR", OracleDbType.Int32)     { Value = opts.Select(o => o.IS_CORRECT).ToArray() },
+                new OracleParameter("IMG",  OracleDbType.NVarchar2) { Value = opts.Select(o => (object?)o.Img ?? DBNull.Value).ToArray() });
+
+            // Chỉ cần ID đáp án khi có câu khác rẽ nhánh theo câu này
+            if (questions.Any(x => x.SHOW_IF_QIDX == qi))
+            {
+                var ids = await _db.ExecuteQueryAsync(tx,
+                    "SELECT ID FROM HRMS.HR_SURVEY_OPTION WHERE QUESTION_ID = :QID ORDER BY DISPLAY_ORDER, ID",
+                    r => Convert.ToInt32(r["ID"]), new OracleParameter("QID", qid));
+                var map = new Dictionary<int, int>();
+                for (int k = 0; k < opts.Length && k < ids.Count; k++) map[opts[k].Idx] = ids[k];
+                optIdByIdx[qi] = map;
+            }
+        }
+
+        // Rẽ nhánh (chỉ POLL): câu điều kiện phải đứng TRƯỚC và có đáp án để chọn; sai luật thì bỏ điều kiện
+        if (!string.Equals(surveyType, "POLL", StringComparison.OrdinalIgnoreCase)) return;
+        for (int qi = 0; qi < questions.Count; qi++)
+        {
+            var q = questions[qi];
+            if (q.SHOW_IF_QIDX is not int pi || pi >= qi || q.SHOW_IF_OPTIDX == null || q.SHOW_IF_OPTIDX.Count == 0) continue;
+            if (!qidByIdx.TryGetValue(qi, out var qid) || !qidByIdx.TryGetValue(pi, out var parentId)) continue;
+            if (!BranchParentTypes.Contains(questions[pi].QUESTION_TYPE)) continue;
+            if (!optIdByIdx.TryGetValue(pi, out var map)) continue;
+            var optIds = q.SHOW_IF_OPTIDX.Where(map.ContainsKey).Select(i => map[i]).Distinct().ToList();
+            if (optIds.Count == 0) continue;
+            await _db.ExecuteNonQueryAsync(tx,
+                "UPDATE HRMS.HR_SURVEY_QUESTION SET SHOW_IF_QID = :PQ, SHOW_IF_OPTS = :OPTS WHERE ID = :ID",
+                new OracleParameter("PQ",   parentId),
+                new OracleParameter("OPTS", string.Join(",", optIds)),
+                new OracleParameter("ID",   qid));
         }
     }
+
+    internal static readonly HashSet<string> BranchParentTypes = new() { "SINGLE", "MULTI", "YESNO", "DROPDOWN" };
+
+    // Tên file ảnh do Image/UploadSurveyImage sinh (guid 32 ký tự + đuôi) — chặn đường dẫn lạ
+    private static readonly System.Text.RegularExpressions.Regex ImageNameRe =
+        new(@"^[0-9a-f]{32}\.(jpg|jpeg|png|webp)$", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    private static string? SafeImage(string? f) => !string.IsNullOrWhiteSpace(f) && ImageNameRe.IsMatch(f.Trim()) ? f.Trim() : null;
 
     // Ghi phạm vi theo lô (array binding) — import Excel cả công ty là ~8.300 dòng EMPCD: chèn từng dòng
     // (mỗi dòng 1 connection) mất vài phút, quá timeout -> HR báo "lưu lâu, up không được" (2026-11-26).

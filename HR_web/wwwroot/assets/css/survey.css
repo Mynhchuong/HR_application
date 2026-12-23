@@ -52,9 +52,11 @@ body {
     font-size: 1.05rem;
     font-weight: 600;
     line-height: 1.3;
-    white-space: nowrap;
+    /* tên khảo sát dài: tối đa 2 dòng thay vì cắt còn "…tháng 1…" (23/12/2026) */
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
     overflow: hidden;
-    text-overflow: ellipsis;
     min-width: 0;
 }
 .btn-illiterate {
@@ -363,6 +365,121 @@ body {
     min-width: 0;
 }
 
+/* ─── Ảnh câu hỏi / đáp án (23/12/2026) ─────────────── */
+.sv-option-row {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    flex: 1;
+    min-width: 0;
+}
+.sv-q-image {
+    position: relative;
+    display: block;
+    width: 100%;
+    margin: -.5rem 0 1rem;
+    padding: 0;
+    border: 1px solid var(--sv-border);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f1f5f9;
+    cursor: zoom-in;
+}
+.sv-q-image img {
+    display: block;
+    width: 100%;
+    max-height: 46vh;
+    object-fit: contain;
+}
+.sv-zoom-badge {
+    position: absolute;
+    right: .5rem;
+    bottom: .5rem;
+    display: inline-flex;
+    align-items: center;
+    gap: .35rem;
+    min-height: 36px;
+    padding: 0 .75rem;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, .78);
+    color: #fff;
+    font-size: .85rem;
+    font-weight: 600;
+}
+.sv-options-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .6rem;
+}
+.sv-options-grid .sv-option {
+    flex-direction: column;
+    gap: .5rem;
+    padding: .5rem .5rem .75rem;
+}
+.sv-option-img {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #f1f5f9;
+}
+.sv-option-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+.sv-option-img-empty { aspect-ratio: auto; height: 0; }
+.sv-opt-zoom {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(15, 23, 42, .72);
+    color: #fff;
+    font-size: 1.15rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.sv-options-grid .sv-option-row { padding: 0 .25rem; }
+.sv-option:focus-visible, .sv-q-image:focus-visible, .sv-opt-zoom:focus-visible {
+    outline: 3px solid var(--sv-primary);
+    outline-offset: 2px;
+}
+.sv-viewer {
+    position: fixed;
+    inset: 0;
+    z-index: 3000;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+    background: rgba(0, 0, 0, .92);
+}
+.sv-viewer.show { display: flex; }
+.sv-viewer img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    touch-action: pinch-zoom;
+}
+.sv-viewer-close {
+    position: absolute;
+    top: calc(env(safe-area-inset-top) + 12px);
+    right: 12px;
+    width: 48px;
+    height: 48px;
+    border: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, .18);
+    color: #fff;
+    font-size: 1.3rem;
+}
+
 /* ─── Rating (1..5 sao) ─────────────────────────────── */
 .sv-rating {
     display: flex;
@@ -372,6 +489,7 @@ body {
 }
 .sv-star {
     font-size: 2.5rem;
+    padding: .2rem .25rem;   /* vùng chạm ≥ 48px cho ngón tay */
     color: var(--sv-border);
     cursor: pointer;
     transition: transform .1s ease, color .1s ease;
@@ -575,5 +693,5 @@ body {
     .survey-body         { padding: 1.25rem 1rem 6rem; }
     .sv-question-text    { font-size: 1.05rem; }
     .sv-option           { padding: .85rem 1rem; }
-    .survey-footer       { padding: .85rem 1rem; }
+    .survey-footer       { padding: .85rem 1rem calc(.85rem + env(safe-area-inset-bottom, 0px)); }   /* giữ vùng thanh cử chỉ */
 }

@@ -33,19 +33,30 @@
     // chỉnh phạm vi" — tránh HR sửa tay làm lệch với dữ liệu cá nhân đã import theo từng mã).
     let usingPersonalDataImport = hasExistingPersonalData;
 
+    // Rẽ nhánh (HR 23/12/2026): mỗi câu/đáp án có mã tạm __uid để điều kiện không lệch khi thêm/xoá câu;
+    // __cond = { q: uid câu điều kiện, o: [uid đáp án] }. Câu đã lưu dùng mã theo ID (bản nháp so khớp được).
     function cloneQuestion(q) {
         return {
+            __uid:         q.__uid || (q.ID ? 'q' + q.ID : null),
+            __cond:        q.__cond ? { q: q.__cond.q, o: [...(q.__cond.o || [])] }
+                         : (q.SHOW_IF_QID ? { q: 'q' + q.SHOW_IF_QID, o: String(q.SHOW_IF_OPTS || '').split(',').filter(Boolean).map(x => 'o' + x.trim()) } : null),
             ID:            q.ID,
             QUESTION_TEXT: q.QUESTION_TEXT || '',
             QUESTION_TYPE: q.QUESTION_TYPE || 'SINGLE',
             IS_REQUIRED:   q.IS_REQUIRED ?? 1,
             DISPLAY_ORDER: q.DISPLAY_ORDER || 0,
             POINTS:        q.POINTS || 0,
+            IMAGE_FILE:    q.IMAGE_FILE || null,
+            SHOW_IF_QID:   q.SHOW_IF_QID || null,
+            SHOW_IF_OPTS:  q.SHOW_IF_OPTS || null,
             OPTIONS: (q.OPTIONS || []).map(o => ({
+                __uid: o.__uid || (o.ID ? 'o' + o.ID : null),
                 ID: o.ID,
-                OPTION_TEXT: o.OPTION_TEXT || '',
+                // đáp án chỉ có ảnh lưu " " trong DB → ô chữ để trống
+                OPTION_TEXT: (o.OPTION_TEXT || '').trim(),
                 DISPLAY_ORDER: o.DISPLAY_ORDER || 0,
                 IS_CORRECT: o.IS_CORRECT || 0,
+                IMAGE_FILE: o.IMAGE_FILE || null,
             })),
         };
     }
@@ -303,7 +314,64 @@
         renderQuestions();
     });
 
+    let _uidN = 0;
+    const newUid = p => p + 'n' + (++_uidN) + Math.random().toString(36).slice(2, 6);
+    function ensureUids() {
+        state.QUESTIONS.forEach(q => {
+            if (!q.__uid) q.__uid = newUid('q');
+            (q.OPTIONS || []).forEach(o => { if (!o.__uid) o.__uid = newUid('o'); });
+        });
+    }
+    const BRANCH_PARENT_TYPES = ['SINGLE', 'MULTI', 'YESNO', 'DROPDOWN'];
+    const optLabel = (o, i) => (o.OPTION_TEXT || '').trim() || ('Hình ' + (i + 1));
+    // Lỗi điều kiện của câu idx (null = hợp lệ / không có điều kiện)
+    function condError(q, idx) {
+        if (!q.__cond || !q.__cond.q || state.SURVEY_TYPE !== 'POLL') return null;
+        const pIdx = state.QUESTIONS.findIndex(x => x.__uid === q.__cond.q);
+        if (pIdx < 0) return 'câu điều kiện đã bị xoá';
+        if (pIdx >= idx) return 'câu điều kiện phải đứng TRƯỚC câu này';
+        const parent = state.QUESTIONS[pIdx];
+        if (!BRANCH_PARENT_TYPES.includes(parent.QUESTION_TYPE)) return 'câu điều kiện phải là loại chọn đáp án';
+        const live = new Set(parent.OPTIONS.map(o => o.__uid));
+        if (!(q.__cond.o || []).some(u => live.has(u))) return 'chưa chọn đáp án điều kiện';
+        return null;
+    }
+
+    function renderCondBlock(q, idx) {
+        if (state.SURVEY_TYPE !== 'POLL' || idx === 0) return '';
+        const parents = state.QUESTIONS.slice(0, idx)
+            .map((x, i) => ({ x, i }))
+            .filter(({ x }) => BRANCH_PARENT_TYPES.includes(x.QUESTION_TYPE));
+        if (!parents.length && !q.__cond) return '';
+        const cur = q.__cond?.q || '';
+        const parent = state.QUESTIONS.find(x => x.__uid === cur);
+        const picked = new Set(q.__cond?.o || []);
+        const err = condError(q, idx);
+        const sel = `<select class="form-select form-select-sm cond-q" aria-label="Câu điều kiện">
+                <option value="">Luôn hiện câu này</option>
+                ${parents.map(({ x, i }) => `<option value="${x.__uid}" ${x.__uid === cur ? 'selected' : ''}>Chỉ hiện khi câu ${i + 1}: ${escapeAttr((x.QUESTION_TEXT || '').slice(0, 60))}</option>`).join('')}
+                ${cur && !parents.some(p => p.x.__uid === cur) ? '<option value="' + cur + '" selected>(câu điều kiện không hợp lệ)</option>' : ''}
+            </select>`;
+        const chips = parent && BRANCH_PARENT_TYPES.includes(parent.QUESTION_TYPE) ? `
+            <div class="sa-cond-opts">
+                <span class="small text-muted">chọn:</span>
+                ${parent.OPTIONS.map((o, i) => `
+                <label class="sa-cond-chip ${picked.has(o.__uid) ? 'on' : ''}">
+                    <input type="checkbox" class="cond-o" value="${o.__uid}" ${picked.has(o.__uid) ? 'checked' : ''} />
+                    ${escapeAttr(optLabel(o, i))}
+                </label>`).join('')}
+            </div>` : '';
+        return `
+            <div class="sa-cond ${cur ? 'active' : ''}">
+                <i class="bi bi-signpost-split" aria-hidden="true"></i>
+                ${sel}
+                ${chips}
+                ${err ? `<div class="sa-cond-err"><i class="bi bi-exclamation-triangle me-1"></i>${err}</div>` : ''}
+            </div>`;
+    }
+
     function renderQuestions() {
+        ensureUids();
         const $list = document.getElementById('questionList');
         const isQuiz = state.SURVEY_TYPE === 'QUIZ';
 
@@ -370,6 +438,9 @@
                            placeholder="0" value="${q.POINTS || 0}" />
                 </div>
                 ` : ''}
+                <button type="button" class="btn btn-sm btn-outline-secondary q-img" title="${q.IMAGE_FILE ? 'Đổi ảnh câu hỏi' : 'Thêm ảnh cho câu hỏi'}" aria-label="Ảnh câu hỏi">
+                    <i class="bi bi-image"></i>
+                </button>
                 <div class="form-check form-switch mb-0 ms-1 d-flex align-items-center gap-1" title="Bắt buộc trả lời">
                     <input class="form-check-input q-required" type="checkbox" ${q.IS_REQUIRED === 1 ? 'checked' : ''} />
                     <label class="form-check-label small text-muted mb-0">Bắt buộc</label>
@@ -378,6 +449,12 @@
                     <i class="bi bi-trash"></i>
                 </button>
             </div>
+            ${q.IMAGE_FILE ? `
+            <div class="sa-q-image">
+                <img src="${imageUrl(q.IMAGE_FILE)}" alt="Ảnh câu ${idx + 1}" loading="lazy" />
+                <button type="button" class="btn btn-sm btn-outline-danger q-img-del"><i class="bi bi-x-lg me-1"></i>Bỏ ảnh</button>
+            </div>` : ''}
+            ${renderCondBlock(q, idx)}
             ${hasOptions ? renderOptionsBlock(q, isQuiz) : ''}
         </div>`;
     }
@@ -390,9 +467,13 @@
                     <input class="form-check-input o-correct" type="${q.QUESTION_TYPE === 'MULTI' ? 'checkbox' : 'radio'}" name="qcorrect_${q.__uid || Math.random()}"
                            ${o.IS_CORRECT === 1 ? 'checked' : ''} title="Đáp án đúng" />
                 </div>` : ''}
+                ${o.IMAGE_FILE ? `<img class="sa-o-thumb" src="${imageUrl(o.IMAGE_FILE)}" alt="Ảnh đáp án ${oIdx + 1}" loading="lazy" />` : ''}
                 <input type="text" class="form-control form-control-sm o-text"
-                       placeholder="Nội dung đáp án" maxlength="500"
+                       placeholder="${o.IMAGE_FILE ? 'Chữ dưới ảnh (có thể để trống)' : 'Nội dung đáp án'}" maxlength="500"
                        value="${escapeAttr(o.OPTION_TEXT)}" />
+                ${q.QUESTION_TYPE === 'DROPDOWN' ? '' : o.IMAGE_FILE
+                    ? `<button type="button" class="btn btn-sm btn-outline-secondary o-img-del" title="Bỏ ảnh đáp án" aria-label="Bỏ ảnh đáp án"><i class="bi bi-image-alt"></i></button>`
+                    : `<button type="button" class="btn btn-sm btn-outline-secondary o-img" title="Thêm ảnh cho đáp án" aria-label="Thêm ảnh cho đáp án"><i class="bi bi-image"></i></button>`}
                 <button type="button" class="btn btn-sm btn-outline-danger o-del" title="Xoá">
                     <i class="bi bi-x"></i>
                 </button>
@@ -458,11 +539,95 @@
                     renderQuestions();
                 });
             });
+            card.querySelector('.cond-q')?.addEventListener('change', e => {
+                q.__cond = e.target.value ? { q: e.target.value, o: [] } : null;
+                renderQuestions();
+            });
+            card.querySelectorAll('.cond-o').forEach(el => el.addEventListener('change', () => {
+                const set = new Set(q.__cond?.o || []);
+                if (el.checked) set.add(el.value); else set.delete(el.value);
+                q.__cond = { q: q.__cond.q, o: [...set] };
+                el.closest('.sa-cond-chip').classList.toggle('on', el.checked);
+                const errEl = card.querySelector('.sa-cond-err');
+                if (errEl && !condError(q, idx)) errEl.remove();
+            }));
+            card.querySelector('.q-img').addEventListener('click', e => pickImage(e.currentTarget, f => { q.IMAGE_FILE = f; renderQuestions(); }));
+            card.querySelector('.q-img-del')?.addEventListener('click', () => { q.IMAGE_FILE = null; renderQuestions(); });
+            card.querySelectorAll('.o-img').forEach(el => el.addEventListener('click', () => {
+                const oIdx = parseInt(el.closest('.sa-option-row').dataset.oidx, 10);
+                pickImage(el, f => { q.OPTIONS[oIdx].IMAGE_FILE = f; renderQuestions(); });
+            }));
+            card.querySelectorAll('.o-img-del').forEach(el => el.addEventListener('click', () => {
+                const oIdx = parseInt(el.closest('.sa-option-row').dataset.oidx, 10);
+                q.OPTIONS[oIdx].IMAGE_FILE = null;
+                renderQuestions();
+            }));
             card.querySelector('.o-add')?.addEventListener('click', () => {
                 q.OPTIONS.push({ OPTION_TEXT:'', DISPLAY_ORDER: q.OPTIONS.length + 1, IS_CORRECT: 0 });
                 renderQuestions();
             });
         });
+    }
+
+    // ── Ảnh câu hỏi / đáp án (HR 23/12/2026) ──────────────
+    // Thu nhỏ trên trình duyệt (cạnh dài ≤ 1280px, JPEG) trước khi tải lên → công nhân xem bằng 4G đỡ tốn.
+    function imageUrl(f) { return URLS.surveyImage + '?fileName=' + encodeURIComponent(f); }
+
+    const MAX_SIDE = 1280;
+    function shrinkImage(file) {
+        return new Promise(resolve => {
+            const url = URL.createObjectURL(file);
+            const img = new Image();
+            img.onload = () => {
+                URL.revokeObjectURL(url);
+                const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+                const c = document.createElement('canvas');
+                c.width = Math.round(img.naturalWidth * scale);
+                c.height = Math.round(img.naturalHeight * scale);
+                const ctx = c.getContext('2d');
+                ctx.fillStyle = '#fff';                      // PNG trong suốt → nền trắng thay vì đen
+                ctx.fillRect(0, 0, c.width, c.height);
+                ctx.drawImage(img, 0, 0, c.width, c.height);
+                c.toBlob(b => resolve(b || file), 'image/jpeg', 0.85);
+            };
+            img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };   // không đọc được → gửi nguyên, server tự xử
+            img.src = url;
+        });
+    }
+
+    let $imgInput = null;
+    function pickImage(btn, onDone) {
+        if (!$imgInput) {
+            $imgInput = document.createElement('input');
+            $imgInput.type = 'file';
+            $imgInput.accept = 'image/jpeg,image/png,image/webp';
+            $imgInput.hidden = true;
+            document.body.appendChild($imgInput);
+        }
+        $imgInput.value = '';
+        $imgInput.onchange = async () => {
+            const file = $imgInput.files && $imgInput.files[0];
+            if (!file) return;
+            if (!/^image\/(jpeg|png|webp)$/.test(file.type)) { toast('Chỉ nhận ảnh JPG, PNG, WebP', 'warning'); return; }
+            const old = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span>';
+            try {
+                const blob = await shrinkImage(file);
+                const fd = new FormData();
+                fd.append('file', blob, blob === file ? file.name : 'survey.jpg');
+                let res, j = null;
+                try {
+                    res = await fetch(URLS.uploadImage, { method: 'POST', headers: { 'RequestVerificationToken': TOKEN }, body: fd });
+                    j = await res.json();
+                } catch { /* mất mạng / không phải JSON */ }
+                if (j && j.success && j.fileName) onDone(j.fileName);
+                else toast(j?.message || 'Tải ảnh lên không được — thử lại', 'error');
+            } finally {
+                if (btn.isConnected) { btn.disabled = false; btn.innerHTML = old; }
+            }
+        };
+        $imgInput.click();
     }
 
     function updateTotalPoints() {
@@ -658,8 +823,11 @@
             for (let i = 0; i < state.QUESTIONS.length; i++) {
                 const q = state.QUESTIONS[i];
                 if (!q.QUESTION_TEXT.trim()) return `Câu #${i+1}: chưa có nội dung`;
+                const ce = condError(q, i);
+                if (ce) return `Câu #${i+1} (rẽ nhánh): ${ce}`;
                 if (['SINGLE','MULTI','YESNO','DROPDOWN'].includes(q.QUESTION_TYPE)) {
-                    const opts = q.OPTIONS.filter(o => o.OPTION_TEXT.trim());
+                    // đáp án có chữ HOẶC có ảnh (Dropdown không hiện được ảnh → bắt buộc chữ)
+                    const opts = q.OPTIONS.filter(o => o.OPTION_TEXT.trim() || (o.IMAGE_FILE && q.QUESTION_TYPE !== 'DROPDOWN'));
                     if (opts.length < 2) return `Câu #${i+1}: cần ≥ 2 đáp án`;
                     if (state.SURVEY_TYPE === 'QUIZ' && opts.every(o => o.IS_CORRECT === 0))
                         return `Câu #${i+1} (QUIZ): chưa chọn đáp án đúng`;
@@ -729,7 +897,10 @@
         // Questions order fix
         state.QUESTIONS.forEach((q, i) => {
             q.DISPLAY_ORDER = i + 1;
-            q.OPTIONS.forEach((o, j) => o.DISPLAY_ORDER = j + 1);
+            q.OPTIONS.forEach((o, j) => {
+                o.DISPLAY_ORDER = j + 1;
+                if (q.QUESTION_TYPE === 'DROPDOWN') o.IMAGE_FILE = null;   // dropdown không hiện ảnh
+            });
         });
 
         return {
@@ -744,7 +915,16 @@
             PASS_SCORE:     state.SURVEY_TYPE === 'QUIZ'
                 ? Number(document.getElementById('fPassScore').value) || null
                 : null,
-            QUESTIONS: state.QUESTIONS,
+            QUESTIONS: state.QUESTIONS.map((q, i) => {
+                // điều kiện gửi theo VỊ TRÍ (ID đổi khi lưu) — chỉ POLL
+                let SHOW_IF_QIDX = null, SHOW_IF_OPTIDX = null;
+                if (state.SURVEY_TYPE === 'POLL' && q.__cond?.q && !condError(q, i)) {
+                    SHOW_IF_QIDX = state.QUESTIONS.findIndex(x => x.__uid === q.__cond.q);
+                    const parent = state.QUESTIONS[SHOW_IF_QIDX];
+                    SHOW_IF_OPTIDX = parent.OPTIONS.map((o, j) => (q.__cond.o.includes(o.__uid) ? j : -1)).filter(j => j >= 0);
+                }
+                return { ...q, SHOW_IF_QIDX, SHOW_IF_OPTIDX };
+            }),
             SCOPES:    scopes,
         };
     }

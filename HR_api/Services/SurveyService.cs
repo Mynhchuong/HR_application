@@ -87,6 +87,7 @@ public class SurveyService
         // CONFIRM_PERSONAL — null nếu HR quên điền (FE tự chuyển thành ô nhập tự do).
         const string sqlQ = @"
             SELECT Q.ID, Q.SURVEY_ID, Q.QUESTION_TEXT, Q.QUESTION_TYPE, Q.IS_REQUIRED, Q.DISPLAY_ORDER, Q.POINTS,
+                   Q.IMAGE_FILE, Q.SHOW_IF_QID, Q.SHOW_IF_OPTS,
                    PD.FIELD_VALUE AS PERSONAL_VALUE
               FROM HRMS.HR_SURVEY_QUESTION Q
               LEFT JOIN HRMS.HR_SURVEY_PERSONAL_DATA PD
@@ -103,10 +104,13 @@ public class SurveyService
             DISPLAY_ORDER  = Convert.ToInt32(r["DISPLAY_ORDER"]),
             POINTS         = Convert.ToDecimal(r["POINTS"] is DBNull ? 0 : r["POINTS"]),
             PERSONAL_VALUE = r["PERSONAL_VALUE"] is DBNull ? null : r["PERSONAL_VALUE"].ToString(),
+            IMAGE_FILE     = r["IMAGE_FILE"]   == DBNull.Value ? null : r["IMAGE_FILE"].ToString(),
+            SHOW_IF_QID    = r["SHOW_IF_QID"]  == DBNull.Value ? null : Convert.ToInt32(r["SHOW_IF_QID"]),
+            SHOW_IF_OPTS   = r["SHOW_IF_OPTS"] == DBNull.Value ? null : r["SHOW_IF_OPTS"].ToString(),
         }, new OracleParameter("EMPCD", empcd), new OracleParameter("SID", surveyId));
 
         const string sqlO = @"
-            SELECT O.ID, O.QUESTION_ID, O.OPTION_TEXT, O.DISPLAY_ORDER
+            SELECT O.ID, O.QUESTION_ID, O.OPTION_TEXT, O.DISPLAY_ORDER, O.IMAGE_FILE
               FROM HRMS.HR_SURVEY_OPTION O
               JOIN HRMS.HR_SURVEY_QUESTION Q ON Q.ID = O.QUESTION_ID
              WHERE Q.SURVEY_ID = :SID
@@ -118,6 +122,7 @@ public class SurveyService
             OPTION_TEXT   = r["OPTION_TEXT"]?.ToString() ?? "",
             DISPLAY_ORDER = Convert.ToInt32(r["DISPLAY_ORDER"]),
             IS_CORRECT    = null,   // ẩn khỏi user
+            IMAGE_FILE    = r["IMAGE_FILE"] == DBNull.Value ? null : r["IMAGE_FILE"].ToString(),
         }, new OracleParameter("SID", surveyId));
 
         var byQ = options.GroupBy(o => o.QUESTION_ID).ToDictionary(g => g.Key, g => g.ToList());
@@ -211,6 +216,11 @@ public class SurveyService
         if (response.STATUS != "IN_PROGRESS")
             return (new SurveySubmitResultModel { SUCCESS = false }, "Response đã submit");
 
+        // Rẽ nhánh: xoá câu trả lời của câu đang bị ẩn (NV chọn lại đáp án câu cha), chỉ bắt buộc câu đang hiện
+        var missing = await PruneHiddenAndCheckRequiredAsync(surveyId, response.ID);
+        if (missing != null)
+            return (new SurveySubmitResultModel { SUCCESS = false }, $"Câu {missing} chưa trả lời");
+
         var (score, maxScore, isPass) = await _score.ComputeAsync(response.ID);
 
         // Survey type để trả về cho client
@@ -241,6 +251,58 @@ public class SurveyService
             IS_PASS     = isPass,
             SURVEY_TYPE = surveyType,
         }, null);
+    }
+
+    // Trả số thứ tự câu bắt buộc (đang hiện) chưa trả lời, null nếu đủ. Trước 23/12/2026 server không kiểm bắt buộc
+    // (chỉ survey.js chặn) — giữ đúng luật của survey.js hasAnswer, kể cả CONFIRM_PERSONAL.
+    private async Task<int?> PruneHiddenAndCheckRequiredAsync(int surveyId, int responseId)
+    {
+        var questions = await _db.ExecuteQueryAsync(@"
+            SELECT ID, QUESTION_TYPE, IS_REQUIRED, DISPLAY_ORDER, SHOW_IF_QID, SHOW_IF_OPTS
+              FROM HRMS.HR_SURVEY_QUESTION WHERE SURVEY_ID = :SID ORDER BY DISPLAY_ORDER, ID",
+            r => new SurveyQuestionModel
+            {
+                ID            = Convert.ToInt32(r["ID"]),
+                QUESTION_TYPE = r["QUESTION_TYPE"]?.ToString() ?? "",
+                IS_REQUIRED   = Convert.ToInt32(r["IS_REQUIRED"]),
+                DISPLAY_ORDER = Convert.ToInt32(r["DISPLAY_ORDER"]),
+                SHOW_IF_QID   = r["SHOW_IF_QID"]  == DBNull.Value ? null : Convert.ToInt32(r["SHOW_IF_QID"]),
+                SHOW_IF_OPTS  = r["SHOW_IF_OPTS"] == DBNull.Value ? null : r["SHOW_IF_OPTS"].ToString(),
+            }, new OracleParameter("SID", surveyId));
+
+        var answers = (await _db.ExecuteQueryAsync(@"
+            SELECT QUESTION_ID, ANSWER_OPTION_IDS, DBMS_LOB.SUBSTR(ANSWER_TEXT, 200, 1) AS TXT, ANSWER_NUMBER
+              FROM HRMS.HR_SURVEY_ANSWER WHERE RESPONSE_ID = :RID",
+            r => (Qid:  Convert.ToInt32(r["QUESTION_ID"]),
+                  Opts: r["ANSWER_OPTION_IDS"] == DBNull.Value ? null : r["ANSWER_OPTION_IDS"].ToString(),
+                  Txt:  r["TXT"] == DBNull.Value ? null : r["TXT"].ToString(),
+                  Num:  r["ANSWER_NUMBER"] == DBNull.Value ? (decimal?)null : Convert.ToDecimal(r["ANSWER_NUMBER"])),
+            new OracleParameter("RID", responseId)))
+            .GroupBy(a => a.Qid).ToDictionary(g => g.Key, g => g.First());
+
+        var byId   = questions.ToDictionary(q => q.ID);
+        var picked = answers.ToDictionary(a => a.Key, a => HR_api.Helpers.SurveyBranch.ParseIds(a.Value.Opts));
+
+        var hidden = questions.Where(q => !HR_api.Helpers.SurveyBranch.IsVisible(q, byId, picked)).Select(q => q.ID)
+                              .Where(answers.ContainsKey).ToList();
+        foreach (var qid in hidden)
+            await _db.ExecuteNonQueryAsync("DELETE FROM HRMS.HR_SURVEY_ANSWER WHERE RESPONSE_ID = :RID AND QUESTION_ID = :QID",
+                new OracleParameter("RID", responseId), new OracleParameter("QID", qid));
+
+        int n = 0;
+        foreach (var q in questions)
+        {
+            if (!HR_api.Helpers.SurveyBranch.IsVisible(q, byId, picked)) continue;
+            n++;
+            if (q.IS_REQUIRED != 1) continue;
+            answers.TryGetValue(q.ID, out var a);
+            bool hasTxt = !string.IsNullOrWhiteSpace(a.Txt);
+            bool ok = q.QUESTION_TYPE == "CONFIRM_PERSONAL"
+                ? a.Num == 1 || ((a.Num == 2 || a.Num == 3) && hasTxt)
+                : picked.TryGetValue(q.ID, out var p) && p.Count > 0 || hasTxt || a.Num != null;
+            if (!ok) return n;
+        }
+        return null;
     }
 
     // ═══════════════════════════════════════════════════════════════

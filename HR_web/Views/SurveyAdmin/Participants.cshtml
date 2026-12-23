@@ -120,7 +120,7 @@
                         <div class="filter-label">Trạng thái</div>
                         <select name="status" class="form-select form-select-sm">
                             <option value="">-- Tất cả --</option>
-                            @foreach (var (val, lbl) in new[] { ("SUBMITTED","Đã nộp"), ("AUTO_SUBMITTED","Tự nộp"), ("ILLITERATE_SKIP","Mù chữ"), ("IN_PROGRESS","Đang làm"), ("NOT_STARTED","Chưa làm") })
+                            @foreach (var (val, lbl) in new[] { ("SUBMITTED","Đã nộp"), ("AUTO_SUBMITTED","Tự nộp"), ("ILLITERATE_SKIP","Mù chữ"), ("IN_PROGRESS","Đang làm"), ("NOT_STARTED","Chưa làm"), ("PENDING","Chưa nộp (chưa làm + đang làm)") })
                             {
                                 @if (Model.FilterStatus == val) { <option value="@val" selected>@lbl</option> }
                                 else { <option value="@val">@lbl</option> }

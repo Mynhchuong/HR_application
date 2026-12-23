@@ -47,6 +47,11 @@ public class SurveyQuestionModel
     // Chỉ dùng cho QUESTION_TYPE=CONFIRM_PERSONAL — giá trị RIÊNG của từng NV đang xem (từ
     // HR_SURVEY_PERSONAL_DATA, HR import Excel). Null nếu HR quên điền cho NV đó.
     public string? PERSONAL_VALUE { get; set; }
+    // Ảnh minh hoạ (tên file trong Survey:ImageFolder, 23/12/2026) + rẽ nhánh: chỉ hiện câu này khi câu
+    // SHOW_IF_QID chọn 1 trong các đáp án SHOW_IF_OPTS (CSV option id) — chỉ survey POLL.
+    public string? IMAGE_FILE     { get; set; }
+    public int?    SHOW_IF_QID    { get; set; }
+    public string? SHOW_IF_OPTS   { get; set; }
 }
 
 public class SurveyOptionModel
@@ -57,6 +62,7 @@ public class SurveyOptionModel
     public int    DISPLAY_ORDER { get; set; }
     // Chỉ trả về khi HR admin xem; user không thấy IS_CORRECT
     public int?   IS_CORRECT    { get; set; }
+    public string? IMAGE_FILE   { get; set; }   // đáp án có ảnh (có thể chỉ ảnh, OPTION_TEXT = " ")
 }
 
 public class SurveyScopeModel
@@ -149,6 +155,11 @@ public class SaveQuestionRequest
     public int      IS_REQUIRED   { get; set; } = 1;
     public int      DISPLAY_ORDER { get; set; }
     public decimal  POINTS        { get; set; }
+    public string?  IMAGE_FILE    { get; set; }
+    // Rẽ nhánh: ID câu/đáp án đổi mỗi lần lưu (xoá rồi tạo lại) nên điều kiện gửi theo VỊ TRÍ trong
+    // payload — SHOW_IF_QIDX = chỉ số câu điều kiện (đứng trước), SHOW_IF_OPTIDX = chỉ số đáp án của câu đó.
+    public int?      SHOW_IF_QIDX   { get; set; }
+    public List<int>? SHOW_IF_OPTIDX { get; set; }
     public List<SaveOptionRequest> OPTIONS { get; set; } = new();
 }
 
@@ -158,6 +169,7 @@ public class SaveOptionRequest
     public string  OPTION_TEXT   { get; set; } = "";
     public int     DISPLAY_ORDER { get; set; }
     public int     IS_CORRECT    { get; set; }
+    public string? IMAGE_FILE    { get; set; }
 }
 
 public class SaveScopeRequest

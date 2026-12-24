@@ -444,7 +444,7 @@ public class EmpEvalCaseService
         var rules = await _rules.GetByIdAsync(c.Rid) ?? throw new InvalidOperationException("Không tìm thấy quy tắc của hồ sơ");
         bool staff = EmpEvalRuleService.IsStaffDept(rules, c.Dept);   // phòng văn phòng theo phiên bản quy tắc của hồ sơ
         // Người chấm theo tổ HIỆN TẠI của NV (trang Phân công đánh giá HĐ); bỏ ô trống, bỏ chính NV đó,
-        // bỏ người đã nghỉ việc / không còn role quản lý; Expat chỉ cho phòng văn phòng
+        // bỏ người đã nghỉ việc / không còn role quản lý
         var assign = await _db.ExecuteQueryAsync(tx, @"
             SELECT A.LEVEL_CD, A.EMPCD FROM HRMS.HR_EVAL_ASSIGN A
               JOIN HRMS.ECM100 P ON P.EMPCD = A.EMPCD AND P.JEAJIKGB = 'Y'
@@ -456,7 +456,8 @@ public class EmpEvalCaseService
             r => (Lv: r["LEVEL_CD"].ToString()!, Emp: r["EMPCD"].ToString()!),
             new OracleParameter("D", (object?)c.Dept ?? DBNull.Value), new OracleParameter("L", (object?)c.Line ?? DBNull.Value),
             new OracleParameter("W", (object?)c.Work ?? DBNull.Value), new OracleParameter("E", c.Emp));
-        var levels = LevelOrder.Where(lv => lv != "EXPAT" || staff)
+        // 24/12/2026: tổ nào có gán Expat thì có cấp Expat (trước chỉ phòng văn phòng)
+        var levels = LevelOrder
                                .Select(lv => assign.FirstOrDefault(a => a.Lv == lv))
                                .Where(a => a.Emp != null)
                                // 1 người được gán nhiều cấp cùng tổ -> chỉ chấm 1 lần, ở cấp thấp nhất
@@ -487,8 +488,10 @@ public class EmpEvalCaseService
             new OracleParameter("D", (object?)c.Dept ?? DBNull.Value), new OracleParameter("L", (object?)c.Line ?? DBNull.Value),
             new OracleParameter("W", (object?)c.Work ?? DBNull.Value), new OracleParameter("STAFF", staff ? "Y" : "N"),
             new OracleParameter("A", actor), new OracleParameter("A2", actor), new OracleParameter("C", caseId));
-        // NV đã chuyển phòng (công nhân <-> văn phòng) từ lúc tạo hồ sơ -> ngưỡng đạt khác (60 / 70) -> tính lại đạt / không đạt
-        if (c.Form == "RENEW" && staff != c.WasStaff) await RescoreAsync(tx, caseId);
+        // Tính lại điểm nhân sự LÚC GỬI (24/12/2026): hồ sơ có thể được lập trước cả tháng (HR lập sẵn nhiều tháng,
+        // kỳ 180 ngày trước hết HĐ lúc đó phần lớn còn ở tương lai -> gần 100 điểm) — trước đây chỉ tính lại khi NV đổi
+        // phòng nên quản lý chấm trên điểm cũ. Cũng bắt luôn trường hợp đổi phòng (ngưỡng 60 / 70).
+        if (c.Form == "RENEW") await RescoreAsync(tx, caseId);
 
         await LogAsync(tx, caseId, "SEND", null,
             levels.Count == 0 ? "HR gửi — tổ không có người chấm, chuyển thẳng HR"
@@ -968,6 +971,8 @@ public class EmpEvalCaseService
         var concl = dec == null ? null : EmpEvalDecision.Conclude(dec, head["FORM_TYPE"]!.ToString()!,
             levels.Select(l => new EmpEvalDecision.Level(l.SEQ, l.LEVEL_CD!, l.STATUS!, l.AGREE, l.MGR_SCORE))).C;
         return new { head, items, days, levels, answers, tasks, logs, criteria = rules?.CRITERIA, passManager = rules?.PASS_MANAGER, wkReady,
+                     // % mỗi mức (kiểu chấm nằm ở từng câu — criteria[].SCALE_TYPE, 24/12/2026)
+                     scalePcts = rules == null ? null : new { L4 = EmpEvalRuleService.PctsFor(rules, "L4"), L5 = EmpEvalRuleService.PctsFor(rules, "L5") },
                      // ngưỡng đạt điểm nhân sự của hồ sơ (văn phòng / công nhân) — trang chấm ghi "Đạt (≥ 60)" cho quản lý dễ hiểu
                      passHr = head["IS_STAFF"]?.ToString() == "Y" ? rules?.PASS_STAFF : rules?.PASS_WORKER,
                      bonusMax = rules?.BONUS_MAX,   // trần điểm cộng của phiên bản hồ sơ — hiện cạnh ô HR cộng tay

@@ -10,6 +10,12 @@
     .import-zone { border: 2px dashed #adb5bd; border-radius: 8px; padding: 20px; text-align: center; cursor: pointer; transition: border-color .2s; }
     .import-zone:hover, .import-zone.dragover { border-color: #5e72e4; background: #f0f3ff; }
     .emp-name { font-family: 'Times New Roman', serif; font-weight: 600; }
+    .ud-issue { font-size: .68rem; font-weight: 700; background: #fee2e2; color: #991b1b; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+    #deptTableBody tr.ud-bad td { background: #fff7f7; }
+    #udSelBar { display: none; position: sticky; bottom: 0; z-index: 5; background: #1e293b; color: #fff; border-radius: 10px; padding: .5rem .9rem; margin: .5rem 1.5rem; align-items: center; gap: .75rem; }
+    #udEditList { max-height: 300px; overflow: auto; border: 1px solid #e2e8f0; border-radius: 8px; }
+    #udEditList table td, #udEditList table th { padding: .3rem .5rem; font-size: .8rem; }
+    #udEditList tr.off td { text-decoration: line-through; color: #94a3b8; background: #f8fafc; }
     .empcd-input { border: 1px solid #cecece; padding: 5px 10px; max-width: 250px; }
 </style>
 }
@@ -61,7 +67,16 @@
                     <option value="">Tất cả</option>
                 </select>
             </div>
-            <div class="col-md-4 d-flex align-items-center justify-content-end gap-2">
+            <div class="col-md-2">
+                <label class="form-label small fw-bold mb-0 text-primary">Cần xem lại</label>
+                <select id="filterIssue" class="form-select form-select-sm">
+                    <option value="">Tất cả dòng</option>
+                    <option value="any">Dòng cần xem lại</option>
+                    <option value="invalid">Tổ không còn dùng</option>
+                    <option value="resigned">NV đã nghỉ / không có hồ sơ</option>
+                </select>
+            </div>
+            <div class="col-12 d-flex align-items-center justify-content-end gap-2">
                 <label class="mb-0 text-sm text-secondary text-nowrap">Hiển thị:</label>
                 <select id="pageSizeSelect" class="form-select form-select-sm" style="width:80px;">
                     <option value="50" selected>50</option>
@@ -77,6 +92,7 @@
                 <table class="table align-items-center mb-0 w-100 table-hover table-striped">
                     <thead class="bg-light">
                         <tr>
+                            <th class="px-2" style="width:30px"><input type="checkbox" id="chkAll" title="Chọn cả trang"></th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">#</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Mã NV</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Họ &amp; Tên</th>
@@ -92,9 +108,48 @@
                     <tbody id="deptTableBody"></tbody>
                 </table>
             </div>
+            <div id="udSelBar"><span>Đã chọn <b id="udSelN">0</b> dòng</span>
+                <button type="button" class="btn btn-sm btn-danger mb-0 py-1" id="udDelSel"><i class="bi bi-trash me-1"></i>Xoá các dòng đã chọn</button>
+                <button type="button" class="btn btn-sm btn-link text-white mb-0 py-1" id="udClearSel">Bỏ chọn</button></div>
             <div class="d-flex justify-content-between align-items-center px-4 mt-3 mb-2">
                 <div id="paginationCount" class="text-sm text-secondary"></div>
                 <nav><ul class="pagination pagination-sm mb-0" id="paginationBar"></ul></nav>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Sửa phạm vi 1 NV (24/12/2026) -->
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="bi bi-pencil-square text-primary me-2"></i>Sửa phạm vi — <span id="udEditWho"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="d-flex align-items-center flex-wrap gap-2 mb-2">
+                    <b class="text-sm">Phạm vi đang có (<span id="udEditCnt">0</span>)</b>
+                    <span class="text-xs text-muted">Bỏ tick = bỏ dòng đó khi lưu.</span>
+                    <span class="flex-grow-1"></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-0 py-1" id="udKeepAll">Giữ hết</button>
+                    <button type="button" class="btn btn-sm btn-outline-secondary mb-0 py-1" id="udDropBad">Bỏ dòng cần xem lại</button>
+                    <button type="button" class="btn btn-sm btn-outline-danger mb-0 py-1" id="udDropAll">Bỏ hết (tạo lại từ đầu)</button>
+                </div>
+                <div id="udEditList"></div>
+                <hr class="my-3">
+                <b class="text-sm">Thêm phạm vi</b> <span class="text-xs text-muted">(không bắt buộc — thêm mọi tổ hợp bộ phận × line × nhóm việc còn dùng)</span>
+                <div class="row g-3 mt-0">
+                    <div class="col-md-4"><label class="form-label small fw-bold mb-0 text-primary">Bộ Phận</label><select id="editDeptcds" class="form-control" multiple style="width:100%"></select></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold mb-0 text-primary">Line</label><select id="editLinecds" class="form-control" multiple style="width:100%"></select></div>
+                    <div class="col-md-4"><label class="form-label small fw-bold mb-0 text-primary">Nhóm Việc</label><select id="editWorkcds" class="form-control" multiple style="width:100%"></select></div>
+                </div>
+                <div id="editResult" class="mt-3"></div>
+            </div>
+            <div class="modal-footer">
+                <span class="text-sm text-secondary me-auto" id="udEditSum"></span>
+                <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Đóng</button>
+                <button type="button" class="btn btn-primary btn-sm" id="editSaveBtn"><i class="bi bi-check2 me-1"></i> Lưu</button>
             </div>
         </div>
     </div>
@@ -204,10 +259,13 @@ function roleBadge(name) {
     return `<span class="badge" style="${s}">${escHtml(name)}</span>`;
 }
 
+function tupleKey(t) { return [t.EMPCD, t.DEPTCD, t.LINECD || '', t.WORKCD || ''].join('|'); }
 function buildRow(item, idx) {
-    return `<tr>
+    const k = tupleKey(item);
+    return `<tr class="${item.ISSUE ? 'ud-bad' : ''}">
+        <td class="px-2"><input type="checkbox" class="ud-chk" data-k="${escHtml(k)}" ${selected.has(k) ? 'checked' : ''}></td>
         <td class="px-2 text-xs text-secondary">${idx}</td>
-        <td class="px-2 text-sm fw-bold">${escHtml(item.EMPCD||'')}</td>
+        <td class="px-2 text-sm fw-bold">${escHtml(item.EMPCD||'')}${item.ISSUE ? `<br><span class="ud-issue">${escHtml(item.ISSUE)}</span>` : ''}</td>
         <td class="px-2 text-sm emp-name vni-font" style="text-transform:uppercase;">${escHtml(item.EMP_NAME||'')}</td>
         <td class="px-2 text-sm">${roleBadge(item.ROLE_NAME)}</td>
         <td class="px-2 text-sm"><span class="badge bg-info text-white">${escHtml(item.DEPTCD||'')}</span> <span class="text-xs text-muted">${escHtml(item.DEPT_NAME||'')}</span></td>
@@ -215,8 +273,9 @@ function buildRow(item, idx) {
         <td class="px-2 text-sm">${item.WORKCD ? `<span class="badge bg-success text-white">${escHtml(item.WORKCD)}</span> <span class="text-xs text-muted">${escHtml(item.WORK_NAME||'')}</span>` : '<span class="text-muted">-</span>'}</td>
         <td class="px-2 text-xs text-muted d-none d-md-table-cell">${item.CREATEDATE ? `${escHtml(item.CREATEDATE)}<br><span class="text-xxs">${escHtml(item.CREATEBY||'')}</span>` : '-'}</td>
         <td class="px-2 text-xs text-muted d-none d-md-table-cell">${item.UPDATEDATE ? `${escHtml(item.UPDATEDATE)}<br><span class="text-xxs">${escHtml(item.UPDATEBY||'')}</span>` : '-'}</td>
-        <td class="text-center px-2">
-            <button class="btn btn-sm btn-outline-danger py-0 px-2 btn-delete"
+        <td class="text-center px-2 text-nowrap">
+            <button class="btn btn-sm btn-outline-primary py-0 px-2 mb-0 btn-edit" title="Sửa phạm vi của NV này" data-empcd="${escHtml(item.EMPCD||'')}"><i class="bi bi-pencil"></i></button>
+            <button class="btn btn-sm btn-outline-danger py-0 px-2 mb-0 btn-delete" title="Xoá dòng này"
                 data-empcd="${escHtml(item.EMPCD||'')}"
                 data-deptcd="${escHtml(item.DEPTCD||'')}"
                 data-linecd="${escHtml(item.LINECD||'')}"
@@ -234,29 +293,32 @@ function loadData(page = 1) {
     const deptcd = $('#filterDept').val();
     const linecd = $('#filterLine').val();
     const workcd = $('#filterWork').val();
+    const issue  = $('#filterIssue').val();
 
-    $('#deptTableBody').html(`<tr><td colspan="10" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></td></tr>`);
+    $('#deptTableBody').html(`<tr><td colspan="11" class="text-center py-5"><div class="spinner-border text-primary" role="status"></div></td></tr>`);
     $.ajax({
         url: LIST_URL, type: 'GET',
-        data: { empcd, deptcd, linecd, workcd, page, page_size: pageSize },
+        data: { empcd, deptcd, linecd, workcd, issue, page, page_size: pageSize },
         success: function(res) {
             const ok = res.success || res.Success;
             if (!ok) {
-                $('#deptTableBody').html(`<tr><td colspan="10" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`);
+                $('#deptTableBody').html(`<tr><td colspan="11" class="text-center text-danger py-4">Lỗi: ${res.message||''}</td></tr>`);
                 return;
             }
             totalRecords = res.total || 0;
             totalPages   = res.total_pages || 0;
             const data   = res.data || [];
+            data.forEach(it => pageRows[tupleKey(it)] = it);
             if (!data.length) {
-                $('#deptTableBody').html(`<tr><td colspan="10" class="text-center text-muted py-4"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>`);
+                $('#deptTableBody').html(`<tr><td colspan="11" class="text-center text-muted py-4"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>`);
             } else {
                 $('#deptTableBody').html(data.map((item, i) => buildRow(item, (page-1)*pageSize+i+1)).join(''));
             }
             renderPagination();
+            syncSel();
         },
         error: function(xhr) {
-            $('#deptTableBody').html(`<tr><td colspan="10" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`);
+            $('#deptTableBody').html(`<tr><td colspan="11" class="text-center text-danger py-4">Lỗi kết nối (${xhr.status})</td></tr>`);
         },
         complete: function() { isLoading = false; }
     });
@@ -285,23 +347,126 @@ function renderPagination() {
     $bar.append(mkBtn('&rsaquo;',currentPage+1,currentPage>=totalPages)).append(mkBtn('&raquo;',totalPages,currentPage>=totalPages));
 }
 
-// Delete
-$(document).on('click', '.btn-delete', function() {
-    const empcd  = $(this).data('empcd');
-    const deptcd = $(this).data('deptcd');
-    const linecd = $(this).data('linecd');
-    const workcd = $(this).data('workcd');
-    showConfirm(`Xóa phân quyền: ${empcd} / ${deptcd} / ${linecd} / ${workcd}?`, function() {
-        $.ajax({
-            url: DELETE_URL, type: 'DELETE',
-            data: { empcd, deptcd, linecd, workcd },
-            success: function(res) {
-                if (res.success) loadData(currentPage);
-                else AlertHelper.error(res.message || 'Không xóa được');
-            }
-        });
+// ── Xoá 1 dòng / nhiều dòng (so khớp đủ mã NV + bộ phận + line + nhóm việc) ──
+const TOKEN = () => $('input[name="__RequestVerificationToken"]').val() || '';
+const DELETE_MANY_URL = '@Url.Action("DeleteMany", "UserDept")';
+const GET_USER_URL    = '@Url.Action("GetUser",    "UserDept")';
+const SAVE_USER_URL   = '@Url.Action("SaveUser",   "UserDept")';
+const selected = new Map();   // key -> dòng (giữ qua các trang)
+const pageRows = {};
+function postJson(url, body) {
+    return $.ajax({ url, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': TOKEN() }, data: JSON.stringify(body) });
+}
+function syncSel() {
+    $('#udSelN').text(selected.size);
+    $('#udSelBar').css('display', selected.size ? 'flex' : 'none');
+    const $c = $('.ud-chk');
+    $('#chkAll').prop('checked', $c.length > 0 && $c.filter(':checked').length === $c.length);
+}
+function deleteRows(rows, label) {
+    showConfirm(label, async function() {
+        try {
+            const res = await postJson(DELETE_MANY_URL, { Rows: rows.map(r => ({ EMPCD: r.EMPCD, DEPTCD: r.DEPTCD, LINECD: r.LINECD || null, WORKCD: r.WORKCD || null })) });
+            if (!res.success) { showToast(res.message || 'Không xoá được', 'error'); return; }
+            rows.forEach(r => selected.delete(tupleKey(r)));
+            showToast(res.message || 'Đã xoá', 'success');
+            loadData(currentPage);
+        } catch { showToast('Lỗi kết nối', 'error'); }
     });
+}
+$(document).on('click', '.btn-delete', function() {
+    // .attr thay .data: .data đổi "01011604" thành số 1011604 (mất số 0 đầu)
+    const r = { EMPCD: $(this).attr('data-empcd'), DEPTCD: $(this).attr('data-deptcd'), LINECD: $(this).attr('data-linecd') || '', WORKCD: $(this).attr('data-workcd') || '' };
+    deleteRows([r], `Xoá phân quyền: ${r.EMPCD} / ${r.DEPTCD} / ${r.LINECD || '-'} / ${r.WORKCD || '-'}?`);
 });
+$(document).on('change', '.ud-chk', function() {
+    const k = $(this).attr('data-k');
+    if (this.checked && pageRows[k]) selected.set(k, pageRows[k]); else selected.delete(k);
+    syncSel();
+});
+$('#chkAll').on('change', function() {
+    const on = this.checked;
+    $('.ud-chk').each(function() { this.checked = on; const k = $(this).attr('data-k'); if (on && pageRows[k]) selected.set(k, pageRows[k]); else selected.delete(k); });
+    syncSel();
+});
+$('#udClearSel').on('click', () => { selected.clear(); $('.ud-chk').prop('checked', false); syncSel(); });
+$('#udDelSel').on('click', () => {
+    const rows = [...selected.values()];
+    const emps = new Set(rows.map(r => r.EMPCD)).size;
+    deleteRows(rows, `Xoá ${rows.length} dòng phân quyền của ${emps} nhân viên?`);
+});
+$('#filterIssue').on('change', () => loadData(1));
+
+// ── Sửa phạm vi 1 NV ──
+let editEmp = null, editRows = [];
+function renderEditList() {
+    $('#udEditCnt').text(editRows.length);
+    if (!editRows.length) { $('#udEditList').html('<div class="text-center text-muted text-sm py-3">NV này chưa có phạm vi nào</div>'); updateEditSum(); return; }
+    $('#udEditList').html(`<table class="table table-sm mb-0"><thead class="bg-light"><tr><th style="width:36px">Giữ</th><th>Bộ phận</th><th>Line</th><th>Nhóm việc</th><th></th></tr></thead><tbody>` +
+        editRows.map((r, i) => `<tr class="${r.keep ? '' : 'off'}"><td><input type="checkbox" class="ud-keep" data-i="${i}" ${r.keep ? 'checked' : ''}></td>
+            <td><b>${escHtml(r.DEPTCD)}</b> <span class="text-muted">${escHtml(r.DEPT_NAME || '')}</span></td>
+            <td><b>${escHtml(r.LINECD || '-')}</b> <span class="text-muted">${escHtml(r.LINE_NAME || '')}</span></td>
+            <td><b>${escHtml(r.WORKCD || '-')}</b> <span class="text-muted">${escHtml(r.WORK_NAME || '')}</span></td>
+            <td>${r.ISSUE ? `<span class="ud-issue">${escHtml(r.ISSUE)}</span>` : ''}</td></tr>`).join('') + '</tbody></table>');
+    updateEditSum();
+}
+function editAdds() {
+    return {
+        DeptCds: $('#editDeptcds').val() || [],
+        LineCds: ($('#editLinecds').val() || []).filter(v => v !== '__ALL__'),
+        WorkCds: ($('#editWorkcds').val() || []).filter(v => v !== '__ALL__')
+    };
+}
+function updateEditSum() {
+    const drop = editRows.filter(r => !r.keep).length, keep = editRows.length - drop, a = editAdds();
+    const adding = a.DeptCds.length && a.LineCds.length && a.WorkCds.length;
+    $('#udEditSum').text(`Giữ ${keep} · bỏ ${drop}` + (adding ? ' · có thêm phạm vi mới' : ''));
+}
+$(document).on('change', '.ud-keep', function() { editRows[+$(this).attr('data-i')].keep = this.checked; renderEditList(); });
+$('#udKeepAll').on('click', () => { editRows.forEach(r => r.keep = true); renderEditList(); });
+$('#udDropBad').on('click', () => { editRows.forEach(r => { if (r.ISSUE) r.keep = false; }); renderEditList(); });
+$('#udDropAll').on('click', () => { editRows.forEach(r => r.keep = false); renderEditList(); });
+$(document).on('click', '.btn-edit', async function() {
+    editEmp = $(this).attr('data-empcd');
+    editRows = []; $('#editResult').html(''); $('#udEditWho').text(editEmp);
+    $('#udEditList').html('<div class="text-center py-3"><div class="spinner-border spinner-border-sm text-primary"></div></div>');
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('editModal')).show();
+    try {
+        const res = await $.getJSON(GET_USER_URL, { empcd: editEmp });
+        if (!res.success) { $('#udEditList').html(`<div class="text-danger text-sm p-2">${escHtml(res.message || 'Lỗi')}</div>`); return; }
+        if (res.emp) $('#udEditWho').html(`${escHtml(res.emp.EMPCD)} <span class="vni-font emp-name" style="text-transform:uppercase">${escHtml(res.emp.EMP_NAME || '')}</span>${res.emp.ROLE_NAME ? ' ' + roleBadge(res.emp.ROLE_NAME) : ''}`);
+        editRows = (res.data || []).map(r => ({ ...r, keep: true }));
+        renderEditList();
+    } catch { $('#udEditList').html('<div class="text-danger text-sm p-2">Lỗi kết nối</div>'); }
+});
+$('#editSaveBtn').on('click', async function() {
+    const a = editAdds();
+    const anyAdd = a.DeptCds.length || a.LineCds.length || a.WorkCds.length;
+    if (anyAdd && !(a.DeptCds.length && a.LineCds.length && a.WorkCds.length)) { $('#editResult').html('<div class="alert alert-warning py-2">Thêm phạm vi cần chọn đủ bộ phận, line và nhóm việc</div>'); return; }
+    const drop = editRows.filter(r => !r.keep);
+    const replaceAll = editRows.length > 0 && drop.length === editRows.length;
+    if (!drop.length && !anyAdd) { $('#editResult').html('<div class="alert alert-warning py-2">Chưa có thay đổi</div>'); return; }
+    const go = async () => {
+        const $btn = $('#editSaveBtn').prop('disabled', true);
+        try {
+            const res = await postJson(SAVE_USER_URL, { EmpCd: editEmp, ReplaceAll: replaceAll, Remove: replaceAll ? [] : drop.map(r => ({ DEPTCD: r.DEPTCD, LINECD: r.LINECD, WORKCD: r.WORKCD })), ...a });
+            if (!res.success) { $('#editResult').html(`<div class="alert alert-danger py-2">${escHtml(res.message || 'Lỗi')}</div>`); return; }
+            showToast(res.message || 'Đã lưu', 'success');
+            bootstrap.Modal.getInstance(document.getElementById('editModal'))?.hide();
+            loadData(currentPage);
+        } catch { $('#editResult').html('<div class="alert alert-danger py-2">Lỗi kết nối</div>'); }
+        finally { $btn.prop('disabled', false); }
+    };
+    if (replaceAll && !anyAdd) showConfirm(`Bỏ hết ${editRows.length} dòng phạm vi của ${editEmp}? NV này sẽ không còn duyệt / xem theo phòng ban nào.`, go);
+    else go();
+});
+$('#editModal').on('shown.bs.modal', function() {
+    if (!$('#editDeptcds').hasClass('select2-hidden-accessible')) initScopePickers('#editModal', '#editDeptcds', '#editLinecds', '#editWorkcds');
+}).on('hidden.bs.modal', function() {
+    $('#editDeptcds, #editLinecds, #editWorkcds').val(null).trigger('change');
+    $('#editResult').html('');
+});
+$(document).on('change', '#editDeptcds, #editLinecds, #editWorkcds', updateEditSum);
 
 // Import file
 $('#importFile').on('change', function() {
@@ -385,46 +550,48 @@ $('#filterLine').on('change', function() {
 $('#filterWork').on('change', () => loadData(1));
 
 // ── Manual Create ────────────────────────────────────────────────────────────
-function initManualModal() {
-    // Load all dept options once
+function initScopePickers(modal, deptSel, lineSel, workSel) {
+    const $m = $(modal);
     $.get(DEPT_OPTIONS_URL, function(data) {
-        $('#manualDeptcds').empty();
-        data.forEach(item => $('#manualDeptcds').append(new Option(item.text, item.id)));
-        $('#manualDeptcds').select2({ dropdownParent: $('#manualModal'), placeholder: 'Chọn bộ phận...' });
+        $(deptSel).empty();
+        data.forEach(item => $(deptSel).append(new Option(item.text, item.id)));
+        $(deptSel).select2({ dropdownParent: $m, placeholder: 'Chọn bộ phận...' });
     });
+    $(lineSel).select2({ dropdownParent: $m, placeholder: 'Chọn line...' });
+    $(workSel).select2({ dropdownParent: $m, placeholder: 'Chọn nhóm việc...' });
 
     // Dept → reload Line
-    $('#manualDeptcds').on('change', function() {
+    $(deptSel).on('change', function() {
         const deptcds = ($(this).val() || []).join(',');
-        $('#manualLinecds').empty().select2({ dropdownParent: $('#manualModal'), placeholder: 'Chọn line...' });
-        $('#manualWorkcds').empty().select2({ dropdownParent: $('#manualModal'), placeholder: 'Chọn nhóm việc...' });
+        $(lineSel).empty().select2({ dropdownParent: $m, placeholder: 'Chọn line...' });
+        $(workSel).empty().select2({ dropdownParent: $m, placeholder: 'Chọn nhóm việc...' });
         if (!deptcds) return;
         $.get(LINE_OPTIONS_URL, { deptcds }, function(data) {
-            if (data.length) $('#manualLinecds').append(new Option('-- Tất cả --', '__ALL__'));
-            data.forEach(item => $('#manualLinecds').append(new Option(item.text, item.id)));
+            if (data.length) $(lineSel).append(new Option('-- Tất cả --', '__ALL__'));
+            data.forEach(item => $(lineSel).append(new Option(item.text, item.id)));
         });
     });
 
     // Line → handle ALL + reload Work
-    $('#manualLinecds').on('change', function() {
+    $(lineSel).on('change', function() {
         let selected = $(this).val() || [];
         if (selected.includes('__ALL__')) {
             const allVals = $(this).find('option[value!="__ALL__"]').map(function() { return this.value; }).get();
             $(this).val(allVals).trigger('change.select2');
             selected = allVals;
         }
-        const deptcds = ($('#manualDeptcds').val() || []).join(',');
+        const deptcds = ($(deptSel).val() || []).join(',');
         const linecds = selected.join(',');
-        $('#manualWorkcds').empty().select2({ dropdownParent: $('#manualModal'), placeholder: 'Chọn nhóm việc...' });
+        $(workSel).empty().select2({ dropdownParent: $m, placeholder: 'Chọn nhóm việc...' });
         if (!deptcds || !linecds) return;
         $.get(WORK_OPTIONS_URL, { deptcds, linecds }, function(data) {
-            if (data.length) $('#manualWorkcds').append(new Option('-- Tất cả --', '__ALL__'));
-            data.forEach(item => $('#manualWorkcds').append(new Option(item.text, item.id)));
+            if (data.length) $(workSel).append(new Option('-- Tất cả --', '__ALL__'));
+            data.forEach(item => $(workSel).append(new Option(item.text, item.id)));
         });
     });
 
     // Work → handle ALL
-    $('#manualWorkcds').on('change', function() {
+    $(workSel).on('change', function() {
         const selected = $(this).val() || [];
         if (selected.includes('__ALL__')) {
             const allVals = $(this).find('option[value!="__ALL__"]').map(function() { return this.value; }).get();
@@ -432,6 +599,7 @@ function initManualModal() {
         }
     });
 }
+function initManualModal() { initScopePickers('#manualModal', '#manualDeptcds', '#manualLinecds', '#manualWorkcds'); }
 
 $('#manualBtn').on('click', function() {
     const empcd   = $('#manualEmpcd').val();

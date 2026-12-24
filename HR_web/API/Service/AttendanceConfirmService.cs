@@ -15,7 +15,7 @@ public class AttendanceConfirmService
     public async Task<AttendanceMissingListResponse> GetMissingListAsync(
         string callerEmpcd, string? deptId = null, string? lineId = null, string? workId = null,
         string? search = null, string? status = null, string? missingType = null, string? fromDate = null, string? toDate = null,
-        int page = 1, int pageSize = 50)
+        int page = 1, int pageSize = 50, string? view = null)
     {
         try
         {
@@ -28,6 +28,7 @@ public class AttendanceConfirmService
             if (!string.IsNullOrEmpty(missingType))query += $"&missing_type={missingType}";
             if (!string.IsNullOrEmpty(fromDate))   query += $"&from_date={fromDate}";
             if (!string.IsNullOrEmpty(toDate))     query += $"&to_date={toDate}";
+            if (!string.IsNullOrEmpty(view))       query += $"&view={view}";
 
             var result = await _api.GetAsync<AttendanceMissingListResponse>("attendanceconfirm/missing-list", query);
             return result ?? new AttendanceMissingListResponse { success = false, message = "Lỗi kết nối server" };
@@ -37,11 +38,12 @@ public class AttendanceConfirmService
 
     public async Task<OtSuppPendingListResponse> GetSuppPendingOtAsync(
         string callerEmpcd, string? deptId = null, string? lineId = null, string? workId = null, string? search = null,
-        string? fromDate = null, string? toDate = null)
+        string? fromDate = null, string? toDate = null, string? view = null)
     {
         try
         {
             var query = $"caller_empcd={callerEmpcd}";
+            if (!string.IsNullOrEmpty(view))   query += $"&view={view}";
             if (!string.IsNullOrEmpty(deptId)) query += $"&dept_id={deptId}";
             if (!string.IsNullOrEmpty(lineId)) query += $"&line_id={lineId}";
             if (!string.IsNullOrEmpty(workId)) query += $"&work_id={workId}";

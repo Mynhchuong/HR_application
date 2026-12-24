@@ -205,7 +205,7 @@ public static class SideMenuBuilder
 
                     new SideMenuItem { Title = "Danh sách Tăng ca",    Url = "~/OT/OtListForHR",             Icon = "view_list",              Group = "attendance" },
                     new SideMenuItem { Title = "Phiếu Ra Vào",          Url = "~/GatePass/GpListForHR",       Icon = "door_front",             Group = "attendance" },
-                    new SideMenuItem { Title = "Xác nhận chấm công",   Url = "~/AttendanceConfirm/Index",    Icon = "schedule",                Group = "attendance" },
+                    new SideMenuItem { Title = "Xác nhận chấm công",   Url = "~/AttendanceConfirm/Hr",       Icon = "schedule",                Group = "attendance" },
                     new SideMenuItem { Title = "Quản lý Tăng ca",      Url = "~/OT/OtListForAdmin",          Icon = "edit_calendar",          Group = "attendance", VisibleWhen = () => !isAdmin },
 
                     new SideMenuItem { Title = "Hồ sơ đánh giá HĐ",     Url = "~/EmpEval/Cases",              Icon = "fact_check",              Group = "contract", VisibleWhen = () => EvalMenuOn },   // ẩn trên production tới khi xong (EmpEval:MenuEnabled)

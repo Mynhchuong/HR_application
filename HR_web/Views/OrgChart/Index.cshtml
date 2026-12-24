@@ -97,6 +97,15 @@
     .oc-bulk-tbl { width: 100%; font-size: .8rem; border-collapse: collapse; }
     .oc-bulk-tbl th { background: #f1f5f9; color: #64748b; font-size: .7rem; padding: .35rem .45rem; text-align: left; }
     .oc-bulk-tbl td { border-top: 1px solid #f1f5f9; padding: .3rem .45rem; } .oc-bulk-tbl tr.err td { background: #fef2f2; }
+    .oc-bulk-tbl tr.warn td { background: #fffbeb; }
+    .oc-imp-chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .oc-imp-chip { border: 1px solid #e2e8f0; background: #fff; border-radius: 999px; padding: .2rem .7rem; font-size: .78rem; cursor: pointer; color: #334155; }
+    .oc-imp-chip b { margin-left: .25rem; } .oc-imp-chip.on { background: #334155; color: #fff; border-color: #334155; }
+    .oc-imp-chip.add b { color: #16a34a; } .oc-imp-chip.edit b { color: #2563eb; } .oc-imp-chip.move b { color: #7c3aed; } .oc-imp-chip.remove b, .oc-imp-chip.err b { color: #dc2626; }
+    .oc-imp-chip.on b { color: #fff; }
+    .oc-imp-tag { font-size: .7rem; font-weight: 700; border-radius: 6px; padding: 1px 6px; white-space: nowrap; }
+    .oc-imp-tag.add { background: #dcfce7; color: #166534; } .oc-imp-tag.edit { background: #dbeafe; color: #1e40af; }
+    .oc-imp-tag.move { background: #ede9fe; color: #5b21b6; } .oc-imp-tag.same { background: #f1f5f9; color: #64748b; } .oc-imp-tag.remove { background: #fee2e2; color: #991b1b; }
     .oc-head select { border: 1.5px solid #e2e8f0; border-radius: 10px; padding: .45rem .7rem; font-size: .88rem; background: #fff; min-width: 240px; max-width: 100%; }
     .oc-rev { font-size: .78rem; color: #64748b; }
     .oc-btn { border: 1.5px solid #e2e8f0; background: #fff; border-radius: 10px; padding: .4rem .75rem; font-size: .8rem; font-weight: 700; color: #334155; cursor: pointer; }
@@ -218,6 +227,9 @@
                     <button type="button" class="dropdown-item" id="ocSelBtn" onclick="closeMenu(this);startSelect()"><i class="bi bi-check2-square me-2"></i>Chọn nhiều để xoá</button>
                     <a class="dropdown-item" id="ocXls" href="@Url.Action("ExportExcel", "OrgChart")" onclick="xlsBusy(this)" title="1 file, mỗi sơ đồ 1 sheet, có ảnh"><i class="bi bi-file-earmark-excel me-2" style="color:#16a34a"></i>Xuất Excel (tất cả)</a>
                     <div class="dropdown-divider"></div>
+                    <button type="button" class="dropdown-item" onclick="closeMenu(this);importTemplate()" title="File có sẵn sơ đồ đang mở, sửa rồi nhập lại"><i class="bi bi-download me-2" style="color:#16a34a"></i>Tải file mẫu (sơ đồ này)</button>
+                    <button type="button" class="dropdown-item" onclick="closeMenu(this);openImport()"><i class="bi bi-upload me-2" style="color:#16a34a"></i>Nhập Excel vào sơ đồ này</button>
+                    <div class="dropdown-divider"></div>
                     <label class="dropdown-item mb-0" style="cursor:pointer"><input type="checkbox" id="ocWorker" class="me-2" onchange="setWorker(this.checked)">Cho công nhân xem</label>
                 </div>
             </div>
@@ -283,6 +295,18 @@
         <span style="flex:1"></span><span class="oc-sub">Enter = chọn</span>
     </div>
 </div>
+<!-- Nhập Excel cả sơ đồ (file mẫu tải từ Quản trị) -->
+<div class="modal fade" id="ocImp" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" style="border-radius:16px">
+    <div class="modal-header py-2"><h6 class="modal-title" style="font-weight:800"><i class="bi bi-upload me-1"></i>Nhập Excel vào “<span id="ocImpName"></span>”</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+    <div class="modal-body">
+        <div class="oc-sub mb-2">Dùng file mẫu (Quản trị → <a href="#" onclick="importTemplate();return false">Tải file mẫu</a>). File là <b>toàn bộ sơ đồ</b>: hộp không còn trong file sẽ bị ẩn. Bấm chọn file để xem trước, chưa lưu ngay.</div>
+        <input type="file" id="ocImpFile" class="form-control" accept=".xlsx">
+        <div id="ocImpRes" class="mt-3"></div>
+    </div>
+    <div class="modal-footer py-2"><span class="oc-sub me-auto" id="ocImpSum"></span>
+        <button type="button" class="oc-btn" data-bs-dismiss="modal">Đóng</button>
+        <button type="button" class="oc-btn pri" id="ocImpSave" disabled>Lưu</button></div>
+</div></div></div>
 <!-- Dán danh sách để thêm cả tổ -->
 <div class="modal fade" id="ocBulk" tabindex="-1"><div class="modal-dialog modal-lg modal-dialog-scrollable"><div class="modal-content" style="border-radius:16px">
     <div class="modal-header py-2"><h6 class="modal-title" style="font-weight:800"><i class="bi bi-people me-1"></i>Thêm nhiều người dưới “<span id="ocBulkPar"></span>”</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
@@ -1124,6 +1148,74 @@
     });
 
     // file có ảnh của ~900 người -> mất vài giây; đổi chữ nút cho HR biết đang chạy (không bấm lại)
+    // ── Nhập Excel cả sơ đồ ──
+    window.importTemplate = () => { if (chart) location.href = '@Url.Action("ImportTemplate", "OrgChart")?id=' + chart.id; };
+    let imp = null, impFilter = 'changed';
+    window.openImport = () => {
+        if (!chart) return;
+        imp = null; impFilter = 'changed';
+        $('ocImpName').textContent = chart.name || ''; $('ocImpFile').value = ''; $('ocImpRes').innerHTML = ''; $('ocImpSum').textContent = ''; $('ocImpSave').disabled = true;
+        bootstrap.Modal.getOrCreateInstance($('ocImp')).show();
+    };
+    const IMP_LBL = { add: 'Thêm', edit: 'Sửa', move: 'Chuyển cấp trên', same: 'Giữ nguyên', remove: 'Ẩn khỏi sơ đồ' };
+    const TYPE_LBL = { PERSON: 'Người', VACANT: 'Trống', GROUP: 'Nhóm' };
+    function renderImport() {
+        if (!imp) return;
+        const sm = imp.summary || {};
+        const chip = (k, cls, n, lbl) => `<button type="button" class="oc-imp-chip ${cls} ${impFilter === k ? 'on' : ''}" data-f="${k}">${lbl}<b>${n}</b></button>`;
+        let h = `<div class="oc-imp-chips mb-2">` + chip('changed', '', (sm.add || 0) + (sm.edit || 0) + (sm.move || 0) + (sm.errors || 0), 'Có thay đổi / lỗi') +
+            (sm.errors ? chip('err', 'err', sm.errors, 'Lỗi') : '') + chip('add', 'add', sm.add || 0, 'Thêm') + chip('edit', 'edit', sm.edit || 0, 'Sửa') +
+            chip('move', 'move', sm.move || 0, 'Chuyển') + chip('remove', 'remove', sm.remove || 0, 'Ẩn') + chip('same', '', sm.same || 0, 'Giữ nguyên') +
+            chip('all', '', (imp.data || []).length, 'Tất cả dòng') + `</div>`;
+        if (sm.remove && sm.removePending) h += `<div class="text-warning small mb-2"><i class="bi bi-exclamation-triangle me-1"></i>${sm.removePending} đề xuất đang chờ duyệt nằm trên hộp sẽ bị ẩn.</div>`;
+        if (impFilter === 'remove') {
+            const rm = imp.removed || [];
+            h += rm.length ? `<table class="oc-bulk-tbl"><thead><tr><th></th><th>Loại</th><th>Mã NV</th><th>Họ tên</th><th>Cấp bậc</th><th>Chức năng</th></tr></thead><tbody>` +
+                rm.map(r => `<tr><td><span class="oc-imp-tag remove">Ẩn</span></td><td>${TYPE_LBL[r.type] || r.type}</td><td>${esc(r.empcd || '')}</td><td>${esc(r.name || (r.type === 'VACANT' ? TX.vacant : ''))}</td><td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td></tr>`).join('') +
+                '</tbody></table>' : `<div class="oc-sub py-3 text-center">Không hộp nào bị ẩn</div>`;
+        } else {
+            const rows = (imp.data || []).filter(r => impFilter === 'all' ? true : impFilter === 'err' ? r.error : impFilter === 'changed' ? (r.error || (r.action && r.action !== 'same')) : r.action === impFilter && !r.error);
+            h += rows.length ? `<table class="oc-bulk-tbl"><thead><tr><th>Dòng Excel</th><th>STT</th><th>Cấp trên</th><th>Loại</th><th>Mã NV</th><th>Họ tên</th><th>Cấp bậc</th><th>Chức năng</th><th></th></tr></thead><tbody>` +
+                rows.map(r => `<tr class="${r.error ? 'err' : r.warning ? 'warn' : ''}"><td>${r.row}</td><td>${esc(r.stt || '')}</td><td>${esc(r.parentStt || '—')}</td><td>${TYPE_LBL[r.type] || esc(r.type || '')}</td>` +
+                    `<td>${esc(r.empcd || '')}</td><td>${r.empcd ? esc(r.name || '') : r.type === 'VACANT' ? `<i class="oc-sub">${TX.vacant}</i>` : ''}</td><td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td>` +
+                    `<td>${r.error ? `<b class="text-danger">${esc(r.error)}</b>` : `<span class="oc-imp-tag ${r.action}">${IMP_LBL[r.action] || ''}</span>${r.warning ? ` <span class="text-warning small">${esc(r.warning)}</span>` : ''}`}</td></tr>`).join('') +
+                '</tbody></table>' : `<div class="oc-sub py-3 text-center">Không có dòng nào</div>`;
+        }
+        $('ocImpRes').innerHTML = h;
+        $('ocImpRes').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { impFilter = b.dataset.f; renderImport(); });
+        const nChange = (sm.add || 0) + (sm.edit || 0) + (sm.move || 0) + (sm.remove || 0);
+        $('ocImpSum').textContent = sm.errors ? `${sm.errors} dòng lỗi — sửa file rồi chọn lại` : nChange ? `Thêm ${sm.add || 0} · sửa ${sm.edit || 0} · chuyển ${sm.move || 0} · ẩn ${sm.remove || 0}` : 'File giống hệt sơ đồ hiện tại';
+        $('ocImpSave').disabled = !!sm.errors || !nChange;
+    }
+    if ($('ocImp')) {
+        $('ocImpFile').onchange = async () => {
+            const f = $('ocImpFile').files[0]; if (!f) return;
+            imp = null; $('ocImpSave').disabled = true; $('ocImpSum').textContent = '';
+            $('ocImpRes').innerHTML = `<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>`;
+            const fd = new FormData(); fd.append('file', f); fd.append('chartId', chart.id);
+            try {
+                const r = await fetch('@Url.Action("ImportPreview", "OrgChart")', { method: 'POST', headers: { 'RequestVerificationToken': TOKEN() }, body: fd });
+                const d = await r.json();
+                if (!d.success) { $('ocImpRes').innerHTML = `<div class="text-danger py-2"><i class="bi bi-x-circle me-1"></i>${esc(d.message || 'Lỗi')}</div>`; return; }
+                imp = d;
+                impFilter = d.summary && d.summary.errors ? 'err' : 'changed';
+                renderImport();
+            } catch { $('ocImpRes').innerHTML = `<div class="text-danger py-2">Lỗi kết nối</div>`; }
+        };
+        $('ocImpSave').onclick = async () => {
+            if (!imp) return;
+            const sm = imp.summary || {};
+            if (sm.remove && !(await window.askConfirm?.(`Lưu sơ đồ theo file? ${sm.remove} hộp không có trong file sẽ bị ẩn khỏi sơ đồ.`, { okText: 'Lưu' }))) return;
+            $('ocImpSave').disabled = true;
+            const d = await postJson('@Url.Action("ImportCommit", "OrgChart")', { ChartId: chart.id, FileChartId: imp.fileChartId, Revision: imp.revision, Rows: imp.rows });
+            if (!d.success) { toast(d.message || 'Lỗi', 'error'); $('ocImpSave').disabled = false; return; }
+            bootstrap.Modal.getInstance($('ocImp'))?.hide();
+            toast(d.message || 'Đã nhập', 'success');
+            await loadChart(chart.id);
+            refreshCharts();
+        };
+    }
+
     window.xlsBusy = a => {
         if (a.dataset.busy) return; a.dataset.busy = '1'; const old = a.innerHTML;
         a.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tạo file...'; a.style.pointerEvents = 'none';

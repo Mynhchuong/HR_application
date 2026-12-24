@@ -57,7 +57,16 @@
     .er-crit .tr input { font-size: .8rem; }
     .er-crit .wt { flex: 0 0 auto; text-align: center; font-size: .7rem; color: #64748b; font-weight: 700; }
     .er-crit .wt input { width: 64px; text-align: center; font-weight: 800; }
+    .er-crit .wt .er-ct { width: 112px; margin-bottom: .3rem; font-size: .75rem; font-weight: 700; }
     .er-crit .act { flex: 0 0 auto; display: flex; gap: .25rem; }
+    /* Kiểu chấm thang mức (24/12/2026) */
+    .er-scale { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: .6rem .75rem; margin-bottom: .75rem; }
+    .er-scale-lv { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .5rem; }
+    .er-lv { display: flex; flex-direction: column; gap: .2rem; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; padding: .35rem .5rem; font-size: .78rem; }
+    .er-lv-n { font-weight: 700; color: #334155; }
+    .er-lv-in { display: inline-flex; align-items: center; gap: .25rem; } .er-lv-in input { width: 70px; text-align: center; font-weight: 700; }
+    .er-anchors summary { font-size: .8rem; font-weight: 700; color: #0369a1; cursor: pointer; }
+    .er-anchors textarea { font-size: .8rem; margin-top: .35rem; white-space: pre; }
     .er-crit .act button { width: 30px; height: 30px; padding: 0; border-radius: 8px; border: 1px solid #e2e8f0; background: #fff; color: #64748b; font-size: .75rem; }
     .er-crit .act button:hover:not(:disabled) { background: #f8fafc; color: #0f172a; }
     .er-crit .act button.del:hover:not(:disabled) { background: #fef2f2; color: #b91c1c; border-color: #fecaca; }
@@ -149,6 +158,7 @@
 
     <div class="er-card">
         <div class="er-h"><span class="st" id="erCritStep">4</span><h6 id="erCritTitle">Tiêu chí quản lý chấm</h6><span class="hint" id="erCritHint"></span></div>
+        <div id="erScale"></div>
         <div id="erCrit"></div>
         <div class="d-flex justify-content-between align-items-center mt-2 flex-wrap gap-2">
             <button type="button" class="btn btn-sm btn-outline-primary mb-0" id="erAddCrit"><i class="bi bi-plus"></i> Thêm tiêu chí</button>
@@ -193,7 +203,7 @@
     setSide();
     if (side && window.ResizeObserver) new ResizeObserver(setSide).observe(side);
 
-    let form = 'RENEW', rs = null, tablesReady = true, decisionReady = true, bonusReady = true, courses = [], viewingOld = false, orig = '';
+    let form = 'RENEW', rs = null, tablesReady = true, decisionReady = true, bonusReady = true, scaleReady = true, courses = [], viewingOld = false, orig = '';
     const ro = () => viewingOld ? 'disabled' : '';
 
     // Ô điền trong câu: g = trường chung của bộ quy tắc, k = thông số của 1 chỉ số nhân sự
@@ -285,10 +295,12 @@
         // 4. Tiêu chí (thử việc là mục 3 vì không có điểm nhân sự)
         document.getElementById('erCritStep').textContent = renew ? '4' : '3';
         document.getElementById('erPolStep').textContent = renew ? '5' : '4';
-        document.getElementById('erCritTitle').textContent = renew ? 'Tiêu chí quản lý chấm Có / Không' : 'Tiêu chí quản lý chấm điểm';
-        document.getElementById('erCritHint').innerHTML = renew
-            ? 'Chấm “Có” được số điểm bên phải · tổng tối đa 100.<br>Trống tiếng Anh / Hàn thì Expat thấy tiếng Việt.'
-            : 'Chấm từ 0 tới tỉ trọng · tổng tỉ trọng = 100.<br>Trống tiếng Anh / Hàn thì Expat thấy tiếng Việt.';
+        rs.CRITERIA.forEach(c => { if (!CRIT_TYPES[c.SCALE_TYPE]) c.SCALE_TYPE = renew ? 'YESNO' : 'POINT'; });
+        document.getElementById('erCritTitle').textContent = 'Tiêu chí quản lý chấm';
+        document.getElementById('erCritHint').innerHTML = (renew ? 'Mỗi câu chọn kiểu chấm riêng · tổng điểm tối đa ≤ 100.' : 'Mỗi câu chọn kiểu chấm riêng · tổng điểm = 100.')
+            + '<br>Trống tiếng Anh / Hàn thì Expat thấy tiếng Việt.';
+        document.getElementById('erScale').innerHTML = scaleHtml();
+        if (!scaleReady || viewingOld) document.querySelectorAll('#erScale input, select[data-ck=SCALE_TYPE]').forEach(el => el.disabled = true);
         document.getElementById('erCrit').innerHTML = rs.CRITERIA.map((c, i) => `<div class="er-crit" data-c="${i}">
                 <span class="no">${i + 1}</span>
                 <div class="bd">
@@ -297,8 +309,11 @@
                         <input class="form-control form-control-sm" data-ck="NAME_EN" value="${esc(c.NAME_EN)}" maxlength="300" placeholder="English" ${ro()}>
                         <input class="form-control form-control-sm" data-ck="NAME_KO" value="${esc(c.NAME_KO)}" maxlength="300" placeholder="한국어" ${ro()}>
                     </div>
+                    ${scaleLevels(c.SCALE_TYPE) ? anchorsHtml(c) : ''}
                 </div>
-                <div class="wt">${renew ? 'Điểm nếu “Có”' : 'Tỉ trọng'}<br><input type="number" class="form-control form-control-sm" data-ck="WEIGHT" value="${c.WEIGHT}" min="0" step="0.5" ${ro()}></div>
+                <div class="wt"><select class="form-select form-select-sm er-ct" data-ck="SCALE_TYPE" aria-label="Kiểu chấm câu ${i + 1}" ${ro() || (!scaleReady ? 'disabled' : '')}>
+                        ${Object.entries(CRIT_TYPES).map(([v, l]) => `<option value="${v}" ${c.SCALE_TYPE === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
+                    ${c.SCALE_TYPE === 'YESNO' ? 'Điểm nếu “Có”' : 'Điểm tối đa'}<br><input type="number" class="form-control form-control-sm" data-ck="WEIGHT" value="${c.WEIGHT}" min="0" step="0.5" ${ro()}></div>
                 <div class="act">
                     <button type="button" data-act="up" ${ro() || i === 0 ? 'disabled' : ''} title="Lên">▲</button>
                     <button type="button" data-act="down" ${ro() || i === nCrit - 1 ? 'disabled' : ''} title="Xuống">▼</button>
@@ -310,7 +325,7 @@
         // 5. HĐ tiếp theo & khác
         document.getElementById('erPolicy').innerHTML = (renew
             ? `<div class="er-line">Hết HĐ <b>lần 1</b> → ký ${gTerm('NEXT_TERM_1')} · <b>từ lần 2</b> → ký ${gTerm('NEXT_TERM_2')}</div>
-               <div class="er-line">Phòng <b>văn phòng</b> (ngưỡng văn phòng + có Expat chấm): ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>`
+               <div class="er-line">Phòng <b>văn phòng</b> (dùng ngưỡng điểm văn phòng · Staff phải có mô tả công việc): ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>`
             : `<div class="er-line">Thử việc đạt → ký ${gTerm('NEXT_TERM_1')}.</div>
                <div class="er-line">Phòng có đánh giá thử việc: ${gText('STAFF_DEPTS', 'vd A01001')} <span class="er-note">(cách nhau dấu phẩy)</span></div>
                <div class="er-line">ERP <b>trống ngày hết thử việc</b> → <b>không</b> đánh giá thử việc (người cũ quay lại ký HĐ luôn, không có thử việc).</div>
@@ -319,6 +334,41 @@
 
         document.getElementById('erAddCrit').disabled = viewingOld;
         markDirty();
+    }
+
+    // ── Kiểu chấm THEO TỪNG CÂU (24/12/2026, khớp HR_api EmpEvalRuleService.CritPoints) ──
+    const CRIT_TYPES = { YESNO: 'Có / Không', L4: '4 mức', L5: '5 mức', POINT: 'Điểm số' };
+    const SCALE_NAMES = { L4: ['Chưa đạt', 'Cần cải thiện', 'Đạt', 'Tốt'], L5: ['Kém', 'Chưa đạt', 'Đạt', 'Khá', 'Tốt'] };
+    const SCALE_DEF = { L4: [0, 40, 75, 100], L5: [0, 25, 50, 75, 100] };
+    function scaleLevels(t) { return t === 'L4' ? 4 : t === 'L5' ? 5 : 0; }
+    // SCALE_PCTS dạng "L4=0,40,75,100;L5=0,25,50,75,100"
+    function pctMap() {
+        const m = {};
+        String(rs.SCALE_PCTS || '').split(';').forEach(p => { const [k, v] = p.split('='); if (SCALE_DEF[k] && v) m[k] = v.split(',').map(Number); });
+        ['L4', 'L5'].forEach(k => { if (!m[k] || m[k].length !== SCALE_DEF[k].length || m[k].some(isNaN)) m[k] = SCALE_DEF[k].slice(); });
+        return m;
+    }
+    const setPctMap = m => { rs.SCALE_PCTS = ['L4', 'L5'].map(k => k + '=' + m[k].join(',')).join(';'); };
+    function scaleHtml() {
+        const used = ['L4', 'L5'].filter(t => rs.CRITERIA.some(c => c.SCALE_TYPE === t)), m = pctMap();
+        const banner = scaleReady ? '' : '<div class="er-banner mb-2">Chưa thêm cột kiểu chấm theo câu trên DB (note.txt 24/12/2026) — đang dùng kiểu mặc định, chưa đổi được.</div>';
+        const guide = `<div class="er-note">Kiểu chấm từng câu: <b>Có / Không</b> (Có được trọn điểm) · <b>4 mức / 5 mức</b> (điểm câu × % của mức, có câu mô tả từng mức) · <b>Điểm số</b> (quản lý nhập 0 tới điểm tối đa). Đổi kiểu áp dụng cho hồ sơ tạo sau khi lưu.</div>`;
+        if (!used.length) return `<div class="er-scale">${banner}${guide}</div>`;
+        return `<div class="er-scale">${banner}${guide}` + used.map(t => {
+            const n = scaleLevels(t), pc = m[t];
+            return `<div class="er-line mt-2"><b>% điểm thang ${n} mức</b> <span class="er-note">(tăng dần · mức cao nhất luôn 100% · vd câu 20 điểm chọn “${SCALE_NAMES[t][n - 2]}” được ${Math.round(20 * pc[n - 2]) / 100} điểm)</span></div>
+                <div class="er-scale-lv">${SCALE_NAMES[t].map((nm, i) => `<label class="er-lv"><span class="er-lv-n">Mức ${i + 1} · ${nm}</span>
+                    <span class="er-lv-in"><input type="number" class="form-control form-control-sm" data-pct="${t}:${i}" value="${pc[i]}" min="0" max="100" step="1" ${i === n - 1 ? 'readonly' : ''}> %</span></label>`).join('')}</div>`;
+        }).join('') + `</div>`;
+    }
+    function anchorsHtml(c) {
+        const n = scaleLevels(c.SCALE_TYPE);
+        const ph = lang => SCALE_NAMES[c.SCALE_TYPE].map((nm, i) => `${lang === 'vi' ? 'Mức' : lang === 'en' ? 'Level' : '수준'} ${i + 1} (${nm})…`).join('\n');
+        const has = c.ANCHORS_VI || c.ANCHORS_EN || c.ANCHORS_KO;
+        return `<details class="er-anchors" ${has ? '' : 'open'}><summary>Mô tả từng mức <span class="er-note">(mỗi dòng 1 mức, từ mức 1 — quản lý thấy khi chấm; để trống thì quản lý chỉ thấy tên mức)</span></summary>
+            <textarea class="form-control form-control-sm" data-ck="ANCHORS_VI" rows="${n}" maxlength="1000" placeholder="${ph('vi')}" ${ro()}>${esc(c.ANCHORS_VI)}</textarea>
+            <div class="tr"><textarea class="form-control form-control-sm" data-ck="ANCHORS_EN" rows="${n}" maxlength="1000" placeholder="${ph('en')}" ${ro()}>${esc(c.ANCHORS_EN)}</textarea>
+            <textarea class="form-control form-control-sm" data-ck="ANCHORS_KO" rows="${n}" maxlength="1000" placeholder="${ph('ko')}" ${ro()}>${esc(c.ANCHORS_KO)}</textarea></div></details>`;
     }
 
     // ── Điểm cộng (05/12/2026, khớp HR_api EmpEvalScoreService.TrainingBonusAsync / RescoreAsync) ──
@@ -406,6 +456,9 @@
             if (t.dataset.g === 'DEC_MODE') { render(); return; }
         }
         else if (t.dataset.auto) rs.AUTO_FINAL = t.checked ? 'Y' : 'N';
+        else if (t.dataset.pct != null) {
+            const [k, idx] = t.dataset.pct.split(':'), m = pctMap(); m[k][+idx] = Number(t.value) || 0; setPctMap(m);
+        }
         else if (t.dataset.bk) {
             rs.BONUS_COURSES[+t.dataset.bi][t.dataset.bk] = Number(t.value) || 0;
             if (t.dataset.bk === 'COURSE_ID') { render(); return; }   // cập nhật danh sách khoá còn chọn được
@@ -419,11 +472,12 @@
             const c = rs.CRITERIA[+t.closest('[data-c]').dataset.c];
             c[t.dataset.ck] = t.dataset.ck === 'WEIGHT' ? (Number(t.value) || 0) : (t.value === '' ? null : t.value);
             if (t.dataset.ck === 'WEIGHT') renderWeightSum();
+            if (t.dataset.ck === 'SCALE_TYPE') { render(); return; }   // hiện / ẩn ô mô tả mức + bảng % thang
         }
         markDirty();
     });
     document.addEventListener('change', e => {
-        if ((e.target.type === 'checkbox' && (e.target.closest('.er-item') || e.target.dataset.auto)) || e.target.tagName === 'SELECT' && e.target.dataset.g)
+        if ((e.target.type === 'checkbox' && (e.target.closest('.er-item') || e.target.dataset.auto)) || e.target.tagName === 'SELECT' && (e.target.dataset.g || e.target.dataset.ck === 'SCALE_TYPE'))
             e.target.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
@@ -443,7 +497,7 @@
         render();
     });
     document.getElementById('erAddCrit').addEventListener('click', () => {
-        rs.CRITERIA.push({ SEQ: rs.CRITERIA.length + 1, NAME_VI: '', NAME_EN: '', NAME_KO: '', SCORE_TYPE: form === 'PROBATION' ? 'POINT' : 'YESNO', WEIGHT: 0 });
+        rs.CRITERIA.push({ SEQ: rs.CRITERIA.length + 1, NAME_VI: '', NAME_EN: '', NAME_KO: '', SCORE_TYPE: form === 'PROBATION' ? 'POINT' : 'YESNO', SCALE_TYPE: form === 'PROBATION' ? 'POINT' : 'YESNO', WEIGHT: 0 });
         render();
         document.querySelector('.er-crit:last-child [data-ck=NAME_VI]')?.focus();
     });
@@ -494,7 +548,7 @@
         if (seq !== loadSeq) return;
         if (!d.success) { window.showToast?.(d.message || 'Không tải được quy tắc', 'error'); return; }
         rs = d.data; tablesReady = d.tablesReady !== false; decisionReady = d.decisionReady !== false; viewingOld = false; orig = '';
-        bonusReady = d.bonusReady !== false; courses = d.courses || courses;
+        bonusReady = d.bonusReady !== false; scaleReady = d.scaleReady !== false; courses = d.courses || courses;
         await loadVersions();
         if (seq !== loadSeq) return;
         render();

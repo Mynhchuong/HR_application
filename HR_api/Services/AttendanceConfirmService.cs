@@ -86,7 +86,7 @@ public class AttendanceConfirmService
         string callerEmpCd, bool isAdminOrHr,
         string? deptId, string? lineId, string? workId, string? search,
         DateTime fromDate, DateTime toDate, string? status, string? missingType,
-        int page, int pageSize)
+        int page, int pageSize, string? view = null)
     {
         // Ép trần "hôm qua" bất kể FE truyền gì lên — dữ liệu ADD_TIME hôm nay chưa chốt (xem ghi
         // chú ở SubmitWorkerConfirmAsync), loại hẳn khỏi danh sách được khai/duyệt (yêu cầu 2026-09-22).
@@ -97,8 +97,9 @@ public class AttendanceConfirmService
         // Phạm vi theo HR_USERS_DEPT giống Home (24/12/2026): người có vai phòng HR nhưng vai chính là quản lý
         // (vd 18042301 DeputyManager) trước đây bị coi là HR → thấy cả công ty + mất nút Xác nhận.
         var mainRole = await GetRoleNameAsync(callerEmpCd);
-        isAdminOrHr = await SeesWholeCompanyAsync(callerEmpCd, isAdminOrHr, mainRole);
-        bool canConfirm = mainRole is not ("Admin" or "HR") && await _approvalConfig.HasApprovalPermissionAsync(mainRole);
+        isAdminOrHr = await SeesWholeCompanyAsync(callerEmpCd, isAdminOrHr, mainRole, view);
+        // Trang HR (view=hr) chỉ xem / nhắc / làm lại — không bao giờ có nút Xác nhận.
+        bool canConfirm = view != "hr" && mainRole is not ("Admin" or "HR") && await _approvalConfig.HasApprovalPermissionAsync(mainRole);
 
         OTScopeFilterHelper.FilterResult? scopeFilter = null;
         if (!isAdminOrHr)
@@ -363,9 +364,9 @@ public class AttendanceConfirmService
     public async Task<OtSuppPendingListResponse> GetSuppPendingOtAsync(
         string callerEmpCd, bool isAdminOrHr,
         string? deptId = null, string? lineId = null, string? workId = null, string? search = null,
-        DateTime? fromDate = null, DateTime? toDate = null)
+        DateTime? fromDate = null, DateTime? toDate = null, string? view = null)
     {
-        isAdminOrHr = await SeesWholeCompanyAsync(callerEmpCd, isAdminOrHr, await GetRoleNameAsync(callerEmpCd));
+        isAdminOrHr = await SeesWholeCompanyAsync(callerEmpCd, isAdminOrHr, await GetRoleNameAsync(callerEmpCd), view);
         OTScopeFilterHelper.FilterResult? scopeFilter = null;
         if (!isAdminOrHr)
         {
@@ -483,9 +484,9 @@ public class AttendanceConfirmService
     // Clerk/Supervisor/DeputyManager/Manager (hoặc Admin/HR) bấm "Nhắc xác nhận" từ danh sách trên —
     // gửi lại ĐÚNG thông báo OT_SUPP_REQUEST cho NV, KHÔNG đụng SUPP_REQUESTED_DATE nên hạn 3 ngày
     // giữ nguyên (chỉ nhắc, không gia hạn). Quản lý thường bị chặn scope giống ManagerConfirmAsync.
-    public async Task<SimpleApiResponse> RemindSuppOtAsync(string actorEmpcd, bool isAdminOrHr, string empcd, DateTime workDate)
+    public async Task<SimpleApiResponse> RemindSuppOtAsync(string actorEmpcd, bool isAdminOrHr, string empcd, DateTime workDate, string? view = null)
     {
-        isAdminOrHr = await SeesWholeCompanyAsync(actorEmpcd, isAdminOrHr, await GetRoleNameAsync(actorEmpcd));
+        isAdminOrHr = await SeesWholeCompanyAsync(actorEmpcd, isAdminOrHr, await GetRoleNameAsync(actorEmpcd), view);
         if (!isAdminOrHr)
         {
             bool inScope = (await _oracleService.ExecuteQueryAsync(@"
@@ -1041,12 +1042,18 @@ public class AttendanceConfirmService
     // ─────────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────────
-    // Xem TOÀN CÔNG TY khi: vai chính Admin, hoặc là HR (vai chính/vai phòng) mà KHÔNG được gán phòng ban nào.
-    // Ai có dòng HR_USERS_DEPT → chỉ thấy đúng phạm vi đó (cùng luật với Home — HomeSummaryService).
-    private async Task<bool> SeesWholeCompanyAsync(string callerEmpCd, bool isAdminOrHr, string? mainRole)
+    // Xem TOÀN CÔNG TY khi: vai CHÍNH là HR / Admin (nhân viên phòng nhân sự — dù có dòng HR_USERS_DEPT để duyệt việc
+    // khác), hoặc chỉ có vai phòng HR/Admin mà KHÔNG được gán phòng ban nào. Vai chính là quản lý / thư ký kèm vai phòng
+    // HR/Admin -> theo đúng phòng ban được gán (như Home). 24/12/2026: bản đầu bắt cả HR vai chính theo phạm vi -> 3 HR
+    // (24120401, 15101601, 20072702) chỉ còn thấy vài tổ, không thấy 26042018.
+    // view: 24/12/2026 tách 2 trang — "hr" (AttendanceConfirm/Hr) = toàn công ty cho ai có vai HR/Admin (chính hoặc
+    // phòng); "mgr" (AttendanceConfirm/Index) = luôn theo HR_USERS_DEPT; bỏ trống = quy tắc cũ (trang Expat, badge).
+    private async Task<bool> SeesWholeCompanyAsync(string callerEmpCd, bool isAdminOrHr, string? mainRole, string? view = null)
     {
         if (!isAdminOrHr) return false;
-        if (mainRole == "Admin") return true;
+        if (view == "hr") return true;
+        if (view == "mgr") return false;
+        if (mainRole is "Admin" or "HR") return true;
         var cnt = await _oracleService.ExecuteQueryAsync(
             "SELECT COUNT(*) CNT FROM HRMS.HR_USERS_DEPT WHERE EMPCD = :SE AND ROWNUM = 1",
             r => Convert.ToInt32(r["CNT"]), new OracleParameter("SE", callerEmpCd));

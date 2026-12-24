@@ -177,6 +177,7 @@ public class RemindSuppOtRequest
     public string EMPCD       { get; set; } = "";
     public string WORK_DATE   { get; set; } = "";
     public string ACTOR_EMPCD { get; set; } = "";
+    public string? VIEW       { get; set; }      // "hr" = trang HR, "mgr" = trang quản lý
 }
 
 public class AttConfirmLogEntry

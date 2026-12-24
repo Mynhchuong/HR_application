@@ -123,6 +123,10 @@
         ["prefilled"] = L("Đã điền sẵn theo kết quả của {0} — đổi câu nào bạn thấy khác.", "Pre-filled with {0}'s answers — change any you disagree with."),
         ["conclusion"] = L("Kết luận của bạn", "Your conclusion"),
         ["keepPrevBtn"] = L("Giữ nguyên như cấp trước & gửi", "Keep previous result & submit"),
+        ["lvL4"] = L("Chưa đạt|Cần cải thiện|Đạt|Tốt", "Below|Needs improvement|Meets|Good"),
+        ["lvL5"] = L("Kém|Chưa đạt|Đạt|Khá|Tốt", "Poor|Below|Meets|Good|Excellent"),
+        ["lvWord"] = L("Mức", "Rating level"),   // không dùng "Level": ExpatText.Ko đã có "Level" = 직급 (chức vụ)
+        ["needLevel"] = L("Chọn mức cho từng tiêu chí", "Choose a level for every criterion"),
         ["hint"]              = L("Thông tin đánh giá là bảo mật — nhân viên không nhận thông báo và không xem được kết quả.", "Evaluations are confidential — employees are not notified and cannot see results."),
     };
     ViewData["Title"] = T["title"];
@@ -199,6 +203,17 @@
     .rv-crit { display: grid; grid-template-columns: 1fr auto; gap: .6rem; align-items: center; padding: .5rem 0; border-top: 1px solid #f1f5f9; }
     .rv-crit .nm { font-size: .85rem; color: #0f172a; }
     .rv-crit .prev { font-size: .7rem; }
+    /* Thang mức (24/12/2026): nút to dễ chạm, màu từ đỏ (thấp) tới xanh (cao) khi chọn */
+    .rv-crit.lv { grid-template-columns: 1fr; gap: .45rem; }   /* .rv-crit là grid 2 cột — thang mức thì 1 cột: tên trên, nút dưới */
+    .rv-crit.lv > div:last-child { width: 100%; }
+    .rv-lv { display: flex; gap: .3rem; width: 100%; }
+    .rv-lv button { flex: 1 1 0; min-width: 0; }
+    .rv-lv button { min-width: 64px; min-height: 48px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #475569; display: inline-flex; flex-direction: column; align-items: center; justify-content: center; padding: .2rem .4rem; line-height: 1.1; }
+    .rv-lv button b { font-size: 1rem; } .rv-lv button small { font-size: .66rem; font-weight: 600; }
+    .rv-lv button.on { color: #fff; border-color: transparent; background: #16a34a; }
+    .rv-lv button.on.l1of4, .rv-lv button.on.l1of5, .rv-lv button.on.l2of5 { background: #dc2626; }
+    .rv-lv button.on.l2of4, .rv-lv button.on.l3of5 { background: #d97706; }
+    .rv-anchor { font-size: .8rem; color: #334155; background: #f8fafc; border-left: 3px solid #0ea5e9; padding: .3rem .5rem; margin-top: .35rem; border-radius: 6px; text-align: left; }
     .rv-yn { display: inline-flex; border: 1px solid #cbd5e1; border-radius: 10px; overflow: hidden; }
     .rv-yn button { border: 0; background: #fff; padding: .35rem .9rem; font-weight: 700; font-size: .8rem; color: #475569; }
     .rv-yn button.on.y { background: #16a34a; color: #fff; } .rv-yn button.on.n { background: #dc2626; color: #fff; }
@@ -388,6 +403,30 @@
         + (r.NEXT_FROM ? ` ${dmy(r.NEXT_FROM)} – ${r.NEXT_TO ? dmy(r.NEXT_TO) : T.indefinite}` : '');
     const critPts = (crit, c) => crit.every(x => !Number(x.WEIGHT)) ? Math.round(10000 / crit.length) / 100 : Number(c.WEIGHT) || 0;
     const critName = c => (LANG === 'ko' && c.NAME_KO) || (LANG !== 'vi' && c.NAME_EN) || c.NAME_VI;   // EN/KO trống -> tiếng Việt
+    // Thang mức tái ký (24/12/2026): L4/L5 — VAL lưu số mức 1..N; điểm = tỉ trọng × % mức (khớp EmpEvalRuleService.RenewScore)
+    // Kiểu chấm THEO TỪNG CÂU (24/12/2026): c.SCALE_TYPE = YESNO | L4 | L5 | POINT (API đã quy đổi câu cũ) — khớp
+    // EmpEvalRuleService.CritPoints: YESNO Có = trọn điểm · Ln = điểm × % mức (VAL = số mức) · POINT = nhập 0..điểm tối đa
+    const lvCount = t => t === 'L4' ? 4 : t === 'L5' ? 5 : 0;
+    const lvNames = t => (t === 'L5' ? T.lvL5 : T.lvL4).split('|');
+    const anchorsOf = c => String((LANG === 'ko' && c.ANCHORS_KO) || (LANG !== 'vi' && c.ANCHORS_EN) || c.ANCHORS_VI || '').split('\n').map(x => x.trim());
+    const lvLabel = (t, v) => `${T.lvWord} ${v} · ${lvNames(t)[v - 1] || ''}`;
+    const ctype = (c, renew) => c.SCALE_TYPE || (renew ? 'YESNO' : 'POINT');
+    const critMax = (crit, c, renew) => renew ? critPts(crit, c) : (Number(c.WEIGHT) || 0);
+    function critScore(crit, c, v, renew, pcts) {
+        if (v == null || v === '') return 0;
+        v = Number(v); const t = ctype(c, renew), n = lvCount(t), w = critMax(crit, c, renew);
+        if (n) return v >= 1 && v <= n ? w * ((pcts && pcts[t]) || (t === 'L5' ? [0, 25, 50, 75, 100] : [0, 40, 75, 100]))[v - 1] / 100 : 0;
+        if (t === 'POINT') return Math.max(0, Math.min(w, v));
+        return v >= 1 ? w : 0;
+    }
+    const valLabel = (crit, c, v, renew) => { const t = ctype(c, renew); return lvCount(t) ? lvLabel(t, v) : t === 'POINT' ? `${v} / ${critMax(crit, c, renew)}` : (v >= 1 ? T.yes : T.no); };
+    // Ô hiển thị 1 câu trả lời (bảng các cấp)
+    function ansChip(crit, c, v, renew) {
+        const t = ctype(c, renew), n = lvCount(t);
+        if (t === 'POINT') return `<b>${v}</b><span class="rv-sub"> / ${critMax(crit, c, renew)}</span>`;
+        const ok = n ? v >= n - 1 : v >= 1;
+        return `<span class="rv-chip ${ok ? 'Y' : 'N'}">${esc(valLabel(crit, c, v, renew))}</span>`;
+    }
 
     let tab = 'TODO', rows = [], cur = null;
     const selected = new Set();
@@ -633,7 +672,10 @@
         const mine = myLevel && myLevel.STATUS === 'DONE' ? ansOf(myLevel.SEQ) : { ...prevAns };
         // Gợi ý sẵn theo cùng 1 nguồn: đã chấm -> kết quả của mình; chưa (kể cả được HR yêu cầu làm lại) -> kết quả cấp trước
         const passLine = x.passManager ?? 80;
-        cur = { id, renew, crit, prevAns, ans: mine, passLine, isStaff: h.IS_STAFF === 'Y',
+        // Câu nhắc chấm: toàn câu mức -> "Chọn mức…", toàn Có/Không -> như cũ, trộn kiểu -> "Chấm đủ tất cả tiêu chí"
+        const allLevel = crit.length > 0 && crit.every(c => lvCount(ctype(c, renew)) > 0), allYesNo = crit.every(c => ctype(c, renew) === 'YESNO');
+        const stepCrit = allLevel ? T.needLevel : allYesNo ? T.guide2 : T.needAll;
+        cur = { id, renew, crit, prevAns, ans: mine, passLine, isStaff: h.IS_STAFF === 'Y', pcts: x.scalePcts || null, needMsg: allLevel ? T.needLevel : T.needAll,
                 agree: (myLevel && myLevel.STATUS === 'DONE' ? myLevel.AGREE : prevDone?.AGREE) || null, firstDetailed: !prevDone,
                 // Expat là cấp chấm đầu tiên (các cấp dưới trống): chỉ bắt buộc mô tả tiếng Anh — khớp EmpEvalReviewService
                 expatLv: myLevel?.LEVEL_CD === 'EXPAT' };
@@ -659,7 +701,7 @@
                 const ic = me ? '👉' : l.STATUS === 'DONE' ? '✓' : l.STATUS === 'TIMEOUT' ? '⏱' : '○';
                 return `<span class="rv-step ${me ? 'me' : l.STATUS === 'DONE' ? 'done' : ''}">${ic} ${me ? T.you : esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</span>`;
             }).join('<span class="rv-step-arr">›</span>') + `<span class="rv-step-arr">›</span><span class="rv-step">○ ${T.hrFinal}</span>`;
-            const steps = renew ? [T.guide1, T.guide2, T.guide3, T.guide4] : [T.guide4];
+            const steps = renew ? [T.guide1, stepCrit, T.guide3, T.guide4] : [stepCrit, T.guide4];
             html += `<div class="rv-guide"><div class="rv-chain">${chain}</div>
                 <div class="rv-guide-t">${T.guideTitle}</div>
                 <ol>${steps.map(sx => `<li>${esc(sx)}</li>`).join('')}</ol>
@@ -688,7 +730,7 @@
                 html += `<table class="rv-table rv-mx"><thead><tr><th>${T.criteria}</th>${mx.map(l => `<th>${esc(LV[l.LEVEL_CD])}</th>`).join('')}</tr></thead><tbody>`
                     + crit.map(c => `<tr><td>${c.SEQ}. ${esc(critName(c))}${renew ? ` <span class="rv-sub">(${critPts(crit, c)} ${T.pts})</span>` : ''}</td>${mx.map(l => {
                         const v = ansOf(l.SEQ)[c.SEQ];
-                        return `<td>${v == null ? '—' : renew ? `<span class="rv-chip ${v >= 1 ? 'Y' : 'N'}">${v >= 1 ? T.yes : T.no}</span>` : `<b>${v}</b><span class="rv-sub"> / ${c.WEIGHT}</span>`}</td>`;
+                        return `<td>${v == null ? '—' : ansChip(crit, c, v, renew)}</td>`;
                     }).join('')}</tr>`).join('') + '</tbody></table>';
         }
 
@@ -763,22 +805,26 @@
     }
 
     function renderCrit() {
-        const { renew, crit, ans, prevAns } = cur;
+        const { renew, crit, ans, prevAns, pcts } = cur;
         document.getElementById('rvCrit').innerHTML = crit.map(c => {
-            const v = ans[c.SEQ], pv = prevAns[c.SEQ];
+            const v = ans[c.SEQ], pv = prevAns[c.SEQ], t = ctype(c, renew), n = lvCount(t), max = critMax(crit, c, renew);
             const changed = pv != null && v != null && Number(v) !== Number(pv);
-            const input = renew
+            const anc = n ? anchorsOf(c) : [];
+            const input = n
+                ? `<span class="rv-lv" data-seq="${c.SEQ}">${lvNames(t).map((nm, i) => `<button type="button" class="${v === i + 1 ? 'on' : ''} l${i + 1}of${n}" data-v="${i + 1}" title="${esc(anc[i] || nm)}"><b>${i + 1}</b><small>${esc(nm)}</small></button>`).join('')}</span>
+                   ${v && anc[v - 1] ? `<div class="rv-anchor">${esc(anc[v - 1])}</div>` : ''}`
+                : t === 'YESNO'
                 ? `<span class="rv-yn" data-seq="${c.SEQ}"><button type="button" class="y ${v === 1 ? 'on' : ''}" data-v="1">${T.yes}</button><button type="button" class="n ${v === 0 ? 'on' : ''}" data-v="0">${T.no}</button></span>`
-                : `<input type="number" class="form-control form-control-sm rv-pt" data-seq="${c.SEQ}" min="0" max="${c.WEIGHT}" step="0.5" value="${v ?? ''}" style="width:90px"> <span class="rv-sub">/ ${c.WEIGHT}</span>`;
-            const prevTxt = pv == null ? '' : `${T.prev}: ${renew ? (pv >= 1 ? T.yes : T.no) : pv}`;
-            return `<div class="rv-crit ${changed ? 'changed' : ''}"><div><div class="nm">${c.SEQ}. ${esc(critName(c))}${renew ? ` <span class="rv-sub">(${critPts(crit, c)} ${T.pts})</span>` : ''}</div>
+                : `<input type="number" class="form-control form-control-sm rv-pt" data-seq="${c.SEQ}" min="0" max="${max}" step="0.5" value="${v ?? ''}" style="width:90px"> <span class="rv-sub">/ ${max}</span>`;
+            const prevTxt = pv == null ? '' : `${T.prev}: ${valLabel(crit, c, pv, renew)}`;
+            return `<div class="rv-crit ${changed ? 'changed' : ''} ${n ? 'lv' : ''}"><div><div class="nm">${c.SEQ}. ${esc(critName(c))} <span class="rv-sub">(${max} ${T.pts})</span></div>
                 <div class="prev rv-sub">${prevTxt}${changed ? ' · <b class="text-warning">' + T.changed + '</b>' : ''}</div></div><div>${input}</div></div>`;
         }).join('');
-        if (!renew) document.getElementById('rvTotal').innerHTML = (() => { const s = crit.reduce((a, c) => a + (Number(ans[c.SEQ]) || 0), 0); return `<span class="${s >= cur.passLine ? 'rv-ok' : 'rv-bad'}">${s}</span>`; })();
-        // Tái ký: điểm = tổng tỉ trọng các tiêu chí "Có"; dưới ngưỡng HR đặt -> khoá "Đồng ý ký HĐ" (API chặn y vậy)
+        const score = Math.round(crit.reduce((a, c) => a + critScore(crit, c, ans[c.SEQ], renew, pcts), 0) * 100) / 100;
+        if (!renew) document.getElementById('rvTotal').innerHTML = `<span class="${score >= cur.passLine ? 'rv-ok' : 'rv-bad'}">${score}</span>`;
+        // Tái ký: dưới ngưỡng HR đặt -> khoá "Đồng ý ký HĐ" (API chặn y vậy)
         if (renew && document.getElementById('rvAgree')) {
-            const score = Math.round(crit.filter(c => Number(ans[c.SEQ]) >= 1).reduce((a, c) => a + critPts(crit, c), 0) * 100) / 100;
-            const maxPts = Math.round(crit.reduce((a, c) => a + critPts(crit, c), 0) * 100) / 100;
+            const maxPts = Math.round(crit.reduce((a, c) => a + critMax(crit, c, renew), 0) * 100) / 100;
             const canY = score >= cur.passLine, yl = document.querySelector('#rvAgree label.Y');
             if (!canY && cur.agree === 'Y') cur.agree = null;
             yl.classList.toggle('off', !canY); yl.querySelector('input').disabled = !canY;
@@ -791,7 +837,7 @@
 
     function wireForm() {
         document.getElementById('rvCrit').addEventListener('click', e => {
-            const b = e.target.closest('.rv-yn button'); if (!b) return;
+            const b = e.target.closest('.rv-yn button, .rv-lv button'); if (!b) return;
             cur.ans[+b.parentElement.dataset.seq] = +b.dataset.v; renderCrit();
         });
         document.getElementById('rvCrit').addEventListener('change', e => {
@@ -807,7 +853,7 @@
         const { renew, crit, ans } = cur;
         const body = { CASE_ID: cur.id, CONFIRM_ALL: confirmAll, REMARK: document.getElementById('rvRemark')?.value || null };
         if (!confirmAll) {
-            if (crit.some(c => ans[c.SEQ] == null || ans[c.SEQ] === '')) { window.showToast?.(T.needAll, 'warning'); return; }
+            if (crit.some(c => ans[c.SEQ] == null || ans[c.SEQ] === '')) { window.showToast?.(cur.needMsg, 'warning'); return; }
             if (renew && !cur.agree) { window.showToast?.(T.needAgree, 'warning'); return; }
             body.ANSWERS = crit.map(c => ({ CRIT_SEQ: c.SEQ, VAL: Number(ans[c.SEQ]) }));
             body.AGREE = cur.agree;

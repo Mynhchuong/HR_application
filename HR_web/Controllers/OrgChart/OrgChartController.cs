@@ -120,6 +120,42 @@ public class OrgChartController : BaseController
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"SoDoToChuc_{now:yyyyMMdd_HHmm}.xlsx");
     }
 
+    // Nhập Excel cả sơ đồ (24/12/2026) — xem Helpers/OrgChartImport.cs + HR_api node-import.
+    // Tải mẫu = sơ đồ đang mở, mỗi hộp 1 dòng; HR sửa rồi nhập lại -> xem trước -> lưu.
+    [HttpGet]
+    public async Task<IActionResult> ImportTemplate(int id)
+    {
+        if (!CurrentUser.HasAnyRole("HR", "Admin")) return Forbid();
+        var d = JObject.Parse(await _svc.ChartAsync(id, Emp));
+        if (d["success"]?.Value<bool>() != true) return BadRequest(d["message"]?.ToString());
+        string name = (string?)d["chart"]?["name"] ?? "";
+        var bytes = OrgChartImport.BuildTemplate(id, name, (int?)d["chart"]?["revision"] ?? 0, OrgChartExcel.ParseNodes(d["nodes"] as JArray), DateTime.Now);
+        var safe = string.Concat(name.Where(c => char.IsLetterOrDigit(c) || c is '_' or '-')).Trim();
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"NhapSoDo_{(safe == "" ? id.ToString() : safe)}_{DateTime.Now:yyyyMMdd}.xlsx");
+    }
+
+    // Bước 1: đọc file + xem trước (không ghi). Trả lại các dòng đã đọc để bước 2 gửi lên lưu, khỏi upload lại.
+    [HttpPost, ValidateAntiForgeryToken, RequestSizeLimit(10_000_000)]
+    public async Task<IActionResult> ImportPreview(int chartId, IFormFile? file)
+    {
+        if (!CurrentUser.HasAnyRole("HR", "Admin")) return Json(new { success = false, message = "Chỉ HR được nhập sơ đồ" });
+        if (file == null || file.Length == 0) return Json(new { success = false, message = "Chưa chọn file" });
+        await using var st = file.OpenReadStream();
+        var (rows, fileChartId, err) = OrgChartImport.Parse(st);
+        if (err != null) return Json(new { success = false, message = err });
+        var res = JObject.Parse(await _svc.ImportNodesAsync(new { ChartId = chartId, FileChartId = fileChartId, Rows = rows, Commit = false, Actor = Emp }));
+        res["rows"] = JArray.FromObject(rows);
+        res["fileChartId"] = fileChartId;
+        return Content(res.ToString(Newtonsoft.Json.Formatting.None), "application/json");
+    }
+
+    public class ImportReq { public int ChartId { get; set; } public int? FileChartId { get; set; } public int? Revision { get; set; } public List<OrgChartImport.Row>? Rows { get; set; } }
+
+    // Bước 2: lưu (API kiểm lại toàn bộ + chặn nếu sơ đồ bị sửa sau lúc xem trước)
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> ImportCommit([FromBody] ImportReq r) => Content(await _svc.ImportNodesAsync(new
+        { r.ChartId, r.FileChartId, r.Rows, r.Revision, Commit = true, Actor = Emp }), "application/json");
+
     public class ConfigReq { public bool WorkerView { get; set; } }
 
     [HttpPost, ValidateAntiForgeryToken]

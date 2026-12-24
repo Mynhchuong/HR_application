@@ -12,7 +12,7 @@ public class UserDeptService
         _api = api;
     }
 
-    public async Task<object?> GetListAsync(string? empcd, string? deptcd, string? linecd, string? workcd, int page, int pageSize)
+    public async Task<object?> GetListAsync(string? empcd, string? deptcd, string? linecd, string? workcd, int page, int pageSize, string? issue = null)
     {
         try
         {
@@ -21,6 +21,7 @@ public class UserDeptService
             if (!string.IsNullOrEmpty(deptcd)) q.Add($"deptcd={Uri.EscapeDataString(deptcd)}");
             if (!string.IsNullOrEmpty(linecd)) q.Add($"linecd={Uri.EscapeDataString(linecd)}");
             if (!string.IsNullOrEmpty(workcd)) q.Add($"workcd={Uri.EscapeDataString(workcd)}");
+            if (!string.IsNullOrEmpty(issue))  q.Add($"issue={Uri.EscapeDataString(issue)}");
             q.Add($"page={page}");
             q.Add($"page_size={pageSize}");
 
@@ -110,4 +111,11 @@ public class UserDeptService
         }
         catch { return false; }
     }
+
+    // 24/12/2026 sửa / xoá nhiều — trả nguyên JSON của API
+    private static async Task<string> Raw(HttpResponseMessage? res) =>
+        res == null || !res.IsSuccessStatusCode ? "{\"success\":false,\"message\":\"Lỗi kết nối API\"}" : await res.Content.ReadAsStringAsync();
+    public async Task<string> GetUserAsync(string empcd) => await Raw(await _api.GetAsync_Raw("UserDept/user", $"empcd={Uri.EscapeDataString(empcd)}"));
+    public async Task<string> SaveUserAsync(object body) => await Raw(await _api.PostAsync("UserDept/save-user", body));
+    public async Task<string> DeleteManyAsync(object body) => await Raw(await _api.PostAsync("UserDept/delete-many", body));
 }

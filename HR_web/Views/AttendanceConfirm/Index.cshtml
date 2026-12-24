@@ -1,5 +1,8 @@
 @{
-    ViewData["Title"] = "Xác nhận chấm công thiếu";
+    // Dùng chung cho 2 trang (24/12/2026): Index = quản lý (theo phòng ban được gán), Hr = HR/Admin (toàn công ty).
+    var isHrView = (string?)ViewBag.ListView == "hr";
+    var pageTitle = isHrView ? "Xác nhận chấm công thiếu — HR" : "Xác nhận chấm công thiếu";
+    ViewData["Title"] = pageTitle;
     var dateFrom = (string)(ViewBag.DateFrom ?? DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd"));
     var dateTo   = (string)(ViewBag.DateTo   ?? DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd"));
     // Dữ liệu ADD_TIME hôm nay chưa chốt (bên chấm công tự thêm vân tay tạm để kịp báo cáo 10h,
@@ -28,7 +31,7 @@
     <div class="card my-4">
         <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
             <div class="bg-gradient-success shadow-success border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <h6 class="text-white mb-0"><i class="bi bi-clock-history me-1"></i> Xác nhận chấm công thiếu</h6>
+                <h6 class="text-white mb-0"><i class="bi bi-clock-history me-1"></i> @pageTitle</h6>
                 <div class="d-flex align-items-center flex-wrap gap-2">
                     <button type="button" id="requestBtn" class="btn btn-sm mb-0 text-nowrap" style="background:#fff;color:#166534;font-weight:600;height:34px;" disabled>
                         <i class="bi bi-bell me-1"></i> Gửi yêu cầu xác nhận<span id="selCountBadge" class="badge bg-danger ms-1" style="display:none;">0</span>
@@ -247,6 +250,7 @@ const HR_REDO_URL = '@Url.Action("HrRequestRedo")';
 const CSRF_TOKEN  = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
 const CURRENT_EMPCD = '@ViewBag.CurrentEmpCd';
 const IS_ADMIN_OR_HR = @Html.Raw(ViewBag.IsAdminOrHr == true ? "true" : "false");
+const LIST_VIEW = '@(isHrView ? "hr" : "mgr")'; // API: hr = toàn công ty, mgr = theo HR_USERS_DEPT
 window.ATT_LOG_URL = '@Url.Action("GetLog")';
 $(document).on('click', '.att-log-btn', function () {
     showAttLogPopup(this.dataset.empcd, this.dataset.workdate, this.dataset.empname);
@@ -282,7 +286,7 @@ async function loadSuppPending() {
         const res = await $.getJSON(SUPP_PENDING_URL, {
             dept_id: $('#filterDept').val(), line_id: $('#filterLine').val(), work_id: $('#filterWork').val(),
             search: ($('#searchEmpcd').val() || '').trim(),
-            date_from: $('#filterDateFrom').val(), date_to: $('#filterDateTo').val()
+            date_from: $('#filterDateFrom').val(), date_to: $('#filterDateTo').val(), view: LIST_VIEW
         });
         suppPendingRows = (res && res.data) || [];
     } catch { suppPendingRows = []; }
@@ -349,7 +353,7 @@ async function remindSuppOt(empcd, workDate, btn) {
         const res = await $.ajax({
             url: '@Url.Action("RemindSuppOt")', type: 'POST', contentType: 'application/json',
             headers: { 'RequestVerificationToken': CSRF_TOKEN },
-            data: JSON.stringify({ EMPCD: empcd, WORK_DATE: workDate })
+            data: JSON.stringify({ EMPCD: empcd, WORK_DATE: workDate, VIEW: LIST_VIEW })
         });
         showToast ? showToast(res.message || (res.success ? 'Đã nhắc' : 'Lỗi'), res.success ? 'success' : 'error') : null;
     } catch { showToast ? showToast('Lỗi kết nối', 'error') : null; }
@@ -655,7 +659,7 @@ $('#requestBtn').on('click', async function () {
             tasks.push($.ajax({
                 url: '@Url.Action("RemindSuppOt")', type: 'POST', contentType: 'application/json',
                 headers: { 'RequestVerificationToken': CSRF_TOKEN },
-                data: JSON.stringify({ EMPCD: t.EMPCD, WORK_DATE: t.WORK_DATE })
+                data: JSON.stringify({ EMPCD: t.EMPCD, WORK_DATE: t.WORK_DATE, VIEW: LIST_VIEW })
             }));
         });
         const results = await Promise.all(tasks);
@@ -680,6 +684,7 @@ function getParams(page) {
         dept_id: $('#filterDept').val(), line_id: $('#filterLine').val(), work_id: $('#filterWork').val(),
         status: $('#filterStatus').val(),
         missing_type: $('#filterMissingType').val(),
+        view: LIST_VIEW,
         page, page_size: pageSize
     };
 }

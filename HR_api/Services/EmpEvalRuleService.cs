@@ -43,14 +43,96 @@ public class EmpEvalRuleService
     public const string  BonusItem = "BONUS";
     public const decimal BonusMaxDefault = 10;
 
-    // Điểm tái ký = tổng tỉ trọng các tiêu chí chấm "Có" (HR 02/12: tiêu chí Có/Không có tỉ trọng, tổng tối đa 100).
-    // Bộ quy tắc lưu trước đó chưa có tỉ trọng (toàn 0) -> chia đều 100 / số tiêu chí như cũ.
+    // ── Kiểu chấm THEO TỪNG CÂU (24/12/2026, cả tái ký lẫn thử việc) ──
+    //   YESNO = Có/Không (Có được trọn điểm câu) · L4 / L5 = thang 4 / 5 mức (điểm câu × % của mức) · POINT = nhập 0..điểm câu.
+    //   Câu chưa có kiểu (phiên bản cũ): tái ký = YESNO, thử việc = POINT. % mỗi mức cài chung ở phiên bản (SCALE_PCTS
+    //   "L4=0,40,75,100;L5=0,25,50,75,100"). Điểm quản lý = tổng điểm các câu (tái ký: tổng tối đa ≤ 100; thử việc: = 100).
+    //   Bộ quy tắc tái ký cũ chưa có tỉ trọng (toàn 0) -> chia đều 100 / số câu như trước.
+    public static readonly string[] CritTypes = { "YESNO", "L4", "L5", "POINT" };
+    public static int ScaleLevels(string? t) => t == "L4" ? 4 : t == "L5" ? 5 : 0;
+    private static readonly Dictionary<string, decimal[]> PctDefaults = new()
+    {
+        ["L4"] = new decimal[] { 0, 40, 75, 100 },
+        ["L5"] = new decimal[] { 0, 25, 50, 75, 100 },
+    };
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+    // Đọc SCALE_PCTS -> {L4: [...], L5: [...]}; dạng cũ trong ngày 24/12 ("0,40,75,100" + SCALE_TYPE) vẫn hiểu
+    public static Dictionary<string, List<decimal>> ParsePctsMap(string? raw, string? legacyType = null)
+    {
+        var map = new Dictionary<string, List<decimal>>();
+        foreach (var part in (raw ?? "").Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var kv = part.Split('=', 2);
+            string key = kv.Length == 2 ? kv[0].Trim().ToUpperInvariant() : (legacyType ?? "");
+            string csv = kv.Length == 2 ? kv[1] : kv[0];
+            if (!PctDefaults.ContainsKey(key)) continue;
+            map[key] = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                          .Select(x => decimal.TryParse(x, System.Globalization.NumberStyles.Number, Inv, out var d) ? d : -1).ToList();
+        }
+        return map;
+    }
+    public static List<decimal> PctsFor(EvalRuleset r, string type)
+    {
+        var l = ParsePctsMap(r.SCALE_PCTS, r.SCALE_TYPE).GetValueOrDefault(type);
+        return l != null && l.Count == ScaleLevels(type) && l.All(x => x >= 0) ? l : PctDefaults[type].ToList();
+    }
+    public static string FormatPcts(Dictionary<string, List<decimal>> m) =>
+        string.Join(";", m.OrderBy(k => k.Key).Select(k => k.Key + "=" + string.Join(",", k.Value.Select(d => d.ToString(Inv)))));
+
+    public static string DefaultCritType(string formType) => formType == "PROBATION" ? "POINT" : "YESNO";
+    public static string CritType(EvalRuleset r, EvalCriterion c)
+    {
+        var t = c.SCALE_TYPE?.Trim().ToUpperInvariant();
+        if (t != null && CritTypes.Contains(t)) return t;
+        if (r.FORM_TYPE == "RENEW" && ScaleLevels(r.SCALE_TYPE) > 0) return r.SCALE_TYPE!;   // bản trong ngày: kiểu chung cả phiên bản
+        return DefaultCritType(r.FORM_TYPE);
+    }
+
+    private static decimal CritMax(EvalRuleset r, IReadOnlyList<EvalCriterion> crit, EvalCriterion c) =>
+        r.FORM_TYPE == "RENEW" && crit.All(x => x.WEIGHT <= 0) ? 100m / crit.Count : c.WEIGHT;
+
+    // Điểm 1 câu theo kiểu chấm của câu đó
+    public static decimal CritPoints(EvalRuleset r, IReadOnlyList<EvalCriterion> crit, EvalCriterion c, decimal? val)
+    {
+        if (val is null) return 0;
+        decimal w = CritMax(r, crit, c);
+        var t = CritType(r, c);
+        int n = ScaleLevels(t);
+        if (n > 0) return val >= 1 && val <= n && val == Math.Floor(val.Value) ? w * PctsFor(r, t)[(int)val.Value - 1] / 100m : 0;
+        if (t == "POINT") return Math.Max(0, Math.Min(w, val.Value));
+        return val >= 1 ? w : 0;   // YESNO
+    }
+    public static decimal ManagerScore(EvalRuleset r, IReadOnlyList<EvalCriterion> crit, Func<int, decimal?> valOf) =>
+        crit.Count == 0 ? 0 : Math.Round(crit.Sum(c => CritPoints(r, crit, c, valOf(c.SEQ))), 2);
+
+    // Giá trị chấm có hợp lệ với kiểu của câu không (null = hợp lệ)
+    public static string? AnswerError(EvalRuleset r, IReadOnlyList<EvalCriterion> crit, EvalCriterion c, decimal val)
+    {
+        var t = CritType(r, c);
+        int n = ScaleLevels(t);
+        if (n > 0) return val < 1 || val > n || val != Math.Floor(val) ? $"Tiêu chí {c.SEQ}: chọn mức từ 1 đến {n}" : null;
+        if (t == "POINT") { var w = CritMax(r, crit, c); return val < 0 || val > w ? $"Tiêu chí {c.SEQ}: điểm từ 0 đến {w:0.##}" : null; }
+        return val is not (0 or 1) ? $"Tiêu chí {c.SEQ}: chỉ chọn Có / Không" : null;
+    }
+
     public static decimal RenewScore(IReadOnlyList<EvalCriterion> crit, Func<int, bool> isYes)
     {
         if (crit.Count == 0) return 0;
         bool noWeight = crit.All(c => c.WEIGHT <= 0);
         return Math.Round(crit.Where(c => isYes(c.SEQ)).Sum(c => noWeight ? 100m / crit.Count : c.WEIGHT), 2);
     }
+
+    // Mô tả mức: mỗi dòng = 1 mức theo VỊ TRÍ — giữ dòng trống ở giữa / đầu (mức chưa mô tả), chỉ bỏ dòng trống
+    // cuối (Enter thừa). Trước 24/12/2026 Trim() cả chuỗi làm mất dòng trống đầu -> mô tả bị lệch lên 1 mức.
+    public static string? NormAnchors(string? v)
+    {
+        if (string.IsNullOrWhiteSpace(v)) return null;
+        var lines = v.Replace("\r", "").Split('\n').Select(x => x.Trim()).ToList();
+        while (lines.Count > 0 && lines[^1].Length == 0) lines.RemoveAt(lines.Count - 1);
+        return lines.Count == 0 ? null : string.Join("\n", lines);
+    }
+
 
     // Giá trị mặc định = bảng chỉ số HR 28/11/2026 + mẫu Word tái ký (3 thứ tiếng) / thử việc
     public static EvalRuleset Defaults(string formType) => formType == "PROBATION"
@@ -153,6 +235,48 @@ public class EmpEvalRuleService
         _decProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
         return ok;
     }
+
+    // Cột kiểu chấm (SCALE_TYPE/SCALE_PCTS + ANCHORS_* — note.txt 24/12/2026) đã thêm chưa — chưa thì chỉ Có/Không như cũ
+    private static volatile bool _scaleReady;
+    private static DateTime _scaleProbeUtc = DateTime.MinValue;
+    public async Task<bool> ScaleColsReadyAsync()
+    {
+        if (_scaleReady) return true;
+        if (DateTime.UtcNow < _scaleProbeUtc) return false;
+        bool ok;
+        try
+        {
+            ok = (await _db.ExecuteQueryAsync(@"
+                SELECT COUNT(*) AS C FROM ALL_TAB_COLUMNS WHERE OWNER = 'HRMS'
+                   AND ((TABLE_NAME = 'HR_EVAL_RULESET' AND COLUMN_NAME = 'SCALE_TYPE') OR (TABLE_NAME = 'HR_EVAL_CRITERIA' AND COLUMN_NAME = 'ANCHORS_VI'))",
+                r => Convert.ToInt32(r["C"]))).FirstOrDefault() >= 2;
+        }
+        catch { ok = false; }
+        _scaleReady = ok;
+        _scaleProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
+        return ok;
+    }
+
+    // Cột kiểu chấm THEO CÂU (HR_EVAL_CRITERIA.SCALE_TYPE — note.txt 24/12/2026) đã thêm chưa
+    private static volatile bool _critScaleReady;
+    private static DateTime _critScaleProbeUtc = DateTime.MinValue;
+    public async Task<bool> CritScaleReadyAsync()
+    {
+        if (_critScaleReady) return true;
+        if (DateTime.UtcNow < _critScaleProbeUtc) return false;
+        bool ok;
+        try
+        {
+            ok = (await _db.ExecuteQueryAsync(@"
+                SELECT COUNT(*) AS C FROM ALL_TAB_COLUMNS WHERE OWNER = 'HRMS' AND TABLE_NAME = 'HR_EVAL_CRITERIA' AND COLUMN_NAME = 'SCALE_TYPE'",
+                r => Convert.ToInt32(r["C"]))).FirstOrDefault() > 0;
+        }
+        catch { ok = false; }
+        _critScaleReady = ok;
+        _critScaleProbeUtc = ok ? DateTime.MaxValue : DateTime.UtcNow.AddSeconds(60);
+        return ok;
+    }
+    public async Task<bool> AllScaleReadyAsync() => await ScaleColsReadyAsync() && await CritScaleReadyAsync();
 
     // Cột điểm cộng (BONUS_MAX, BONUS_COURSES — note.txt 05/12/2026) đã thêm chưa — chưa thì trần mặc định, không khoá học nào
     private static volatile bool _bonusReady;
@@ -310,6 +434,16 @@ public class EmpEvalRuleService
             }
         }
 
+        bool scaleReady = await ScaleColsReadyAsync(), critReady = await CritScaleReadyAsync();
+        head.SCALE_TYPE = null;
+        if (scaleReady)
+        {
+            var sc = (await _db.ExecuteQueryAsync("SELECT SCALE_TYPE, SCALE_PCTS FROM HRMS.HR_EVAL_RULESET WHERE ID = :ID",
+                r => (T: Txt(r["SCALE_TYPE"]), P: Txt(r["SCALE_PCTS"])), new OracleParameter("ID", id))).First();
+            head.SCALE_TYPE = ScaleLevels(sc.T) > 0 ? sc.T : null;   // chỉ bản lưu trong ngày 24/12 mới có (kiểu chung)
+            head.SCALE_PCTS = sc.P;
+        }
+
         head.ITEMS = await _db.ExecuteQueryAsync(@"
             SELECT ITEM_CD, IS_ACTIVE, SORT_ORDER, WINDOW_DAYS, P1, P2, P3, CODES
               FROM HRMS.HR_EVAL_RULE_ITEM WHERE RULESET_ID = :ID ORDER BY SORT_ORDER, ITEM_CD",
@@ -349,6 +483,19 @@ public class EmpEvalRuleService
                 WEIGHT     = Dec(r["WEIGHT"]) ?? 0
             },
             new OracleParameter("ID", id));
+        if (scaleReady && head.CRITERIA.Count > 0)
+        {
+            var anc = (await _db.ExecuteQueryAsync(
+                $"SELECT SEQ, ANCHORS_VI, ANCHORS_EN, ANCHORS_KO{(critReady ? ", SCALE_TYPE" : ", NULL SCALE_TYPE")} FROM HRMS.HR_EVAL_CRITERIA WHERE RULESET_ID = :ID",
+                r => (S: Convert.ToInt32(r["SEQ"]), Vi: Txt(r["ANCHORS_VI"]), En: Txt(r["ANCHORS_EN"]), Ko: Txt(r["ANCHORS_KO"]), T: Txt(r["SCALE_TYPE"])),
+                new OracleParameter("ID", id))).ToDictionary(a => a.S);
+            foreach (var c in head.CRITERIA)
+                if (anc.TryGetValue(c.SEQ, out var a)) { c.ANCHORS_VI = a.Vi; c.ANCHORS_EN = a.En; c.ANCHORS_KO = a.Ko; c.SCALE_TYPE = a.T; }
+        }
+        // Luôn trả kiểu chấm đã quy đổi cho từng câu (câu cũ chưa có kiểu -> mặc định) + bảng % đủ L4/L5
+        foreach (var c in head.CRITERIA) c.SCALE_TYPE = CritType(head, c);
+        head.SCALE_PCTS = FormatPcts(new() { ["L4"] = PctsFor(head, "L4"), ["L5"] = PctsFor(head, "L5") });
+        head.SCALE_TYPE = null;
         return head;
     }
 
@@ -393,6 +540,9 @@ public class EmpEvalRuleService
         if (r.CRITERIA.Any(c => (c.NAME_VI?.Length ?? 0) > 300 || (c.NAME_EN?.Length ?? 0) > 300 || (c.NAME_KO?.Length ?? 0) > 300))
             return "Tên tiêu chí tối đa 300 ký tự";
 
+        var scaleErr = ValidateScales(r);
+        if (scaleErr != null) return scaleErr;
+
         if (r.NEXT_TERM_1 is not null && !TermCodes.Contains(r.NEXT_TERM_1)) return "Loại HĐ tiếp theo không hợp lệ";
         if (r.NEXT_TERM_2 is not null && !TermCodes.Contains(r.NEXT_TERM_2)) return "Loại HĐ tiếp theo không hợp lệ";
         if (r.LONG_LEAVE_WINDOW is < 1 or > 365) return "Cờ nghỉ dài: số ngày xét phải từ 1 đến 365";
@@ -409,6 +559,7 @@ public class EmpEvalRuleService
                 return "Ngưỡng điểm công nhân / nhân viên phải từ 0 đến 100";
             if (r.PASS_MANAGER is null or < 0 or > 100) return "Điểm tối thiểu để quản lý được đồng ý tái ký phải từ 0 đến 100";
             if (r.CRITERIA.Any(c => c.WEIGHT < 0)) return "Tỉ trọng tiêu chí không được âm";
+
             // HR 02/12: tỉ trọng đặt tự do, chỉ cần tổng không vượt 100 và ngưỡng Đồng ý không cao hơn tổng (không ai đạt nổi)
             decimal sumW = r.CRITERIA.Sum(c => c.WEIGHT);
             if (sumW <= 0 || sumW > 100) return $"Tổng tỉ trọng các tiêu chí tái ký phải lớn hơn 0 và không vượt quá 100 (hiện {sumW:0.##})";
@@ -438,11 +589,45 @@ public class EmpEvalRuleService
         {
             if (r.PASS_MANAGER is null or < 0 or > 100) return "Ngưỡng điểm thử việc phải từ 0 đến 100";
             if (r.PROB_DEFAULT_DAYS is < 1 or > 365) return "Số ngày thử việc mặc định phải từ 1 đến 365";
+            if (r.CRITERIA.Any(c => c.WEIGHT <= 0)) return "Tỉ trọng mỗi tiêu chí thử việc phải lớn hơn 0";   // trước 24/12/2026 nhận cả số âm miễn tổng = 100
             if (r.CRITERIA.Sum(c => c.WEIGHT) != 100) return $"Tổng tỉ trọng các tiêu chí thử việc phải bằng 100 (hiện {r.CRITERIA.Sum(c => c.WEIGHT)})";
         }
         var decErr = EmpEvalDecision.Validate(r);   // kiểm giá trị gốc trước, rồi mới điền mặc định cho ô trống
         if (decErr != null) return decErr;
         EmpEvalDecision.ApplyDefaults(r);
+        return null;
+    }
+
+    // Kiểu chấm từng câu + % mỗi mức (chỉ kiểm thang đang có câu dùng) + mô tả mức; chuẩn hoá luôn giá trị để lưu
+    private static string? ValidateScales(EvalRuleset r)
+    {
+        r.SCALE_TYPE = null;
+        var given = ParsePctsMap(r.SCALE_PCTS);
+        var used = new Dictionary<string, List<decimal>>();
+        foreach (var c in r.CRITERIA)
+        {
+            c.SCALE_TYPE = string.IsNullOrWhiteSpace(c.SCALE_TYPE) ? DefaultCritType(r.FORM_TYPE) : c.SCALE_TYPE.Trim().ToUpperInvariant();
+            if (!CritTypes.Contains(c.SCALE_TYPE)) return $"Tiêu chí {c.SEQ}: kiểu chấm không hợp lệ";
+            int n = ScaleLevels(c.SCALE_TYPE);
+            if (n == 0) { c.ANCHORS_VI = c.ANCHORS_EN = c.ANCHORS_KO = null; continue; }
+            if (!used.ContainsKey(c.SCALE_TYPE))
+            {
+                var pc = given.GetValueOrDefault(c.SCALE_TYPE) ?? PctDefaults[c.SCALE_TYPE].ToList();
+                string nm = n + " mức";
+                if (pc.Count != n) return $"Thang {nm}: nhập % điểm cho đủ {n} mức";
+                if (pc.Any(d => d < 0 || d > 100)) return $"Thang {nm}: % điểm mỗi mức phải từ 0 đến 100";
+                for (int k = 1; k < pc.Count; k++) if (pc[k] <= pc[k - 1]) return $"Thang {nm}: % điểm phải tăng dần (mức sau cao hơn mức trước)";
+                if (pc[^1] != 100) return $"Thang {nm}: mức cao nhất phải được 100%";
+                used[c.SCALE_TYPE] = pc;
+            }
+            c.ANCHORS_VI = NormAnchors(c.ANCHORS_VI); c.ANCHORS_EN = NormAnchors(c.ANCHORS_EN); c.ANCHORS_KO = NormAnchors(c.ANCHORS_KO);
+            foreach (var a in new[] { c.ANCHORS_VI, c.ANCHORS_EN, c.ANCHORS_KO })
+            {
+                if ((a?.Length ?? 0) > 1000) return $"Tiêu chí {c.SEQ}: mô tả các mức tối đa 1000 ký tự";
+                if (a != null && a.Split('\n').Length > n) return $"Tiêu chí {c.SEQ}: mô tả nhiều hơn {n} mức (mỗi dòng 1 mức)";
+            }
+        }
+        r.SCALE_PCTS = used.Count == 0 ? null : FormatPcts(used);
         return null;
     }
 
@@ -455,6 +640,9 @@ public class EmpEvalRuleService
         if (!decReady && !EmpEvalDecision.IsDefault(r))
             throw new InvalidOperationException("Chưa thêm cột cài đặt quyết định trên DB (Scripts/alter_emp_eval_decision.sql) — để mặc định hoặc nhờ IT chạy script");
         bool bonusReady = await BonusColsReadyAsync();
+        bool scaleReady = await ScaleColsReadyAsync(), critReady = await CritScaleReadyAsync();
+        if (!(scaleReady && critReady) && r.CRITERIA.Any(c => c.SCALE_TYPE != DefaultCritType(r.FORM_TYPE)))
+            throw new InvalidOperationException("Chưa thêm cột kiểu chấm theo câu trên DB (note.txt 24/12/2026) — để kiểu mặc định hoặc nhờ IT chạy ALTER");
         if (!await OtItemReadyAsync())
         {
             if (r.ITEMS.Any(i => i.ITEM_CD == OtItem && i.IS_ACTIVE))
@@ -512,6 +700,10 @@ public class EmpEvalRuleService
                 new OracleParameter("M", OracleDbType.Decimal) { Value = r.BONUS_MAX ?? BonusMaxDefault },
                 new OracleParameter("C", (object?)JoinBonusCourses(r.BONUS_COURSES) ?? DBNull.Value), new OracleParameter("ID", id));
 
+        if (scaleReady)
+            await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_RULESET SET SCALE_TYPE = NULL, SCALE_PCTS = :P WHERE ID = :ID",
+                new OracleParameter("P", (object?)r.SCALE_PCTS ?? DBNull.Value), new OracleParameter("ID", id));
+
         foreach (var i in r.ITEMS)
             await _db.ExecuteNonQueryAsync(tx, @"
                 INSERT INTO HRMS.HR_EVAL_RULE_ITEM (RULESET_ID, ITEM_CD, IS_ACTIVE, SORT_ORDER, WINDOW_DAYS, P1, P2, P3, CODES)
@@ -538,6 +730,20 @@ public class EmpEvalRuleService
                 new OracleParameter("KO",   OracleDbType.NVarchar2) { Value = string.IsNullOrWhiteSpace(c.NAME_KO) ? DBNull.Value : c.NAME_KO.Trim() },
                 new OracleParameter("TYPE", r.FORM_TYPE == "PROBATION" ? "POINT" : "YESNO"),
                 new OracleParameter("W",    OracleDbType.Decimal) { Value = c.WEIGHT });
+
+        // Kiểu chấm + mô tả từng mức của từng câu (SEQ đã đánh lại 1..n theo thứ tự ở vòng trên)
+        if (scaleReady && critReady)
+        {
+            int s2 = 0;
+            static object A(string? v) => (object?)NormAnchors(v) ?? DBNull.Value;
+            foreach (var c in r.CRITERIA.OrderBy(c => c.SEQ))
+                await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_EVAL_CRITERIA SET SCALE_TYPE = :T, ANCHORS_VI = :VI, ANCHORS_EN = :EN, ANCHORS_KO = :KO WHERE RULESET_ID = :RID AND SEQ = :SEQ",
+                    new OracleParameter("T", c.SCALE_TYPE ?? DefaultCritType(r.FORM_TYPE)),
+                    new OracleParameter("VI", OracleDbType.NVarchar2) { Value = A(c.ANCHORS_VI) },
+                    new OracleParameter("EN", OracleDbType.NVarchar2) { Value = A(c.ANCHORS_EN) },
+                    new OracleParameter("KO", OracleDbType.NVarchar2) { Value = A(c.ANCHORS_KO) },
+                    new OracleParameter("RID", id), new OracleParameter("SEQ", ++s2));
+        }
 
         await tx.CommitAsync();
         return id;

@@ -76,6 +76,7 @@
     const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const dmy = s => s ? String(s).slice(0, 10).split('-').reverse().join('/') : '';
     const hm = s => s && String(s).length >= 16 ? String(s).slice(11, 16) : '';
+    const LVN = { L4: ['Chưa đạt', 'Cần cải thiện', 'Đạt', 'Tốt'], L5: ['Kém', 'Chưa đạt', 'Đạt', 'Khá', 'Tốt'] };   // thang mức tái ký (24/12/2026)
     const LV = { TEAMLEAD: 'Team Lead', SUP: 'Sup', DEPUTY: 'Deputy', MANAGER: 'Manager', EXPAT: 'Expat' };
     const LV_ST = { WAITING: 'Chờ tới lượt', ACTIVE: 'Đang chấm', DONE: 'Đã chấm', TIMEOUT: 'Quá hạn' };
     const TERM = { '1Y': 'HĐ 1 năm', '2Y': 'HĐ 2 năm', '3Y': 'HĐ 3 năm', '4Y': 'HĐ 4 năm', '5Y': 'HĐ 5 năm', KXD: 'HĐ không thời hạn' };
@@ -136,7 +137,8 @@
             s += `<div class="sec">Tiêu chí đánh giá</div><table><thead><tr><th>Tiêu chí</th>${mxLv.map(l => `<th class="c" style="width:12%">${esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</th>`).join('')}</tr></thead><tbody>
                 ${crit.map(c => `<tr><td>${c.SEQ}. ${esc(c.NAME_VI)}${renew ? ` <span class="sub">(${crit.every(z => !Number(z.WEIGHT)) ? Math.round(10000 / crit.length) / 100 : Number(c.WEIGHT)} điểm)</span>` : ''}</td>${mxLv.map(l => {
                     const a = x.answers.find(z => z.LEVEL_SEQ === l.SEQ && z.CRIT_SEQ === c.SEQ);
-                    return `<td class="c">${a == null ? '—' : renew ? (a.VAL >= 1 ? '<span class="pass">Có</span>' : '<span class="fail">Không</span>') : `<b>${a.VAL}</b> / ${c.WEIGHT}`}</td>`;
+                    const ct = c.SCALE_TYPE || (renew ? 'YESNO' : 'POINT'), lvs = LVN[ct];   // kiểu chấm của câu (24/12/2026)
+                    return `<td class="c">${a == null ? '—' : lvs ? `<span class="${a.VAL >= lvs.length - 1 ? 'pass' : 'fail'}">Mức ${a.VAL}</span><div class="sub">${esc(lvs[a.VAL - 1] || '')}</div>` : ct === 'POINT' ? `<b>${a.VAL}</b> / ${c.WEIGHT}` : (a.VAL >= 1 ? '<span class="pass">Có</span>' : '<span class="fail">Không</span>')}</td>`;
                 }).join('')}</tr>`).join('')}</tbody></table>`;
         if ((x.tasks || []).length)
             s += `<div class="sec">Công việc hiện tại</div>` + x.tasks.map(t => `<div><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');

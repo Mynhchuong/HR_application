@@ -28,6 +28,10 @@ public class EvalRuleset
     public string? AUTO_FINAL    { get; set; } = "N";      // Y = hệ thống tự chốt
     // Điểm cộng (05/12/2026) — khoá học HR chọn + HR cộng tay, cộng vào điểm nhân sự (tối đa 100)
     public decimal? BONUS_MAX    { get; set; } = 10;       // tổng điểm cộng tối đa / hồ sơ
+    // Kiểu chấm theo TỪNG CÂU (EvalCriterion.SCALE_TYPE, 24/12/2026). SCALE_PCTS = % điểm mỗi mức dùng chung:
+    // "L4=0,40,75,100;L5=0,25,50,75,100". SCALE_TYPE ở phiên bản chỉ còn để đọc bản lưu trong ngày (kiểu chung) — không ghi nữa.
+    public string? SCALE_TYPE    { get; set; }
+    public string? SCALE_PCTS    { get; set; }
     public List<EvalBonusCourse> BONUS_COURSES { get; set; } = new();
     public string? NOTE           { get; set; }
     public string? INST_ID        { get; set; }
@@ -64,6 +68,11 @@ public class EvalCriterion
     public string? NAME_KO    { get; set; }
     public string  SCORE_TYPE { get; set; } = "YESNO";   // YESNO | POINT
     public decimal WEIGHT     { get; set; }
+    public string? SCALE_TYPE { get; set; }   // YESNO | L4 | L5 | POINT — trống = mặc định theo loại (tái ký YESNO, thử việc POINT)
+    // Câu mô tả từng mức (thang L4/L5), mỗi mức 1 dòng — mức 1 ở dòng đầu
+    public string? ANCHORS_VI { get; set; }
+    public string? ANCHORS_EN { get; set; }
+    public string? ANCHORS_KO { get; set; }
 }
 
 // HR lưu quy tắc = tạo phiên bản mới

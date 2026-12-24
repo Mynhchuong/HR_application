@@ -97,7 +97,8 @@ public class EvalAssignController : ControllerBase
         return ps;
     }
 
-    // Điều kiện "thiếu cấp": ANY = thiếu ít nhất 1 cấp (EXPAT chỉ tính tổ phòng văn phòng), RESIGNED = có người đã nghỉ việc
+    // Điều kiện "thiếu cấp": ANY = thiếu ít nhất 1 cấp, RESIGNED = có người đã nghỉ việc. Expat gán được cho mọi phòng (24/12/2026)
+    // nhưng chỉ phòng văn phòng mới bị coi là THIẾU khi chưa có Expat — tổ xưởng không có Expat là bình thường
     private static string MissingClause(string? missing, string expatIn) => (missing ?? "").ToUpper() switch
     {
         "TEAMLEAD" => " AND R.TL IS NULL",
@@ -309,8 +310,7 @@ public class EvalAssignController : ControllerBase
                 return Ok(new { success = false, message = "Thiếu bộ phận / line / tổ" });
             if (!Levels.Contains(level))
                 return Ok(new { success = false, message = "Cấp không hợp lệ" });
-            if (level == "EXPAT" && emp != null && !(await ExpatDeptsAsync()).Contains(dept))
-                return Ok(new { success = false, message = $"Cấp Expat chỉ áp dụng cho tổ thuộc phòng văn phòng ({string.Join(", ", await ExpatDeptsAsync())})" });
+            // 24/12/2026: cấp Expat gán được cho MỌI phòng (trước chỉ phòng văn phòng A01001)
 
             var validTeams = await LoadValidTeamsAsync();
             if (!validTeams.Contains(TeamKey(dept, line, work)))
@@ -394,7 +394,6 @@ public class EvalAssignController : ControllerBase
                 foreach (var (lv, val) in values)
                 {
                     if (val == null) continue;
-                    if (lv == "EXPAT" && !expat.Contains(dept)) { warnings.Add($"Bỏ qua cột EXPAT — tổ không thuộc phòng văn phòng ({string.Join(", ", expat)})"); continue; }
                     var err = EmpError(val, empInfo.GetValueOrDefault(val));
                     if (err != null) errors.Add($"{lv}: {err}");
                 }
@@ -405,7 +404,6 @@ public class EvalAssignController : ControllerBase
 
                 if (errors.Count == 0)
                 {
-                    if (!expat.Contains(dept)) values["EXPAT"] = null;   // tổ ngoài văn phòng không có cấp Expat -> xoá người còn sót (nếu có)
                     foreach (var (lv, val) in values)
                     {
                         var old = current.GetValueOrDefault(CellKey(dept, line, work, lv));

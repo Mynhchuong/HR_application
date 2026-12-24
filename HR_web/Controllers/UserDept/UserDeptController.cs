@@ -19,9 +19,9 @@ public class UserDeptController : BaseController
     public IActionResult Index() => View();
 
     [HttpGet]
-    public async Task<IActionResult> GetList(string? empcd, string? deptcd, string? linecd, string? workcd, int page = 1, int page_size = 50)
+    public async Task<IActionResult> GetList(string? empcd, string? deptcd, string? linecd, string? workcd, int page = 1, int page_size = 50, string? issue = null)
     {
-        var result = await _service.GetListAsync(empcd, deptcd, linecd, workcd, page, page_size);
+        var result = await _service.GetListAsync(empcd, deptcd, linecd, workcd, page, page_size, issue);
         return Json(result);
     }
 
@@ -207,4 +207,27 @@ public class UserDeptController : BaseController
         var ok = await _service.DeleteAsync(empcd, deptcd, linecd, workcd);
         return Json(new { success = ok });
     }
+
+    // ── Sửa phạm vi 1 NV / xoá nhiều dòng (24/12/2026) ──
+    [HttpGet]
+    public async Task<IActionResult> GetUser(string empcd) => Content(await _service.GetUserAsync(empcd ?? ""), "application/json");
+
+    public class TupleReq { public string? EMPCD { get; set; } public string? DEPTCD { get; set; } public string? LINECD { get; set; } public string? WORKCD { get; set; } }
+    public class SaveUserReq
+    {
+        public string? EmpCd { get; set; } public bool ReplaceAll { get; set; } public List<TupleReq>? Remove { get; set; }
+        public List<string>? DeptCds { get; set; } public List<string>? LineCds { get; set; } public List<string>? WorkCds { get; set; }
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> SaveUser([FromBody] SaveUserReq r) => Content(await _service.SaveUserAsync(new
+    {
+        r.EmpCd, r.ReplaceAll, Remove = r.Remove ?? new(), DeptCds = r.DeptCds ?? new(), LineCds = r.LineCds ?? new(), WorkCds = r.WorkCds ?? new(),
+        Actor = CurrentUser?.EmpCd
+    }), "application/json");
+
+    public class DeleteManyReq { public List<TupleReq>? Rows { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> DeleteMany([FromBody] DeleteManyReq r) => Content(await _service.DeleteManyAsync(new { Rows = r.Rows ?? new() }), "application/json");
 }

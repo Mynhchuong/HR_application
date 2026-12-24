@@ -28,7 +28,8 @@ public class AttendanceConfirmController : ControllerBase
         string? from_date    = null,
         string? to_date      = null,
         int     page         = 1,
-        int     page_size    = 50)
+        int     page_size    = 50,
+        string? view         = null)
     {
         try
         {
@@ -46,7 +47,7 @@ public class AttendanceConfirmController : ControllerBase
 
             var result = await _svc.GetMissingListAsync(
                 caller_empcd, isAdminOrHr, dept_id, line_id, work_id, search,
-                fromDate, toDate, status, missing_type, page, page_size);
+                fromDate, toDate, status, missing_type, page, page_size, view);
 
             return Ok(result);
         }
@@ -60,7 +61,7 @@ public class AttendanceConfirmController : ControllerBase
     // NV tự ký ở OtConfirmForm), lọc theo đúng scope dept/line/work của Clerk/Supervisor/Manager gọi
     // (Admin/HR xem hết) — chỉ để biết mà nhắc NV, không thao tác được ở đây.
     [HttpGet("supp-pending-ot")]
-    public async Task<IActionResult> GetSuppPendingOt(string caller_empcd, string? dept_id = null, string? line_id = null, string? work_id = null, string? search = null, string? date_from = null, string? date_to = null)
+    public async Task<IActionResult> GetSuppPendingOt(string caller_empcd, string? dept_id = null, string? line_id = null, string? work_id = null, string? search = null, string? date_from = null, string? date_to = null, string? view = null)
     {
         try
         {
@@ -71,7 +72,7 @@ public class AttendanceConfirmController : ControllerBase
             DateTime? toDate   = DateTime.TryParse(date_to, out var dt) ? dt : null;
 
             bool isAdminOrHr = await _svc.IsAdminOrHRAsync(caller_empcd);
-            var result = await _svc.GetSuppPendingOtAsync(caller_empcd, isAdminOrHr, dept_id, line_id, work_id, search, fromDate, toDate);
+            var result = await _svc.GetSuppPendingOtAsync(caller_empcd, isAdminOrHr, dept_id, line_id, work_id, search, fromDate, toDate, view);
             return Ok(result);
         }
         catch (Exception ex)
@@ -93,7 +94,7 @@ public class AttendanceConfirmController : ControllerBase
                 return Ok(new { success = false, message = "Ngày không hợp lệ" });
 
             bool isAdminOrHr = await _svc.IsAdminOrHRAsync(req.ACTOR_EMPCD);
-            var result = await _svc.RemindSuppOtAsync(req.ACTOR_EMPCD, isAdminOrHr, req.EMPCD, workDate);
+            var result = await _svc.RemindSuppOtAsync(req.ACTOR_EMPCD, isAdminOrHr, req.EMPCD, workDate, req.VIEW);
             return Ok(result);
         }
         catch (Exception ex)

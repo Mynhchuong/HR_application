@@ -162,7 +162,7 @@ public class EmpEvalReviewService
                 ["DEPTCD"] = t.Dept, ["LINECD"] = t.Line, ["WORKCD"] = t.Work,
                 ["DEPT_NAME"] = t.DeptName, ["LINE_NAME"] = t.LineName, ["WORK_NAME"] = t.WorkName,
                 ["EMP_CNT"] = t.EmpCnt,
-                ["EXPAT_APPLIES"] = expatDepts.Contains(t.Dept)   // tổ ngoài phòng văn phòng: không có cấp Expat
+                ["EXPAT_APPLIES"] = true   // 24/12/2026: mọi phòng đều có thể có Expat chấm
             };
             foreach (var lv in AssignLevels) d[lv] = m.GetValueOrDefault(lv);
             return d;
@@ -260,13 +260,11 @@ public class EmpEvalReviewService
             {
                 var a = answers.FirstOrDefault(x => x.CRIT_SEQ == c.SEQ);
                 if (a == null) return (false, $"Chưa chấm tiêu chí {c.SEQ}: {c.NAME_VI}");
-                if (renew && a.VAL is not (0 or 1)) return (false, $"Tiêu chí {c.SEQ}: chỉ chọn Có / Không");
-                if (!renew && (a.VAL < 0 || a.VAL > c.WEIGHT)) return (false, $"Tiêu chí {c.SEQ}: điểm từ 0 đến {c.WEIGHT:0.##}");
+                var ansErr = EmpEvalRuleService.AnswerError(rules, crit, c, a.VAL);   // theo kiểu chấm của từng câu (24/12/2026)
+                if (ansErr != null) return (false, ansErr);
             }
 
-            decimal score = renew
-                ? EmpEvalRuleService.RenewScore(crit, seq => answers.Any(a => a.CRIT_SEQ == seq && a.VAL >= 1))
-                : answers.Sum(a => a.VAL);
+            decimal score = EmpEvalRuleService.ManagerScore(rules, crit, seq => answers.FirstOrDefault(a => a.CRIT_SEQ == seq)?.VAL);
             if (renew)
             {
                 if (agree is not ("Y" or "N")) return (false, "Chọn đồng ý hoặc không đồng ý ký hợp đồng");

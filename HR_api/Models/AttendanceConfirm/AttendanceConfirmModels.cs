@@ -112,6 +112,7 @@ public class RemindSuppOtRequest
     public string EMPCD       { get; set; } = "";
     public string WORK_DATE   { get; set; } = ""; // yyyy-MM-dd
     public string ACTOR_EMPCD { get; set; } = "";
+    public string? VIEW       { get; set; }      // "hr" = trang HR, "mgr" = trang quản lý
 }
 
 // Bước 1 — công nhân khai giờ vào/ra thực tế cho 1 ngày

@@ -4504,3 +4504,21 @@ DROP INDEX HRMS.UQ_INQUIRY_ANON_OPEN;
 ALTER TABLE HRMS.HR_SURVEY_QUESTION ADD (IMAGE_FILE NVARCHAR2(200), SHOW_IF_QID NUMBER, SHOW_IF_OPTS VARCHAR2(500));
 ALTER TABLE HRMS.HR_SURVEY_OPTION   ADD (IMAGE_FILE NVARCHAR2(200));
 -- Ảnh lưu \\192.168.1.5\vserp_picture\SURVEY\IMG (cần tạo thư mục). SHOW_IF_*: câu chỉ hiện khi câu trước chọn đáp án (chỉ POLL).
+
+=== 24/12/2026 — Đánh giá HĐ: kiểu chấm tái ký theo MỨC (ĐÃ CHẠY 24/12) ===
+ALTER TABLE HRMS.HR_EVAL_RULESET  ADD (SCALE_TYPE VARCHAR2(10), SCALE_PCTS VARCHAR2(60));
+ALTER TABLE HRMS.HR_EVAL_CRITERIA ADD (ANCHORS_VI NVARCHAR2(1000), ANCHORS_EN NVARCHAR2(1000), ANCHORS_KO NVARCHAR2(1000));
+-- SCALE_TYPE: YESNO | L4 | L5 (NULL = YESNO như cũ). SCALE_PCTS: % điểm từng mức, CSV tăng dần, mức cao nhất 100 (vd 0,40,75,100).
+-- ANCHORS_*: câu mô tả từng mức, mỗi dòng 1 mức. HR_EVAL_CASE_ANSWER.VAL lưu số mức 1..N (Có/Không vẫn 0/1).
+-- Chưa chạy thì trang Quy tắc khoá ô "Kiểu chấm" (code tự kiểm cột, API ScaleColsReadyAsync — sau khi chạy đợi tối đa 60 giây).
+
+=== 24/12/2026 (chiều) — Đánh giá HĐ: kiểu chấm THEO TỪNG CÂU (ĐÃ CHẠY 24/12) ===
+ALTER TABLE HRMS.HR_EVAL_CRITERIA ADD (SCALE_TYPE VARCHAR2(10));
+-- Mỗi câu: YESNO | L4 | L5 | POINT (NULL = mặc định: tái ký YESNO, thử việc POINT). Áp cho cả tái ký lẫn thử việc.
+-- HR_EVAL_RULESET.SCALE_PCTS giờ lưu % cả 2 thang: "L4=0,40,75,100;L5=0,25,50,75,100"; HR_EVAL_RULESET.SCALE_TYPE không dùng nữa (để NULL).
+
+=== 24/12/2026 — Đánh giá HĐ: index cho job 10 phút (CHƯA CHẠY) ===
+CREATE INDEX HRMS.IDX_EVCL_STATUS_DUE ON HRMS.HR_EVAL_CASE_LEVEL (STATUS, DUE_DT) TABLESPACE HRMSD;
+-- Job EscalateAsync (cấp quá hạn) + RemindDueAsync (sắp hết hạn) lọc STATUS='ACTIVE' AND DUE_DT < / >= SYSDATE mỗi 10 phút.
+-- Các truy vấn khác đã có index: CASE (STATUS) (PERIOD_MONTH,FORM_TYPE) (EMPCD,FORM_TYPE,END_DATE) (WK_STATUS,WK_DUE);
+-- LEVEL (EMPCD,STATUS) (CASE_ID,SEQ); ANSWER/ITEM/TASK PK theo CASE_ID; DAY (CASE_ID,ITEM_CD); LOG (CASE_ID); ASSIGN (ô tổ+cấp) (EMPCD); CRITERIA (RULESET_ID).

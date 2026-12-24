@@ -3,7 +3,7 @@
 }
 @* Phân công người đánh giá hợp đồng theo tổ (yêu cầu 2026-11-26) — bảng HR_EVAL_ASSIGN, tách riêng khỏi
    UserDept (phạm vi duyệt phép/OT). Mỗi ô (tổ + cấp) 1 người; chuỗi Team Lead -> Sup -> Deputy -> Manager
-   (-> Expat cho phòng văn phòng — HR đặt ở Quy tắc tái ký), ô trống = bỏ qua cấp. Ô trống trong Excel = xoá. *@
+   (-> Expat, mọi phòng — 24/12/2026), ô trống = bỏ qua cấp. Ô trống trong Excel = xoá. *@
 
 @section Styles {
 <style>
@@ -52,7 +52,7 @@
         </div>
 
         <div class="px-4 pt-3 mb-0 text-xs text-secondary">
-            Thứ tự chấm: <b>Team Lead → Supervisor → Deputy → Manager</b> (→ <b>Expat</b> với phòng <b class="ea-expat-depts">A01001</b>) · cấp trống thì bỏ qua · bấm ô để gán / đổi / xoá.
+            Thứ tự chấm: <b>Team Lead → Supervisor → Deputy → Manager</b> (→ <b>Expat</b> nếu tổ có gán) · cấp trống thì bỏ qua · bấm ô để gán / đổi / xoá.
         </div>
 
         <div class="px-4 pt-3 pb-1 row g-3 align-items-end filter-bar">
@@ -110,7 +110,7 @@
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">2. Supervisor</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">3. Deputy</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">4. Manager</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">5. Expat<small>chỉ <span class="ea-expat-depts">A01001</span></small></th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder px-2 ea-lv-head">5. Expat<small>mọi phòng</small></th>
                             <th></th>
                         </tr>
                     </thead>
@@ -209,8 +209,6 @@ const EA_URL = {
     work:    "@Url.Action("GetWorkOptions", "UserDept")"
 };
 const EA_TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
-// Phòng có cấp Expat — lấy theo quy tắc tái ký (API trả expat_depts), mặc định A01001 tới khi tải xong
-let EA_EXPAT_DEPTS = ['A01001'];
 const EA_LEVELS = [
     { code: 'TEAMLEAD', label: 'Team Lead' },
     { code: 'SUP',      label: 'Supervisor' },
@@ -236,14 +234,6 @@ function eaFilters() {
 }
 
 function eaCellHtml(row, lv, idx) {
-    if (lv === 'EXPAT' && !EA_EXPAT_DEPTS.includes(row.DEPTCD)) {
-        // tổ ngoài phòng văn phòng không có cấp Expat; nếu còn người gán từ trước (HR đổi phòng văn phòng ở Quy tắc)
-        // thì vẫn hiện để HR bấm xoá — hệ thống đã bỏ qua người này khi gửi đánh giá
-        const old = row[lv];
-        return old ? `<div class="ea-cell" data-i="${idx}" data-lv="${lv}" title="Tổ không thuộc phòng văn phòng — người này không được giao chấm, bấm để xoá">
-                <span class="emp text-secondary">${eaEsc(old.EMPCD)}</span><span class="ea-resigned">KHÔNG ÁP DỤNG</span></div>`
-                   : `<div class="ea-cell na">—</div>`;
-    }
     const c = row[lv];
     if (!c) return `<div class="ea-cell empty" data-i="${idx}" data-lv="${lv}"><i class="bi bi-plus-circle me-1"></i>Gán</div>`;
     return `<div class="ea-cell" data-i="${idx}" data-lv="${lv}">
@@ -280,10 +270,6 @@ function eaLoad(page = 1) {
             if (!res.success) {
                 $('#eaBody').html(`<tr><td colspan="8" class="text-center text-danger py-4">${eaEsc(res.message || 'Lỗi')}</td></tr>`);
                 return;
-            }
-            if (Array.isArray(res.expat_depts)) {
-                EA_EXPAT_DEPTS = res.expat_depts;
-                $('.ea-expat-depts').text(EA_EXPAT_DEPTS.join(', ') || '—');
             }
             eaRows = res.data || [];
             eaTotalPages = res.total_pages || 0;
@@ -323,13 +309,6 @@ async function eaPost(url, body) {
 let eaEditing = null;
 $(document).on('click', '.ea-cell[data-lv]', function () {
     const row = eaRows[+this.dataset.i], lv = this.dataset.lv, cur = row[lv];
-    // Expat còn sót ở tổ ngoài phòng văn phòng: chỉ cho xoá, không mở ô gán người mới
-    if (lv === 'EXPAT' && !EA_EXPAT_DEPTS.includes(row.DEPTCD)) {
-        eaEditing = { row, lv };
-        window.showConfirm(`Xoá Expat ${cur?.EMPCD || ''} khỏi tổ ${row.DEPTCD} · ${row.LINECD} · ${row.WORKCD}? (tổ không thuộc phòng văn phòng)`,
-            () => eaSaveCell(null), { okText: 'Xoá', okClass: 'btn-danger' });
-        return;
-    }
     eaEditing = { row, lv };
     $('#eaEditTitle').text(`Gán ${eaLevelLabel(lv)}`);
     $('#eaEditTeam').html(`Tổ: <b>${eaEsc(row.DEPTCD)} · ${eaEsc(row.LINECD)} · ${eaEsc(row.WORKCD)}</b> <span class="text-secondary">${eaEsc(row.WORK_NAME || '')}</span>`);

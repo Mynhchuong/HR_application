@@ -26,6 +26,7 @@ public class OrgChartService
     public async Task<string> SaveNodeAsync(object body) => await ReadAsync(await _api.PostAsync("OrgChart/node-save", body));
     public async Task<string> DeleteNodesAsync(object body) => await ReadAsync(await _api.PostAsync("OrgChart/node-delete-many", body));
     public async Task<string> AddNodesAsync(object body) => await ReadAsync(await _api.PostAsync("OrgChart/node-add-many", body));
+    public async Task<string> ImportNodesAsync(object body) => await ReadAsync(await _api.PostAsync("OrgChart/node-import", body));
     public async Task<string> PlaceNodeAsync(object body) => await ReadAsync(await _api.PostAsync("OrgChart/node-place", body));
     public async Task<string> ChartSettingsAsync(string empcd) => await ReadAsync(await _api.GetAsync_Raw("OrgChart/chart-settings", $"empcd={E(empcd)}"));
     public async Task<string> SaveChartAsync(object body) => await ReadAsync(await _api.PostAsync("OrgChart/chart-save", body));

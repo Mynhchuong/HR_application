@@ -41,6 +41,7 @@ public class EmpEvalController : ControllerBase
             {
                 success = true, tablesReady = await _rules.TablesReadyAsync(), decisionReady = await _rules.DecisionColsReadyAsync(),
                 bonusReady = await _rules.BonusColsReadyAsync(),
+                scaleReady = await _rules.AllScaleReadyAsync(),   // cột kiểu chấm theo câu + % mức + mô tả đã thêm chưa
                 courses = form == "RENEW" ? await _rules.BonusCourseOptionsAsync() : null,   // khoá học để chọn cộng điểm
                 data
             });

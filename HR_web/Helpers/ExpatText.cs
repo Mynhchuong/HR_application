@@ -1919,6 +1919,11 @@ public static class ExpatText
         ["Pre-filled with {0}'s answers — change any you disagree with."] = "{0}의 답변으로 미리 채워졌습니다 — 다르게 생각하는 항목만 바꾸세요.",
         ["Your conclusion"] = "귀하의 결론",
         ["Keep previous result & submit"] = "이전 결과 유지 및 제출",
+        // ── Đánh giá HĐ — thang mức (24/12/2026) ──
+        ["Below|Needs improvement|Meets|Good"] = "미달|개선 필요|충족|우수",
+        ["Poor|Below|Meets|Good|Excellent"] = "불량|미달|충족|양호|우수",
+        ["Choose a level for every criterion"] = "각 항목의 수준을 선택하세요",
+        ["Rating level"] = "평가 수준",
 };
 
     /// <summary>

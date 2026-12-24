@@ -31,25 +31,36 @@ public class AttendanceConfirmController : BaseController
         return (DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd"), yesterday, yesterday);
     }
 
-    // GET: /AttendanceConfirm/Index — quản lý (scope dept/line/work) + Admin/HR/Clerk (toàn bộ)
+    // GET: /AttendanceConfirm/Index — TRANG QUẢN LÝ: Clerk/Supervisor/DeputyManager/Manager/Expat, luôn theo phòng ban
+    // được gán (HR_USERS_DEPT), có nút Xác nhận. 24/12/2026 tách trang HR riêng (Hr()) — HR vai chính vào đây
+    // được chuyển sang trang HR; người vai chính là quản lý kèm vai phòng HR thì có cả 2 trang.
     [Authorize(Roles = "Admin,HR,Clerk,Supervisor,DeputyManager,Manager,Expat")]
-    public IActionResult Index()
+    public IActionResult Index(string? status)
     {
-        // Mặc định đầu tháng hiện tại -> hôm qua (yêu cầu HR/Clerk 2026-09-18: xem theo tháng, tháng
-        // nào cũng phát sinh nhiều — rolling 30 ngày trước đây dễ lệch qua tháng trước gây khó theo dõi).
+        if (CurrentUser?.RoleName is "Admin" or "HR")
+            return RedirectToAction(nameof(Hr), new { status });
         // Chặn tới hôm qua, KHÔNG lấy hôm nay — dữ liệu ADD_TIME hôm nay chưa chốt (bên chấm công tự
         // thêm vân tay tạm cho người vào trễ/quên thật để kịp báo cáo 10h, sáng hôm sau mới đồng bộ
         // lại vân tay thật), backend cũng tự ép trần này (yêu cầu HR 2026-09-22).
         (ViewBag.DateFrom, ViewBag.DateTo, ViewBag.MaxDate) = GetDefaultAttendanceConfirmRange();
-        // Backend (ManagerConfirmAsync) đã chặn tự xác nhận phiếu của chính mình (role level so với
-        // chính nó luôn bằng nhau nên CanApprove trả false) — nhưng UI chưa ẩn nút, bấm vào vẫn hiện
-        // nút "Xác nhận" bình thường rồi mới báo lỗi. Truyền EMPCD hiện tại để JS tự ẩn nút ở dòng của
-        // chính mình (audit 2026-09-24).
+        // Backend (ManagerConfirmAsync) đã chặn tự xác nhận phiếu của chính mình — truyền EMPCD hiện tại để JS
+        // tự ẩn nút ở dòng của chính mình (audit 2026-09-24).
         ViewBag.CurrentEmpCd = CurrentUser?.EmpCd ?? "";
-        // Chỉ Admin/HR mới thấy nút "Yêu cầu làm lại" cho dòng đã CONFIRMED (yêu cầu HR 2026-10-07) —
-        // Clerk/Supervisor/Manager/Expat không có quyền này dù cùng vào được trang danh sách.
-        ViewBag.IsAdminOrHr = CurrentUser.HasAnyRole("Admin", "HR");
+        ViewBag.ListView = "mgr";
+        ViewBag.IsAdminOrHr = false;
         return View();
+    }
+
+    // GET: /AttendanceConfirm/Hr — TRANG HR/ADMIN: toàn công ty, Gửi yêu cầu xác nhận / Yêu cầu làm lại / Xuất Excel,
+    // không có nút Xác nhận (HR không xác nhận thay quản lý — yêu cầu HR 2026-09-18). Dùng chung view Index.
+    [Authorize(Roles = "Admin,HR")]
+    public IActionResult Hr()
+    {
+        (ViewBag.DateFrom, ViewBag.DateTo, ViewBag.MaxDate) = GetDefaultAttendanceConfirmRange();
+        ViewBag.CurrentEmpCd = CurrentUser?.EmpCd ?? "";
+        ViewBag.ListView = "hr";
+        ViewBag.IsAdminOrHr = true;
+        return View("Index");
     }
 
     // GET: /AttendanceConfirm/IndexForExpat — bản tiếng Anh cùng trang, dùng chung API với Index()
@@ -75,21 +86,21 @@ public class AttendanceConfirmController : BaseController
     [HttpGet]
     public async Task<IActionResult> GetList(
         string? dept_id, string? line_id, string? work_id, string? search, string? status, string? missing_type,
-        string? date_from, string? date_to, int page = 1, int page_size = 50)
+        string? date_from, string? date_to, int page = 1, int page_size = 50, string? view = null)
     {
         if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false, message = "Chưa đăng nhập" });
         var result = await _svc.GetMissingListAsync(
-            CurrentUser.EmpCd, dept_id, line_id, work_id, search, status, missing_type, date_from, date_to, page, page_size);
+            CurrentUser.EmpCd, dept_id, line_id, work_id, search, status, missing_type, date_from, date_to, page, page_size, NormView(view));
         return Json(result);
     }
 
     // GET: /AttendanceConfirm/GetSuppPendingOt — HR đã gửi "xác nhận bổ sung" tăng ca, Clerk/Supervisor/
     // Manager cần thấy trong đúng scope của mình để nhắc NV đăng nhập app tự xác nhận.
     [HttpGet]
-    public async Task<IActionResult> GetSuppPendingOt(string? dept_id = null, string? line_id = null, string? work_id = null, string? search = null, string? date_from = null, string? date_to = null)
+    public async Task<IActionResult> GetSuppPendingOt(string? dept_id = null, string? line_id = null, string? work_id = null, string? search = null, string? date_from = null, string? date_to = null, string? view = null)
     {
         if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false, message = "Chưa đăng nhập" });
-        var result = await _svc.GetSuppPendingOtAsync(CurrentUser.EmpCd, dept_id, line_id, work_id, search, date_from, date_to);
+        var result = await _svc.GetSuppPendingOtAsync(CurrentUser.EmpCd, dept_id, line_id, work_id, search, date_from, date_to, NormView(view));
         return Json(result);
     }
 
@@ -100,7 +111,7 @@ public class AttendanceConfirmController : BaseController
         if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false, message = "Chưa đăng nhập" });
         var result = await _svc.RemindSuppOtAsync(new RemindSuppOtRequest
         {
-            EMPCD = body.EMPCD, WORK_DATE = body.WORK_DATE, ACTOR_EMPCD = CurrentUser.EmpCd
+            EMPCD = body.EMPCD, WORK_DATE = body.WORK_DATE, ACTOR_EMPCD = CurrentUser.EmpCd, VIEW = NormView(body.VIEW)
         });
         return Json(result);
     }
@@ -109,7 +120,11 @@ public class AttendanceConfirmController : BaseController
     {
         public string EMPCD     { get; set; } = "";
         public string WORK_DATE { get; set; } = "";
+        public string? VIEW     { get; set; }
     }
+
+    // Chỉ nhận "hr" / "mgr" — API tự kiểm vai HR/Admin trước khi cho xem toàn công ty.
+    private static string? NormView(string? v) => v is "hr" or "mgr" ? v : null;
 
     // GET: /AttendanceConfirm/GetMyPending — badge menu sidebar "Xác nhận chấm công" + gợi ý ngày ở WorkerForm
     [HttpGet]

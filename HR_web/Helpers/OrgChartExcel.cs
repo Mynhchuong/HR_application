@@ -72,7 +72,7 @@ public static class OrgChartExcel
     }
 
     // thứ tự duyệt cây (trên xuống, trái sang) — cùng thứ tự với trang web
-    static List<Node> Ordered(List<Node> nodes)
+    internal static List<Node> Ordered(List<Node> nodes)
     {
         var kids = nodes.GroupBy(n => n.ParentId ?? 0).ToDictionary(g => g.Key, g => g.OrderBy(x => x.Sort).ThenBy(x => x.Id).ToList());
         var ids = nodes.Select(n => n.Id).ToHashSet();

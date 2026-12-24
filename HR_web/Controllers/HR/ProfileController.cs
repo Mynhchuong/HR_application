@@ -11,11 +11,13 @@ public class ProfileController : BaseController
 {
     private readonly AccountService _service;
     private readonly RetirementService _retire;
+    private readonly ManagerLinkService _mgr;
 
-    public ProfileController(AccountService service, RetirementService retire)
+    public ProfileController(AccountService service, RetirementService retire, ManagerLinkService mgr)
     {
         _service = service;
         _retire = retire;
+        _mgr = mgr;
     }
 
     // ─────────────────────────────────────────────
@@ -65,6 +67,16 @@ public class ProfileController : BaseController
                 var (retire, noticeDays, retireFields) = await _retire.MeAsync(CurrentUser.EmpCd);
                 ViewBag.Retire = retire; ViewBag.RetireNoticeDays = noticeDays; ViewBag.RetireFields = retireFields;
             }
+
+            // Thẻ "Phạm vi quản lý của tôi" (24/12/2026) — chỉ hiện khi có phạm vi duyệt hoặc được phân chấm đánh giá
+            try
+            {
+                var mg = Newtonsoft.Json.Linq.JObject.Parse(await _mgr.PersonAsync(CurrentUser.EmpCd));
+                if (mg["success"]?.ToObject<bool>() == true
+                    && ((mg["scope"] as Newtonsoft.Json.Linq.JArray)?.Count > 0 || (mg["eval"] as Newtonsoft.Json.Linq.JArray)?.Count > 0))
+                    ViewBag.Manage = mg;
+            }
+            catch { /* lỗi API -> không hiện thẻ, trang hồ sơ vẫn mở */ }
 
             if (CurrentUser.RoleName == "Expat")
                 return View(ExpatViews.Profile, model);

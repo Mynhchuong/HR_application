@@ -258,6 +258,8 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Quản lý chữ ký",      Url = "~/SignatureAdmin/Index",        Icon = "draw",                     Group = "account" },
                     new SideMenuItem { Title = "Sơ đồ tổ chức",       Url = "~/OrgChart/Index",              Icon = "account_tree",             Group = "account" },
                     new SideMenuItem { Title = "Phân Quyền Phạm Vi",   Url = "~/UserDept/Index",              Icon = "shield",                  Group = "account" },
+                    new SideMenuItem { Title = "Hồ sơ quản lý",        Url = "~/ManagerLink/Index",           Icon = "badge",                   Group = "account" },
+                    new SideMenuItem { Title = "Đối chiếu phân quyền", Url = "~/ManagerLink/Audit",           Icon = "fact_check",              Group = "account" },
                     new SideMenuItem { Title = "Quản lý Phiếu lương",  Url = "~/Payslip/Admin",              Icon = "account_balance_wallet",   Group = "account" },
                     new SideMenuItem { Title = "Quy định công ty",      Url = "~/Policy/Manage",              Icon = "policy",                 Group = "account" },
 

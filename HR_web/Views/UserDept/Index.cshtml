@@ -235,6 +235,7 @@ const IMPORT_URL       = '@Url.Action("Import",       "UserDept")';
 const DELETE_URL       = '@Url.Action("Delete",       "UserDept")';
 const MANUAL_URL       = '@Url.Action("ManualCreate", "UserDept")';
 const EMP_URL          = '@Url.Action("GetEmp",       "Dropdown")';
+const PERSON_URL       = '@Url.Action("Index",        "ManagerLink")';
 const DEPT_OPTIONS_URL = '@Url.Action("GetDeptOptions","UserDept")';
 const LINE_OPTIONS_URL = '@Url.Action("GetLineOptions","UserDept")';
 const WORK_OPTIONS_URL = '@Url.Action("GetWorkOptions","UserDept")';
@@ -265,7 +266,7 @@ function buildRow(item, idx) {
     return `<tr class="${item.ISSUE ? 'ud-bad' : ''}">
         <td class="px-2"><input type="checkbox" class="ud-chk" data-k="${escHtml(k)}" ${selected.has(k) ? 'checked' : ''}></td>
         <td class="px-2 text-xs text-secondary">${idx}</td>
-        <td class="px-2 text-sm fw-bold">${escHtml(item.EMPCD||'')}${item.ISSUE ? `<br><span class="ud-issue">${escHtml(item.ISSUE)}</span>` : ''}</td>
+        <td class="px-2 text-sm fw-bold"><a href="${PERSON_URL}?empcd=${encodeURIComponent(item.EMPCD||'')}" target="_blank" title="Hồ sơ quản lý">${escHtml(item.EMPCD||'')}</a>${item.ISSUE ? `<br><span class="ud-issue">${escHtml(item.ISSUE)}</span>` : ''}</td>
         <td class="px-2 text-sm emp-name vni-font" style="text-transform:uppercase;">${escHtml(item.EMP_NAME||'')}</td>
         <td class="px-2 text-sm">${roleBadge(item.ROLE_NAME)}</td>
         <td class="px-2 text-sm"><span class="badge bg-info text-white">${escHtml(item.DEPTCD||'')}</span> <span class="text-xs text-muted">${escHtml(item.DEPT_NAME||'')}</span></td>
@@ -656,7 +657,11 @@ $(document).ready(function() {
     $.get(DEPT_OPTIONS_URL, function(data) {
         data.forEach(item => $('#filterDept').append(new Option(item.text, item.id)));
     });
+    // ?empcd= : lọc sẵn người đó; &edit=1 mở luôn hộp Sửa phạm vi (từ Hồ sơ quản lý / hộp đổi vai — 24/12/2026)
+    const q = new URLSearchParams(location.search), qEmp = q.get('empcd');
+    if (qEmp) $('#searchEmpcd').val(qEmp);
     loadData(1);
+    if (qEmp && q.get('edit') === '1') $('<button class="btn-edit d-none">').attr('data-empcd', qEmp).appendTo('body').trigger('click').remove();
 });
 </script>
 }

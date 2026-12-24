@@ -1,0 +1,197 @@
+@{
+    ViewData["Title"] = "Hồ sơ quản lý";
+    var empcd = (string)(ViewBag.EmpCd ?? "");
+}
+@* 24/12/2026 — 1 người trên 4 bảng: Tài khoản (vai) / Phân quyền phạm vi / Phân công đánh giá / Sơ đồ tổ chức + Chuyển giao.
+   Trang chỉ HR (desktop). Dữ liệu: ManagerLink/Person; chuyển giao: ManagerLink/Handover (xem trước rồi mới đổi). *@
+@section Styles {
+<style>
+    .ml-card { border: 1px solid #e2e8f0; border-radius: 12px; background: #fff; padding: .9rem 1rem; height: 100%; }
+    .ml-card h6 { font-weight: 800; font-size: .9rem; display: flex; align-items: center; gap: .4rem; margin-bottom: .6rem; }
+    .ml-card h6 .cnt { background: #f1f5f9; color: #334155; border-radius: 999px; padding: 0 .55rem; font-size: .75rem; }
+    .ml-card h6 a { margin-left: auto; font-size: .75rem; font-weight: 600; }
+    .ml-scroll { max-height: 340px; overflow: auto; }
+    .ml-dept { font-weight: 700; font-size: .8rem; color: #1e293b; margin-top: .4rem; }
+    .ml-line { font-size: .78rem; color: #475569; margin: .15rem 0 .15rem .6rem; }
+    .ml-chip { display: inline-block; background: #f1f5f9; border-radius: 6px; padding: 0 6px; margin: 1px 2px; font-size: .72rem; color: #334155; }
+    .ml-chip.bad { background: #fee2e2; color: #991b1b; text-decoration: line-through; }
+    .ml-tbl { width: 100%; font-size: .78rem; } .ml-tbl td, .ml-tbl th { padding: .25rem .35rem; border-bottom: 1px solid #f1f5f9; }
+    .ml-tbl th { color: #64748b; font-size: .68rem; text-transform: uppercase; }
+    .ml-lv { white-space: nowrap; font-size: .68rem; font-weight: 700; border-radius: 6px; padding: 1px 6px; background: #e0e7ff; color: #3730a3; }
+    .ml-out { font-size: .68rem; font-weight: 700; color: #b91c1c; }
+    .ml-badge { font-size: .72rem; font-weight: 700; border-radius: 6px; padding: 2px 8px; margin-right: .3rem; }
+    .ml-ho { border: 2px solid #fbbf24; border-radius: 12px; background: #fffbeb; padding: 1rem; }
+    .ml-ho label { font-size: .82rem; margin-right: 1rem; }
+    .ml-num { font-weight: 800; }
+</style>
+}
+<div class="container-fluid py-4">
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-success shadow-success border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><i class="bi bi-person-badge me-1"></i> Hồ sơ quản lý</h6>
+                <div class="d-flex gap-2 align-items-center">
+                    <div style="width:320px"><select id="mlSearch" style="width:100%"></select></div>
+                    <a href="@Url.Action("Audit", "ManagerLink")" class="btn btn-sm btn-white mb-0"><i class="bi bi-list-check me-1"></i>Đối chiếu</a>
+                </div>
+            </div>
+        </div>
+        <div class="card-body pt-3" id="mlBody">
+            <div class="text-center text-secondary py-5">Chọn nhân viên để xem vai, phạm vi, phân công đánh giá và vị trí trên sơ đồ.</div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const URLS = {
+        person: '@Url.Action("Person", "ManagerLink")', handover: '@Url.Action("Handover", "ManagerLink")', emp: '@Url.Action("GetEmp", "Dropdown")',
+        self: '@Url.Action("Index", "ManagerLink")', userDept: '@Url.Action("Index", "UserDept")', evalAssign: '@Url.Action("Index", "EvalAssign")',
+        user: '@Url.Action("UserManager", "User")', orgChart: '@Url.Action("Index", "OrgChart")'
+    };
+    const LV = { TEAMLEAD: 'Tổ trưởng', SUP: 'Giám sát', DEPUTY: 'Phó QL', MANAGER: 'Quản lý', EXPAT: 'Expat' };
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const TOKEN = () => $('input[name="__RequestVerificationToken"]').val() || '';
+    const post = (u, b) => $.ajax({ url: u, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': TOKEN() }, data: JSON.stringify(b) });
+    const empSelect2 = ($el, parent, ph) => $el.select2({
+        placeholder: ph, minimumInputLength: 2, dropdownParent: parent,
+        ajax: { url: URLS.emp, delay: 300, data: p => ({ term: p.term }), processResults: d => ({ results: d || [] }) },
+        language: { inputTooShort: () => 'Gõ ít nhất 2 ký tự mã NV', searching: () => 'Đang tìm...', noResults: () => 'Không tìm thấy' },
+        templateResult: x => x.loading || !x.id ? x.text : $('<span>').append($('<span class="vni-font">').text(x.text)),
+        templateSelection: x => !x.id ? x.text : $('<span>').append($('<span class="vni-font">').text(x.text))
+    });
+    let cur = null, empcd = '@Html.Raw(System.Text.Encodings.Web.JavaScriptEncoder.Default.Encode(empcd))';
+
+    empSelect2($('#mlSearch'), $('body'), 'Tìm mã NV...').on('select2:select', e => go(e.params.data.id));
+    function go(e) { history.replaceState(null, '', URLS.self + '?empcd=' + encodeURIComponent(e)); empcd = e; load(); }
+
+    function scopeHtml(scope) {
+        if (!scope.length) return '<div class="text-secondary text-sm">Chưa có phạm vi</div>';
+        const byDept = {};
+        scope.forEach(r => { const d = byDept[r.deptcd] ||= { name: r.deptName, lines: {} }; const l = d.lines[r.linecd || '-'] ||= { name: r.lineName, works: [] }; l.works.push(r); });
+        return Object.entries(byDept).map(([dc, d]) => `<div class="ml-dept">${esc(dc)} ${esc(d.name || '')}</div>` +
+            Object.entries(d.lines).map(([lc, l]) => `<div class="ml-line"><b>${esc(lc)}</b> ${esc(l.name || '')}<br>` +
+                l.works.map(w => `<span class="ml-chip ${w.inUse ? '' : 'bad'}" title="${esc(w.workName || '')}${w.inUse ? '' : ' — tổ không còn dùng'}">${esc(w.workcd || '-')}</span>`).join('') + '</div>').join('')).join('');
+    }
+    function evalHtml(ev) {
+        if (!ev.length) return '<div class="text-secondary text-sm">Không được phân đánh giá tổ nào</div>';
+        return `<table class="ml-tbl"><thead><tr><th>Cấp</th><th>Tổ</th><th class="text-end">NV</th></tr></thead><tbody>` +
+            ev.map(r => `<tr><td><span class="ml-lv">${esc(LV[r.level] || r.level)}</span></td>
+                <td>${esc([r.deptcd, r.linecd, r.workcd].join(' / '))} <span class="text-secondary">${esc(r.workName || '')}</span>${r.inScope ? '' : ' <span class="text-xs text-secondary">(chỉ chấm, không duyệt)</span>'}</td>
+                <td class="text-end">${r.empCount}</td></tr>`).join('') + '</tbody></table>';
+    }
+    function orgHtml(org) {
+        if (!org.length) return '<div class="text-secondary text-sm">Chưa có trên sơ đồ nào</div>';
+        return org.map(o => `<div class="mb-2"><a href="${URLS.orgChart}?id=${o.chartId}" target="_blank"><b>${esc(o.chartName)}</b></a>
+            <div class="text-sm">${esc(o.level || '')}${o.title ? ' · ' + esc(o.title) : ''}</div>
+            ${o.parent ? `<div class="text-xs text-secondary">Cấp trên: ${esc(o.parent)}</div>` : ''}</div>`).join('');
+    }
+    function render(d) {
+        cur = d;
+        const e = d.emp, a = d.account, q = encodeURIComponent(empcd);
+        const badges = [
+            a ? `<span class="ml-badge" style="background:#334155;color:#fff">${esc(a.role || 'Chưa có vai')}</span>` : '<span class="ml-badge" style="background:#fee2e2;color:#991b1b">Chưa có tài khoản</span>',
+            a && a.deptRole ? `<span class="ml-badge" style="background:#e0e7ff;color:#3730a3">+ ${esc(a.deptRole)}</span>` : '',
+            a && !a.active ? '<span class="ml-badge" style="background:#fee2e2;color:#991b1b">TK bị khoá</span>' : '',
+            e && !e.active ? '<span class="ml-badge" style="background:#fee2e2;color:#991b1b">Đã nghỉ việc</span>' : ''
+        ].join('');
+        $('#mlBody').html(`
+            <div class="d-flex align-items-start flex-wrap gap-3 mb-3">
+                <div>
+                    <div class="h5 mb-1" style="font-weight:800">${esc(empcd)} · ${esc(e ? e.name : '(không có hồ sơ ERP)')}</div>
+                    <div class="text-sm text-secondary">${e ? esc([e.position, [e.deptcd, e.deptName].filter(Boolean).join(' '), [e.linecd, e.lineName].filter(Boolean).join(' '), [e.workcd, e.workName].filter(Boolean).join(' ')].filter(Boolean).join(' · ')) : ''}</div>
+                    <div class="mt-2">${badges}${a && a.lastLogin ? `<span class="text-xs text-secondary">Đăng nhập gần nhất ${new Date(a.lastLogin).toLocaleDateString('vi-VN')}</span>` : ''}</div>
+                </div>
+                <div class="ms-auto d-flex gap-2">
+                    <a class="btn btn-sm btn-outline-secondary mb-0" href="${URLS.user}?empCd=${q}" target="_blank"><i class="bi bi-person-gear me-1"></i>Đổi vai</a>
+                    <button type="button" class="btn btn-sm btn-warning mb-0" id="mlHoBtn"><i class="bi bi-arrow-left-right me-1"></i>Chuyển giao</button>
+                </div>
+            </div>
+            ${d.warnings.length ? `<div class="alert alert-warning py-2 text-sm">${d.warnings.map(w => '⚠ ' + esc(w)).join('<br>')}</div>` : ''}
+            <div id="mlHo" class="mb-3" style="display:none"></div>
+            <div class="row g-3">
+                <div class="col-lg-4"><div class="ml-card"><h6><i class="bi bi-shield-lock"></i>Phạm vi <span class="cnt">${d.scope.length}</span>
+                    <a href="${URLS.userDept}?empcd=${q}&edit=1" target="_blank">Sửa phạm vi</a></h6><div class="ml-scroll">${scopeHtml(d.scope)}</div></div></div>
+                <div class="col-lg-5"><div class="ml-card"><h6><i class="bi bi-clipboard-check"></i>Phân công đánh giá <span class="cnt">${d.eval.length}</span>
+                    <a href="${URLS.evalAssign}?empcd=${q}" target="_blank">Mở phân công</a></h6>
+                    ${d.pendingEval ? `<div class="text-xs mb-2" style="color:#b45309">Đang có <b>${d.pendingEval}</b> hồ sơ đánh giá chờ người này chấm</div>` : ''}
+                    <div class="ml-scroll">${evalHtml(d.eval)}</div></div></div>
+                <div class="col-lg-3"><div class="ml-card"><h6><i class="bi bi-diagram-3"></i>Sơ đồ tổ chức <span class="cnt">${d.org.length}</span></h6>${orgHtml(d.org)}</div></div>
+            </div>`);
+        $('#mlHoBtn').on('click', () => openHandover());
+        if (new URLSearchParams(location.search).get('handover') === '1') openHandover();
+    }
+    async function load() {
+        if (!empcd) return;
+        $('#mlBody').html('<div class="text-center py-5"><div class="spinner-border text-primary"></div></div>');
+        try {
+            const d = await $.getJSON(URLS.person, { empcd });
+            if (!d.success) { $('#mlBody').html(`<div class="text-danger">${esc(d.message || 'Lỗi')}</div>`); return; }
+            render(d);
+        } catch { $('#mlBody').html('<div class="text-danger">Lỗi kết nối</div>'); }
+    }
+
+    // ── Chuyển giao ──
+    let hoPrev = null;
+    function hoOpts() {
+        return { FromEmp: empcd, ToEmp: $('#hoTo').val() || '', CopyScope: $('#hoCopy').is(':checked'), RemoveOldScope: $('#hoRemove').is(':checked'),
+                 Eval: $('#hoEval').is(':checked'), Org: $('#hoOrg').is(':checked'), PendingEval: $('#hoPending').is(':checked') };
+    }
+    function openHandover() {
+        const box = $('#mlHo');
+        if (box.is(':visible')) return;
+        box.html(`<div class="ml-ho">
+            <div class="d-flex align-items-center gap-2 mb-2"><b><i class="bi bi-arrow-left-right me-1"></i>Chuyển giao từ ${esc(empcd)} sang</b>
+                <div style="width:320px"><select id="hoTo" style="width:100%"></select></div></div>
+            <div class="mb-2">
+                <label><input type="checkbox" id="hoCopy" checked> Chép phạm vi sang người mới</label>
+                <label><input type="checkbox" id="hoRemove" checked> Bỏ phạm vi người cũ</label>
+                <label><input type="checkbox" id="hoEval" checked> Đổi các ô phân công đánh giá</label>
+                <label><input type="checkbox" id="hoOrg" checked> Đổi hộp trên sơ đồ</label>
+                <label><input type="checkbox" id="hoPending"> Chuyển cả hồ sơ đánh giá đang chờ chấm</label>
+            </div>
+            <div id="hoRes" class="text-sm"></div>
+            <div class="d-flex gap-2 mt-2"><button type="button" class="btn btn-sm btn-outline-dark mb-0" id="hoPrevBtn">Xem trước</button>
+                <button type="button" class="btn btn-sm btn-warning mb-0" id="hoGoBtn" disabled>Chuyển giao</button>
+                <button type="button" class="btn btn-sm btn-link mb-0" id="hoClose">Đóng</button></div></div>`).show();
+        empSelect2($('#hoTo'), $('body'), 'Chọn người mới...').on('change', () => { hoPrev = null; $('#hoGoBtn').prop('disabled', true); $('#hoRes').html(''); });
+        box.find('input[type=checkbox]').on('change', () => { hoPrev = null; $('#hoGoBtn').prop('disabled', true); });
+        $('#hoClose').on('click', () => box.hide().empty());
+        $('#hoPrevBtn').on('click', preview);
+        $('#hoGoBtn').on('click', commit);
+    }
+    async function preview() {
+        const o = hoOpts();
+        if (!o.ToEmp) { showToast('Chọn người mới', 'warning'); return; }
+        try {
+            const r = await post(URLS.handover, { ...o, Commit: false });
+            if (!r.success) { $('#hoRes').html(`<div class="text-danger">${esc(r.message || 'Lỗi')}</div>`); return; }
+            const p = r.preview; hoPrev = p;
+            const lines = [];
+            if (o.CopyScope) lines.push(`Phạm vi: thêm <span class="ml-num">${p.scopeAdd}</span> dòng cho ${esc(p.to.empcd)} (đang có ${p.scopeNew})`);
+            if (o.RemoveOldScope) lines.push(`Bỏ <span class="ml-num">${p.scopeOld}</span> dòng phạm vi của ${esc(p.from.empcd)}`);
+            if (o.Eval) lines.push(`Đổi <span class="ml-num">${p.evalCells}</span> ô phân công đánh giá`);
+            if (o.Org) lines.push(`Đổi <span class="ml-num">${p.org.length}</span> hộp sơ đồ${p.org.length ? ': ' + p.org.map(x => esc(x.chartName)).join(', ') : ''}`);
+            if (o.PendingEval) lines.push(`Chuyển <span class="ml-num">${p.pending}</span> hồ sơ đánh giá đang chờ`);
+            $('#hoRes').html(`<div>Người mới: <b>${esc(p.to.empcd)} ${esc(p.to.name || '')}</b> · vai ${esc(p.to.role || '—')}</div><ul class="mb-1">${lines.map(l => `<li>${l}</li>`).join('')}</ul>` +
+                (p.warnings.length ? `<div style="color:#b45309">${p.warnings.map(w => '⚠ ' + esc(w)).join('<br>')}</div>` : ''));
+            $('#hoGoBtn').prop('disabled', false);
+        } catch { $('#hoRes').html('<div class="text-danger">Lỗi kết nối</div>'); }
+    }
+    function commit() {
+        if (!hoPrev) return;
+        const o = hoOpts();
+        showConfirm(`Chuyển giao từ ${empcd} sang ${o.ToEmp}?`, async () => {
+            $('#hoGoBtn').prop('disabled', true);
+            try {
+                const r = await post(URLS.handover, { ...o, Commit: true });
+                showToast(r.message || (r.success ? 'Đã chuyển' : 'Lỗi'), r.success ? 'success' : 'error');
+                if (r.success) load(); else $('#hoGoBtn').prop('disabled', false);
+            } catch { showToast('Lỗi kết nối', 'error'); $('#hoGoBtn').prop('disabled', false); }
+        });
+    }
+    load();
+})();
+</script>
+}

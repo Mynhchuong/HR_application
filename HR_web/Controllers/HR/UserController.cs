@@ -13,11 +13,13 @@ public class UserController : BaseController
 {
     private readonly AccountService _service;
     private readonly DropdownService _dropdown;
+    private readonly UserDeptService _userDept;
 
-    public UserController(AccountService service, DropdownService dropdown)
+    public UserController(AccountService service, DropdownService dropdown, UserDeptService userDept)
     {
         _service = service;
         _dropdown = dropdown;
+        _userDept = userDept;
     }
 
     // ─────────────────────────────────────────────
@@ -171,11 +173,14 @@ public class UserController : BaseController
     // ─────────────────────────────────────────────
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> UpdateRole(string empCd, int roleId)
+    public async Task<IActionResult> UpdateRole(string empCd, int roleId, bool removeScope = false)
     {
         try
         {
             var (success, message) = await _service.UpdateRoleAsync(empCd, roleId, CurrentUser!.EmpCd);
+            // 24/12/2026: hạ vai xuống vai không duyệt (Worker...) -> HR tick "bỏ phạm vi" trong hộp đổi vai
+            if (success && removeScope)
+                message += await _userDept.DeleteAllAsync(empCd) ? " · đã bỏ phạm vi" : " · KHÔNG bỏ được phạm vi, vào Phân quyền phạm vi để xoá";
             TempData[success ? "SuccessMessage" : "ErrorMessage"] = message;
         }
         catch (Exception ex)

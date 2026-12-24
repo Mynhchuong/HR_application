@@ -1,0 +1,149 @@
+@using Newtonsoft.Json.Linq
+@using HR_web.Helpers
+@*
+    Thẻ "Phạm vi quản lý của tôi" trên trang Hồ sơ (24/12/2026) — quản lý tự xem mình đang duyệt tổ nào, chấm đánh giá tổ nào,
+    đứng ở đâu trên sơ đồ. Chỉ xem, không sửa (HR sửa ở Phân quyền phạm vi / Phân công đánh giá / Sơ đồ).
+    Model = HR_api ManagerLink/person của CHÍNH người đăng nhập (ProfileController); null = không phải quản lý -> không hiện.
+    ViewData["MgLang"] = vi | en | ko. Câu Anh / Hàn qua ExpatText.
+*@
+@model JObject?
+@{
+    if (Model == null) { return; }
+    string lang = ViewData["MgLang"] as string ?? "vi";
+    string L(string vi, string en) => lang == "vi" ? vi : ExpatText.T(lang, en);
+    var scope = (Model["scope"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+    var eval = (Model["eval"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+    var org = (Model["org"] as JArray ?? new JArray()).OfType<JObject>().ToList();
+    int pending = Model["pendingEval"]?.ToObject<int>() ?? 0;
+    string S(JObject o, string k) => o[k]?.ToString() ?? "";
+    string LvName(string lv) => lv switch
+    {
+        "TEAMLEAD" => L("Tổ trưởng", "Team leader"), "SUP" => L("Giám sát", "Supervisor level"), "DEPUTY" => L("Phó quản lý", "Deputy manager level"),
+        "MANAGER" => L("Quản lý", "Manager level"), "EXPAT" => "Expat", _ => lv
+    };
+    // 24/12/2026 (user: "dài quá"): gom 2 tầng — mỗi bộ phận 1 dòng (bấm mở) -> mỗi line 1 dòng, nhóm việc chỉ hiện mã
+    int N(JObject r) => r["empCount"]?.ToObject<int>() ?? 0;
+    var sDepts = scope.GroupBy(r => S(r, "deptcd")).ToList();
+    var eDepts = eval.GroupBy(r => S(r, "deptcd")).ToList();
+    int sLines = scope.Select(r => S(r, "deptcd") + "|" + S(r, "linecd")).Distinct().Count();
+    int eLines = eval.Select(r => S(r, "deptcd") + "|" + S(r, "linecd")).Distinct().Count();
+    int evalEmp = eval.Sum(N);
+    string Cnt(int lines, int works) => $"{lines} {L("line", "lines")} · {works} {L("nhóm việc", "work groups")}";
+}
+<style>
+    .mg-sum { font-size: .8rem; color: #64748b; margin-top: .1rem; }
+    .mg-grp { border: 1px solid #e2e8f0; border-radius: 10px; margin-top: .4rem; background: #fff; }
+    .mg-grp > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .4rem; padding: .45rem .6rem; font-size: .82rem; }
+    .mg-grp > summary::-webkit-details-marker { display: none; }
+    .mg-grp > summary .mg-chev { flex: none; color: #94a3b8; transition: transform .15s; font-size: .7rem; }
+    .mg-grp[open] > summary .mg-chev { transform: rotate(90deg); }
+    .mg-grp > summary .mg-dn { font-weight: 700; color: #1e293b; min-width: 0; line-height: 1.25; }
+    .mg-grp > summary .mg-n { margin-left: auto; flex: none; color: #64748b; font-size: .74rem; white-space: nowrap; }
+    .mg-lines { border-top: 1px solid #f1f5f9; padding: .2rem .6rem .45rem; max-height: 300px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .mg-line { padding: .3rem 0; border-bottom: 1px dashed #e2e8f0; font-size: .8rem; }
+    .mg-line:last-child { border-bottom: 0; }
+    .mg-lh { display: flex; gap: .4rem; align-items: baseline; }
+    .mg-lh .mg-ln { min-width: 0; color: #334155; } .mg-lh .mg-n { margin-left: auto; flex: none; color: #64748b; font-size: .72rem; white-space: nowrap; }
+    .mg-codes { margin-top: .15rem; display: flex; flex-wrap: wrap; gap: 3px; }
+    .mg-code { font-size: .68rem; background: #f1f5f9; color: #475569; border-radius: 5px; padding: 0 5px; }
+    .mg-lv { flex: none; font-size: .66rem; font-weight: 700; background: #e0e7ff; color: #3730a3; border-radius: 6px; padding: 1px 6px; }
+    .mg-pend { display: inline-block; margin-top: .3rem; font-size: .78rem; font-weight: 700; color: #b45309; }
+    .mg-note { font-size: .74rem; color: #94a3b8; padding: .5rem 1rem .75rem; }
+</style>
+
+<div class="group-title">@L("Phạm vi quản lý của tôi", "What I manage")</div>
+<div class="settings-group">
+    <div class="setting-item" style="align-items:flex-start">
+        <div class="item-icon"><span class="material-symbols-rounded">shield_person</span></div>
+        <div class="item-content" style="min-width:0">
+            <div class="item-label">@L("Phạm vi duyệt", "Approval scope")</div>
+            <div class="mg-sum">@L("Nghỉ phép, tăng ca, ra cổng, chấm công", "Leave, OT, gate pass, attendance")</div>
+            @if (scope.Count == 0)
+            {
+                <div class="mg-sum" style="font-weight:600">@L("Không duyệt tổ nào", "No approval scope")</div>
+            }
+            else
+            {
+                <div class="mg-sum"><b>@sDepts.Count</b> @L("bộ phận", "departments") · @Cnt(sLines, scope.Count)</div>
+                @foreach (var d in sDepts)
+                {
+                    var lines = d.GroupBy(r => S(r, "linecd")).ToList();
+                    <details class="mg-grp">
+                        <summary><span class="mg-chev">▶</span><span class="mg-dn">@d.Key @S(d.First(), "deptName")</span><span class="mg-n">@Cnt(lines.Count, d.Count())</span></summary>
+                        <div class="mg-lines">
+                            @foreach (var l in lines)
+                            {
+                                <div class="mg-line">
+                                    <div class="mg-lh"><span class="mg-ln"><b>@l.Key</b> @S(l.First(), "lineName")</span><span class="mg-n">@l.Count() @L("nhóm", "groups")</span></div>
+                                    <div class="mg-codes">@foreach (var w in l) {<span class="mg-code" title="@S(w, "workName")">@S(w, "workcd")</span>}</div>
+                                </div>
+                            }
+                        </div>
+                    </details>
+                }
+            }
+        </div>
+    </div>
+
+    <div class="setting-item" style="align-items:flex-start">
+        <div class="item-icon"><span class="material-symbols-rounded">fact_check</span></div>
+        <div class="item-content" style="min-width:0">
+            <div class="item-label">@L("Chấm đánh giá nhân viên", "Employee evaluation")</div>
+            <div class="mg-sum">@L("Tái ký hợp đồng, thử việc", "Contract renewal, probation")</div>
+            @if (eval.Count == 0)
+            {
+                <div class="mg-sum" style="font-weight:600">@L("Không được phân chấm tổ nào", "Not assigned to evaluate any team")</div>
+            }
+            else
+            {
+                <div class="mg-sum"><b>@eval.Count</b> @L("tổ", "teams") · <b>@evalEmp</b> @L("nhân viên", "employees")</div>
+                @if (pending > 0)
+                {
+                    <a class="mg-pend" href="@Url.Action("Index", "EvalReview")">@pending @L("hồ sơ đang chờ bạn chấm", "evaluations waiting for you") →</a>
+                }
+                @foreach (var d in eDepts)
+                {
+                    var lines = d.GroupBy(r => S(r, "linecd")).ToList();
+                    <details class="mg-grp">
+                        <summary><span class="mg-chev">▶</span><span class="mg-dn">@d.Key @S(d.First(), "deptName")</span>
+                            @foreach (var lv in d.Select(r => S(r, "level")).Distinct()) {<span class="mg-lv">@LvName(lv)</span>}
+                            <span class="mg-n">@d.Count() @L("tổ", "teams") · @d.Sum(N) @L("NV", "emp.")</span></summary>
+                        <div class="mg-lines">
+                            @foreach (var l in lines)
+                            {
+                                <div class="mg-line">
+                                    <div class="mg-lh"><span class="mg-ln"><b>@l.Key</b> @S(l.First(), "lineName")</span><span class="mg-n">@l.Count() @L("tổ", "teams") · @l.Sum(N) @L("NV", "emp.")</span></div>
+                                    <div class="mg-codes">@foreach (var w in l) {<span class="mg-code" title="@S(w, "workName") · @N(w)">@S(w, "workcd")</span>}</div>
+                                </div>
+                            }
+                        </div>
+                    </details>
+                }
+            }
+        </div>
+    </div>
+
+    @if (org.Count > 0)
+    {
+    <div class="setting-item" style="align-items:flex-start">
+        <div class="item-icon"><span class="material-symbols-rounded">account_tree</span></div>
+        <div class="item-content" style="min-width:0">
+            <div class="item-label">@L("Vị trí trên sơ đồ tổ chức", "Position on the organization chart")</div>
+            <div class="mg-grp" style="padding:.1rem .6rem">
+                @foreach (var o in org)
+                {
+                    <div class="mg-line">
+                        <div class="mg-lh"><a class="mg-ln" href="@Url.Action("Index", "OrgChart")?id=@S(o, "chartId")"><b>@S(o, "chartName")</b></a>
+                            @if (!string.IsNullOrEmpty(S(o, "level"))) {<span class="mg-lv" style="margin-left:auto">@S(o, "level")</span>}</div>
+                        @if (!string.IsNullOrEmpty(S(o, "parent")))
+                        {
+                            <div style="font-size:.74rem;color:#64748b">@L("Cấp trên", "Reports to"): @S(o, "parent")</div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+    }
+    <div class="mg-note">@L("Thấy sai phạm vi? Báo HR qua Hộp thư để HR chỉnh.", "Something wrong? Tell HR via the Inbox so HR can fix it.")</div>
+</div>

@@ -119,6 +119,7 @@ builder.Services.AddScoped<HR_web.API.Service.TrainingService>();
 builder.Services.AddScoped<HR_web.API.Service.PayslipService>();
 builder.Services.AddScoped<HR_web.API.Service.DropdownService>();
 builder.Services.AddScoped<HR_web.API.Service.UserDeptService>();
+builder.Services.AddScoped<HR_web.API.Service.ManagerLinkService>();   // nối Tài khoản / Phạm vi / Đánh giá / Sơ đồ (24/12/2026)
 builder.Services.AddScoped<HR_web.API.Service.EvalAssignService>();
 builder.Services.AddScoped<HR_web.API.Service.EmpEvalService>();
 builder.Services.AddScoped<HR_web.API.Service.RetirementService>();   // Theo dõi nghỉ hưu (07/12/2026)

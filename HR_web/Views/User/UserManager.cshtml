@@ -409,7 +409,7 @@
 
 <!-- Modal Đổi Role -->
 <div class="modal fade" id="editRoleModal">
-    <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <form method="post" action="@Url.Action("UpdateRole", "User")">
                 @Html.AntiForgeryToken()
@@ -421,6 +421,8 @@
                 <div class="modal-body">
                     <label class="form-label text-xs fw-bold text-uppercase text-secondary mb-1">Role mới</label>
                     <select id="editRoleSelect" name="roleId" class="form-select" required></select>
+                    @* 24/12/2026: đổi vai -> nhắc phạm vi / phân công đánh giá / sơ đồ đi kèm *@
+                    <div id="roleLinkBox" class="mt-2 small"></div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">Hủy</button>
@@ -505,7 +507,49 @@
             new bootstrap.Modal(document.getElementById('editDeptRoleModal')).show();
         }
 
+        // ── Đổi vai: nhắc phần đi kèm (phạm vi / phân công đánh giá / sơ đồ) — 24/12/2026 ──
+        var roleLink = null, roleLinkEmp = '';
+        var ROLE_LINK_URL = '@Url.Action("Person", "ManagerLink")';
+        var USERDEPT_URL = '@Url.Action("Index", "UserDept")';
+        var EVALASSIGN_URL = '@Url.Action("Index", "EvalAssign")';
+        var PERSON_URL = '@Url.Action("Index", "ManagerLink")';
+        function rlEsc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+        function renderRoleLink() {
+            var box = document.getElementById('roleLinkBox');
+            if (!roleLink) { box.innerHTML = ''; return; }
+            var d = roleLink, sel = document.getElementById('editRoleSelect');
+            var newRole = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+            var cur = d.account && d.account.role;
+            var nScope = (d.scope || []).length, nEval = (d.eval || []).length, org = d.org || [];
+            var info = '<div class="text-secondary">Hiện có: <b>' + nScope + '</b> dòng phạm vi · <b>' + nEval + '</b> ô đánh giá' +
+                (org.length ? ' · trên sơ đồ: ' + org.map(function (o) { return rlEsc(o.chartName) + (o.level ? ' (' + rlEsc(o.level) + ')' : ''); }).join(', ') : ' · chưa có trên sơ đồ') +
+                ' · <a href="' + PERSON_URL + '?empcd=' + encodeURIComponent(roleLinkEmp) + '" target="_blank">Hồ sơ quản lý</a></div>';
+            var warn = [];
+            if (newRole && newRole !== cur) {
+                var scopeRole = (d.scopeRoles || []).indexOf(newRole) >= 0, evalRole = (d.evalRoles || []).indexOf(newRole) >= 0;
+                var keepScope = scopeRole || ['HR', 'Admin', 'CSR'].indexOf(newRole) >= 0;
+                if (!keepScope && nScope > 0)
+                    warn.push('Vai <b>' + rlEsc(newRole) + '</b> không duyệt được nhưng còn ' + nScope + ' dòng phạm vi.' +
+                        '<label class="d-block mt-1"><input type="checkbox" name="removeScope" value="true" checked class="me-1">Bỏ hết phạm vi khi lưu</label>');
+                if (!evalRole && nEval > 0)
+                    warn.push('Đang được phân <b>' + nEval + '</b> ô đánh giá — vai mới không vào được trang đánh giá. ' +
+                        '<a href="' + PERSON_URL + '?empcd=' + encodeURIComponent(roleLinkEmp) + '&handover=1" target="_blank">Chuyển giao cho người khác</a> hoặc ' +
+                        '<a href="' + EVALASSIGN_URL + '?empcd=' + encodeURIComponent(roleLinkEmp) + '" target="_blank">mở Phân công đánh giá</a>.');
+                if (scopeRole && nScope === 0 && nEval === 0)   // chỉ chấm đánh giá, không duyệt là HR cố ý
+                    warn.push('Chưa có phạm vi — lưu xong nhớ <a href="' + USERDEPT_URL + '?empcd=' + encodeURIComponent(roleLinkEmp) + '&edit=1" target="_blank">thêm phạm vi</a>, không thì vào trang duyệt sẽ trống.');
+                if (d.pendingEval > 0 && !evalRole)
+                    warn.push('Còn <b>' + d.pendingEval + '</b> hồ sơ đánh giá đang chờ người này chấm.');
+            }
+            box.innerHTML = info + warn.map(function (w) { return '<div class="alert alert-warning py-1 px-2 mt-2 mb-0">' + w + '</div>'; }).join('');
+        }
+        document.getElementById('editRoleSelect').addEventListener('change', renderRoleLink);
+
         function openEditRoleModal(empCd, fullName, currentRoleId) {
+            roleLink = null; roleLinkEmp = empCd;
+            document.getElementById('roleLinkBox').innerHTML = '<span class="text-secondary">Đang kiểm phạm vi / đánh giá...</span>';
+            fetch(ROLE_LINK_URL + '?empcd=' + encodeURIComponent(empCd)).then(function (r) { return r.json(); })
+                .then(function (d) { if (roleLinkEmp === empCd && d.success) { roleLink = d; renderRoleLink(); } else if (!d.success) document.getElementById('roleLinkBox').innerHTML = ''; })
+                .catch(function () { document.getElementById('roleLinkBox').innerHTML = ''; });
             document.getElementById('editRoleEmpCd').value = empCd;
             document.getElementById('editRoleEmpName').textContent = fullName;
 
@@ -521,6 +565,7 @@
                         if (role.id == currentRoleId) opt.selected = true;
                         $select.appendChild(opt);
                     });
+                    renderRoleLink();
                 });
 
             new bootstrap.Modal(document.getElementById('editRoleModal')).show();

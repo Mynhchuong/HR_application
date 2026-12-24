@@ -221,13 +221,16 @@ const eaEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const eaDebounce = (fn, d) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), d); }; };
 
 let eaPage = 1, eaPageSize = 50, eaTotalPages = 0, eaRows = [], eaSeq = 0;
+// ?deptcd=&linecd=&workcd= : mở từ trang Đối chiếu -> lọc đúng 1 tổ (đổi bộ lọc Bộ phận là bỏ ghim) — 24/12/2026
+const eaQ = new URLSearchParams(location.search);
+let eaPin = eaQ.get('deptcd') ? { dept: eaQ.get('deptcd'), line: eaQ.get('linecd') || '', work: eaQ.get('workcd') || '' } : null;
 
 function eaFilters() {
     return {
         empcd:   $('#eaEmp').val().trim(),
-        deptcd:  $('#eaDept').val(),
-        linecd:  $('#eaLine').val(),
-        workcd:  $('#eaWork').val(),
+        deptcd:  $('#eaDept').val() || (eaPin ? eaPin.dept : ''),
+        linecd:  $('#eaLine').val() || (eaPin ? eaPin.line : ''),
+        workcd:  $('#eaWork').val() || (eaPin ? eaPin.work : ''),
         missing: $('#eaMissing').val(),
         only_with_emp: $('#eaOnlyEmp').is(':checked') ? 'Y' : 'N'
     };
@@ -312,7 +315,8 @@ $(document).on('click', '.ea-cell[data-lv]', function () {
     eaEditing = { row, lv };
     $('#eaEditTitle').text(`Gán ${eaLevelLabel(lv)}`);
     $('#eaEditTeam').html(`Tổ: <b>${eaEsc(row.DEPTCD)} · ${eaEsc(row.LINECD)} · ${eaEsc(row.WORKCD)}</b> <span class="text-secondary">${eaEsc(row.WORK_NAME || '')}</span>`);
-    $('#eaEditCurrent').html(cur ? `<b>${eaEsc(cur.EMPCD)}</b> <span class="vni-font">${eaEsc(cur.NAME || '')}</span>` : '<span class="text-secondary">(trống)</span>');
+    $('#eaEditCurrent').html(cur ? `<b>${eaEsc(cur.EMPCD)}</b> <span class="vni-font">${eaEsc(cur.NAME || '')}</span>
+        <a href="@Url.Action("Index", "ManagerLink")?empcd=${encodeURIComponent(cur.EMPCD)}" target="_blank" class="ms-2 text-xs">Hồ sơ quản lý</a>` : '<span class="text-secondary">(trống)</span>');
     $('#eaEditEmp').val(null).trigger('change');
     $('#eaEditClear').toggle(!!cur);
     bootstrap.Modal.getOrCreateInstance(document.getElementById('eaEditModal')).show();
@@ -483,6 +487,7 @@ function eaFill(sel, data) {
     $s.prop('disabled', !(data || []).length);
 }
 $('#eaDept').on('change', function () {
+    if (eaPin) { eaPin = null; $('#eaPinChip').remove(); }
     eaFill('#eaLine', []); eaFill('#eaWork', []);
     const d = this.value;
     if (!d) { eaLoad(1); return; }
@@ -500,6 +505,13 @@ $('#eaEmp').on('input', eaDebounce(() => eaLoad(1), 400));
 
 $(function () {
     $.get(EA_URL.dept, data => (data || []).forEach(x => $('#eaDept').append(new Option(`${x.id} - ${x.text || ''}`, x.id))));
+    // ?empcd= : mở từ Hồ sơ quản lý / hộp đổi vai -> lọc sẵn các ô của người đó (24/12/2026)
+    const qEmp = eaQ.get('empcd');
+    if (qEmp) { $('#eaEmp').val(qEmp); $('#eaOnlyEmp').prop('checked', false); }
+    if (eaPin) {
+        $('#eaBody').closest('table').parent().before(`<div class="px-4 mb-2" id="eaPinChip"><span class="badge bg-warning text-dark">Đang xem riêng tổ ${eaEsc([eaPin.dept, eaPin.line, eaPin.work].filter(Boolean).join(' / '))} <a href="#" class="text-dark ms-1" id="eaPinX" title="Bỏ lọc tổ">✕</a></span></div>`);
+        $('#eaPinX').on('click', e => { e.preventDefault(); eaPin = null; $('#eaPinChip').remove(); eaLoad(1); });
+    }
     eaLoad(1);
 });
 </script>

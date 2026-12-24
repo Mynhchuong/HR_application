@@ -902,6 +902,7 @@
                 <label>Vị trí so với các hộp cùng cấp trên</label>
                 <div class="d-flex gap-2"><button type="button" class="oc-btn" id="hLeft">← Sang trái</button><button type="button" class="oc-btn" id="hRight">Sang phải →</button></div>
                 <div class="d-flex gap-2 justify-content-end mt-2 flex-wrap">
+                    ${n.empcd ? `<a class="oc-btn me-auto" href="@Url.Action("Index", "ManagerLink")?empcd=${encodeURIComponent(n.empcd)}" target="_blank" title="Vai, phạm vi, phân công đánh giá của người này"><i class="bi bi-person-badge me-1"></i>Hồ sơ quản lý</a>` : ''}
                     <button type="button" class="oc-btn" id="hDel" style="color:#b91c1c">Xoá hộp</button>
                     <button type="button" class="oc-btn" id="hAdd">+ Thêm hộp con</button>
                     <button type="button" class="oc-btn pri" id="hSave">Lưu</button></div></div>`;

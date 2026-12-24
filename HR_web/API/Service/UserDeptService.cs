@@ -118,4 +118,16 @@ public class UserDeptService
     public async Task<string> GetUserAsync(string empcd) => await Raw(await _api.GetAsync_Raw("UserDept/user", $"empcd={Uri.EscapeDataString(empcd)}"));
     public async Task<string> SaveUserAsync(object body) => await Raw(await _api.PostAsync("UserDept/save-user", body));
     public async Task<string> DeleteManyAsync(object body) => await Raw(await _api.PostAsync("UserDept/delete-many", body));
+    // Bỏ hết phạm vi 1 NV (đổi vai xuống Worker có tick "bỏ phạm vi")
+    public async Task<bool> DeleteAllAsync(string empcd)
+    {
+        // đọc "success" của API (API luôn trả 200, lỗi nằm trong body)
+        try
+        {
+            var res = await _api.DeleteAsync_Raw($"UserDept?empcd={Uri.EscapeDataString(empcd)}&all=true");
+            if (res == null || !res.IsSuccessStatusCode) return false;
+            return Newtonsoft.Json.Linq.JObject.Parse(await res.Content.ReadAsStringAsync())["success"]?.ToObject<bool>() == true;
+        }
+        catch { return false; }
+    }
 }

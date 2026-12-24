@@ -1924,6 +1924,28 @@ public static class ExpatText
         ["Poor|Below|Meets|Good|Excellent"] = "불량|미달|충족|양호|우수",
         ["Choose a level for every criterion"] = "각 항목의 수준을 선택하세요",
         ["Rating level"] = "평가 수준",
+        // ── Hồ sơ: phạm vi quản lý của tôi (24/12/2026) ──
+        ["What I manage"] = "내 관리 범위",
+        ["No approval scope"] = "승인 범위 없음",
+        ["departments"] = "개 부서",
+        ["work groups"] = "개 작업조",
+        ["Not assigned to evaluate any team"] = "배정된 평가 팀 없음",
+        ["teams"] = "개 팀",
+        ["evaluations waiting for you"] = "건의 평가가 대기 중입니다",
+        ["Team leader"] = "조장",
+        ["Supervisor level"] = "감독자",
+        ["Deputy manager level"] = "부관리자",
+        ["Manager level"] = "관리자",
+        ["emp."] = "명",
+        ["Position on the organization chart"] = "조직도상의 위치",
+        ["Reports to"] = "상급자",
+        ["lines"] = "개 라인",
+        ["groups"] = "개 조",
+        ["Approval scope"] = "승인 범위",
+        ["Leave, OT, gate pass, attendance"] = "휴가, 연장근무, 출입, 근태",
+        ["Employee evaluation"] = "직원 평가",
+        ["Contract renewal, probation"] = "재계약, 수습",
+        ["Something wrong? Tell HR via the Inbox so HR can fix it."] = "잘못된 부분이 있으면 문의함으로 HR에 알려 주세요.",
 };
 
     /// <summary>

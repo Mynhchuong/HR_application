@@ -699,7 +699,8 @@ public class OrgChartController : ControllerBase
                     if (!info.ContainsKey(emp) && info.ContainsKey(Pad(emp))) emp = Pad(emp);
                     if (!info.TryGetValue(emp, out var x)) err ??= $"Không có mã NV {emp}";
                     else { name = x.Name; if (!x.Active) warn = "NV đã nghỉ việc"; }
-                    if (!seenEmp.Add(emp)) err ??= $"Mã NV {emp} lặp trong file";
+                    // 1 người đứng nhiều hộp trong cùng sơ đồ là có thật (13 trường hợp lúc 24/12/2026) -> chỉ cảnh báo
+                    if (!seenEmp.Add(emp)) warn = (warn == null ? "" : warn + "; ") + "Mã NV này có ở nhiều hộp";
                 }
                 else if (type == "PERSON" && string.IsNullOrEmpty(r.Title)) warn = "Hộp người chưa có mã NV / chức năng";
                 int? keep = null;

@@ -1216,12 +1216,9 @@ public class AccountController : ControllerBase
     {
         try
         {
-            string sql = @"
-                UPDATE HRMS.HR_USERS SET IS_ACTIVE = 0, UPDT_ID = 'SYSTEM', UPDT_DT = SYSDATE
-                WHERE IS_ACTIVE = 1
-                  AND EMPCD IN (SELECT EMPCD FROM HRMS.ECM100 WHERE NVL(JEAJIKGB, 'N') != 'Y')";
-            int updated = await _oracleService.ExecuteNonQueryAsync(sql);
-            return Ok(new { success = true, updated });
+            // 24/12/2026: dọn luôn phạm vi (HR_USERS_DEPT) — xem Services/ResignedCleanup.cs
+            var (updated, scopeRemoved) = await HR_api.Services.ResignedCleanup.RunAsync(_oracleService);
+            return Ok(new { success = true, updated, scopeRemoved });
         }
         catch (Exception ex)
         {

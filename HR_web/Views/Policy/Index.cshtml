@@ -45,6 +45,14 @@
         height: 100px; pointer-events: none; user-select: none;
     }
 
+    /* ── Chip nhóm ── */
+    .pp-chips { display: flex; gap: .4rem; overflow-x: auto; margin: -.25rem 0 .75rem; padding-bottom: .15rem; scrollbar-width: none; }
+    .pp-chips::-webkit-scrollbar { display: none; }
+    .pp-chip { flex: none; border: 1px solid var(--pp-border, #e2e8f0); background: #fff; color: #475569; font-size: .8rem; font-weight: 700;
+               border-radius: 999px; padding: .35rem .8rem; white-space: nowrap; }
+    .pp-chip span { color: #94a3b8; font-weight: 600; margin-left: .15rem; }
+    .pp-chip.on { background: var(--pp, #4f46e5); border-color: var(--pp, #4f46e5); color: #fff; }
+    .pp-chip.on span { color: #c7d2fe; }
     /* ── Search ───────────────────────────────── */
     .pp-search { position: relative; margin-bottom: 1rem; }
     .pp-search input {
@@ -137,7 +145,7 @@
         }
         .pp-card:active { transform: scale(.98); }
         .pp-card-icon { width: 42px; height: 42px; margin: 0; flex-shrink: 0; border-radius: 12px; }
-        .pp-card-title { font-size: .95rem; line-height: 1.35; flex: 1; min-width: 0; }
+        .pp-card-title { font-size: .9rem; font-weight: 600; line-height: 1.4; flex: 1; min-width: 0; }   /* tiêu đề in hoa -> bớt đậm cho dễ lướt */
         .pp-card-arrow { display: block; color: #94a3b8; font-size: 22px; flex-shrink: 0; }
     }
 
@@ -181,6 +189,18 @@
                     onclick="ppClearSearch()">close</button>
         </div>
 
+        @* Chip nhóm (24/12/2026): bấm lọc nhanh theo nhóm thay vì cuộn qua 16 mục *@
+        @if (catGroups.Count > 1)
+        {
+            <div class="pp-chips" id="ppChips">
+                <button type="button" class="pp-chip on" data-c="">Tất cả</button>
+                @foreach (var cat in catGroups)
+                {
+                    <button type="button" class="pp-chip" data-c="@cat.Key.ToLower()">@cat.Key <span>@cat.GroupBy(p => p.TITLE).Count()</span></button>
+                }
+            </div>
+        }
+
         <div id="ppNoResult" class="pp-empty" style="display:none;">
             <img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A-hoi.png") : Url.Content("~/assets/img/illustrations/GT9.png"))" alt="" />
             <p>Không tìm thấy kết quả phù hợp</p>
@@ -221,38 +241,35 @@
 </div>
 
 <script>
-    function ppDoSearch(q) {
-        q = q.trim().toLowerCase();
+    // Tìm không dấu (24/12/2026): công nhân hay gõ "nghi phep" — bỏ dấu cả 2 phía, đ -> d
+    const ppNorm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+    let ppCat = '';
+    function ppApply() {
+        const q = ppNorm(document.getElementById('ppSearch').value);
         document.getElementById('ppClear').style.display = q ? 'flex' : 'none';
-
-        const cards = document.querySelectorAll('.pp-card');
         let total = 0;
-
-        cards.forEach(c => {
-            const match = !q
-                || (c.dataset.title || '').includes(q)
-                || (c.dataset.cat   || '').includes(q);
+        document.querySelectorAll('.pp-card').forEach(c => {
+            const match = (!ppCat || c.dataset.cat === ppCat)
+                && (!q || ppNorm(c.dataset.title).includes(q) || ppNorm(c.dataset.cat).includes(q));
             c.style.display = match ? '' : 'none';
             if (match) total++;
         });
-
-        // Hide section labels when all cards inside are hidden
         document.querySelectorAll('.pp-section').forEach(sec => {
-            const visible = [...sec.querySelectorAll('.pp-card')]
-                .some(c => c.style.display !== 'none');
-            sec.style.display = visible ? '' : 'none';
+            sec.style.display = [...sec.querySelectorAll('.pp-card')].some(c => c.style.display !== 'none') ? '' : 'none';
         });
-
-        const noResult = document.getElementById('ppNoResult');
-        const content  = document.getElementById('ppContent');
-        noResult.style.display = (q && total === 0) ? '' : 'none';
-        if (content) content.style.display = (q && total === 0) ? 'none' : '';
+        const none = total === 0;
+        document.getElementById('ppNoResult').style.display = none ? '' : 'none';
+        const content = document.getElementById('ppContent');
+        if (content) content.style.display = none ? 'none' : '';
     }
-
+    function ppDoSearch() { ppApply(); }
     function ppClearSearch() {
         const inp = document.getElementById('ppSearch');
-        inp.value = '';
-        inp.focus();
-        ppDoSearch('');
+        inp.value = ''; inp.focus(); ppApply();
     }
+    document.querySelectorAll('#ppChips .pp-chip').forEach(b => b.addEventListener('click', () => {
+        ppCat = b.dataset.c;
+        document.querySelectorAll('#ppChips .pp-chip').forEach(x => x.classList.toggle('on', x === b));
+        ppApply();
+    }));
 </script>

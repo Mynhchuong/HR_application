@@ -2,432 +2,368 @@
 @{
     Layout = "~/Views/Shared/_Layout.cshtml";
     ViewData["Title"] = "Hồ sơ";
+    // 24/12/2026 thiết kế lại: hero + số liệu nhanh + thao tác nhanh; máy tính 2 cột, điện thoại 1 cột + nút nhảy mục.
+    var today = DateTime.Today;
+    var contracts = Model.LaborContracts ?? new List<HR_web.Models.Account.LaborContractItem>();
+    var curContract = contracts.FirstOrDefault(c => (c.StartDate == null || c.StartDate <= today) && (c.EndDate == null || c.EndDate >= today))
+                      ?? contracts.FirstOrDefault();
+    var olderContracts = contracts.Where(c => !ReferenceEquals(c, curContract)).ToList();
+    string CType(string t) => t == "XD" ? "Có thời hạn" : "Không thời hạn";
+    int? daysLeft = curContract?.EndDate is DateTime ce ? (int)(ce.Date - today).TotalDays : null;
+    string juminnoDate = "";
+    if (!string.IsNullOrWhiteSpace(Model.JuminnoDate) && Model.JuminnoDate.Length == 8
+        && DateTime.TryParseExact(Model.JuminnoDate, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var jdt))
+        juminnoDate = jdt.ToString("dd/MM/yyyy");
+    string cccd = Model.Juminno?.Trim() ?? "";
+    string cccdMasked = cccd.Length > 6 ? cccd[..3] + new string('•', cccd.Length - 6) + cccd[^3..] : cccd;
+    bool hasManage = ViewBag.Manage != null, hasRetire = ViewBag.Retire != null;
+    bool hasDiscipline = Model.DisciplineHistory != null && Model.DisciplineHistory.Any();
+    // chữ cái đầu của tên (tên ERP font VNI -> lấy ký tự cuối chuỗi họ tên, đủ để làm khung thay ảnh)
+    var nameParts = (Model.FullName ?? "").Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+    string initial = nameParts.Length > 0 ? nameParts[^1][..1].ToUpperInvariant() : "?";
 }
 
 <style>
-    :root {
-        --app-primary: #4f46e5;
-        --app-bg: #f8fafc;
-        --app-card: #ffffff;
-        --app-text: #1e293b;
-        --app-muted: #64748b;
-    }
+    :root { --app-primary: #4f46e5; --app-text: #1e293b; --app-muted: #64748b; --pf-line: #eef2f7; }
+    .profile-container { max-width: 1120px; margin: 0 auto; padding: .5rem .25rem 2rem; }
 
-    .profile-container {
-        max-width: 600px;
-        margin: 0 auto;
-        padding-bottom: 2rem;
-    }
+    /* ── Hero ── */
+    .pf-hero { background: linear-gradient(135deg, #eef2ff 0%, #f8fafc 60%, #fff 100%); border: 1px solid #e0e7ff; border-radius: 24px; padding: 1.25rem; }
+    .pf-top { display: flex; gap: 1rem; align-items: center; }
+    .pf-avwrap { position: relative; width: 84px; height: 84px; flex: none; }
+    .pf-avwrap .pf-photo { position: absolute; inset: 0; }
+    .pf-initial { display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; color: #fff; background: linear-gradient(135deg, #6366f1, #8b5cf6) !important; font-family: 'VNI-Times', serif; }
+    .pf-avatar { width: 84px; height: 84px; flex: none; border-radius: 26px; object-fit: cover; border: 3px solid #fff; box-shadow: 0 6px 18px rgba(79,70,229,.15); background: #e2e8f0; }
+    .pf-name { font-size: 1.35rem; font-weight: 800; color: var(--app-text); line-height: 1.2; text-transform: uppercase; margin: 0; }
+    .pf-dept { font-size: .85rem; color: var(--app-muted); font-weight: 600; margin-top: .15rem; }
+    .pf-chips { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .45rem; }
+    .pf-chip { font-size: .72rem; font-weight: 600; color: #475569; background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: .1rem .55rem; display: inline-flex; align-items: center; gap: .2rem; }
+    .pf-chip .material-symbols-rounded { font-size: .85rem; }
+    .pf-chip.code { color: #4338ca; border-color: #c7d2fe; background: #eef2ff; }
+    .pf-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: 1rem; }
+    .pf-stat { background: #fff; border: 1px solid var(--pf-line); border-radius: 16px; padding: .6rem .7rem; min-width: 0; }
+    .pf-stat .k { font-size: .7rem; color: var(--app-muted); font-weight: 600; }
+    .pf-stat .v { font-size: .95rem; font-weight: 800; color: var(--app-text); margin-top: .1rem; line-height: 1.25; }
+    .pf-stat .s { font-size: .7rem; color: var(--app-muted); margin-top: .1rem; }
+    .pf-stat .s.warn { color: #c2410c; font-weight: 700; }
+    .pf-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; margin-top: .75rem; }
+    .pf-act { display: flex; flex-direction: column; align-items: center; gap: .15rem; padding: .55rem .25rem; border-radius: 14px; background: #fff; border: 1px solid var(--pf-line);
+              color: var(--app-text) !important; font-size: .76rem; font-weight: 700; text-decoration: none !important; cursor: pointer; transition: background-color .15s, border-color .15s; }
+    .pf-act:hover { border-color: #c7d2fe; background: #f8faff; }
+    .pf-act .material-symbols-rounded { font-size: 1.3rem; color: var(--app-primary); }
+    .pf-act.alert-dot { position: relative; } .pf-act.alert-dot::after { content: ''; position: absolute; top: 8px; right: 18%; width: 8px; height: 8px; border-radius: 50%; background: #ef4444; }
 
-    .profile-hero {
-        text-align: center;
-        padding: 2rem 1rem;
-    }
+    /* ── Nhảy mục (điện thoại) ── */
+    .pf-jump { display: flex; gap: .4rem; overflow-x: auto; padding: .75rem 0 .1rem; scrollbar-width: none; }
+    .pf-jump::-webkit-scrollbar { display: none; }
+    .pf-jump a { flex: none; font-size: .76rem; font-weight: 700; color: #475569; background: #fff; border: 1px solid #e2e8f0; border-radius: 999px; padding: .3rem .75rem; text-decoration: none; }
 
-    .avatar-wrapper {
-        position: relative;
-        display: inline-block;
-        margin-bottom: 1rem;
-    }
+    /* ── Lưới 2 cột (máy tính) ── */
+    /* điện thoại: 1 cột, xếp lại theo --o (Thông tin, Hợp đồng, Công việc, Kỷ luật, Quản lý, Nghỉ hưu, Chữ ký) */
+    .pf-grid { display: flex; flex-direction: column; margin-top: .25rem; }
+    .pf-col { display: contents; }
+    .pf-s { order: var(--o); }
+    @@media (min-width: 992px) { .pf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1.25rem; align-items: start; } .pf-col { display: block; min-width: 0; } .pf-jump { display: none; } }
 
-    .avatar-img {
-        width: 120px;
-        height: 120px;
-        border-radius: 40px;
-        object-fit: cover;
-        border: 4px solid #fff;
-        box-shadow: 0 10px 25px rgba(0,0,0,0.1);
-    }
-
-    .user-name { font-size: 1.5rem; font-weight: 800; color: var(--app-text); margin-bottom: 0.25rem; }
-    .user-role { font-size: 0.9rem; color: var(--app-muted); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; }
-
-    /* Settings List Style */
-    .settings-group {
-        background: #fff;
-        border-radius: 28px;
-        overflow: hidden;
-        margin-bottom: 1.5rem;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.02);
-        border: 1px solid rgba(0,0,0,0.04);
-    }
-
-    .group-title {
-        font-size: 0.75rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        color: var(--app-muted);
-        padding: 1.25rem 1.5rem 0.75rem;
-        letter-spacing: 0.05em;
-    }
-
-    .setting-item {
-        display: flex;
-        align-items: center;
-        padding: 1rem 1.5rem;
-        text-decoration: none !important;
-        color: inherit;
-        border-bottom: 1px solid #f8fafc;
-        transition: background 0.2s ease;
-    }
-
+    /* ── Khung mục (dùng chung với thẻ Nghỉ hưu / Phạm vi quản lý) ── */
+    .group-title { font-size: .72rem; font-weight: 800; text-transform: uppercase; color: var(--app-muted); padding: 1.1rem .5rem .5rem; letter-spacing: .05em; scroll-margin-top: 80px; }
+    .settings-group { background: #fff; border-radius: 20px; overflow: hidden; margin-bottom: .5rem; border: 1px solid var(--pf-line); box-shadow: 0 2px 10px rgba(15,23,42,.03); }
+    .setting-item { display: flex; align-items: center; padding: .8rem 1rem; color: inherit; border-bottom: 1px solid #f5f7fa; text-decoration: none !important; }
     .setting-item:last-child { border-bottom: none; }
-    .setting-item:active { background: #f1f5f9; }
+    .item-icon { width: 34px; height: 34px; flex: none; border-radius: 10px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; margin-right: .8rem; color: var(--app-primary); }
+    .item-content { flex: 1; min-width: 0; }
+    .item-label { font-size: .9rem; font-weight: 600; color: var(--app-text); }
+    .item-description { font-size: .78rem; color: var(--app-muted); margin-top: 2px; }
+    .item-value { font-size: .9rem; font-weight: 700; color: var(--app-primary); text-align: right; }
 
-    .item-icon {
-        width: 36px;
-        height: 36px;
-        border-radius: 10px;
-        background: #f1f5f9;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        margin-right: 1rem;
-        color: var(--app-primary);
-    }
+    /* ── Thông tin cá nhân: lưới nhãn / giá trị ── */
+    .pf-fields { display: grid; grid-template-columns: 1fr 1fr; }
+    .pf-f { padding: .7rem 1rem; border-bottom: 1px solid #f5f7fa; min-width: 0; }
+    .pf-f.full { grid-column: 1 / -1; }
+    .pf-f:nth-last-child(-n+1) { border-bottom: 0; }
+    .pf-f .k { font-size: .7rem; font-weight: 700; color: #94a3b8; text-transform: uppercase; letter-spacing: .03em; }
+    .pf-f .v { font-size: .9rem; font-weight: 600; color: var(--app-text); margin-top: .1rem; overflow-wrap: anywhere; }
+    .pf-f .v a { color: var(--app-primary); text-decoration: none; }
+    .pf-f .sub { font-size: .72rem; color: var(--app-muted); }
+    .pf-eye { border: 0; background: none; color: var(--app-primary); padding: 0 .2rem; vertical-align: middle; }
+    .pf-eye .material-symbols-rounded { font-size: 1.05rem; }
 
-    .item-content { flex: 1; }
-    .item-label { font-size: 0.95rem; font-weight: 600; color: var(--app-text); }
-    .item-description { font-size: 0.8rem; color: var(--app-muted); margin-top: 2px; }
+    /* ── Công việc thực hiện ── */
+    .pf-job { padding: .8rem 1rem; }
+    .pf-job .name { font-weight: 800; color: var(--app-text); }
+    .pf-job img { width: 100%; max-height: 240px; object-fit: contain; background: #f8fafc; border-radius: 14px; margin-top: .6rem; }
+    .pf-job .noimg { font-size: .76rem; color: #94a3b8; margin-top: .3rem; }
 
-    .item-value { font-size: 0.95rem; font-weight: 700; color: var(--app-primary); text-align: right; }
+    /* ── Hợp đồng ── */
+    .pf-ct { padding: .8rem 1rem; border-bottom: 1px solid #f5f7fa; }
+    .pf-ct:last-child { border-bottom: 0; }
+    .pf-ct .t { font-weight: 700; color: var(--app-text); font-size: .9rem; display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; }
+    .pf-ct .p { font-size: .78rem; color: var(--app-muted); margin-top: .1rem; }
+    .pf-ct .r { font-size: .82rem; color: var(--app-text); margin-top: .3rem; }
+    .pf-ct.cur { background: #f8faff; }
+    .pf-badge { font-size: .66rem; font-weight: 800; border-radius: 6px; padding: 1px 7px; }
+    .pf-badge.now { background: #dcfce7; color: #166534; } .pf-badge.soon { background: #ffedd5; color: #c2410c; }
+    .pf-more summary { list-style: none; cursor: pointer; padding: .6rem 1rem; font-size: .8rem; font-weight: 700; color: #2563eb; border-top: 1px solid #f5f7fa; }
+    .pf-more summary::-webkit-details-marker { display: none; }
+    .pf-more[open] summary .m1, .pf-more:not([open]) summary .m2 { display: none; }
 
-    .signature-card {
-        padding: 1.5rem;
-        text-align: center;
-    }
-
-    .signature-img {
-        max-width: 100%;
-        height: 120px;
-        object-fit: contain;
-        background: #f8fafc;
-        border-radius: 16px;
-        margin-bottom: 1rem;
-        padding: 10px;
-    }
-
-    .btn-outline-app {
-        border: 2px solid #f1f5f9;
-        border-radius: 16px;
-        padding: 0.75rem 1.25rem;
-        font-weight: 700;
-        font-size: 0.9rem;
-        color: var(--app-text);
-        width: 100%;
-        background: #fff;
-    }
-
-    .btn-outline-app:active { background: #f8fafc; }
-
-    .btn-signature {
-        background: #f0f9ff;
-        color: #0284c7;
-        border: 2px solid #e0f2fe;
-        border-radius: 16px;
-        padding: 0.75rem 1.25rem;
-        font-weight: 700;
-        font-size: 0.9rem;
-        width: 100%;
-        transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
-    }
-    .btn-signature:active { background: #e0f2fe; }
-
-    .btn-password {
-        background: #fffaf5;
-        color: #ea580c;
-        border: 2px solid #ffede5;
-        border-radius: 16px;
-        padding: 0.75rem 1.25rem;
-        font-weight: 700;
-        font-size: 0.9rem;
-        width: 100%;
-        transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
-    }
-    .btn-password:active { background: #ffede5; }
-    
-    .form-control {
-        border: 1.5px solid #e2e8f0;
-        background: #f8fafc;
-        transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s, transform 0.2s, opacity 0.2s;
-    }
-    .form-control:focus {
-        border-color: var(--app-primary);
-        box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
-        background: #fff;
-    }
-
-    .discipline-item { padding: 1rem 1.5rem; border-bottom: 1px solid #f8fafc; }
+    /* ── Kỷ luật ── */
+    .discipline-item { padding: .8rem 1rem; border-bottom: 1px solid #f5f7fa; }
     .discipline-item:last-child { border-bottom: none; }
-    .discipline-num { font-size: .9rem; font-weight: 700; color: #b91c1c; }
-    .discipline-period { font-size: .78rem; color: var(--app-muted); margin-top: 2px; }
-    .discipline-remark { font-size: .88rem; color: var(--app-text); margin-top: 6px; line-height: 1.5; }
+    .discipline-num { font-size: .88rem; font-weight: 700; color: #b91c1c; }
+    .discipline-period { font-size: .76rem; color: var(--app-muted); margin-top: 2px; }
+    .discipline-remark { font-size: .85rem; color: var(--app-text); margin-top: 6px; line-height: 1.5; }
 
-    .contract-item { padding: 1rem 1.5rem; border-bottom: 1px solid #f8fafc; }
-    .contract-item:last-child { border-bottom: none; }
-    .contract-type { font-size: .9rem; font-weight: 700; color: #1d4ed8; }
-    .contract-period { font-size: .78rem; color: var(--app-muted); margin-top: 2px; }
-    .contract-remark { font-size: .88rem; color: var(--app-text); margin-top: 6px; line-height: 1.5; }
+    /* ── Chữ ký & bảo mật ── */
+    .pf-sec { padding: 1rem; }
+    .pf-sig { height: 110px; display: flex; align-items: center; justify-content: center; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 14px; color: #94a3b8; font-size: .85rem; }
+    .pf-sig img { max-width: 100%; max-height: 100px; object-fit: contain; }
+    .pf-btns { display: grid; grid-template-columns: 1fr 1fr; gap: .5rem; margin-top: .75rem; }
+    .btn-signature, .btn-password { border-radius: 14px; padding: .65rem .5rem; font-weight: 700; font-size: .85rem; width: 100%; }
+    .btn-signature { background: #f0f9ff; color: #0284c7; border: 1.5px solid #e0f2fe; }
+    .btn-password { background: #fffaf5; color: #ea580c; border: 1.5px solid #ffede5; }
+    .pf-howto summary { list-style: none; cursor: pointer; font-size: .78rem; font-weight: 700; color: #2563eb; margin-top: .6rem; }
+    .pf-howto summary::-webkit-details-marker { display: none; }
+    .pf-feedback { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-top: 1rem; padding: .65rem 1rem; font-size: .82rem; color: #64748b;
+                   background: #f8fafc; border-radius: 14px; border: 1px dashed #cbd5e1; text-decoration: none; }
+
+    .form-control { border: 1.5px solid #e2e8f0; background: #f8fafc; }
+    .form-control:focus { border-color: var(--app-primary); box-shadow: 0 0 0 4px rgba(79,70,229,.1); background: #fff; }
+
+    @@media (max-width: 400px) { .pf-stats { gap: .35rem; } .pf-stat { padding: .5rem; } .pf-stat .v { font-size: .85rem; } .pf-avatar, .pf-avwrap { width: 72px; height: 72px; border-radius: 22px; } .pf-name { font-size: 1.15rem; } }
 </style>
 
 <div class="profile-container">
-    <div class="profile-hero">
-        <div class="avatar-wrapper">
-            <img src="@Url.Action("GetEmployeeImage", "Image", new { empCd = Model.EmpCd })" class="avatar-img" />
-        </div>
-        <h2 class="user-name vni-font" style="text-transform: uppercase;">@Model.FullName</h2>
-        <div class="user-role vni-font">@Model.DeptName</div>
-        <div class="mt-1 d-flex justify-content-center flex-wrap gap-2">
-            @if (!string.IsNullOrWhiteSpace(Model.LineName))
-            {
-                <span class="badge rounded-pill text-bg-light text-muted fw-semibold" style="font-size:0.75rem;">
-                    <span class="material-symbols-rounded align-middle" style="font-size:0.8rem;">view_column</span>
-                    @Model.LineName
-                </span>
-            }
-            @if (!string.IsNullOrWhiteSpace(Model.WorkName))
-            {
-                <span class="badge rounded-pill text-bg-light text-muted fw-semibold" style="font-size:0.75rem;">
-                    <span class="material-symbols-rounded align-middle" style="font-size:0.8rem;">work</span>
-                    @Model.WorkName
-                </span>
-            }
-        </div>
-    </div>
-
-    @if (!string.IsNullOrWhiteSpace(Model.HardworkStt))
-    {
-        <div id="workcd-image-wrap" style="border-radius:20px;overflow:hidden;margin-bottom:1rem;box-shadow:0 4px 15px rgba(0,0,0,0.04);border:1px solid rgba(0,0,0,0.04);background:#fff;">
-            <div id="workcd-image-fallback" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:2rem 1rem;color:#94a3b8;font-size:.85rem;font-weight:600;">
-                <span class="material-symbols-rounded" style="font-size:1.8rem;">image</span>
-                <div>HR chưa cập nhật hình ảnh</div>
+    <!-- Hero -->
+    <div class="pf-hero">
+        <div class="pf-top">
+            <div class="pf-avwrap">
+                <div class="pf-avatar pf-initial">@initial</div>
+                <img src="@Url.Action("GetEmployeeImage", "Image", new { empCd = Model.EmpCd })" class="pf-avatar pf-photo" alt="" onerror="this.remove()" />
             </div>
-            <img id="workcd-image" style="display:none;width:100%;max-height:280px;object-fit:contain;background:#f8fafc;"
-                 src="@Url.Action("GetWorkCdImage", "Image", new { interestCd = Model.HardworkStt })"
-                 alt=""
-                 onload="this.style.display='block';document.getElementById('workcd-image-fallback').style.display='none';"
-                 onerror="this.style.display='none';" />
-        </div>
-    }
-
-    <!-- Thông tin cơ bản -->
-    <div class="group-title">Thông tin nhân sự</div>
-    <div class="settings-group">
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">badge</span></div>
-            <div class="item-content">
-                <div class="item-label">Mã số thẻ</div>
-                <div class="item-description">Dùng để định danh hệ thống</div>
-            </div>
-            <div class="item-value">@Model.EmpCd</div>
-        </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">category</span></div>
-            <div class="item-content">
-                <div class="item-label">Vị trí</div>
-                <div class="item-description"><span class="vni-font">@Model.LineName</span> · <span class="vni-font">@Model.WorkName</span></div>
+            <div style="min-width:0">
+                <h2 class="pf-name vni-font">@Model.FullName</h2>
+                <div class="pf-dept vni-font">@Model.DeptName</div>
+                <div class="pf-chips">
+                    <span class="pf-chip code"><span class="material-symbols-rounded">badge</span>@Model.EmpCd</span>
+                    @if (!string.IsNullOrWhiteSpace(Model.LineName)) {<span class="pf-chip"><span class="material-symbols-rounded">view_column</span><span class="vni-font">@Model.LineName</span></span>}
+                    @if (!string.IsNullOrWhiteSpace(Model.WorkName)) {<span class="pf-chip"><span class="material-symbols-rounded">work</span><span class="vni-font">@Model.WorkName</span></span>}
+                </div>
             </div>
         </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">calendar_today</span></div>
-            <div class="item-content">
-                <div class="item-label">Ngày sinh</div>
-                <div class="item-description">@(Model.BirthDate?.ToString("dd/MM/yyyy") ?? "-")</div>
-            </div>
-        </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">call</span></div>
-            <div class="item-content">
-                <div class="item-label">Điện thoại</div>
-                <div class="item-description">@(string.IsNullOrWhiteSpace(Model.Phone) ? "-" : Model.Phone)</div>
-            </div>
-        </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">mail</span></div>
-            <div class="item-content">
-                <div class="item-label">Email</div>
-                <div class="item-description">@(string.IsNullOrWhiteSpace(Model.Email) ? "-" : Model.Email)</div>
-            </div>
-        </div>
-        @{
-            string juminnoDisplay = "-";
-            if (!string.IsNullOrWhiteSpace(Model.JuminnoDate) && Model.JuminnoDate.Length == 8
-                && DateTime.TryParseExact(Model.JuminnoDate, "yyyyMMdd", System.Globalization.CultureInfo.InvariantCulture,
-                    System.Globalization.DateTimeStyles.None, out var jdt))
-            {
-                juminnoDisplay = jdt.ToString("dd/MM/yyyy");
-            }
-        }
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">contact_page</span></div>
-            <div class="item-content">
-                <div class="item-label">Số CCCD</div>
-                <div class="item-description">Cấp ngày @juminnoDisplay</div>
-            </div>
-            <div class="item-value">@(string.IsNullOrWhiteSpace(Model.Juminno) ? "-" : Model.Juminno)</div>
-        </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">location_on</span></div>
-            <div class="item-content">
-                <div class="item-label">Địa chỉ</div>
-                <div class="item-description vni-font">@(string.IsNullOrWhiteSpace(Model.Address) ? "-" : Model.Address)</div>
-            </div>
-        </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">history</span></div>
-            <div class="item-content">
-                <div class="item-label">Thâm niên</div>
-                <div class="item-description">Thời gian công tác tại Samho</div>
-            </div>
-            <div class="item-value">
-                @(string.IsNullOrWhiteSpace(Model.Seniority) ? "-" : Model.Seniority)
-            </div>
-        </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">work_history</span></div>
-            <div class="item-content">
-                <div class="item-label">Ngày vào công ty</div>
-                <div class="item-description">Ngày đầu tiên làm việc</div>
-            </div>
-            <div class="item-value">@(Model.HireDate?.ToString("dd/MM/yyyy") ?? "-")</div>
-        </div>
-        <div class="setting-item">
-            <div class="item-icon"><span class="material-symbols-rounded">construction</span></div>
-            <div class="item-content">
-                <div class="item-label">Work</div>
-            </div>
-            @if (!string.IsNullOrWhiteSpace(Model.HardworkTen))
-            {
-                <div class="item-value vni-font">@Model.HardworkTen</div>
-            }
-            else if (!string.IsNullOrWhiteSpace(Model.HardworkStt))
-            {
-                <div class="item-value">@Model.HardworkStt</div>
-            }
-            else
-            {
-                <div class="item-value" style="color:#94a3b8;font-weight:600;font-size:0.85rem;">HR chưa cập nhật</div>
-            }
-        </div>
-    </div>
-
-    @if (Model.DisciplineHistory != null && Model.DisciplineHistory.Any())
-    {
-        <!-- Lịch sử kỷ luật -->
-        <div class="group-title">Lịch sử biên bản kỷ luật</div>
-        <div class="settings-group">
-            @foreach (var d in Model.DisciplineHistory)
-            {
-                <div class="discipline-item">
-                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-1">
-                        <div class="discipline-num">
-                            <span class="material-symbols-rounded align-middle" style="font-size:1rem;">gavel</span>
-                            Biên bản số @d.Num
-                        </div>
-                        <div class="discipline-period">
-                            Hiệu lực: @(d.StartDate?.ToString("dd/MM/yyyy") ?? "-") — @(d.EndDate?.ToString("dd/MM/yyyy") ?? "Không giới hạn")
-                        </div>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(d.Remark))
+        <div class="pf-stats">
+            <div class="pf-stat"><div class="k">Thâm niên</div><div class="v">@(string.IsNullOrWhiteSpace(Model.Seniority) ? "-" : Model.Seniority)</div></div>
+            <div class="pf-stat"><div class="k">Vào công ty</div><div class="v">@(Model.HireDate?.ToString("dd/MM/yyyy") ?? "-")</div></div>
+            <div class="pf-stat"><div class="k">Hợp đồng</div>
+                @if (curContract == null)
+                {
+                    <div class="v">-</div>
+                }
+                else
+                {
+                    <div class="v">@CType(curContract.ContractType)</div>
+                    @if (curContract.EndDate != null)
                     {
-                        <div class="discipline-remark vni-font">@d.Remark</div>
+                        <div class="s @(daysLeft is >= 0 and <= 60 ? "warn" : "")">đến @curContract.EndDate.Value.ToString("dd/MM/yyyy")@(daysLeft is >= 0 and <= 60 ? $" · còn {daysLeft} ngày" : "")</div>
+                    }
+                }
+            </div>
+        </div>
+        <div class="pf-actions">
+            <a class="pf-act @(Model.HasSignature ? "" : "alert-dot")" href="#sec-security"><span class="material-symbols-rounded">signature</span>Chữ ký</a>
+            <a class="pf-act" data-bs-toggle="modal" data-bs-target="#changePassModal" role="button"><span class="material-symbols-rounded">lock_reset</span>Mật khẩu</a>
+            <a class="pf-act" href="@Url.Action("Create","EmployeeInquiry", new { topicCd = "COMPLAINT", chatType = "DIRECT" })"><span class="material-symbols-rounded">feedback</span>Báo sai</a>
+        </div>
+    </div>
+
+    <!-- Nhảy mục (điện thoại) -->
+    <nav class="pf-jump">
+        <a href="#sec-info">Thông tin</a>
+        @if (contracts.Any()) {<a href="#sec-contract">Hợp đồng</a>}
+        @if (hasManage) {<a href="#sec-manage">Quản lý</a>}
+        @if (hasRetire) {<a href="#sec-retire">Nghỉ hưu</a>}
+        @if (hasDiscipline) {<a href="#sec-discipline">Kỷ luật</a>}
+        <a href="#sec-security">Chữ ký</a>
+    </nav>
+
+    <div class="pf-grid">
+        <div class="pf-col">
+<section class="pf-s" style="--o:1">
+            <!-- Thông tin cá nhân -->
+            <div class="group-title" id="sec-info">Thông tin cá nhân</div>
+            <div class="settings-group">
+                <div class="pf-fields">
+                    <div class="pf-f"><div class="k">Ngày sinh</div><div class="v">@(Model.BirthDate?.ToString("dd/MM/yyyy") ?? "-")</div></div>
+                    <div class="pf-f"><div class="k">Điện thoại</div><div class="v">
+                        @if (string.IsNullOrWhiteSpace(Model.Phone)) {<span>-</span>} else {<a href="tel:@Model.Phone.Trim()">@Model.Phone</a>}</div></div>
+                    <div class="pf-f full"><div class="k">Email</div><div class="v">@(string.IsNullOrWhiteSpace(Model.Email) ? "-" : Model.Email)</div></div>
+                    <div class="pf-f full"><div class="k">Số CCCD</div><div class="v">
+                        @if (cccd == "") {<span>-</span>}
+                        else
+                        {
+                            <span id="pfCccd" data-full="@cccd" data-mask="@cccdMasked">@cccdMasked</span>
+                            <button type="button" class="pf-eye" id="pfCccdBtn" aria-label="Hiện / ẩn số CCCD"><span class="material-symbols-rounded">visibility</span></button>
+                        }
+                        @if (juminnoDate != "") {<div class="sub">Cấp ngày @juminnoDate</div>}</div></div>
+                    <div class="pf-f full"><div class="k">Địa chỉ</div><div class="v vni-font">@(string.IsNullOrWhiteSpace(Model.Address) ? "-" : Model.Address)</div></div>
+                </div>
+            </div>
+            </section>
+
+<section class="pf-s" style="--o:3">
+            <!-- Công việc thực hiện -->
+            <div class="group-title">Công việc thực hiện</div>
+            <div class="settings-group">
+                <div class="pf-job">
+                    @if (!string.IsNullOrWhiteSpace(Model.HardworkTen)) {<div class="name vni-font">@Model.HardworkTen</div>}
+                    else if (!string.IsNullOrWhiteSpace(Model.HardworkStt)) {<div class="name">@Model.HardworkStt</div>}
+                    else {<div class="name" style="color:#94a3b8;font-weight:600">HR chưa cập nhật</div>}
+                    @if (!string.IsNullOrWhiteSpace(Model.HardworkStt))
+                    {
+                        <img id="workcd-image" style="display:none" alt=""
+                             src="@Url.Action("GetWorkCdImage", "Image", new { interestCd = Model.HardworkStt })"
+                             onload="this.style.display='block';document.getElementById('workcd-noimg').style.display='none';"
+                             onerror="this.style.display='none';" />
+                        <div class="noimg" id="workcd-noimg">HR chưa cập nhật hình ảnh công việc</div>
+                    }
+                </div>
+            </div>
+            </section>
+
+<section class="pf-s" style="--o:7">
+            <!-- Chữ ký & mật khẩu -->
+            <div class="group-title" id="sec-security">Chữ ký &amp; mật khẩu</div>
+            <div class="settings-group">
+                <div class="pf-sec">
+                    <div class="pf-sig">
+                        @if (Model.HasSignature) {<img src="@Model.SignatureUrl" alt="Chữ ký" />}
+                        else {<span><span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">draw</span>Chưa có chữ ký — cần để duyệt / ký đơn</span>}
+                    </div>
+
+                    @* Ảnh bị chặn (SignatureCheck) → khung lỗi + ảnh mẫu to cho NV chụp lại đúng (user 22/12/2026) *@
+                    @if (TempData["SigRejected"] is string sigErr)
+                    {
+                        <div class="alert mt-2 mb-0 text-start" style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;border-radius:12px;font-size:.9rem;">
+                            <b>@sigErr</b>
+                            <div class="mt-2" style="color:#475569;">Chụp giống ảnh mẫu: chữ ký trên giấy trắng, chụp gần, đủ sáng.</div>
+                            <img src="~/assets/img/signature-sample.jpg" alt="Ảnh mẫu chụp chữ ký" class="w-100 mt-2" style="border-radius:10px;max-width:420px;" />
+                        </div>
+                    }
+                    <form asp-controller="Image" asp-action="UploadSignature" method="post" enctype="multipart/form-data" id="sigForm">
+                        <input type="hidden" name="empCd" value="@Model.EmpCd" />
+                        <input type="file" id="fileInput" name="file" accept="image/*" style="display:none;" onchange="if (this.files.length) { window.showLoading && showLoading(); document.getElementById('sigForm').submit(); }" />
+                    </form>
+                    <div class="pf-btns">
+                        <button type="button" onclick="document.getElementById('fileInput').click()" class="btn-signature">
+                            <span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">signature</span>@(Model.HasSignature ? "Đổi chữ ký" : "Cập nhật chữ ký")
+                        </button>
+                        <button type="button" class="btn-password" data-bs-toggle="modal" data-bs-target="#changePassModal">
+                            <span class="material-symbols-rounded align-middle me-1" style="font-size:1.1rem">lock_reset</span>Đổi mật khẩu
+                        </button>
+                    </div>
+                    <details class="pf-howto" @(Model.HasSignature ? "" : "open")>
+                        <summary>Cách chụp chữ ký ▾</summary>
+                        <div class="text-muted small mt-1" style="line-height:1.4;">Ký bằng bút mực đậm trên giấy trắng (mẩu giấy nhỏ cũng được), chụp gần cho rõ. Chụp mới hoặc chọn ảnh có sẵn đều được.</div>
+                        <img src="~/assets/img/signature-sample.jpg" alt="Ảnh mẫu" class="mt-2" style="width:160px;border-radius:8px;border:1px solid #e2e8f0;" />
+                    </details>
+                </div>
+            </div>
+
+            <a href="@Url.Action("Create","EmployeeInquiry", new { topicCd = "COMPLAINT", chatType = "DIRECT" })" class="pf-feedback">
+                <span><i class="bi bi-info-circle me-1" style="color:#0ea5e9;"></i>Thông tin chưa đúng? Báo phòng Nhân sự để chỉnh.</span>
+                <span class="text-primary fw-bold" style="font-size:.8rem;white-space:nowrap">Phản ánh <i class="bi bi-chevron-right"></i></span>
+            </a>
+            </section>
+
+        </div>
+
+        <div class="pf-col">
+<section class="pf-s" style="--o:2">
+            @if (contracts.Any())
+            {
+                <!-- Hợp đồng lao động -->
+                <div class="group-title" id="sec-contract">Hợp đồng lao động</div>
+                <div class="settings-group">
+                    @{ var cc = curContract!; }
+                    <div class="pf-ct cur">
+                        <div class="t"><span class="material-symbols-rounded" style="font-size:1.05rem;color:#4f46e5">description</span>Hợp đồng @CType(cc.ContractType).ToLower()
+                            @if (daysLeft is >= 0 and <= 60) {<span class="pf-badge soon">Còn @daysLeft ngày</span>}
+                            else if (daysLeft == null || daysLeft >= 0) {<span class="pf-badge now">Hiện tại</span>}</div>
+                        <div class="p">@(cc.StartDate?.ToString("dd/MM/yyyy") ?? "-") — @(cc.EndDate?.ToString("dd/MM/yyyy") ?? "Không thời hạn")</div>
+                        @if (!string.IsNullOrWhiteSpace(cc.Remark)) {<div class="r vni-font">@cc.Remark</div>}
+                    </div>
+                    @if (olderContracts.Any())
+                    {
+                        <details class="pf-more">
+                            <summary><span class="m1">Xem @olderContracts.Count hợp đồng trước ▾</span><span class="m2">Thu gọn ▴</span></summary>
+                            @foreach (var c in olderContracts)
+                            {
+                                <div class="pf-ct">
+                                    <div class="t">Hợp đồng @CType(c.ContractType).ToLower()</div>
+                                    <div class="p">@(c.StartDate?.ToString("dd/MM/yyyy") ?? "-") — @(c.EndDate?.ToString("dd/MM/yyyy") ?? "Không thời hạn")</div>
+                                    @if (!string.IsNullOrWhiteSpace(c.Remark)) {<div class="r vni-font">@c.Remark</div>}
+                                </div>
+                            }
+                        </details>
                     }
                 </div>
             }
-        </div>
-    }
+            </section>
 
-    @if (Model.LaborContracts != null && Model.LaborContracts.Any())
-    {
-        <!-- Hợp đồng lao động -->
-        <div class="group-title">Hợp đồng lao động</div>
-        <div class="settings-group">
-            @foreach (var c in Model.LaborContracts)
+<section class="pf-s" style="--o:4">
+            @if (hasDiscipline)
             {
-                <div class="contract-item">
-                    <div class="d-flex justify-content-between align-items-start flex-wrap gap-1">
-                        <div class="contract-type">
-                            <span class="material-symbols-rounded align-middle" style="font-size:1rem;">description</span>
-                            @(c.ContractType == "XD" ? "Hợp đồng có thời hạn" : "Hợp đồng không thời hạn")
-                        </div>
-                        <div class="contract-period">
-                            @(c.StartDate?.ToString("dd/MM/yyyy") ?? "-") — @(c.EndDate?.ToString("dd/MM/yyyy") ?? "Không thời hạn")
-                        </div>
-                    </div>
-                    @if (!string.IsNullOrWhiteSpace(c.Remark))
+                <!-- Lịch sử kỷ luật -->
+                <div class="group-title" id="sec-discipline">Lịch sử biên bản kỷ luật</div>
+                <div class="settings-group">
+                    @foreach (var d in Model.DisciplineHistory!)
                     {
-                        <div class="contract-remark vni-font">@c.Remark</div>
+                        <div class="discipline-item">
+                            <div class="d-flex justify-content-between align-items-start flex-wrap gap-1">
+                                <div class="discipline-num"><span class="material-symbols-rounded align-middle" style="font-size:1rem;">gavel</span> Biên bản số @d.Num</div>
+                                <div class="discipline-period">Hiệu lực: @(d.StartDate?.ToString("dd/MM/yyyy") ?? "-") — @(d.EndDate?.ToString("dd/MM/yyyy") ?? "Không giới hạn")</div>
+                            </div>
+                            @if (!string.IsNullOrWhiteSpace(d.Remark)) {<div class="discipline-remark vni-font">@d.Remark</div>}
+                        </div>
                     }
                 </div>
             }
-        </div>
-    }
+            </section>
 
-    <!-- Tuổi nghỉ hưu (07/12/2026) -->
-    <!-- Phạm vi quản lý của tôi (24/12/2026) -->
-    @if (ViewBag.Manage != null)
-    {
-    <partial name="_MyManageCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Manage" view-data='new ViewDataDictionary(ViewData) { ["MgLang"] = "vi" }' />
-    }
-
-    @if (ViewBag.Retire != null)
-    {
-    <partial name="_RetirementCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Retire" view-data='new ViewDataDictionary(ViewData) { ["RtLang"] = "vi", ["RtAsk"] = false, ["RtNoticeDays"] = (int)(ViewBag.RetireNoticeDays ?? 45), ["RtFields"] = (string?)ViewBag.RetireFields }' />
-    }
-
-    <!-- Bảo mật & Chữ ký -->
-    <div class="group-title">Bảo mật & Chữ ký</div>
-    <div class="settings-group p-3">
-        <div class="signature-card">
-            @if (Model.HasSignature)
+<section class="pf-s" style="--o:5">
+            @if (hasManage)
             {
-                <img src="@Model.SignatureUrl" class="signature-img" />
-            }
-            else
-            {
-                <div class="signature-img d-flex align-items-center justify-content-center text-muted" style="background:#f8fafc; border-radius:16px; height:120px; margin-bottom:1rem;">
-                    <span class="material-symbols-rounded me-1" style="font-size:1.2rem;">draw</span>
-                    <span style="font-size:0.85rem;">Chưa có chữ ký</span>
+                <!-- Phạm vi quản lý của tôi (24/12/2026) -->
+                <div id="sec-manage" style="scroll-margin-top:80px">
+                    <partial name="_MyManageCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Manage" view-data='new ViewDataDictionary(ViewData) { ["MgLang"] = "vi" }' />
                 </div>
             }
+            </section>
 
-            @* Ảnh bị chặn (SignatureCheck) → khung lỗi + ảnh mẫu to cho NV chụp lại đúng (user 22/12/2026) *@
-            @if (TempData["SigRejected"] is string sigErr)
+<section class="pf-s" style="--o:6">
+            @if (hasRetire)
             {
-                <div class="alert mb-2 text-start" style="background:#fef2f2;border:1.5px solid #fca5a5;color:#991b1b;border-radius:12px;font-size:.9rem;">
-                    <b>@sigErr</b>
-                    <div class="mt-2" style="color:#475569;">Chụp giống ảnh mẫu: chữ ký trên giấy trắng, chụp gần, đủ sáng.</div>
-                    <img src="~/assets/img/signature-sample.jpg" alt="Ảnh mẫu chụp chữ ký" class="w-100 mt-2" style="border-radius:10px;max-width:420px;" />
+                <!-- Tuổi nghỉ hưu (07/12/2026) -->
+                <div id="sec-retire" style="scroll-margin-top:80px">
+                    <partial name="_RetirementCard" model="(Newtonsoft.Json.Linq.JObject?)ViewBag.Retire" view-data='new ViewDataDictionary(ViewData) { ["RtLang"] = "vi", ["RtAsk"] = false, ["RtNoticeDays"] = (int)(ViewBag.RetireNoticeDays ?? 45), ["RtFields"] = (string?)ViewBag.RetireFields }' />
                 </div>
             }
-            <form asp-controller="Image" asp-action="UploadSignature" method="post" enctype="multipart/form-data" id="sigForm">
-                <input type="hidden" name="empCd" value="@Model.EmpCd" />
-                <input type="file" id="fileInput" name="file" accept="image/*" style="display:none;" onchange="if (this.files.length) { window.showLoading && showLoading(); document.getElementById('sigForm').submit(); }" />
-                <button type="button" onclick="document.getElementById('fileInput').click()" class="btn-signature mb-2">
-                    <span class="material-symbols-rounded align-middle me-1">signature</span> Cập nhật chữ ký
-                </button>
-            </form>
-            <div class="text-muted small mb-2" style="line-height:1.4;">Ký bằng bút mực đậm trên giấy trắng (mẩu giấy nhỏ cũng được), chụp gần cho rõ. Chụp mới hoặc chọn ảnh có sẵn đều được.</div>
-            <img src="~/assets/img/signature-sample.jpg" alt="Ảnh mẫu" class="mb-2" style="width:160px;border-radius:8px;border:1px solid #e2e8f0;" />
-
-            <button type="button" class="btn-password" data-bs-toggle="modal" data-bs-target="#changePassModal">
-                <span class="material-symbols-rounded align-middle me-1">lock_reset</span> Đổi mật khẩu
-            </button>
+            </section>
         </div>
     </div>
-
-    <a href="@Url.Action("Create","EmployeeInquiry", new { topicCd = "COMPLAINT", chatType = "DIRECT" })"
-       class="d-flex align-items-center justify-content-between text-decoration-none mt-3 mb-2 px-3 py-2"
-       style="font-size:.85rem;color:#64748b;background:#f8fafc;border-radius:12px;border:1px dashed #cbd5e1;transition: background-color .2s, color .2s, border-color .2s, box-shadow .2s, transform .2s, opacity .2s;">
-        <span>
-            <i class="bi bi-info-circle me-1" style="color:#0ea5e9;"></i>
-            Mọi thông tin sai vui lòng phản ánh phòng Nhân sự. Xin cảm ơn!
-        </span>
-        <span class="text-primary fw-bold" style="font-size:.8rem;">
-            Phản ánh <i class="bi bi-chevron-right"></i>
-        </span>
-    </a>
 </div>
+
+<script>
+(function () {
+    // CCCD che bớt — bấm con mắt để hiện / ẩn
+    var b = document.getElementById('pfCccdBtn'), t = document.getElementById('pfCccd');
+    if (b && t) b.addEventListener('click', function () {
+        var show = t.textContent === t.getAttribute('data-mask');
+        t.textContent = show ? t.getAttribute('data-full') : t.getAttribute('data-mask');
+        b.firstElementChild.textContent = show ? 'visibility_off' : 'visibility';
+    });
+})();
+</script>
 
 <!-- Modal đổi mật khẩu -->
 <div class="modal fade" id="changePassModal" tabindex="-1">

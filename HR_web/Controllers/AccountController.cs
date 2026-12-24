@@ -247,7 +247,9 @@ public class AccountController : Controller
             return View(model);
         }
 
-        TempData["InfoMessage"] = msg + " Bạn đã có thể đăng nhập với mật khẩu mới.";
+        TempData["InfoMessage"] = msg;   // API đã có câu "Vui lòng đăng nhập với mật khẩu mới" — trước đây nối thêm câu trùng ý
+        // Đặt lại trong app: xoá Face ID / vân tay đã lưu (đang giữ mật khẩu CŨ -> lần sau quét mặt sẽ đăng nhập hỏng, còn bị tính sai)
+        TempData["ClearBioCredentials"] = true;
         return RedirectToAction("Login");
     }
 

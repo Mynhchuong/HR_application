@@ -15,6 +15,9 @@
     .ml-line { font-size: .78rem; color: #475569; margin: .15rem 0 .15rem .6rem; }
     .ml-chip { display: inline-block; background: #f1f5f9; border-radius: 6px; padding: 0 6px; margin: 1px 2px; font-size: .72rem; color: #334155; }
     .ml-chip.bad { background: #fee2e2; color: #991b1b; text-decoration: line-through; }
+    .ml-work { font-size: .74rem; color: #475569; margin: 1px 0 1px .6rem; }
+    .ml-work b { color: #334155; }
+    .ml-work.bad { color: #991b1b; text-decoration: line-through; }
     .ml-tbl { width: 100%; font-size: .78rem; } .ml-tbl td, .ml-tbl th { padding: .25rem .35rem; border-bottom: 1px solid #f1f5f9; }
     .ml-tbl th { color: #64748b; font-size: .68rem; text-transform: uppercase; }
     .ml-lv { white-space: nowrap; font-size: .68rem; font-weight: 700; border-radius: 6px; padding: 1px 6px; background: #e0e7ff; color: #3730a3; }
@@ -72,13 +75,14 @@
         scope.forEach(r => { const d = byDept[r.deptcd] ||= { name: r.deptName, lines: {} }; const l = d.lines[r.linecd || '-'] ||= { name: r.lineName, works: [] }; l.works.push(r); });
         return Object.entries(byDept).map(([dc, d]) => `<div class="ml-dept">${esc(dc)} ${esc(d.name || '')}</div>` +
             Object.entries(d.lines).map(([lc, l]) => `<div class="ml-line"><b>${esc(lc)}</b> ${esc(l.name || '')}<br>` +
-                l.works.map(w => `<span class="ml-chip ${w.inUse ? '' : 'bad'}" title="${esc(w.workName || '')}${w.inUse ? '' : ' — tổ không còn dùng'}">${esc(w.workcd || '-')}</span>`).join('') + '</div>').join('')).join('');
+                l.works.map(w => `<div class="ml-work ${w.inUse ? '' : 'bad'}"><b>${esc(w.workcd || '-')}</b> ${esc(w.workName || '')}${w.inUse ? '' : ' <span class="ml-out">tổ không còn dùng</span>'}</div>`).join('') + '</div>').join('')).join('');
     }
     function evalHtml(ev) {
         if (!ev.length) return '<div class="text-secondary text-sm">Không được phân đánh giá tổ nào</div>';
         return `<table class="ml-tbl"><thead><tr><th>Cấp</th><th>Tổ</th><th class="text-end">NV</th></tr></thead><tbody>` +
             ev.map(r => `<tr><td><span class="ml-lv">${esc(LV[r.level] || r.level)}</span></td>
-                <td>${esc([r.deptcd, r.linecd, r.workcd].join(' / '))} <span class="text-secondary">${esc(r.workName || '')}</span>${r.inScope ? '' : ' <span class="text-xs text-secondary">(chỉ chấm, không duyệt)</span>'}</td>
+                <td><div><b>${esc(r.workcd || '')}</b> ${esc(r.workName || '')}${r.inScope ? '' : ' <span class="text-xs text-secondary">(chỉ chấm, không duyệt)</span>'}</div>
+                    <div class="text-xs text-secondary">${esc([r.deptcd, r.deptName].filter(Boolean).join(' '))} · ${esc([r.linecd, r.lineName].filter(Boolean).join(' '))}</div></td>
                 <td class="text-end">${r.empCount}</td></tr>`).join('') + '</tbody></table>';
     }
     function orgHtml(org) {

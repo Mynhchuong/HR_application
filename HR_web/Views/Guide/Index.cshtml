@@ -5,6 +5,11 @@
         Layout = "~/Views/Shared/_LayoutPublic.cshtml";
     }
     var grouped = Model.GroupBy(g => g.CATEGORY ?? "Chung").OrderBy(g => g.Key).ToList();
+    // 24/12/2026: đã mở trong app thì khỏi hiện thẻ cài app; trên trình duyệt chỉ hiện thẻ đúng loại máy (máy tính: cả 2)
+    var ua = Context.Request.Headers["User-Agent"].ToString();
+    bool inApp = HR_web.Helpers.MobileHelper.IsMobileApp(Context);
+    bool uaIos = ua.Contains("iPhone") || ua.Contains("iPad"), uaAndroid = ua.Contains("Android");
+    bool showIos = !inApp && !uaAndroid, showAndroid = !inApp && !uaIos;
     // Phần lấy link tải app: 1 ngôn ngữ theo tài khoản (NV Việt "vi", Expat "en"/"ko") — 11/12/2026 công nhân than song ngữ khó hiểu
     var alUser = HR_web.Helpers.AuthHelper.GetCurrentUser(User);
     var alLang = alUser?.Lang is "en" or "ko" ? alUser.Lang : "vi";
@@ -71,6 +76,17 @@
     }
 
     /* ── Section label ────────────────────────── */
+    /* ── Tìm + chip nhóm (24/12/2026) ── */
+    .g-search { position: relative; margin: 1rem 0 .6rem; }
+    .g-search .material-symbols-rounded { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 22px; }
+    .g-search input { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: .75rem 1rem .75rem 2.8rem; font-size: 1rem; background: #fff; outline: none; }
+    .g-search input:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
+    .g-chips { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .15rem; scrollbar-width: none; }
+    .g-chips::-webkit-scrollbar { display: none; }
+    .g-chip { flex: none; border: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: .8rem; font-weight: 700; border-radius: 999px; padding: .35rem .8rem; white-space: nowrap; }
+    .g-chip span { color: #94a3b8; font-weight: 600; margin-left: .15rem; }
+    .g-chip.on { background: #4f46e5; border-color: #4f46e5; color: #fff; } .g-chip.on span { color: #c7d2fe; }
+    .guide-card-icon.vid { background: #fee2e2 !important; color: #dc2626 !important; }
     .guide-section-label {
         font-size: 0.72rem;
         font-weight: 700;
@@ -357,6 +373,8 @@
 
     <!-- Nhận link cài đặt app iOS — 1 ngôn ngữ theo tài khoản (AL), 3 bước đánh số, nút to (11/12/2026: công nhân than khó hiểu).
          Chỉ lấy link cho CHÍNH MÌNH (bảo mật 2026-11-21) — server ép mã thẻ đang đăng nhập; HR lấy giùm ở AppLinkAdmin. -->
+    @if (showIos)
+    {
     <div class="applink-card">
         <div class="applink-head">
             <div class="applink-icon"><i class="bi bi-apple"></i></div>
@@ -382,7 +400,11 @@
         </div>
     </div>
 
+    }
+
     <!-- Tải app Android — link cố định Google Play, không cần mã thẻ như iOS -->
+    @if (showAndroid)
+    {
     <a href="https://play.google.com/store/apps/details?id=com.samho.mysamho" target="_blank"
        rel="noopener" class="applink-card" style="display:block; text-decoration:none;">
         <div class="applink-head" style="margin-bottom:0;">
@@ -396,6 +418,7 @@
             <i class="bi bi-box-arrow-up-right ms-auto text-secondary"></i>
         </div>
     </a>
+    }
 
     @if (!Model.Any())
     {
@@ -406,17 +429,33 @@
     }
     else
     {
+        <div class="g-search">
+            <span class="material-symbols-rounded">search</span>
+            <input type="search" id="gSearch" placeholder="@AL("Tìm hướng dẫn… (gõ không dấu cũng được)", "Search guides…")" autocomplete="off" />
+        </div>
+        @if (grouped.Count > 1)
+        {
+            <div class="g-chips" id="gChips">
+                <button type="button" class="g-chip on" data-c="">@AL("Tất cả", "All")</button>
+                @foreach (var g in grouped)
+                {
+                    <button type="button" class="g-chip" data-c="@g.Key">@g.Key <span>@g.Count()</span></button>
+                }
+            </div>
+        }
+        <div class="guide-empty" id="gNone" style="display:none"><i class="bi bi-search"></i><p>@AL("Không tìm thấy hướng dẫn phù hợp", "No matching guide")</p></div>
         @foreach (var group in grouped)
         {
+            <div class="g-sec" data-c="@group.Key">
             <div class="guide-section-label">
                 <i class="bi bi-folder2 me-1"></i>@group.Key
             </div>
             <div class="guide-grid">
                 @foreach (var item in group.OrderBy(i => i.DISPLAY_ORDER).ThenBy(i => i.ID))
                 {
-                    <a href="@Url.Action("Detail", "Guide", new { id = item.ID })" class="guide-card">
-                        <div class="guide-card-icon">
-                            <span class="material-symbols-rounded">menu_book</span>
+                    <a href="@Url.Action("Detail", "Guide", new { id = item.ID })" class="guide-card" data-t="@item.TITLE">
+                        <div class="guide-card-icon @(item.IS_VIDEO == "Y" ? "vid" : "")">
+                            <span class="material-symbols-rounded">@(item.IS_VIDEO == "Y" ? "play_circle" : "menu_book")</span>
                         </div>
                         <div class="guide-card-body">
                             <div class="guide-card-title">@item.TITLE</div>
@@ -431,6 +470,7 @@
                     </a>
                 }
             </div>
+            </div>
         }
     }
 
@@ -444,6 +484,32 @@
 </div>
 
 @section Scripts {
+<script>
+    // Tìm không dấu + lọc nhóm (24/12/2026)
+    (function () {
+        const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+        const inp = document.getElementById('gSearch'); if (!inp) return;
+        let cat = '';
+        function apply() {
+            const q = norm(inp.value); let total = 0;
+            document.querySelectorAll('.g-sec').forEach(sec => {
+                let n = 0;
+                sec.querySelectorAll('.guide-card').forEach(c => {
+                    const ok = (!cat || sec.dataset.c === cat) && (!q || norm(c.dataset.t).includes(q) || norm(sec.dataset.c).includes(q));
+                    c.style.display = ok ? '' : 'none'; if (ok) n++;
+                });
+                sec.style.display = n ? '' : 'none'; total += n;
+            });
+            document.getElementById('gNone').style.display = total ? 'none' : '';
+        }
+        inp.addEventListener('input', apply);
+        document.querySelectorAll('#gChips .g-chip').forEach(b => b.addEventListener('click', () => {
+            cat = b.dataset.c;
+            document.querySelectorAll('#gChips .g-chip').forEach(x => x.classList.toggle('on', x === b));
+            apply();
+        }));
+    })();
+</script>
 <script>
     const APPLINK_REQUEST_URL  = '@Url.Action("RequestAppLink", "Guide")';
     const APPLINK_REASSIGN_URL = '@Url.Action("ReassignAppLink", "Guide")';

@@ -430,24 +430,24 @@ public class AccountController : ControllerBase
                 return Ok(new { success = false, message = "Mật khẩu mới phải ít nhất 6 ký tự" });
             if (req.NewPassword == "123456")
                 return Ok(new { success = false, message = "Không được dùng mật khẩu mặc định 123456" });
+            // Cùng quy tắc với trang Đổi mật khẩu (Hồ sơ): chỉ chữ, số và @ # ! . - _ (24/12/2026)
+            if (!System.Text.RegularExpressions.Regex.IsMatch(req.NewPassword, @"^[a-zA-Z0-9@#!.\-_]+$"))
+                return Ok(new { success = false, message = "Mật khẩu chỉ dùng chữ, số và các ký tự @ # ! . - _" });
 
-            // Chuẩn hoá JUMINNO_DATE về dạng YYYYMMDD nếu user nhập dd/MM/yyyy hoặc yyyy-MM-dd
-            string juminnoDate = req.JuminnoDate.Trim()
-                .Replace("/", "").Replace("-", "").Replace(".", "");
-            if (juminnoDate.Length == 8 && juminnoDate.All(char.IsDigit))
-            {
-                // Nếu gửi dạng dd/MM/yyyy → chuyển sang yyyy/MM/dd
-                if (DateTime.TryParseExact(req.JuminnoDate.Trim(), new[] { "dd/MM/yyyy", "d/M/yyyy", "yyyy-MM-dd" },
-                        System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None,
-                        out var dt))
-                {
-                    juminnoDate = dt.ToString("yyyyMMdd");
-                }
-            }
+            // Chuẩn hoá JUMINNO_DATE về YYYYMMDD. 24/12/2026: trước đây "1/8/2021" bị báo sai định dạng (bỏ dấu "/" còn 6 số)
+            // và "11082021" (gõ liền) bị so thẳng với YYYYMMDD -> sai, còn bị tính 1 lần nhập sai.
+            string raw = req.JuminnoDate.Trim();
+            string juminnoDate;
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            if (DateTime.TryParseExact(raw, new[] { "yyyy-MM-dd", "dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "dd.MM.yyyy", "d.M.yyyy" },
+                    ci, System.Globalization.DateTimeStyles.None, out var dt))
+                juminnoDate = dt.ToString("yyyyMMdd");
+            else if (raw.Length == 8 && raw.All(char.IsDigit)
+                     && DateTime.TryParseExact(raw, raw.StartsWith("19") || raw.StartsWith("20") ? "yyyyMMdd" : "ddMMyyyy", ci,
+                            System.Globalization.DateTimeStyles.None, out var dt8))
+                juminnoDate = dt8.ToString("yyyyMMdd");
             else
-            {
-                return Ok(new { success = false, message = "Ngày cấp CCCD không hợp lệ" });
-            }
+                return Ok(new { success = false, message = "Ngày cấp CCCD không hợp lệ (nhập theo dạng ngày/tháng/năm)" });
 
             // Chống dò CCCD/ngày cấp (bảo mật 2026-11-21): trước đây thử sai không giới hạn — biết số CCCD (hay
             // nằm trên giấy tờ photo) là dò được ngày cấp (~3.650 lần cho 10 năm) rồi đặt lại mật khẩu, chiếm
@@ -525,6 +525,7 @@ public class AccountController : ControllerBase
                 new OracleParameter("EMPCD", req.Empcd));
 
             if (n == 0) return Ok(new { success = false, message = "Cập nhật mật khẩu thất bại" });
+            LoginThrottle.Success(req.Empcd);   // xoá bộ đếm sai — trước đây sai 4 lần rồi đặt lại được, gõ nhầm 1 lần nữa là bị khoá
             return Ok(new { success = true, message = "Đã đặt lại mật khẩu thành công. Vui lòng đăng nhập với mật khẩu mới." });
         }
         catch (Exception ex)

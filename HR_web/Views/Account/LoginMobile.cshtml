@@ -286,6 +286,18 @@
         </div>
     </div>
 
+    @* Vừa tự đặt lại mật khẩu (Quên mật khẩu) -> xoá Face ID / vân tay đã lưu: đang giữ mật khẩu CŨ, quét mặt sẽ đăng nhập hỏng
+       và bị tính sai (24/12/2026, giống luồng Đổi mật khẩu ở Hồ sơ). NV đăng nhập 1 lần bằng mật khẩu mới là lưu lại được. *@
+    @if (TempData["ClearBioCredentials"] is bool clearBio && clearBio)
+    {
+        <script>
+            try {
+                if (window.Android && typeof window.Android.clearCredentials === 'function') window.Android.clearCredentials();
+                else if (window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.clearCredentials)
+                    window.webkit.messageHandlers.clearCredentials.postMessage(null);
+            } catch (e) { }
+        </script>
+    }
     <script>
         // Bấm Đăng nhập: khoá nút + đổi chữ ngay — wifi nhà máy chậm, không có dấu hiệu gì thì NV bấm
         // nhiều lần hoặc tưởng app treo (rà UI 21/12/2026). Quay lại bằng nút Back (bfcache) thì mở lại nút.

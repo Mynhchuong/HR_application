@@ -140,7 +140,10 @@ public class AttendanceConfirmService
               AND (:S_FLAG   IS NULL OR UPPER(A.EMPCD) LIKE :S_VAL)
               AND (:ST_FLAG  IS NULL OR (" + statusExpr + @") = :ST_VAL)
               AND (:MT_FLAG  IS NULL OR (" + MissingTypeSqlExpr + @") = :MT_VAL)
-              " + (scopeFilter?.SqlClause ?? "");
+              " + (scopeFilter?.SqlClause ?? "")
+              // Quản lý có phạm vi gồm cả tổ của chính mình: đơn tự khai của mình KHÔNG hiện / không đếm badge (không tự duyệt được,
+              // phải chờ cấp trên) — báo lỗi thật 24/12/2026 (15090709 Manager thấy số 1 ở menu). Trang HR (xem toàn công ty) vẫn thấy.
+              + (scopeFilter != null ? " AND A.EMPCD <> :SELF_EMP" : "");
 
         var baseParams = new List<OracleParameter>
         {
@@ -159,7 +162,7 @@ public class AttendanceConfirmService
             new OracleParameter("MT_FLAG", OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(missingType) ? null : "Y") ?? DBNull.Value },
             new OracleParameter("MT_VAL",  OracleDbType.Varchar2) { Value = (object?)missingType ?? DBNull.Value },
         };
-        if (scopeFilter != null) baseParams.AddRange(scopeFilter.Params);
+        if (scopeFilter != null) { baseParams.AddRange(scopeFilter.Params); baseParams.Add(new OracleParameter("SELF_EMP", callerEmpCd)); }
 
         string sqlSummary = @"
             SELECT COUNT(*) TOTAL,

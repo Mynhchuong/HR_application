@@ -1939,6 +1939,8 @@ public static class ExpatText
         ["emp."] = "명",
         ["Position on the organization chart"] = "조직도상의 위치",
         ["Reports to"] = "상급자",
+        ["Search guides…"] = "안내 검색…",
+        ["No matching guide"] = "일치하는 안내가 없습니다",
         ["lines"] = "개 라인",
         ["groups"] = "개 조",
         ["Approval scope"] = "승인 범위",

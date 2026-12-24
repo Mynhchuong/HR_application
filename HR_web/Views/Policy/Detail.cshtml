@@ -97,6 +97,26 @@
     }
     .pp-item-meta .material-symbols-rounded { font-size: 13px; }
 
+    /* ── Mục lục ── */
+    .pp-toc { background: #fff; border: 1px solid var(--pp-border); border-radius: 16px; margin-bottom: .75rem; scroll-margin-top: 80px; }
+    .pp-toc summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: .45rem; padding: .7rem 1rem; font-weight: 800; font-size: .88rem; color: var(--pp-text); }
+    .pp-toc summary::-webkit-details-marker { display: none; }
+    .pp-toc summary .material-symbols-rounded { font-size: 20px; color: var(--pp); }
+    .pp-toc-n { font-size: .72rem; font-weight: 700; color: var(--pp-muted); background: #f1f5f9; border-radius: 999px; padding: 0 .5rem; }
+    .pp-toc .pp-toc-chev { margin-left: auto; color: var(--pp-muted) !important; transition: transform .15s; }
+    .pp-toc[open] .pp-toc-chev { transform: rotate(180deg); }
+    .pp-toc ol { margin: 0; padding: .1rem 1rem .8rem 2.2rem; max-height: 55vh; overflow-y: auto; }
+    .pp-toc li { padding: .3rem 0; font-size: .86rem; line-height: 1.4; border-bottom: 1px dashed #eef2f7; }
+    .pp-toc li:last-child { border-bottom: 0; }
+    .pp-toc li a { color: var(--pp-text); text-decoration: none; display: block; }
+    .pp-toc li::marker { color: var(--pp); font-weight: 700; }
+    /* ── Nút Mục lục nổi: ngay trên .doc-totop (doc-reader.css: bottom 92px / 28px máy tính) ── */
+    .pp-fab { position: fixed; right: 16px; bottom: calc(150px + env(safe-area-inset-bottom, 0px)); z-index: 1020; width: 48px; height: 48px; border-radius: 50%;
+              border: 0; background: #fff; color: var(--pp); box-shadow: 0 6px 18px rgba(15,23,42,.22); display: flex; align-items: center; justify-content: center;
+              opacity: 0; pointer-events: none; transform: translateY(12px); transition: opacity .2s, transform .2s; }
+    .pp-fab.show { opacity: 1; pointer-events: auto; transform: none; }
+    .pp-fab[hidden] { display: none; }
+    @@media (min-width: 992px) { .pp-fab { bottom: 86px; } }
     /* ── Nav prev/next ── */
     .detail-nav {
         display: flex; justify-content: space-between; gap: .75rem;
@@ -160,6 +180,12 @@
 
     <div class="detail-tools"><span>Cỡ chữ</span><div data-doc-font></div></div>
 
+    @* Mục lục (24/12/2026): quy định dài ~15 màn hình — tự lấy các ý chính (tiêu đề / dòng in đậm đầu mục), bấm để nhảy tới *@
+    <details class="pp-toc" id="ppToc" hidden>
+        <summary><span class="material-symbols-rounded">toc</span>Mục lục <span class="pp-toc-n" id="ppTocN"></span><span class="material-symbols-rounded pp-toc-chev">expand_more</span></summary>
+        <ol id="ppTocList"></ol>
+    </details>
+
     <div class="detail-card">
         <div class="pp-item-body" data-doc-body>
             <template class="pp-tpl">@Html.Raw(combined)</template>
@@ -205,6 +231,9 @@
 
 </div>
 
+@* Nút Mục lục nổi — đứng ngay TRÊN nút "lên đầu trang" có sẵn của doc-reader (.doc-totop) *@
+<button type="button" class="pp-fab" id="ppFabToc" aria-label="Mục lục" hidden><span class="material-symbols-rounded">toc</span></button>
+
 <script src="~/js/doc-reader.js" asp-append-version="true"></script>
 <script>
     function fixHeadings(el) {
@@ -234,4 +263,46 @@
         fixHeadings(el);
         wrapTables(el);
     });
+
+    // ── Mục lục: tiêu đề h1–h6, hoặc dòng/mục bắt đầu bằng chữ in đậm (kiểu "Chính sách tuyển dụng.") ──
+    (function () {
+        const body = document.querySelector('[data-doc-body]'), toc = document.getElementById('ppToc'), list = document.getElementById('ppTocList');
+        if (!body || !toc) return;
+        const seen = new Set(), heads = [];
+        body.querySelectorAll('h1,h2,h3,h4,h5,h6,p,li').forEach(el => {
+            let text = '';
+            if (/^H\d$/.test(el.tagName)) text = el.textContent;
+            else {
+                // chỉ lấy mục cấp ngoài cùng (li lồng trong li bỏ qua) có chữ in đậm đứng đầu
+                if (el.tagName === 'LI' && el.parentElement && el.parentElement.closest('li')) return;
+                const first = [...el.childNodes].find(n => n.nodeType === 1 || (n.nodeType === 3 && n.textContent.trim()));
+                if (!first || first.nodeType !== 1 || !/^(STRONG|B)$/.test(first.tagName)) return;
+                text = first.textContent;
+            }
+            text = text.replace(/\s+/g, ' ').trim().replace(/[.:]$/, '');
+            if (text.length < 4 || text.length > 120 || seen.has(text)) return;
+            seen.add(text); heads.push({ el, text });
+        });
+        if (heads.length < 3) return;                     // văn bản ngắn -> không cần mục lục
+        heads.forEach((h, i) => {
+            h.el.id = h.el.id || 'pp-sec-' + i;
+            h.el.style.scrollMarginTop = '80px';
+            const li = document.createElement('li'), a = document.createElement('a');
+            a.href = '#' + h.el.id; a.textContent = h.text;
+            a.addEventListener('click', e => { e.preventDefault(); toc.open = false; h.el.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+            li.appendChild(a); list.appendChild(li);
+        });
+        document.getElementById('ppTocN').textContent = heads.length + ' mục';
+        toc.hidden = false;
+        const fabToc = document.getElementById('ppFabToc');
+        fabToc.hidden = false;
+        fabToc.addEventListener('click', () => { toc.open = true; toc.scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    })();
+
+    // Nút Mục lục nổi: chỉ hiện khi đã cuộn qua khung mục lục
+    (function () {
+        const fab = document.getElementById('ppFabToc'), toc = document.getElementById('ppToc');
+        const onScroll = () => fab.classList.toggle('show', !toc.hidden && toc.getBoundingClientRect().bottom < 0);
+        window.addEventListener('scroll', onScroll, { passive: true }); onScroll();
+    })();
 </script>

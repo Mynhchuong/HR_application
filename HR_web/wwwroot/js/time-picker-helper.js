@@ -53,8 +53,15 @@
 
     function el(prefix, suffix) { return document.getElementById(prefix + suffix); }
 
+    var toMin = function (v) { var p = v.split(':'); return parseInt(p[0], 10) * 60 + parseInt(p[1], 10); };
+    // Khoảng VẮT QUA NỬA ĐÊM: min > max (VD ca D1 14:00-22:00 + tăng ca 3h → ra từ 13:45 tới 01:00 hôm sau).
+    function isWrap(min, max) { return !!(min && max && toMin(min) > toMin(max)); }
+
     // min/max: "HH:mm" hoặc null/undefined = không giới hạn phía đó
     function withinRange(h, m, min, max) {
+        // Khoảng qua nửa đêm: hợp lệ khi ≥ min (tối hôm đó) HOẶC ≤ max (rạng sáng hôm sau) — trước
+        // 24/12/2026 chỉ hiểu khoảng thường nên chỉ còn 00h–01h, NV về sớm 18h30 không chọn được.
+        if (isWrap(min, max)) { var t = h * 60 + m; return t >= toMin(min) || t <= toMin(max); }
         if (min) {
             var minP = min.split(':'); var minH = parseInt(minP[0], 10), minM = parseInt(minP[1], 10);
             if (h < minH || (h === minH && m < minM)) return false;
@@ -69,7 +76,10 @@
     function buildHourOptions(hourSel, range) {
         var min = range && range.min, max = range && range.max;
         hourSel.innerHTML = '';
-        for (var h = 0; h < 24; h++) {
+        // Khoảng qua nửa đêm: liệt kê từ giờ sàn tới 23h rồi 00h… (theo thứ tự thời gian thật)
+        var startH = isWrap(min, max) ? parseInt(min.split(':')[0], 10) : 0;
+        for (var i = 0; i < 24; i++) {
+            var h = (startH + i) % 24;
             // Giờ h hợp lệ nếu có ít nhất 1 mốc phút (bước 5) nằm trong khoảng — tránh liệt kê giờ
             // rỗng (VD ca bắt đầu 07:30 thì 07h vẫn hợp lệ vì còn phút 30-55, nhưng 06h thì không).
             var hasValidMinute = false;

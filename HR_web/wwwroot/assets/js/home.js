@@ -644,7 +644,10 @@
         const root = document.getElementById('homeTeamCalendar');
         if (!root) return;
         const L = JSON.parse(root.dataset.i18n || '{}');
-        const grid = root.querySelector('[data-tcal-grid]'), titleEl = root.querySelector('[data-tcal-title]'), dayEl = root.querySelector('[data-tcal-day]');
+        const grid = root.querySelector('[data-tcal-grid]'), titleEl = root.querySelector('[data-tcal-title]');
+        // Danh sách 1 ngày nằm trong popup #tcalDayModal (24/12/2026 — quản lý xin popup thay vì hiện dưới lịch)
+        const dayModalEl = document.getElementById('tcalDayModal');
+        const dayEl = (dayModalEl && dayModalEl.querySelector('[data-tcal-day]')) || root.querySelector('[data-tcal-day]');
         const [iy, im] = (root.dataset.initMonth || '').split('-').map(n => parseInt(n, 10));
         let curY = iy || new Date().getFullYear(), curM = im || (new Date().getMonth() + 1), seq = 0;
         let byDay = {}, selected = null;
@@ -755,7 +758,11 @@
             const nav = e.target.closest('.mycal-nav');
             if (nav) { curM += nav.dataset.nav === 'next' ? 1 : -1; if (curM > 12) { curM = 1; curY++; } if (curM < 1) { curM = 12; curY--; } selected = null; load(); return; }
             const c = e.target.closest('.tcal-cell');
-            if (c) { selected = c.dataset.day; dayQuery = ''; render(); dayEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+            if (c) {
+                selected = c.dataset.day; dayQuery = ''; render();
+                if (dayModalEl && window.bootstrap) bootstrap.Modal.getOrCreateInstance(dayModalEl).show();
+                else dayEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
         });
         load();
     })();

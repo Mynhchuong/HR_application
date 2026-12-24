@@ -59,8 +59,25 @@
     </div>
     <div class="home-mycal-grid" data-tcal-grid></div>
     <div class="tcal-legend"><span><i class="tb l"></i>@T("Số người nghỉ", "On leave")</span><span><i class="tb g"></i>@T("Số người ra cổng", "Gate pass")</span></div>
-    <div class="tcal-day" data-tcal-day></div>
+    <div class="tcal-hint tcal-tap-hint">@T("Chạm vào 1 ngày để xem danh sách nhân viên nghỉ / ra cổng", "Tap a day to see who is on leave / out")</div>
     <div class="home-mycal-actions"><a href="@teamFull" class="mycal-cta">@T("Xem lịch team đầy đủ", "See full team calendar") ›</a></div>
+</div>
+@* 24/12/2026 quản lý xin: chạm ngày -> POPUP danh sách (trước hiện ngay dưới lịch, dễ không thấy) *@
+<div class="modal fade" id="tcalDayModal" tabindex="-1" aria-labelledby="tcalDayModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable modal-fullscreen-sm-down">
+        <div class="modal-content">
+            <div class="modal-header py-2">
+                <h6 class="modal-title mb-0" id="tcalDayModalTitle">@T("Lịch của team", "Team calendar")</h6>
+                <button type="button" class="tcal-x" data-bs-dismiss="modal" aria-label="@T("Đóng", "Close")"><i class="bi bi-x-lg"></i></button>
+            </div>
+            <div class="modal-body py-2 tcal">
+                <div class="tcal-day" data-tcal-day></div>
+            </div>
+            <div class="modal-footer py-2">
+                <button type="button" class="tcal-close-btn" data-bs-dismiss="modal">@T("Đóng", "Close")</button>
+            </div>
+        </div>
+    </div>
 </div>
 }
 

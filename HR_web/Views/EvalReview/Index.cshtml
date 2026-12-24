@@ -66,7 +66,7 @@
         ["notEnough"]         = L("Không đủ ĐK", "Below line"),
         ["timeout"]           = L("Quá hạn, chưa chấm", "Overdue, not reviewed"),
         ["confirmPrev"]       = L("Đồng ý kết quả cấp trước", "Agree with previous result"),
-        ["save"]              = L("Lưu đánh giá", "Submit"),
+        ["save"]              = L("Gửi đánh giá", "Submit"),
         ["remark"]            = L("Ghi chú (không bắt buộc)", "Remark (optional)"),
         ["tasks"]             = L("Công việc hiện tại (3 việc chính)", "Current main tasks (3)"),
         ["tasksView"]         = L("Công việc hiện tại", "Current main tasks"),
@@ -108,6 +108,21 @@
         ["optional"]          = L("không bắt buộc", "optional"),
         ["needJobDescEn"]     = L("Nhập mô tả công việc tiếng Anh", "Enter the job description in English"),
         ["needJobDesc"]       = L("Nhập mô tả công việc cả tiếng Việt và tiếng Anh", "Enter the job description in both Vietnamese and English"),
+        ["guideTitle"] = L("Bạn cần làm gì", "What to do"),
+        ["guide1"] = L("Xem điểm nhân sự — hệ thống tự tính từ chấm công, kỷ luật", "Check the HR score — calculated automatically from attendance and discipline"),
+        ["guide2"] = L("Chấm từng tiêu chí: Có / Không", "Answer Yes / No for each criterion"),
+        ["guide3"] = L("Chọn Đồng ý hoặc Không đồng ý ký hợp đồng", "Choose whether to renew the contract"),
+        ["guide4"] = L("Bấm “Gửi đánh giá”", "Tap “Submit”"),
+        ["guideQuick"] = L("Thấy đúng như cấp trước? Bấm “Giữ nguyên như cấp trước & gửi” là xong.", "Same view as the previous level? Tap “Keep previous result & submit”."),
+        ["hrFinal"] = L("HR chốt", "HR finalizes"),
+        ["colItem"] = L("Mục", "Item"),
+        ["colCnt"] = L("Số lần", "Count"),
+        ["colPts"] = L("Điểm (thang 100)", "Points (of 100)"),
+        ["colPeriod"] = L("Tính từ – đến", "Period"),
+        ["hrPassLine"] = L("đạt khi ≥ {0}", "pass at ≥ {0}"),
+        ["prefilled"] = L("Đã điền sẵn theo kết quả của {0} — đổi câu nào bạn thấy khác.", "Pre-filled with {0}'s answers — change any you disagree with."),
+        ["conclusion"] = L("Kết luận của bạn", "Your conclusion"),
+        ["keepPrevBtn"] = L("Giữ nguyên như cấp trước & gửi", "Keep previous result & submit"),
         ["hint"]              = L("Thông tin đánh giá là bảo mật — nhân viên không nhận thông báo và không xem được kết quả.", "Evaluations are confidential — employees are not notified and cannot see results."),
     };
     ViewData["Title"] = T["title"];
@@ -117,6 +132,18 @@
 <style>
     /* Đồng bộ giao diện chung hệ thống (05/12/2026): card header gradient + tab trong header như các trang HR;
        điện thoại hiện dạng thẻ (bảng 8 cột bị cắt, chỉ còn thấy 2 cột). */
+    /* Hướng dẫn chấm (24/12/2026) */
+    .rv-guide { background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 12px; padding: .7rem .85rem; margin: .5rem 0 .25rem; }
+    .rv-chain { display: flex; flex-wrap: wrap; align-items: center; gap: .3rem; margin-bottom: .5rem; }
+    .rv-step { font-size: .8rem; font-weight: 700; padding: .2rem .55rem; border-radius: 999px; background: #fff; color: #475569; border: 1px solid #e2e8f0; }
+    .rv-step.done { color: #15803d; border-color: #bbf7d0; background: #f0fdf4; }
+    .rv-step.me { color: #fff; background: #0369a1; border-color: #0369a1; }
+    .rv-step-arr { color: #94a3b8; font-weight: 700; }
+    .rv-guide-t { font-weight: 800; color: #0c4a6e; font-size: .9rem; }
+    .rv-guide ol { margin: .25rem 0 0; padding-left: 1.2rem; font-size: .88rem; color: #0f172a; }
+    .rv-guide-q { margin-top: .4rem; font-size: .85rem; color: #166534; font-weight: 600; }
+    .rv-prefill { font-size: .85rem; color: #92400e; background: #fffbeb; border-radius: 8px; padding: .4rem .6rem; margin-bottom: .4rem; }
+    .rv-table thead th { font-size: .72rem; text-transform: uppercase; color: #64748b; font-weight: 700; padding: .35rem .5rem; }
     .rv-tabs { display: inline-flex; background: rgba(255,255,255,.18); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
     .rv-tab { border: 0; background: transparent; color: #fff; border-radius: 8px; padding: 0 .9rem; height: 32px; font-weight: 700; font-size: .82rem; cursor: pointer; }
     .rv-tab.active { background: #fff; color: #2e7d32; }
@@ -625,9 +652,25 @@
             ${h.JOB_CD ? `<img class="rv-emp-job" src="${URL_JOBIMG}?interestCd=${encodeURIComponent(h.JOB_CD)}" alt="" onerror="this.remove()">` : ''}
         </div>`;
 
+        // Hướng dẫn + chuỗi các cấp (24/12/2026 — quản lý báo trang khó hiểu): đang ở đâu, phải làm gì, sau mình là ai
+        if (editable) {
+            const chain = [...x.levels].sort((a, b) => a.SEQ - b.SEQ).map(l => {
+                const me = l.SEQ === row.MY_SEQ;
+                const ic = me ? '👉' : l.STATUS === 'DONE' ? '✓' : l.STATUS === 'TIMEOUT' ? '⏱' : '○';
+                return `<span class="rv-step ${me ? 'me' : l.STATUS === 'DONE' ? 'done' : ''}">${ic} ${me ? T.you : esc(LV[l.LEVEL_CD] || l.LEVEL_CD)}</span>`;
+            }).join('<span class="rv-step-arr">›</span>') + `<span class="rv-step-arr">›</span><span class="rv-step">○ ${T.hrFinal}</span>`;
+            const steps = renew ? [T.guide1, T.guide2, T.guide3, T.guide4] : [T.guide4];
+            html += `<div class="rv-guide"><div class="rv-chain">${chain}</div>
+                <div class="rv-guide-t">${T.guideTitle}</div>
+                <ol>${steps.map(sx => `<li>${esc(sx)}</li>`).join('')}</ol>
+                ${prevDone ? `<div class="rv-guide-q"><i class="bi bi-lightning-charge-fill"></i> ${esc(T.guideQuick)}</div>` : ''}</div>`;
+        }
+
         if (renew) {
-            html += `<div class="rv-sec">${T.hrScore}: <span class="${h.HR_PASS === 'Y' ? 'rv-ok' : 'rv-bad'}">${h.HR_SCORE ?? '—'}</span></div>
-                <table class="rv-table"><tbody>${[...x.items.filter(it => it.ITEM_CD !== 'BONUS'), ...x.items.filter(it => it.ITEM_CD === 'BONUS' && it.SCORE > 0)].map(it => it.ITEM_CD === 'BONUS'
+            const hrPassTxt = x.passHr != null ? ` <span class="rv-sub">(${esc(T.hrPassLine.replace('{0}', x.passHr))})</span>` : '';
+            html += `<div class="rv-sec">${T.hrScore}: <span class="${h.HR_PASS === 'Y' ? 'rv-ok' : 'rv-bad'}">${h.HR_SCORE ?? '—'}</span>
+                    <span class="rv-chip ${h.HR_PASS === 'Y' ? 'Y' : 'N'}">${h.HR_PASS === 'Y' ? T.pass : T.fail}</span>${hrPassTxt}</div>
+                <table class="rv-table"><thead><tr><th>${T.colItem}</th><th>${T.colCnt}</th><th>${T.colPts}</th><th>${T.colPeriod}</th></tr></thead><tbody>${[...x.items.filter(it => it.ITEM_CD !== 'BONUS'), ...x.items.filter(it => it.ITEM_CD === 'BONUS' && it.SCORE > 0)].map(it => it.ITEM_CD === 'BONUS'
                     ? `<tr><td>${esc(T.it_BONUS)}</td><td>${it.CNT}</td><td><b class="rv-ok">+${it.SCORE}</b></td><td class="rv-sub"></td></tr>`
                     : `<tr><td>${esc(T['it_' + it.ITEM_CD] || it.ITEM_NAME)}</td><td>${it.CNT}</td><td><b>${it.SCORE}</b></td><td class="rv-sub">${dmy(it.PERIOD_FROM)} → ${dmy(it.PERIOD_TO)}</td></tr>`).join('')}</tbody></table>`;
         }
@@ -641,7 +684,7 @@
             }).join('') + '</tbody></table>';
             // Tên tiêu chí đầy đủ + kết quả từng cấp (thay "1: Có · 2: Không" khó đọc)
             const mx = x.levels.filter(l => l.STATUS === 'DONE' && (l.SEQ !== row.MY_SEQ || !editable));
-            if (mx.length && crit.length)
+            if (mx.length && crit.length && !editable)   // đang chấm: mỗi tiêu chí bên dưới đã ghi "Cấp trước: Có/Không" — không lặp bảng
                 html += `<table class="rv-table rv-mx"><thead><tr><th>${T.criteria}</th>${mx.map(l => `<th>${esc(LV[l.LEVEL_CD])}</th>`).join('')}</tr></thead><tbody>`
                     + crit.map(c => `<tr><td>${c.SEQ}. ${esc(critName(c))}${renew ? ` <span class="rv-sub">(${critPts(crit, c)} ${T.pts})</span>` : ''}</td>${mx.map(l => {
                         const v = ansOf(l.SEQ)[c.SEQ];
@@ -661,8 +704,10 @@
                 <div class="text-sm" style="white-space:pre-line">${esc((LANG === 'vi' ? (h.JOB_DESC_VI || h.JOB_DESC_EN) : (h.JOB_DESC_EN || h.JOB_DESC_VI)) || '')}</div>`;
 
         if (editable) {
-            html += `<div class="rv-sec">${T.yourEval}</div><div id="rvCrit"></div>`;
-            if (renew) html += `<div class="rv-agree" id="rvAgree">
+            const prefilledNote = prevDone && myLevel.STATUS !== 'DONE'
+                ? `<div class="rv-prefill"><i class="bi bi-info-circle"></i> ${esc(T.prefilled.replace('{0}', LV[prevDone.LEVEL_CD] || prevDone.LEVEL_CD))}</div>` : '';
+            html += `<div class="rv-sec">${T.yourEval}</div>${prefilledNote}<div id="rvCrit"></div>`;
+            if (renew) html += `<div class="rv-sec">${T.conclusion}</div><div class="rv-agree" id="rvAgree">
                 <label class="Y"><input type="radio" name="rvAg" value="Y">✓ ${T.agreeSign}</label>
                 <label class="N"><input type="radio" name="rvAg" value="N">✗ ${T.noSign}</label></div><div class="rv-agree-hint" id="rvAgreeHint"></div>`;
             else html += `<div class="mt-2">${T.total}: <span class="rv-total" id="rvTotal"></span> <span class="rv-sub">(${T.passLine} ${passLine})</span></div>`;
@@ -677,7 +722,7 @@
             html += `<div class="mt-3"><label class="form-label small fw-bold mb-0">${T.remark}</label><textarea class="form-control form-control-sm" id="rvRemark" rows="2" maxlength="1000"></textarea></div>`;
             const prevBad = renew && prevDone?.AGREE === 'Y' && prevDone.MGR_SCORE != null && prevDone.MGR_SCORE < passLine;
             if (prevBad) html = `<div class="alert alert-warning text-sm py-2 mb-2">${T.prevBad}</div>` + html;
-            foot.innerHTML = `<div>${prevDone && !prevBad ? `<button type="button" class="btn btn-outline-success btn-sm mb-0" id="rvConfirmPrev"><i class="bi bi-check2 me-1"></i>${T.confirmPrev}</button>` : ''}</div>
+            foot.innerHTML = `<div>${prevDone && !prevBad ? `<button type="button" class="btn btn-outline-success btn-sm mb-0" id="rvConfirmPrev"><i class="bi bi-check2 me-1"></i>${T.keepPrevBtn}</button>` : ''}</div>
                 <button type="button" class="btn btn-primary btn-sm mb-0" id="rvSave"><i class="bi bi-send me-1"></i>${T.save}</button>`;
         }
         mBody.innerHTML = html;
@@ -737,7 +782,7 @@
             const canY = score >= cur.passLine, yl = document.querySelector('#rvAgree label.Y');
             if (!canY && cur.agree === 'Y') cur.agree = null;
             yl.classList.toggle('off', !canY); yl.querySelector('input').disabled = !canY;
-            document.getElementById('rvAgreeHint').innerHTML = `<span class="${canY ? 'rv-ok' : 'rv-bad'}">${T.yourScore}: ${score} / ${maxPts}</span>`
+            document.getElementById('rvAgreeHint').innerHTML = `<span class="${canY ? 'rv-ok' : 'rv-bad'}">${T.yourScore}: ${score} / ${maxPts}</span> <span class="rv-sub">(${esc(T.hrPassLine.replace('{0}', cur.passLine))})</span>`
                 + (canY ? '' : ' — ' + esc(T.needYes.replace('{0}', cur.passLine)));
         }
         document.querySelectorAll('#rvAgree label').forEach(l => l.classList.toggle('on', l.querySelector('input').value === cur.agree));

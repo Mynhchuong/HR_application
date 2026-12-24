@@ -1903,6 +1903,22 @@ public static class ExpatText
         ["No signature found in the photo. Sign with a pen and take the photo again."] = "사진에서 서명을 찾을 수 없습니다. 펜으로 서명한 뒤 다시 촬영하세요.",
         ["The photo is too dark. Take it in a brighter place."] = "사진이 너무 어둡습니다. 더 밝은 곳에서 촬영하세요.",
         ["The signature is too small. Move the phone closer so the signature is bigger in the photo."] = "서명이 너무 작습니다. 휴대폰을 가까이 대고 서명이 크게 보이도록 촬영하세요.",
+        // ── Đánh giá HĐ — màn chấm: hướng dẫn + tiêu đề cột (24/12/2026) ──
+        ["What to do"] = "해야 할 일",
+        ["Check the HR score — calculated automatically from attendance and discipline"] = "인사 점수 확인 — 근태·징계 기록으로 자동 계산",
+        ["Answer Yes / No for each criterion"] = "각 항목에 예 / 아니요 선택",
+        ["Choose whether to renew the contract"] = "계약 갱신 동의 여부 선택",
+        ["Tap “Submit”"] = "“제출” 누르기",
+        ["Same view as the previous level? Tap “Keep previous result & submit”."] = "이전 단계와 같은 의견이면 “이전 결과 유지 및 제출”을 누르세요.",
+        ["HR finalizes"] = "인사팀 확정",
+        ["Item"] = "항목",
+        ["Count"] = "횟수",
+        ["Points (of 100)"] = "점수(100점 만점)",
+        ["Period"] = "기간",
+        ["pass at ≥ {0}"] = "{0}점 이상 통과",
+        ["Pre-filled with {0}'s answers — change any you disagree with."] = "{0}의 답변으로 미리 채워졌습니다 — 다르게 생각하는 항목만 바꾸세요.",
+        ["Your conclusion"] = "귀하의 결론",
+        ["Keep previous result & submit"] = "이전 결과 유지 및 제출",
 };
 
     /// <summary>

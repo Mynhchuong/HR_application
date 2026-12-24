@@ -147,6 +147,8 @@
                     <div id="wfSuggestHint" class="text-xs text-secondary mb-2" style="display:none;">
                         <i class="bi bi-magic"></i> Đã điền sẵn theo giờ ca làm việc — kiểm tra lại rồi chỉnh nếu không đúng.
                     </div>
+                    <div id="wfOtShortHint" class="text-xs mb-2 fw-bold" style="display:none;color:#b91c1c;"></div>
+                    <div id="wfGatePassHint" class="text-xs mb-2" style="display:none;color:#1d4ed8;"></div>
                     <div id="wfNightHint" class="text-xs mb-2" style="display:none;color:#92400e;">
                         <i class="bi bi-moon-stars"></i> Ca đêm — nếu giờ ra qua nửa đêm (nhỏ hơn giờ vào), hệ thống tự hiểu là ngày hôm sau.
                     </div>
@@ -279,17 +281,26 @@ async function loadDay() {
         // Mốc chéo nào mâu thuẫn thì BỎ, chứ không để danh sách trống.
         const _hm = v => { if (!v) return null; const p = String(v).split(':'); return (+p[0]) * 60 + (+p[1]); };
         if (crossMaxIn  && curBounds.minIn  && _hm(crossMaxIn)  <= _hm(curBounds.minIn))  crossMaxIn  = null;
-        if (crossMinOut && curBounds.maxOut && _hm(crossMinOut) >= _hm(curBounds.maxOut)) crossMinOut = null;
+        // Giờ ra: sàn > trần nghĩa là tăng ca qua nửa đêm (D1 14:00-22:00 + 3h → trần 01:00) — GIỮ cả 2,
+        // bộ chọn giờ hiểu khoảng vắt qua nửa đêm (13:45 → 01:00). Trước 24/12/2026 bỏ sàn nên chỉ
+        // còn 00h–01h, NV về sớm 18h30 (có ra cổng) không khai được (26042018, 21/12).
+        curBounds.minOut = crossMinOut;
         TimePickerHelper.setRange('wfTimeIn',  { min: curBounds.minIn, max: crossMaxIn });
         TimePickerHelper.setRange('wfTimeOut', { min: crossMinOut, max: (!d.IS_NIGHT_SHIFT && curBounds.maxOut) ? curBounds.maxOut : null });
 
         const inIsAuto  = !d.WORKER_TIME_IN && !d.ERP_TIME_IN && d.SUGGESTED_TIME_IN;
-        const outIsAuto = !d.WORKER_TIME_OUT && !d.ERP_TIME_OUT && d.SUGGESTED_TIME_OUT;
+        // Có đơn RA CỔNG (về luôn, đã duyệt) hôm đó → giờ ra lấy theo giờ ra cổng (HR 24/12/2026). Ngày bị từ
+        // chối / bấm Sửa cũng điền lại theo đơn ra cổng thay vì giữ giờ cũ (vd 00:00 bị quản lý từ chối).
+        const gpOut = !d.ERP_TIME_OUT && d.GATEPASS_TIME_OUT ? d.GATEPASS_TIME_OUT : null;
+        $('#wfGatePassHint').toggle(!!gpOut).html(gpOut ? `<i class="bi bi-door-open"></i> Bạn có <b>đơn ra cổng</b> về lúc <b>${esc(gpOut)}</b> — đã điền giờ ra theo đơn.` : '');
+        const outIsAuto = !gpOut && !d.WORKER_TIME_OUT && !d.ERP_TIME_OUT && d.SUGGESTED_TIME_OUT;
         // exact=true khi đang set giờ ERP thật ở phía không thiếu (bị khóa/ẩn) — không làm tròn 5
         // phút để tránh lệch so với giờ quẹt thẻ thật lúc gửi lên (review 2026-09-22).
         TimePickerHelper.setValue('wfTimeIn',  d.WORKER_TIME_IN  || d.ERP_TIME_IN  || d.SUGGESTED_TIME_IN  || '', !!inIsAuto,  !d.WORKER_TIME_IN  && !!d.ERP_TIME_IN);
-        TimePickerHelper.setValue('wfTimeOut', d.WORKER_TIME_OUT || d.ERP_TIME_OUT || d.SUGGESTED_TIME_OUT || '', !!outIsAuto, !d.WORKER_TIME_OUT && !!d.ERP_TIME_OUT);
+        TimePickerHelper.setValue('wfTimeOut', gpOut || d.WORKER_TIME_OUT || d.ERP_TIME_OUT || d.SUGGESTED_TIME_OUT || '', !!outIsAuto, !gpOut && !d.WORKER_TIME_OUT && !!d.ERP_TIME_OUT);
         $('#wfNote').val(d.WORKER_NOTE || '');
+        wfOtCtx = { otEnd: d.SHIFT_TYPE === 'OT_AFTER' && !d.ERP_TIME_OUT ? (d.SUGGESTED_TIME_OUT || '') : '', inT: d.ERP_TIME_IN || d.WORKER_TIME_IN || d.SHIFT_STIME || '' };
+        updateWfOtShort();
         $('#wfSuggestHint').toggle(!!(inIsAuto || outIsAuto));
 
         // Chỉ khóa (disable) đúng phía ERP đã có sẵn, mở phía đang thiếu để công nhân xác nhận —
@@ -320,6 +331,28 @@ async function loadDay() {
     }
 }
 
+// Giờ ra TRƯỚC giờ hết tăng ca (ERP còn log tăng ca sau ca) → tăng ca không đủ, phải điều chỉnh OT kẻo trả
+// lương tăng ca cho giờ không làm (24/12/2026: 18 ngày có đơn ra cổng về sớm mà ERP vẫn còn tăng ca).
+// Trả số phút thiếu (so theo mốc giờ vào, hiểu đúng giờ qua nửa đêm), null = đủ / không áp dụng.
+function otShortfallMin(shiftType, sugOut, outT, inT) {
+    if (shiftType !== 'OT_AFTER' || !sugOut || !outT) return null;
+    const hm = v => { const p = String(v).split(':'); return (+p[0]) * 60 + (+p[1]); };
+    const base = hm(inT || '00:00');
+    const rel = t => { let m = hm(t) - base; if (m < 0) m += 1440; return m; };
+    const d = rel(sugOut) - rel(outT);
+    return d > 0 ? d : null;
+}
+function fmtMinutes(m) { const h = Math.floor(m / 60), r = m % 60; return (h ? h + 'h' : '') + (r ? String(r).padStart(h ? 2 : 1, '0') + 'p' : (h ? '' : '0p')); }
+
+// NV chọn giờ ra trước giờ hết tăng ca → nhắc ngay (tăng ca sẽ bị điều chỉnh theo giờ thật)
+let wfOtCtx = {};
+function updateWfOtShort() {
+    const outT = $('#wfTimeOut').val();
+    const sf = wfOtCtx.otEnd ? otShortfallMin('OT_AFTER', wfOtCtx.otEnd, outT, wfOtCtx.inT) : null;
+    $('#wfOtShortHint').toggle(!!sf).html(sf ? `<i class="bi bi-exclamation-octagon-fill"></i> Bạn về ${esc(outT)}, trước giờ hết tăng ca ${esc(wfOtCtx.otEnd)} (thiếu ${fmtMinutes(sf)}) — tăng ca sẽ được điều chỉnh theo giờ về thật. Ghi rõ lý do ở ô Ghi chú.` : '');
+}
+$(document).on('change', '#wfTimeOutHour, #wfTimeOutMin', updateWfOtShort);
+
 function enableEditMode() {
     $('#wfDoneNote').hide();
     $('#wfFormArea').show();
@@ -342,7 +375,8 @@ async function submitDay() {
         showToast(`Giờ vào không được sớm hơn ${curBounds.minIn} (giờ ca làm việc trên ERP)`, 'warning');
         return;
     }
-    if (timeOut && curBounds.maxOut && !$('#wfNightHint').is(':visible') && timeOut > curBounds.maxOut) {
+    const outWrap = curBounds.minOut && curBounds.maxOut && curBounds.minOut > curBounds.maxOut;
+    if (timeOut && curBounds.maxOut && !$('#wfNightHint').is(':visible') && !outWrap && timeOut > curBounds.maxOut) {
         showToast(`Giờ ra không được muộn hơn ${curBounds.maxOut} (giờ ca làm việc trên ERP)`, 'warning');
         return;
     }

@@ -379,8 +379,8 @@ function buildRow(item, idx) {
             ${status !== 'MISSING' ? `<button type="button" class="btn btn-xs btn-link p-0 ms-1 att-log-btn" data-empcd="${escHtml(item.EMPCD)}" data-workdate="${escHtml(item.WORK_DATE)}" data-empname="${escHtml(item.EMP_NAME)}" title="@T("Change history")" onclick="event.stopPropagation();"><i class="bi bi-clock-history"></i></button>` : ''}
         </td>
         <td class="text-xs">
-            ${item.WORKER_TIME_IN ? `@T("Emp:") ${item.WORKER_TIME_IN} → ${item.WORKER_TIME_OUT || '--:--'}<br>` : ''}
-            ${item.CONFIRM_TIME_IN ? `<span class="text-success">@T("Final:") ${item.CONFIRM_TIME_IN} → ${item.CONFIRM_TIME_OUT || '--:--'}</span>` : ''}
+            ${item.WORKER_TIME_IN ? `@T("Emp:") ${item.WORKER_TIME_IN} → ${item.WORKER_TIME_OUT || '--:--'}${item.WORKER_OUT_NEXT_DAY ? ' (+1)' : ''}<br>` : ''}
+            ${item.CONFIRM_TIME_IN ? `<span class="text-success">@T("Final:") ${item.CONFIRM_TIME_IN} → ${item.CONFIRM_TIME_OUT || '--:--'}${item.CONFIRM_OUT_NEXT_DAY ? ' <b>(+1)</b>' : ''}</span>` : ''}
         </td>
         <td class="text-xxs text-secondary">
             <div style="max-width:150px;overflow-wrap:break-word;word-break:break-word;white-space:normal;">
@@ -648,8 +648,8 @@ $('#exportBtn').on('click', async function () {
                 `<td>${escHtml(r.ERP_TIME_IN||'')}</td><td>${escHtml(r.ERP_TIME_OUT||'')}</td>` +
                 `<td>${hasOt ? @TJ("Yes") : @TJ("No")}</td><td>${escHtml(otTypeText)}</td><td>${escHtml(String(otHours))}</td>` +
                 `<td>${escHtml(STATUS_LABEL[r.CONFIRM_STATUS||'MISSING']||'')}</td>` +
-                `<td>${escHtml(r.WORKER_TIME_IN||'')}</td><td>${escHtml(r.WORKER_TIME_OUT||'')}</td>` +
-                `<td>${escHtml(r.CONFIRM_TIME_IN||'')}</td><td>${escHtml(r.CONFIRM_TIME_OUT||'')}</td>` +
+                `<td>${escHtml(r.WORKER_TIME_IN||'')}</td><td>${escHtml((r.WORKER_TIME_OUT||'') + (r.WORKER_OUT_NEXT_DAY ? ' (+1)' : ''))}</td>` +
+                `<td>${escHtml(r.CONFIRM_TIME_IN||'')}</td><td>${escHtml((r.CONFIRM_TIME_OUT||'') + (r.CONFIRM_OUT_NEXT_DAY ? ' (+1)' : ''))}</td>` +
                 `<td>${escHtml(r.WORKER_NOTE||'')}</td><td>${escHtml(r.NOTE||'')}</td><td>${escHtml(r.CONFIRMED_BY||'')}</td><td data-t="s">${escHtml(r.CONFIRMED_DATE||'')}</td></tr>`;
         });
         html += '</tbody></table></body></html>';

@@ -19,6 +19,8 @@ public class AttendanceMissingItem
     // thêm giờ tăng ca trước/sau nếu ERP có log — để NV chỉ cần xác nhận, khỏi gõ tay từ đầu.
     public string? SUGGESTED_TIME_IN  { get; set; }
     public string? SUGGESTED_TIME_OUT { get; set; }
+    // Giờ ra theo đơn RA CỔNG (về luôn, đã duyệt) cùng ngày — NV thiếu giờ ra mà có đơn ra cổng thì lấy giờ này (24/12/2026)
+    public string? GATEPASS_TIME_OUT { get; set; }
     public string  MISSING_TYPE    { get; set; } = "";    // IN | OUT | BOTH
     public string? SHIFT_CD        { get; set; }
     public string? SHIFT_STIME     { get; set; }          // HH:mm — giờ bắt đầu ca chính (EBM100.STIME)
@@ -34,6 +36,11 @@ public class AttendanceMissingItem
     public string?  WORKER_TIME_OUT  { get; set; }
     public string?  CONFIRM_TIME_IN  { get; set; }
     public string?  CONFIRM_TIME_OUT { get; set; }
+    // Giờ ra rơi sang HÔM SAU (tăng ca / ca đêm qua 0h) — màn hình + Excel ghi rõ để bộ phận chấm công
+    // nhập ERP đúng ngày (24/12/2026: 151 bản đã chốt có giờ ra hôm sau mà chỉ hiện "01:00")
+    public bool     WORKER_OUT_NEXT_DAY  { get; set; }
+    public bool     CONFIRM_OUT_NEXT_DAY { get; set; }
+    public string?  CONFIRM_OUT_FULL     { get; set; }   // "16/10/2026 01:00"
     public string?  SHIFT_TYPE       { get; set; }
     // Tăng ca thật lấy live từ EBM300/EBM300_WAIT (yêu cầu 2026-09-22) — CHỈ populate cho
     // GetMissingListAsync (list quản lý/HR/Clerk); GetMyDayAsync tính suggestion trực tiếp không

@@ -94,7 +94,11 @@ public class AttendanceConfirmService
         if (toDate.Date > yesterday) toDate = yesterday;
         // Chỉ true khi caller là quản lý thật (Supervisor+), KHÔNG phải Admin/HR — Admin/HR chỉ xem/
         // xuất Excel/gửi nhắc, không tự bấm Xác nhận thay (yêu cầu HR 2026-09-18).
-        bool canConfirm = !isAdminOrHr && await _approvalConfig.HasApprovalPermissionAsync(await GetRoleNameAsync(callerEmpCd));
+        // Phạm vi theo HR_USERS_DEPT giống Home (24/12/2026): người có vai phòng HR nhưng vai chính là quản lý
+        // (vd 18042301 DeputyManager) trước đây bị coi là HR → thấy cả công ty + mất nút Xác nhận.
+        var mainRole = await GetRoleNameAsync(callerEmpCd);
+        isAdminOrHr = await SeesWholeCompanyAsync(callerEmpCd, isAdminOrHr, mainRole);
+        bool canConfirm = mainRole is not ("Admin" or "HR") && await _approvalConfig.HasApprovalPermissionAsync(mainRole);
 
         OTScopeFilterHelper.FilterResult? scopeFilter = null;
         if (!isAdminOrHr)
@@ -306,6 +310,9 @@ public class AttendanceConfirmService
                 WORKER_TIME_OUT  = FmtTime(r["WORKER_TIME_OUT"]),
                 CONFIRM_TIME_IN  = FmtTime(r["CONFIRM_TIME_IN"]),
                 CONFIRM_TIME_OUT = FmtTime(r["CONFIRM_TIME_OUT"]),
+                WORKER_OUT_NEXT_DAY  = IsNextDayOut(r["WORK_DATE"], r["WORKER_TIME_IN"], r["WORKER_TIME_OUT"]),
+                CONFIRM_OUT_NEXT_DAY = IsNextDayOut(r["WORK_DATE"], r["CONFIRM_TIME_IN"], r["CONFIRM_TIME_OUT"]),
+                CONFIRM_OUT_FULL     = r["CONFIRM_TIME_OUT"] is DateTime cofull ? cofull.ToString("dd/MM/yyyy HH:mm") : null,
                 // Luôn ưu tiên live detect (OT_BEFORE_HOURS/OT_AFTER_HOURS bên dưới cũng luôn live) —
                 // storedShiftType có thể lỗi thời nếu HR_ATT_CONFIRM được tạo (request-confirm) TRƯỚC
                 // khi log tăng ca được duyệt trên ERP, làm badge "Tăng ca" không hiện dù giờ đã có log
@@ -323,6 +330,17 @@ public class AttendanceConfirmService
                 TOTAL_COUNT      = summary.TOTAL
             };
         }, dataParams.ToArray());
+
+        // Giờ ra cổng cho các dòng thiếu giờ ra (1 lần truy vấn cho cả trang)
+        static DateTime? Ymd(string v) => DateTime.TryParseExact(v, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
+        var needGp = rows.Where(x => x.ERP_TIME_OUT == null && Ymd(x.WORK_DATE) != null).ToList();
+        if (needGp.Count > 0)
+        {
+            var dates = needGp.Select(x => Ymd(x.WORK_DATE)!.Value).ToList();
+            var gp = await GetGatePassOutTimesAsync(needGp.Select(x => x.EMPCD), dates.Min(), dates.Max());
+            foreach (var x in needGp)
+                if (gp.TryGetValue((x.EMPCD, x.WORK_DATE), out var t)) x.GATEPASS_TIME_OUT = t;
+        }
 
         return new AttendanceMissingListResponse
         {
@@ -347,6 +365,7 @@ public class AttendanceConfirmService
         string? deptId = null, string? lineId = null, string? workId = null, string? search = null,
         DateTime? fromDate = null, DateTime? toDate = null)
     {
+        isAdminOrHr = await SeesWholeCompanyAsync(callerEmpCd, isAdminOrHr, await GetRoleNameAsync(callerEmpCd));
         OTScopeFilterHelper.FilterResult? scopeFilter = null;
         if (!isAdminOrHr)
         {
@@ -466,6 +485,7 @@ public class AttendanceConfirmService
     // giữ nguyên (chỉ nhắc, không gia hạn). Quản lý thường bị chặn scope giống ManagerConfirmAsync.
     public async Task<SimpleApiResponse> RemindSuppOtAsync(string actorEmpcd, bool isAdminOrHr, string empcd, DateTime workDate)
     {
+        isAdminOrHr = await SeesWholeCompanyAsync(actorEmpcd, isAdminOrHr, await GetRoleNameAsync(actorEmpcd));
         if (!isAdminOrHr)
         {
             bool inScope = (await _oracleService.ExecuteQueryAsync(@"
@@ -545,6 +565,9 @@ public class AttendanceConfirmService
                 WORKER_TIME_OUT  = FmtTime(r["WORKER_TIME_OUT"]),
                 CONFIRM_TIME_IN  = FmtTime(r["CONFIRM_TIME_IN"]),
                 CONFIRM_TIME_OUT = FmtTime(r["CONFIRM_TIME_OUT"]),
+                WORKER_OUT_NEXT_DAY  = IsNextDayOut(r["WORK_DATE"], r["WORKER_TIME_IN"], r["WORKER_TIME_OUT"]),
+                CONFIRM_OUT_NEXT_DAY = IsNextDayOut(r["WORK_DATE"], r["CONFIRM_TIME_IN"], r["CONFIRM_TIME_OUT"]),
+                CONFIRM_OUT_FULL     = r["CONFIRM_TIME_OUT"] is DateTime cofull ? cofull.ToString("dd/MM/yyyy HH:mm") : null,
                 SHIFT_TYPE       = r["SHIFT_TYPE"]?.ToString(),
                 WORKER_NOTE      = r["WORKER_NOTE"]?.ToString(),
                 NOTE             = r["NOTE"]?.ToString(),
@@ -586,8 +609,42 @@ public class AttendanceConfirmService
             if (shiftType == "OT_AFTER" && otAfterHours > 0) baseOut = baseOut.AddHours((double)otAfterHours);
             item.SUGGESTED_TIME_OUT = baseOut.ToString("HH:mm");
         }
+        if (item.ERP_TIME_OUT == null)
+        {
+            var gp = await GetGatePassOutTimesAsync(new[] { empcd }, workDate.Date, workDate.Date);
+            if (gp.TryGetValue((empcd, workDate.ToString("yyyy-MM-dd")), out var gpOut)) item.GATEPASS_TIME_OUT = gpOut;
+        }
 
         return item;
+    }
+
+    // Đơn RA CỔNG loại "OUT" (ra về luôn, không quay lại) ĐÃ DUYỆT → giờ ra thật của NV hôm đó. HR 24/12/2026:
+    // NV quên quẹt ra mà có đơn ra cổng thì lấy giờ ra cổng (case 26042018 21/12: ca D1 + tăng ca 3h, về 18:30).
+    private async Task<Dictionary<(string, string), string>> GetGatePassOutTimesAsync(IEnumerable<string> empcds, DateTime from, DateTime to)
+    {
+        var res = new Dictionary<(string, string), string>();
+        var list = empcds.Where(e => !string.IsNullOrWhiteSpace(e)).Distinct().ToList();
+        for (int i = 0; i < list.Count; i += 500)
+        {
+            var chunk = list.Skip(i).Take(500).ToList();
+            var ps = new List<OracleParameter>
+            {
+                new("D_FROM", OracleDbType.Date) { Value = from.Date },
+                new("D_TO",   OracleDbType.Date) { Value = to.Date.AddDays(1) },
+            };
+            var names = chunk.Select((e, k) => { ps.Add(new OracleParameter("E" + k, e)); return ":E" + k; });
+            var rows = await _oracleService.ExecuteQueryAsync($@"
+                SELECT R.EMPCD, G.OUT_TIME
+                  FROM HRMS.HR_GATEPASS_REQUEST G
+                  JOIN HRMS.HR_REQUEST R ON R.REQUEST_ID = G.REQUEST_ID
+                 WHERE R.STATUS = 'APPROVED' AND G.GP_TYPE = 'OUT' AND G.OUT_TIME IS NOT NULL
+                   AND G.OUT_TIME >= :D_FROM AND G.OUT_TIME < :D_TO
+                   AND R.EMPCD IN ({string.Join(",", names)})
+                 ORDER BY G.OUT_TIME",
+                r => (E: r["EMPCD"]?.ToString() ?? "", T: Convert.ToDateTime(r["OUT_TIME"])), ps.ToArray());
+            foreach (var x in rows) res[(x.E, x.T.ToString("yyyy-MM-dd"))] = x.T.ToString("HH:mm");   // nhiều đơn → lấy đơn muộn nhất
+        }
+        return res;
     }
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -672,40 +729,13 @@ public class AttendanceConfirmService
 
         DateTime? timeIn  = CombineTime(workDate, req.TIME_IN);
         DateTime? timeOut = CombineTime(workDate, req.TIME_OUT);
-        // Ca đêm: giờ ra qua nửa đêm nếu bé hơn giờ vào (giống fix GatePass).
-        if (isNightShift && timeIn.HasValue && timeOut.HasValue && timeOut < timeIn)
+        // Giờ ra bé hơn giờ vào = ra qua nửa đêm hôm sau — ca đêm HOẶC ca ngày tăng ca qua 0h (D1 14:00-22:00
+        // + 3h → ra 01:00). Trước 24/12/2026 chỉ áp ca đêm nên "13:45 → 00:00" bị hiểu là 00:00 CÙNG ngày.
+        if (timeIn.HasValue && timeOut.HasValue && timeOut < timeIn)
             timeOut = timeOut.Value.AddDays(1);
 
-        // Chặn giờ không hợp lý so với ca làm việc thật trên ERP — vd ca hành chính 7h30 mà khai
-        // giờ vào 7h25 là sai (không có log tăng ca trước ca thì không được vào sớm hơn giờ ca).
-        // Chỉ áp cho phía ERP đang thật sự thiếu — phía ERP đã có sẵn (REASON không chỉ ra) thì tin
-        // theo ERP, không so lại. Dựa vào REASON (ClassifyReason), KHÔNG dựa TIME_IN/TIME_OUT IS
-        // NULL — ADD_TIME hầu như luôn có sẵn giờ (HR đã điền mặc định giờ ca cho phía thiếu).
-        var erpReasonRow = (await _oracleService.ExecuteQueryAsync(
-            "SELECT REASON FROM HRMS.ADD_TIME WHERE EMPCD = :E AND TRUNC(DAT) = :WD AND ROWNUM = 1",
-            r => r["REASON"]?.ToString(),
-            new OracleParameter("E", req.EMPCD), new OracleParameter("WD", workDate.Date))).FirstOrDefault();
-        var (erpInMissing, erpOutMissing) = ClassifyReason(erpReasonRow);
-
-        if (erpInMissing && timeIn.HasValue && shift != null && int.TryParse(shift.STIME, out _) &&
-            DateTime.TryParseExact(workDate.ToString("yyyyMMdd") + shift.STIME.PadLeft(4, '0'), "yyyyMMddHHmm", null,
-                System.Globalization.DateTimeStyles.None, out var minIn))
-        {
-            if (shiftType == "OT_BEFORE" && otBeforeHours > 0) minIn = minIn.AddHours((double)-otBeforeHours);
-            if (timeIn.Value < minIn)
-                return Fail(req.EMPCD, req.WORK_DATE,
-                    $"Giờ vào không được sớm hơn {minIn:HH:mm}" + (shiftType == "OT_BEFORE" ? " (đã cộng giờ tăng ca trước ca theo ERP)" : " (giờ bắt đầu ca làm việc theo ERP)"));
-        }
-        if (erpOutMissing && timeOut.HasValue && shift != null && int.TryParse(shift.ETIME, out _) &&
-            DateTime.TryParseExact(workDate.ToString("yyyyMMdd") + shift.ETIME.PadLeft(4, '0'), "yyyyMMddHHmm", null,
-                System.Globalization.DateTimeStyles.None, out var maxOut))
-        {
-            if (isNightShift) maxOut = maxOut.AddDays(1);
-            if (shiftType == "OT_AFTER" && otAfterHours > 0) maxOut = maxOut.AddHours((double)otAfterHours);
-            if (timeOut.Value > maxOut)
-                return Fail(req.EMPCD, req.WORK_DATE,
-                    $"Giờ ra không được muộn hơn {maxOut:HH:mm}" + (shiftType == "OT_AFTER" ? " (đã cộng giờ tăng ca sau ca theo ERP)" : " (giờ kết thúc ca làm việc theo ERP)"));
-        }
+        var boundErr = await ValidateTimeBoundsAsync(req.EMPCD, workDate, shift, isNightShift, shiftType, otBeforeHours, otAfterHours, timeIn, timeOut);
+        if (boundErr != null) return Fail(req.EMPCD, req.WORK_DATE, boundErr);
 
         var existing = (await _oracleService.ExecuteQueryAsync(
             "SELECT ID, CONFIRM_STATUS FROM HRMS.HR_ATT_CONFIRM WHERE EMPCD = :E AND TRUNC(WORK_DATE) = :WD AND ROWNUM = 1",
@@ -820,6 +850,16 @@ public class AttendanceConfirmService
         DateTime? timeIn  = CombineTime(existing.WorkDate, req.TIME_IN);
         DateTime? timeOut = CombineTime(existing.WorkDate, req.TIME_OUT);
         if (timeIn.HasValue && timeOut.HasValue && timeOut < timeIn) timeOut = timeOut.Value.AddDays(1);
+
+        // Chốt giờ (CONFIRMED) cũng phải trong ca + tăng ca thật trên ERP — giờ này là căn cứ tính công/lương
+        if (newStatus == "CONFIRMED")
+        {
+            var shiftC = await _shiftLookup.GetShiftForDateAsync(existing.EMPCD, existing.WorkDate);
+            bool nightC = shiftC != null && int.TryParse(shiftC.STIME, out var stc) && int.TryParse(shiftC.ETIME, out var etc) && stc > etc;
+            var (stC, obC, oaC) = await GetShiftTypeInfoAsync(existing.EMPCD, existing.WorkDate);
+            var errC = await ValidateTimeBoundsAsync(existing.EMPCD, existing.WorkDate, shiftC, nightC, stC, obC, oaC, timeIn, timeOut);
+            if (errC != null) return Fail(existing.EMPCD, null, errC);
+        }
 
         await _oracleService.ExecuteNonQueryAsync(@"
             UPDATE HRMS.HR_ATT_CONFIRM
@@ -1001,6 +1041,18 @@ public class AttendanceConfirmService
     // ─────────────────────────────────────────────────────────────────────────
     // Helpers
     // ─────────────────────────────────────────────────────────────────────────
+    // Xem TOÀN CÔNG TY khi: vai chính Admin, hoặc là HR (vai chính/vai phòng) mà KHÔNG được gán phòng ban nào.
+    // Ai có dòng HR_USERS_DEPT → chỉ thấy đúng phạm vi đó (cùng luật với Home — HomeSummaryService).
+    private async Task<bool> SeesWholeCompanyAsync(string callerEmpCd, bool isAdminOrHr, string? mainRole)
+    {
+        if (!isAdminOrHr) return false;
+        if (mainRole == "Admin") return true;
+        var cnt = await _oracleService.ExecuteQueryAsync(
+            "SELECT COUNT(*) CNT FROM HRMS.HR_USERS_DEPT WHERE EMPCD = :SE AND ROWNUM = 1",
+            r => Convert.ToInt32(r["CNT"]), new OracleParameter("SE", callerEmpCd));
+        return cnt.FirstOrDefault() == 0;
+    }
+
     public async Task<bool> IsAdminOrHRAsync(string? empCd)
     {
         // Role chính HOẶC role dept (HR/Admin) — sau khi đổi 9 người HR về Worker vẫn phải nhận là HR.
@@ -1031,6 +1083,52 @@ public class AttendanceConfirmService
 
     // ADD_TIME.TIME_IN/TIME_OUT có thể là DATE (timestamp) hoặc VARCHAR2 (HHmm) tuỳ cấu hình ERP —
     // xử lý cả 2 dạng để không phụ thuộc kiểu cột thật.
+    // Giờ khai / giờ chốt phải nằm trong ca + tăng ca thật trên ERP (dùng chung cho NV khai VÀ quản lý chốt —
+    // trước 24/12/2026 quản lý chốt không bị kiểm phía server). Trả câu báo lỗi, null = hợp lệ.
+    private async Task<string?> ValidateTimeBoundsAsync(string empcd, DateTime workDate, HR_api.Models.GatePass.GpShiftInfoModel? shift, bool isNightShift,
+        string shiftType, decimal otBeforeHours, decimal otAfterHours, DateTime? timeIn, DateTime? timeOut)
+    {
+        // Chặn giờ không hợp lý so với ca làm việc thật trên ERP — vd ca hành chính 7h30 mà khai
+        // giờ vào 7h25 là sai (không có log tăng ca trước ca thì không được vào sớm hơn giờ ca).
+        // Chỉ áp cho phía ERP đang thật sự thiếu — phía ERP đã có sẵn (REASON không chỉ ra) thì tin
+        // theo ERP, không so lại. Dựa vào REASON (ClassifyReason), KHÔNG dựa TIME_IN/TIME_OUT IS
+        // NULL — ADD_TIME hầu như luôn có sẵn giờ (HR đã điền mặc định giờ ca cho phía thiếu).
+        var erpReasonRow = (await _oracleService.ExecuteQueryAsync(
+            "SELECT REASON FROM HRMS.ADD_TIME WHERE EMPCD = :E AND TRUNC(DAT) = :WD AND ROWNUM = 1",
+            r => r["REASON"]?.ToString(),
+            new OracleParameter("E", empcd), new OracleParameter("WD", workDate.Date))).FirstOrDefault();
+        var (erpInMissing, erpOutMissing) = ClassifyReason(erpReasonRow);
+
+        if (erpInMissing && timeIn.HasValue && shift != null && int.TryParse(shift.STIME, out _) &&
+            DateTime.TryParseExact(workDate.ToString("yyyyMMdd") + shift.STIME.PadLeft(4, '0'), "yyyyMMddHHmm", null,
+                System.Globalization.DateTimeStyles.None, out var minIn))
+        {
+            if (shiftType == "OT_BEFORE" && otBeforeHours > 0) minIn = minIn.AddHours((double)-otBeforeHours);
+            if (timeIn.Value < minIn)
+                return $"Giờ vào không được sớm hơn {minIn:HH:mm}" + (shiftType == "OT_BEFORE" ? " (đã cộng giờ tăng ca trước ca theo ERP)" : " (giờ bắt đầu ca làm việc theo ERP)");
+        }
+        if (erpOutMissing && timeOut.HasValue && shift != null && int.TryParse(shift.ETIME, out _) &&
+            DateTime.TryParseExact(workDate.ToString("yyyyMMdd") + shift.ETIME.PadLeft(4, '0'), "yyyyMMddHHmm", null,
+                System.Globalization.DateTimeStyles.None, out var maxOut))
+        {
+            if (isNightShift) maxOut = maxOut.AddDays(1);
+            if (shiftType == "OT_AFTER" && otAfterHours > 0) maxOut = maxOut.AddHours((double)otAfterHours);
+            if (timeOut.Value > maxOut)
+                return $"Giờ ra không được muộn hơn {maxOut:HH:mm}" + (shiftType == "OT_AFTER" ? " (đã cộng giờ tăng ca sau ca theo ERP)" : " (giờ kết thúc ca làm việc theo ERP)");
+        }
+        return null;
+    }
+
+    // Giờ ra nằm ở ngày sau ngày công: ngày lưu > ngày công, hoặc (bản khai cũ trước 24/12/2026 lưu nhầm cùng ngày)
+    // giờ ra < giờ vào. WORK_DATE ở các câu SELECT là chuỗi 'YYYY-MM-DD'.
+    private static bool IsNextDayOut(object workDate, object inVal, object outVal)
+    {
+        if (outVal is not DateTime o) return false;
+        if (inVal is DateTime i && o < i) return true;
+        return DateTime.TryParseExact(workDate?.ToString(), "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var wd)
+            && o.Date > wd.Date;
+    }
+
     private static string? FmtTime(object val)
     {
         if (val == null || val == DBNull.Value) return null;

@@ -245,3 +245,12 @@ body:has(.home-page) { background: var(--hk-bg); }
 .tcal-grp-n { flex: 1; min-width: 0; }
 .tcal-grp-c { display: inline-flex; gap: 4px; flex-shrink: 0; }
 .tcal-grp .tcal-row { padding-left: 26px; }
+/* Popup danh sách 1 ngày (24/12/2026) — modal tự cuộn, bỏ khung cuộn lồng bên trong */
+#tcalDayModal .tcal-day { margin-top: 0; border-top: 0; padding-top: 0; }
+#tcalDayModal .tcal-grps { max-height: none; overflow: visible; }
+#tcalDayModal .modal-title { font-weight: 800; }
+.tcal-tap-hint { margin-top: 6px; text-align: center; }
+#tcalDayModal .modal-header { display: flex; align-items: center; justify-content: space-between; }
+.tcal-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #f1f5f9; color: #0f172a; font-size: 1.15rem; display: inline-flex; align-items: center; justify-content: center; }
+.tcal-close-btn { width: 100%; min-height: 48px; border: 0; border-radius: 14px; background: #0f172a; color: #fff; font-size: 1rem; font-weight: 700; }
+#tcalDayModal .modal-footer { padding-bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); }

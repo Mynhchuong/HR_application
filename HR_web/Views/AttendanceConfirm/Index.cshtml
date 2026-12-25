@@ -19,7 +19,11 @@
     .pagination .page-link { cursor: pointer; border-radius: 8px !important; margin: 0 2px; }
     .pagination .page-item.disabled .page-link { cursor: default; }
     .att-save-chk { transform: scale(1.15); cursor: pointer; }
-    .att-status-badge { font-size: .72rem; padding: 4px 8px; border-radius: 6px; font-weight: 600; }
+    /* Lề ô hẹp lại (theme mặc định 24px mỗi bên × 10 cột) để cột Hành động không bị lẹm trên laptop HR — 25/12/2026 */
+    .att-table > :not(caption) > * > * { padding-left: .45rem; padding-right: .45rem; }
+    .att-table td.td-wrap, .att-table th.td-wrap { min-width: 96px; }
+    .att-table thead th { padding-left: .45rem !important; padding-right: .45rem !important; }
+    .att-status-badge { font-size: .72rem; padding: 4px 8px; border-radius: 6px; font-weight: 600; display: inline-block; white-space: normal; }
     .att-time-input { width: 90px; display: inline-block; }
     @@media (max-width: 767px) {
         .container-fluid { padding-left: 8px !important; padding-right: 8px !important; }
@@ -109,17 +113,17 @@
         <div class="card-body px-0 pb-2">
             <div id="summaryBar" class="d-flex flex-wrap gap-2 px-3 pb-2"></div>
             <div class="table-responsive px-3">
-                <table class="table table-sm align-items-center mb-0">
+                <table class="table table-sm align-items-center mb-0 att-table">
                     <thead>
                         <tr>
                             <th class="text-center" style="width:36px;" data-mobile="hidden"><input type="checkbox" id="selectAllChk" title="Chọn tất cả trang này"></th>
                             <th class="text-xs text-secondary" data-mobile="hidden">#</th>
                             <th class="text-xs text-secondary" data-mobile="primary" data-mobile-slot="name" data-mobile-label="Mã NV / Tên">Mã NV / Tên</th>
                             <th class="text-xs text-secondary" data-mobile="primary" data-mobile-label="Ngày">Ngày</th>
-                            <th class="text-xs text-secondary" data-mobile="primary" data-mobile-slot="org" data-mobile-label="Bộ phận/Chuyền/Việc">Bộ phận / Chuyền / Nhóm việc</th>
+                            <th class="text-xs text-secondary td-wrap" data-mobile="primary" data-mobile-slot="org" data-mobile-label="Bộ phận/Chuyền/Việc">Bộ phận / Chuyền / Nhóm việc</th>
                             <th class="text-xs text-secondary" data-mobile="primary" data-mobile-label="ERP thiếu">ERP thiếu</th>
                             <th class="text-xs text-secondary" data-mobile="primary" data-mobile-label="Trạng thái">Trạng thái</th>
-                            <th class="text-xs text-secondary" data-mobile="detail" data-mobile-label="Giờ khai/Chốt">Giờ NV khai / Xác nhận</th>
+                            <th class="text-xs text-secondary td-wrap" data-mobile="detail" data-mobile-label="Giờ khai/Chốt">Giờ NV khai / Xác nhận</th>
                             <th class="text-xs text-secondary" data-mobile="detail" data-mobile-label="Ghi chú">Ghi chú</th>
                             <th class="text-xs text-secondary text-center" data-mobile="primary" data-mobile-label="Hành động">Hành động</th>
                         </tr>
@@ -304,8 +308,8 @@ function buildSuppRow(item, idx) {
         ? `<td class="text-center text-secondary">-</td>`
         : `<td class="text-center"><input type="checkbox" class="supp-chk" data-empcd="${escHtml(item.EMPCD)}" data-workdate="${escHtml(item.WORK_DATE)}" onchange="updateSelCount()"></td>`;
     const statusCell = isDone
-        ? `<td><span class="att-status-badge" style="background:#10b98122;color:#10b981;"><i class="bi bi-check-circle"></i> Đã bổ sung TC</span></td>`
-        : `<td><span class="att-status-badge" style="background:#3b82f622;color:#3b82f6;"><i class="bi bi-hourglass-split"></i> Chờ ký bổ sung TC</span></td>`;
+        ? `<td class="td-wrap"><span class="att-status-badge" style="background:#10b98122;color:#10b981;"><i class="bi bi-check-circle"></i> Đã bổ sung TC</span></td>`
+        : `<td class="td-wrap"><span class="att-status-badge" style="background:#3b82f622;color:#3b82f6;"><i class="bi bi-hourglass-split"></i> Chờ ký bổ sung TC</span></td>`;
     const deadlineCell = isDone
         ? `<td class="text-xs text-success">Đã ký: ${item.CONFIRMED_DATE ? escHtml(item.CONFIRMED_DATE) : '-'}</td>`
         : `<td class="text-xs text-danger">Hạn: ${formatDate(item.SUPP_DEADLINE)}</td>`;
@@ -441,7 +445,7 @@ function buildRow(item, idx) {
         <td class="text-xxs vni-font text-secondary" style="line-height:1.3;">
             <div style="max-width:170px;overflow-wrap:break-word;word-break:break-word;">${deptLine}</div>
         </td>
-        <td class="text-xs">
+        <td class="text-xs td-wrap">
             <span class="badge" style="background:${MISSING_COLOR[item.MISSING_TYPE] || '#ef4444'};">${MISSING_LABEL[item.MISSING_TYPE] || item.MISSING_TYPE}</span>
             <div class="text-xxs text-secondary mt-1">ERP: ${item.ERP_TIME_IN || '--:--'} → ${item.ERP_TIME_OUT || '--:--'}</div>
             ${item.GATEPASS_TIME_OUT ? `<div class="text-xxs fw-bold" style="color:#1d4ed8;"><i class="bi bi-door-open"></i> Ra cổng (về): ${escHtml(item.GATEPASS_TIME_OUT)}</div>` : ''}
@@ -451,10 +455,10 @@ function buildRow(item, idx) {
                        const sf = otShortfallMin(item.SHIFT_TYPE, item.SUGGESTED_TIME_OUT, outT, item.ERP_TIME_IN || item.WORKER_TIME_IN || item.SHIFT_STIME);
                        return sf ? `<div class="text-xxs fw-bold text-danger mt-1"><i class="bi bi-exclamation-octagon-fill"></i> Về ${escHtml(outT)}, trước giờ hết tăng ca ${escHtml(item.SUGGESTED_TIME_OUT)} — thiếu ${fmtMinutes(sf)} tăng ca, cần điều chỉnh OT</div>` : ''; })()}
         </td>
-        <td><span class="att-status-badge" style="background:${STATUS_COLOR[status]}22;color:${STATUS_COLOR[status]};">${STATUS_LABEL[status] || status}</span>
+        <td class="td-wrap"><span class="att-status-badge" style="background:${STATUS_COLOR[status]}22;color:${STATUS_COLOR[status]};">${STATUS_LABEL[status] || status}</span>
             ${status !== 'MISSING' ? `<button type="button" class="btn btn-xs btn-link p-0 ms-1 att-log-btn" data-empcd="${escHtml(item.EMPCD)}" data-workdate="${escHtml(item.WORK_DATE)}" data-empname="${escHtml(item.EMP_NAME)}" title="Lịch sử đổi ý" aria-label="Lịch sử đổi ý" onclick="event.stopPropagation();"><i class="bi bi-clock-history"></i></button>` : ''}
         </td>
-        <td class="text-xs">
+        <td class="text-xs td-wrap">
             ${item.WORKER_TIME_IN ? `NV: ${item.WORKER_TIME_IN} → ${item.WORKER_TIME_OUT || '--:--'}${item.WORKER_OUT_NEXT_DAY ? ' <span class="text-xxs fw-bold">(hôm sau)</span>' : ''}${item.REQUESTED_DATE ? ` <span class="text-xxs text-secondary">(${escHtml(item.REQUESTED_DATE)})</span>` : ''}<br>` : ''}
             ${item.CONFIRM_TIME_IN ? `<span class="${status === 'CONFIRMED' ? 'text-success' : 'text-secondary'}">${status === 'CONFIRMED' ? 'Chốt' : 'QL đã nhập (từ chối)'}: ${item.CONFIRM_TIME_IN} → ${item.CONFIRM_TIME_OUT || '--:--'}${item.CONFIRM_OUT_NEXT_DAY ? ' <b>(hôm sau)</b>' : ''}</span>${item.CONFIRMED_DATE ? ` <span class="text-xxs text-secondary">(${escHtml(item.CONFIRMED_DATE)})</span>` : ''}` : ''}
         </td>
@@ -464,7 +468,7 @@ function buildRow(item, idx) {
                 ${item.NOTE ? `<div class="text-success">QL: ${escHtml(item.NOTE)}</div>` : ''}
             </div>
         </td>
-        <td class="text-center">${actionHtml}</td>
+        <td class="text-center td-wrap">${actionHtml}</td>
     </tr>`;
 }
 

@@ -4,6 +4,11 @@
     var fStatus = ViewBag.FilterStatus as string;
     var fType   = ViewBag.FilterType   as string;
     var fSearch = ViewBag.FilterSearch as string;
+    // Nhãn tiếng Việt cho HR (mã trong DB giữ nguyên tiếng Anh)
+    var statusVi = new Dictionary<string, string> {
+        ["DRAFT"] = "Nháp", ["SCHEDULED"] = "Đã lên lịch", ["ACTIVE"] = "Đang chạy", ["PAUSED"] = "Tạm dừng",
+        ["EXPIRED"] = "Đã kết thúc", ["CANCELLED"] = "Đã huỷ", ["DELETED"] = "Đã xoá" };
+    string StatusVi(string? st) => st != null && statusVi.TryGetValue(st, out var v) ? v : (st ?? "");
 }
 
 @section Styles {
@@ -49,24 +54,24 @@
                         <option value="">--- Tất cả trạng thái ---</option>
                         @foreach (var s in new[] { "DRAFT", "SCHEDULED", "ACTIVE", "PAUSED", "EXPIRED", "CANCELLED" })
                         {
-                            <option value="@s" selected="@(fStatus == s)">@s</option>
+                            <option value="@s" selected="@(fStatus == s)">@StatusVi(s)</option>
                         }
                     </select>
                 </div>
                 <div class="col-6 col-md-3">
                     <select name="type" class="form-select form-select-sm sa-auto">
                         <option value="">--- Tất cả loại ---</option>
-                        <option value="POLL" selected="@(fType == "POLL")">POLL — Khảo sát</option>
-                        <option value="QUIZ" selected="@(fType == "QUIZ")">QUIZ — Trắc nghiệm</option>
+                        <option value="POLL" selected="@(fType == "POLL")">Khảo sát</option>
+                        <option value="QUIZ" selected="@(fType == "QUIZ")">Trắc nghiệm</option>
                     </select>
                 </div>
-                <div class="col-12 col-md-5">
-                    <input type="text" name="search" id="fSearch" value="@fSearch" placeholder="Tìm theo tiêu đề..."
-                           class="form-control form-control-sm" />
+                <div class="col-12 col-md">
+                    <input type="search" name="search" id="fSearch" value="@fSearch" placeholder="Tìm theo tiêu đề..."
+                           class="form-control form-control-sm sa-search" aria-label="Tìm theo tiêu đề" />
                 </div>
-                <div class="col-12 col-md-1 d-flex">
-                    <a href="@Url.Action("Index")" class="btn btn-sm btn-outline-secondary w-100" title="Xoá lọc">
-                        <i class="bi bi-x-lg"></i>
+                <div class="col-12 col-md-auto d-flex">
+                    <a href="@Url.Action("Index")" class="btn btn-sm btn-outline-secondary mb-0 text-nowrap">
+                        <i class="bi bi-x-lg me-1"></i>Xoá lọc
                     </a>
                 </div>
             </form>
@@ -85,7 +90,7 @@
                             <th>Kết thúc</th>
                             <th>#Nhận</th>
                             <th>#Đã nộp</th>
-                            <th style="width: 220px;">Hành động</th>
+                            <th class="sa-actions-th">Hành động</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -132,7 +137,7 @@
                                         }
                                     </td>
                                     <td>
-                                        <span class="badge bg-@(s.SURVEY_TYPE == "QUIZ" ? "info" : "secondary")">@s.SURVEY_TYPE</span>
+                                        <span class="badge bg-@(s.SURVEY_TYPE == "QUIZ" ? "info" : "secondary")">@(s.SURVEY_TYPE == "QUIZ" ? "Trắc nghiệm" : "Khảo sát")</span>
                                     </td>
                                     <td>
                                         @if (s.LANG == "EN")
@@ -145,7 +150,7 @@
                                         }
                                     </td>
                                     <td>
-                                        <span class="sa-status sa-status-@s.STATUS.ToLower()">@s.STATUS</span>
+                                        <span class="sa-status sa-status-@s.STATUS.ToLower()">@StatusVi(s.STATUS)</span>
                                     </td>
                                     <td class="small">@(s.START_DATE?.ToString("dd/MM/yyyy") ?? "-")</td>
                                     <td class="small">@(s.END_DATE?.ToString("dd/MM/yyyy")   ?? "-")</td>
@@ -157,10 +162,10 @@
                                             {
                                                 <a href="@Url.Action("Edit", new { id = s.ID })" class="btn btn-info" title="Sửa"><i class="bi bi-pencil-square"></i><span>Sửa</span></a>
                                             }
-                                            <a href="@Url.Action("Preview", new { id = s.ID })" class="btn btn-outline-primary" title="Xem trước"><i class="bi bi-eye"></i><span>Xem</span></a>
-                                            <a href="@Url.Action("TestMode", new { id = s.ID })" class="btn btn-outline-secondary" title="Làm thử"><i class="bi bi-play-circle"></i><span>Thử</span></a>
+                                            <a href="@Url.Action("Preview", new { id = s.ID })" class="btn btn-outline-primary" title="Xem trước"><i class="bi bi-eye"></i><span class="visually-hidden">Xem</span></a>
+                                            <a href="@Url.Action("TestMode", new { id = s.ID })" class="btn btn-outline-secondary" title="Làm thử"><i class="bi bi-play-circle"></i><span class="visually-hidden">Thử</span></a>
                                             <a href="@Url.Action("Report", new { id = s.ID })" class="btn btn-outline-info" title="Báo cáo"><i class="bi bi-bar-chart"></i><span>Báo cáo</span></a>
-                                            <a href="@Url.Action("Participants", new { id = s.ID })" class="btn btn-outline-secondary" title="Danh sách NV"><i class="bi bi-people"></i><span>NV</span></a>
+                                            <a href="@Url.Action("Participants", new { id = s.ID })" class="btn btn-outline-secondary" title="Danh sách NV"><i class="bi bi-people"></i><span class="visually-hidden">NV</span></a>
                                             @if (canPublish)
                                             {
                                                 <button type="button" class="btn btn-success sa-action" data-action="publish" title="Publish"><i class="bi bi-cloud-upload-fill"></i><span>Publish</span></button>
@@ -175,11 +180,11 @@
                                             }
                                             @if (canCancel)
                                             {
-                                                <button type="button" class="btn btn-outline-warning sa-action" data-action="cancel" title="Huỷ"><i class="bi bi-x-circle"></i><span>Huỷ</span></button>
+                                                <button type="button" class="btn btn-outline-warning sa-action" data-action="cancel" title="Huỷ"><i class="bi bi-x-circle"></i><span class="visually-hidden">Huỷ</span></button>
                                             }
                                             @if (canDelete)
                                             {
-                                                <button type="button" class="btn btn-outline-danger sa-action" data-action="delete" title="Xoá"><i class="bi bi-trash"></i><span>Xoá</span></button>
+                                                <button type="button" class="btn btn-outline-danger sa-action" data-action="delete" title="Xoá"><i class="bi bi-trash"></i><span class="visually-hidden">Xoá</span></button>
                                             }
                                         </div>
                                     </td>

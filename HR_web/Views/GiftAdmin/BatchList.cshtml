@@ -37,8 +37,8 @@
                 <table class="table table-sm align-items-center mb-0">
                     <thead>
                         <tr>
-                            <th class="text-xs text-secondary">Tên đợt</th>
-                            <th class="text-xs text-secondary">Quà</th>
+                            <th class="text-xs text-secondary td-wrap-lg">Tên đợt</th>
+                            <th class="text-xs text-secondary td-wrap-lg">Quà</th>
                             <th class="text-xs text-secondary">Từ ngày</th>
                             <th class="text-xs text-secondary">Hạn nhận</th>
                             <th class="text-xs text-secondary text-center">Trạng thái</th>
@@ -129,8 +129,8 @@ function renderBatches() {
 
     $('#batchTableBody').html(rows.map(b => `
         <tr class="bl-row" onclick="window.location.href='${BATCH_DETAIL_URL_BASE}/${b.ID}'">
-            <td class="text-sm fw-bold">${escHtml(b.BATCH_NAME)} ${b.IS_COMPANY_WIDE ? '<span class="badge bg-danger ms-1">Toàn công ty</span>' : ''}</td>
-            <td class="text-xs text-secondary">${escHtml(b.GIFT_ITEM_NAME)} <span class="text-muted">(${escHtml(b.CATEGORY_NAME)})</span></td>
+            <td class="text-sm fw-bold td-wrap-lg">${escHtml(b.BATCH_NAME)} ${b.IS_COMPANY_WIDE ? '<span class="badge bg-danger ms-1">Toàn công ty</span>' : ''}</td>
+            <td class="text-xs text-secondary td-wrap-lg">${escHtml(b.GIFT_ITEM_NAME)} <span class="text-muted">(${escHtml(b.CATEGORY_NAME)})</span></td>
             <td class="text-xs">${formatDate(b.RECEIVE_FROM_DATE)}</td>
             <td class="text-xs">${b.RECEIVE_TO_DATE ? formatDate(b.RECEIVE_TO_DATE) : 'Không giới hạn'}</td>
             <td class="text-center">${b.IS_CLOSED ? '<span class="badge bg-dark">Đã kết thúc</span>' : '<span class="badge bg-success-subtle text-success-emphasis">Đang mở</span>'}</td>

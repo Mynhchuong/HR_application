@@ -80,7 +80,10 @@
     margin: 0;
 }
 .sa-actions .btn i { font-size: 13px; }
-.sa-actions .btn span { display: inline-block; margin-left: 4px; }
+.sa-actions .btn span:not(.visually-hidden) { display: inline-block; margin-left: 4px; }
+/* Cột hành động: đủ rộng để nút nằm 1–2 dòng (trước 220px → 5 nút xếp dọc, mỗi dòng rất cao) */
+.sa-actions-th { min-width: 250px; }
+.sa-search { border: 1px solid #d2d6da !important; padding: .3rem .75rem !important; background: #fff; }
 .sa-actions form { display: inline-flex; margin: 0; }
 
 /* Title cell — 1 dòng cắt ellipsis */
@@ -100,8 +103,10 @@
 }
 .sa-title-by i { font-size: .8rem; }
 
-@media (max-width: 1200px) {
-    .sa-actions .btn span { display: none; }
+/* Màn < 1600px (laptop HR): nút chỉ còn icon (có title) để bảng không bị cắt cột cuối */
+@media (max-width: 1599px) {
+    .sa-actions .btn span:not(.visually-hidden) { display: none; }
+    .sa-actions-th { min-width: 170px; }
     .sa-title-cell, .sa-title-by { max-width: 220px; }
 }
 

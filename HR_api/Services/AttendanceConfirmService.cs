@@ -398,7 +398,19 @@ public class AttendanceConfirmService
         // SUPP_REQUESTED_DATE KHÔNG bị xoá khi NV ký xong (RetryAsUpdateAsync chỉ UPDATE
         // CONFIRM_STATUS/OT_HOURS/CONFIRM_DATE) — vẫn dùng cột này để nhận diện "đã từng là yêu cầu
         // ký bổ sung" (IS NOT NULL) dù giờ đã CONFIRMED; hạn 3 ngày của case PENDING vẫn tính từ đây.
-        string sql = @"
+        // 25/12/2026: chỉ ghép điều kiện nào có giá trị. Kiểu cũ "(:FLAG IS NULL OR R.WORK_DATE >= :VAL)" làm
+        // Oracle 10g không dùng được chỉ mục → HR xem toàn công ty quét hết ~536k dòng HR_OT_REQUEST (~3,7s → ~0,1s).
+        var condParts = new List<string>();
+        var pars = new List<OracleParameter>();
+        if (fromDate.HasValue) { condParts.Add("AND R.WORK_DATE >= :DF_VAL"); pars.Add(new OracleParameter("DF_VAL", OracleDbType.Date) { Value = fromDate.Value.Date }); }
+        if (toDate.HasValue)   { condParts.Add("AND R.WORK_DATE <= :DT_VAL"); pars.Add(new OracleParameter("DT_VAL", OracleDbType.Date) { Value = toDate.Value.Date }); }
+        if (!string.IsNullOrEmpty(deptId)) { condParts.Add("AND EC.DEPTCD = :DID_VAL"); pars.Add(new OracleParameter("DID_VAL", OracleDbType.Varchar2) { Value = deptId }); }
+        if (!string.IsNullOrEmpty(lineId)) { condParts.Add("AND EC.LINECD = :LID_VAL"); pars.Add(new OracleParameter("LID_VAL", OracleDbType.Varchar2) { Value = lineId }); }
+        if (!string.IsNullOrEmpty(workId)) { condParts.Add("AND EC.WORKCD = :WID_VAL"); pars.Add(new OracleParameter("WID_VAL", OracleDbType.Varchar2) { Value = workId }); }
+        if (!string.IsNullOrEmpty(search)) { condParts.Add("AND UPPER(R.EMPCD) LIKE :S_VAL"); pars.Add(new OracleParameter("S_VAL", OracleDbType.Varchar2) { Value = searchPattern }); }
+        string cond = string.Join("\n              ", condParts);
+
+        string sql = $@"
             SELECT R.EMPCD, EC.CNAME EMP_NAME, B.DEPTNM, B.TEAMNM, B.WORKNM,
                    R.WORK_DATE, R.OT_HOURS, R.SUPP_REQUESTED_DATE, R.CONFIRM_STATUS, R.CONFIRM_DATE
             FROM HRMS.HR_OT_REQUEST R
@@ -406,30 +418,10 @@ public class AttendanceConfirmService
             LEFT JOIN HRMS.EAM410 B ON B.DEPTCD = EC.DEPTCD AND B.LINECD = EC.LINECD AND B.WORKCD = EC.WORKCD
             WHERE R.SUPP_REQUESTED_DATE IS NOT NULL
               AND R.CONFIRM_STATUS IN ('SUPP_PEND','CONFIRMED')
-              AND (:DF_FLAG IS NULL OR R.WORK_DATE >= :DF_VAL)
-              AND (:DT_FLAG IS NULL OR R.WORK_DATE <= :DT_VAL)
-              AND (:DID_FLAG IS NULL OR EC.DEPTCD = :DID_VAL)
-              AND (:LID_FLAG IS NULL OR EC.LINECD = :LID_VAL)
-              AND (:WID_FLAG IS NULL OR EC.WORKCD = :WID_VAL)
-              AND (:S_FLAG   IS NULL OR UPPER(R.EMPCD) LIKE :S_VAL)
+              {cond}
               " + (scopeFilter?.SqlClause ?? "") + @"
             ORDER BY R.SUPP_REQUESTED_DATE DESC";
 
-        var pars = new List<OracleParameter>
-        {
-            new OracleParameter("DF_FLAG",  OracleDbType.Varchar2) { Value = (object?)(fromDate.HasValue ? "Y" : null) ?? DBNull.Value },
-            new OracleParameter("DF_VAL",   OracleDbType.Date)     { Value = (object?)fromDate?.Date ?? DBNull.Value },
-            new OracleParameter("DT_FLAG",  OracleDbType.Varchar2) { Value = (object?)(toDate.HasValue ? "Y" : null) ?? DBNull.Value },
-            new OracleParameter("DT_VAL",   OracleDbType.Date)     { Value = (object?)toDate?.Date ?? DBNull.Value },
-            new OracleParameter("DID_FLAG", OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(deptId) ? null : "Y") ?? DBNull.Value },
-            new OracleParameter("DID_VAL",  OracleDbType.Varchar2) { Value = (object?)deptId ?? DBNull.Value },
-            new OracleParameter("LID_FLAG", OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(lineId) ? null : "Y") ?? DBNull.Value },
-            new OracleParameter("LID_VAL",  OracleDbType.Varchar2) { Value = (object?)lineId ?? DBNull.Value },
-            new OracleParameter("WID_FLAG", OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(workId) ? null : "Y") ?? DBNull.Value },
-            new OracleParameter("WID_VAL",  OracleDbType.Varchar2) { Value = (object?)workId ?? DBNull.Value },
-            new OracleParameter("S_FLAG",   OracleDbType.Varchar2) { Value = (object?)(string.IsNullOrEmpty(search) ? null : "Y") ?? DBNull.Value },
-            new OracleParameter("S_VAL",    OracleDbType.Varchar2) { Value = searchPattern },
-        };
         if (scopeFilter != null) pars.AddRange(scopeFilter.Params);
 
         var rows = await _oracleService.ExecuteQueryAsync(sql, r => new

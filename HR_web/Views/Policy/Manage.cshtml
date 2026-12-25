@@ -44,7 +44,7 @@
                         <thead class="bg-light">
                             <tr>
                                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">#</th>
-                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Nhóm / Tiêu đề</th>
+                                <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 td-wrap-lg">Nhóm / Tiêu đề</th>
                                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 d-none d-md-table-cell">Nội dung</th>
                                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 d-none d-md-table-cell text-center">Thứ tự</th>
                                 <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Trạng thái</th>
@@ -59,7 +59,7 @@
                                 var updaterName = !string.IsNullOrEmpty(item.UPDT_FULL_NAME) ? item.UPDT_FULL_NAME : item.UPDT_ID;
                                 <tr>
                                     <td class="px-2 text-xs text-secondary">@(i + 1)</td>
-                                    <td class="px-2">
+                                    <td class="px-2 td-wrap-lg">
                                         <div class="text-xxs font-weight-bold text-success mb-1">@item.CATEGORY</div>
                                         <div class="text-sm font-weight-bold text-dark">@item.TITLE</div>
                                     </td>
@@ -92,7 +92,7 @@
                                         }
                                     </td>
                                     <td class="px-2">
-                                        <div class="d-flex gap-1 align-items-center">
+                                        <div class="d-flex flex-wrap gap-1 align-items-center" style="min-width:150px">
                                             <button type="button"
                                                     class="btn btn-sm btn-outline-info mb-0 px-2"
                                                     title="Xem nội dung"

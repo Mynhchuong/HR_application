@@ -1,7 +1,17 @@
 @model X.PagedList.IPagedList<HR_web.Models.Account.UserInfoModel>
 @using HR_web.Helpers
 
-@{ ViewData["Title"] = "User Management"; }
+@{ ViewData["Title"] = "Quản lý tài khoản"; }
+
+@section Styles {
+<style>
+    /* Ô mã NV cùng kiểu các ô lọc khác (trước chỉ có gạch chân) */
+    .um-input { border: 1px solid #d2d6da !important; border-radius: .5rem; padding: .35rem .75rem !important; background: #fff; }
+    .um-input:focus { border-color: #e91e63 !important; box-shadow: 0 0 0 2px rgba(233,30,99,.12); }
+    .um-actions { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; min-width: 150px; }
+    .um-actions .btn { margin: 0; white-space: nowrap; }
+</style>
+}
 
 <div class="container-fluid py-2">
 
@@ -37,10 +47,8 @@
                 <input type="hidden" name="page" id="hiddenPage" value="1" />
                 <div class="row g-3 align-items-end">
                     <div class="col-md-2">
-                        <div class="input-group input-group-static">
-                            <label>Mã Nhân Viên</label>
-                            <input type="text" name="empCd" value="@ViewBag.EmpCd" class="form-control" />
-                        </div>
+                        <label class="form-label small fw-bold mb-0 text-primary" for="umEmpCd">Mã nhân viên</label>
+                        <input type="text" id="umEmpCd" name="empCd" value="@ViewBag.EmpCd" class="form-control um-input" placeholder="Nhập mã NV" inputmode="numeric" autocomplete="off" />
                     </div>
                     <div class="col-md-2">
                         <label class="form-label small fw-bold mb-0 text-primary">Phòng ban (Dept)</label>
@@ -57,9 +65,9 @@
                         <select id="filterRoleId" name="roleId" class="select2 form-control"
                                 data-url="@Url.Action("GetRole", "Dropdown")" data-placeholder="Tất cả"></select>
                     </div>
-                    <div class="col-md-2 d-flex gap-2">
-                        <button type="submit" class="btn btn-dark flex-fill mb-0">TÌM KIẾM</button>
-                        <button type="button" id="clearFilter" class="btn btn-outline-danger flex-fill mb-0">XÓA</button>
+                    <div class="col-md-auto d-flex gap-2">
+                        <button type="submit" class="btn btn-dark mb-0 text-nowrap"><i class="bi bi-search me-1"></i>Tìm kiếm</button>
+                        <button type="button" id="clearFilter" class="btn btn-outline-danger mb-0 text-nowrap"><i class="bi bi-x-lg me-1"></i>Xoá lọc</button>
                     </div>
                 </div>
                 <div class="row g-3 mt-1">
@@ -113,12 +121,12 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead class="bg-light">
                         <tr>
-                            <th>Employee</th>
-                            <th>Department</th>
-                            <th>Role</th>
-                            <th>Status</th>
-                            <th>Last Pwd Reset</th>
-                            <th class="text-center">Action</th>
+                            <th>Nhân viên</th>
+                            <th>Bộ phận</th>
+                            <th>Phân quyền</th>
+                            <th>Trạng thái</th>
+                            <th>Reset MK gần nhất</th>
+                            <th class="text-center">Thao tác</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -131,12 +139,12 @@
                                         <strong>@u.EmpCd</strong><br />
                                         <small class="vni-font" style="text-transform: uppercase;">@u.FullName</small>
                                     </td>
-                                    <td>
+                                    <td class="td-wrap">
                                         @u.DeptCd<br />
                                         <small class="text-muted">Line: @u.LineCd</small><br />
                                         <small class="text-muted">Work: @u.WorkCd</small>
                                     </td>
-                                    <td>
+                                    <td class="td-wrap">
                                         @u.RoleName
                                         @if (!string.IsNullOrEmpty(u.DeptRoleName))
                                         {
@@ -146,11 +154,11 @@
                                     <td>
                                         @if (u.IsActive == 1)
                                         {
-                                            <span class="badge rounded-pill bg-success">Active</span>
+                                            <span class="badge rounded-pill bg-success">Hoạt động</span>
                                         }
                                         else
                                         {
-                                            <span class="badge rounded-pill bg-secondary">Inactive</span>
+                                            <span class="badge rounded-pill bg-secondary">Đã khoá</span>
                                         }
                                     </td>
                                     <td>
@@ -171,13 +179,14 @@
                                         }
                                     </td>
                                     <td class="text-center">
-                                        @* Dùng await Html.PartialAsync thay Html.Partial cũ *@
+                                        @* Nút xếp hàng, màn hẹp tự xuống dòng (HR dùng nhiều cỡ màn — 25/12/2026, trước bị cắt mép phải ở 1366px) *@
+                                        <div class="um-actions">
                                         @if (u.IsActive == 1)
                                         {
                                             @await Html.PartialAsync("_ConfirmButton", new ConfirmButtonModel
                                             {
                                                 Url = Url.Action("DisableUser", new { empCd = u.EmpCd }) ?? "",
-                                                Text = "Disable",
+                                                Text = "Khoá",
                                                 ButtonClass = "btn btn-sm btn-danger",
                                                 ConfirmMessage = "Khoá user này?"
                                             })
@@ -187,7 +196,7 @@
                                             @await Html.PartialAsync("_ConfirmButton", new ConfirmButtonModel
                                             {
                                                 Url = Url.Action("EnableUser", new { empCd = u.EmpCd }) ?? "",
-                                                Text = "Enable",
+                                                Text = "Mở khoá",
                                                 ButtonClass = "btn btn-sm btn-success",
                                                 ConfirmMessage = "Mở khoá user này?"
                                             })
@@ -195,18 +204,19 @@
                                         @await Html.PartialAsync("_ConfirmButton", new ConfirmButtonModel
                                         {
                                             Url = Url.Action("ResetPassword", new { empCd = u.EmpCd }) ?? "",
-                                            Text = "Reset",
+                                            Text = "Reset MK",
                                             ButtonClass = "btn btn-sm btn-warning",
                                             ConfirmMessage = "Reset password?"
                                         })
-                                        <button type="button" class="btn btn-sm btn-info ms-1"
+                                        <button type="button" class="btn btn-sm btn-info" title="Đổi phân quyền" aria-label="Đổi phân quyền"
                                                 onclick="openEditRoleModal('@u.EmpCd', '@u.FullName', @(u.RoleId ?? 0))">
                                             <i class="fas fa-user-tag"></i>
                                         </button>
-                                        <button type="button" class="btn btn-sm btn-outline-info ms-1" title="Role phòng ban (HR/CSR...)"
+                                        <button type="button" class="btn btn-sm btn-outline-info" title="Role phòng ban (HR/CSR...)" aria-label="Role phòng ban"
                                                 onclick="openEditDeptRoleModal('@u.EmpCd', '@u.FullName', '@(u.DeptRoleName ?? "")')">
                                             <i class="fas fa-building"></i>
                                         </button>
+                                        </div>
                                     </td>
                                 </tr>
                             }

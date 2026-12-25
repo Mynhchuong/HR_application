@@ -8,7 +8,9 @@
 @section Styles {
 <style>
     #eaBody td { vertical-align: middle; font-size: .82rem; }
-    .ea-team { min-width: 170px; max-width: 230px; }
+    .ea-team { min-width: 150px; max-width: 200px; white-space: normal !important; }
+    /* Ô người chấm từng cấp được xuống dòng — 5 cấp + tổ vừa màn laptop của HR (25/12/2026) */
+    .ea-lv-cell { white-space: normal !important; min-width: 110px; max-width: 160px; overflow-wrap: anywhere; }
     .ea-team-code { font-weight: 700; color: #0f172a; white-space: nowrap; }
     .ea-team-name { font-size: .72rem; color: #64748b; }
     .ea-cell { min-width: 118px; border-radius: 8px; padding: .3rem .45rem; cursor: pointer; border: 1px dashed transparent; }
@@ -256,7 +258,7 @@ function eaRender() {
             <div class="ea-team-name">${eaEsc(r.LINE_NAME || '')} / ${eaEsc(r.WORK_NAME || '')}</div>
         </td>
         <td class="px-2 text-center">${r.EMP_CNT || 0}</td>
-        ${EA_LEVELS.map(l => `<td class="px-1">${eaCellHtml(r, l.code, i)}</td>`).join('')}
+        ${EA_LEVELS.map(l => `<td class="px-1 ea-lv-cell">${eaCellHtml(r, l.code, i)}</td>`).join('')}
         <td class="px-1"><button type="button" class="btn btn-link btn-sm text-secondary mb-0 px-1 ea-log" data-i="${i}" title="Lịch sử"><i class="bi bi-clock-history"></i></button></td>
     </tr>`).join(''));
 }

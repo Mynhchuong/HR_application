@@ -99,7 +99,10 @@
                 <input type="hidden" name="search" value="@search" />
                 <input type="hidden" name="missingOnly" value="@missingOnly" />
                 <input type="hidden" name="page" value="@Model.Page" />
-                <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp" class="form-control" style="max-width:420px;" required />
+                @* Ô chọn file mặc định trình duyệt hiện tiếng Anh "Choose Files / No file chosen" → nút + dòng tên file tiếng Việt (25/12/2026) *@
+                <input type="file" name="files" id="wcFiles" multiple accept="image/jpeg,image/png,image/webp" class="visually-hidden" required />
+                <label for="wcFiles" class="btn btn-outline-primary mb-0"><i class="bi bi-images me-1"></i>Chọn ảnh…</label>
+                <span id="wcFilesInfo" class="small text-muted">Chưa chọn ảnh nào</span>
                 <button type="submit" class="btn btn-success mb-0"><i class="bi bi-upload me-1"></i>Tải lên hàng loạt</button>
             </form>
 
@@ -199,6 +202,20 @@
     </div>
 </div>
 
+<script>
+(function () {
+    const inp = document.getElementById('wcFiles'), info = document.getElementById('wcFilesInfo');
+    if (!inp || !info) return;
+    inp.addEventListener('change', () => {
+        const n = inp.files.length;
+        info.textContent = !n ? 'Chưa chọn ảnh nào'
+            : n === 1 ? inp.files[0].name
+            : `Đã chọn ${n} ảnh (${[...inp.files].slice(0, 3).map(f => f.name).join(', ')}${n > 3 ? ', …' : ''})`;
+        info.classList.toggle('text-muted', !n);
+        info.classList.toggle('fw-semibold', !!n);
+    });
+})();
+</script>
 <script>
     function copyFileName(btn, name) {
         navigator.clipboard.writeText(name).then(function () {

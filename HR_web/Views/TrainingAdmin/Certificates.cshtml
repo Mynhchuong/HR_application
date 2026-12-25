@@ -25,10 +25,14 @@
         }
         /* Cột Học viên: tên NV thường ngắn (giữ 1 hàng), nhưng dòng org (dept/line/work) có thể
            dài — bọc riêng dòng đó để không kéo giãn cả bảng ra quá khổ. */
-        @@media (min-width: 768px) { .cert-wrap-cell { min-width: 200px; } }
+        @@media (min-width: 768px) { .cert-wrap-cell { min-width: 180px; } }
+        /* Tên khoá học: cỡ chữ như các cột khác, tối đa 2 dòng (trước chữ to đậm chiếm 4 dòng, lấn tên học viên) — 25/12/2026 */
+        .cert-course { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+        td .tc-act { display: flex; flex-wrap: wrap; gap: 4px; justify-content: flex-end; }
+        td .tc-act .btn { margin: 0; white-space: nowrap; }
         .cert-org-line {
             white-space: normal !important;
-            max-width: 260px;
+            max-width: 200px;
         }
     </style>
 
@@ -278,13 +282,13 @@
 
                         tbody.innerHTML += `
                             <tr>
-                                <td class="px-2">
+                                <td class="px-2 td-wrap">
                                     <div class="tc-who">${window.HrEmpPhoto ? window.HrEmpPhoto.avatarHtml(c.EMPCD, c.EMP_NAME, 'ep-av--sm') : ''}<div style="min-width:0">
                                         <div class="tc-who-name vni-font">${escH(c.EMP_NAME || 'Nhân viên')}</div>
                                         <div class="tc-who-sub cert-org-line">${escH(c.EMPCD)} · ${escH(orgLine)}</div>
                                     </div></div>
                                 </td>
-                                <td><div class="cert-wrap-cell fw-bold text-dark" title="${escH(c.COURSE_TITLE)}">${escH(c.COURSE_TITLE)}</div><div class="cert-wrap-cell text-sm text-secondary">${escH(c.CLASS_NAME)}</div></td>
+                                <td><div class="cert-wrap-cell cert-course text-sm fw-semibold text-dark" title="${escH(c.COURSE_TITLE)}">${escH(c.COURSE_TITLE)}</div><div class="cert-wrap-cell text-sm text-secondary">${escH(c.CLASS_NAME)}</div></td>
                                 ${CAN_FILTER_ROLE ? `<td>${roleBadge(c.CREATED_ROLE)}</td>` : ''}
                                 <td class="text-sm">${dateStr}</td>
                                 <td class="text-center fw-bold text-success">${scoreStr}</td>

@@ -91,11 +91,11 @@
                             <th class="text-xs text-secondary">Mã thẻ</th>
                             <th class="text-xs text-secondary">Họ tên</th>
                             <th class="text-xs text-secondary">Bộ phận</th>
-                            <th class="text-xs text-secondary">Line</th>
-                            <th class="text-xs text-secondary">Nhóm việc</th>
+                            <th class="text-xs text-secondary td-wrap">Line</th>
+                            <th class="text-xs text-secondary td-wrap">Nhóm việc</th>
                             <th class="text-xs text-secondary">Chức vụ</th>
                             <th class="text-xs text-secondary">Thiết bị</th>
-                            <th class="text-xs text-secondary">Lần đăng nhập gần nhất</th>
+                            <th class="text-xs text-secondary td-wrap">Lần đăng nhập gần nhất</th>
                         </tr>
                     </thead>
                     <tbody id="deviceTableBody"></tbody>
@@ -142,12 +142,12 @@
                         <tr>
                             <th class="text-xs text-secondary">Mã thẻ</th>
                             <th class="text-xs text-secondary">Họ tên</th>
-                            <th class="text-xs text-secondary">Bộ phận · Line</th>
+                            <th class="text-xs text-secondary td-wrap">Bộ phận · Line</th>
                             <th class="text-xs text-secondary">Máy</th>
-                            <th class="text-xs text-secondary">Thao tác gần nhất</th>
-                            <th class="text-xs text-secondary text-center">Số ngày thấy popup</th>
+                            <th class="text-xs text-secondary td-wrap">Thao tác gần nhất</th>
+                            <th class="text-xs text-secondary text-center td-wrap" style="min-width:80px">Số ngày thấy popup</th>
                             <th class="text-xs text-secondary text-center">Bỏ qua</th>
-                            <th class="text-xs text-secondary">Đăng nhập gần nhất bằng</th>
+                            <th class="text-xs text-secondary td-wrap" style="min-width:90px">Đăng nhập gần nhất bằng</th>
                         </tr>
                     </thead>
                     <tbody id="nudgeBody"></tbody>
@@ -236,8 +236,8 @@
             <td class="text-xs">${escHtml(item.EmpCd)}</td>
             <td class="text-xs vni-font">${escHtml(item.FullName)}</td>
             <td class="text-xs">${escHtml(item.DeptName || '')}</td>
-            <td class="text-xs">${escHtml(item.LineName || '')}</td>
-            <td class="text-xs">${escHtml(item.WorkName || '')}</td>
+            <td class="text-xs td-wrap">${escHtml(item.LineName || '')}</td>
+            <td class="text-xs td-wrap">${escHtml(item.WorkName || '')}</td>
             <td class="text-xs">${escHtml(item.RoleName)}</td>
             <td>${deviceBadge(item.DeviceType)}</td>
             <td class="text-xs">${dt}</td>
@@ -367,7 +367,7 @@
             $('#nudgeBody').html(rows.length ? rows.map(r => `<tr>
                 <td class="text-xs">${escHtml(r.EmpCd)}</td>
                 <td class="text-xs vni-font">${escHtml(r.FullName)}</td>
-                <td class="text-xs">${escHtml([r.DeptName, r.LineName].filter(Boolean).join(' · '))}</td>
+                <td class="text-xs td-wrap">${escHtml([r.DeptName, r.LineName].filter(Boolean).join(' · '))}</td>
                 <td class="text-xs">${r.Platform === 'IOS' ? 'iPhone' : 'Android'}</td>
                 <td class="text-xs">${escHtml(NUDGE_ACT[r.LastAction] || 'Chỉ thấy popup')}<div class="text-secondary">${fmtDt(r.LastDt)}</div></td>
                 <td class="text-xs text-center">${r.NShow}</td>

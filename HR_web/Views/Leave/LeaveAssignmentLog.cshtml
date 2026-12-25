@@ -104,13 +104,11 @@
                     <thead class="bg-light">
                         <tr>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">#</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Mã NV</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Họ &amp; Tên</th>
+                            <!-- Gộp cột cho vừa màn laptop của HR (25/12/2026): Mã NV + Họ tên, Từ/Đến/Số ngày. Excel vẫn đủ cột riêng. -->
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Nhân viên</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Bộ phận / Line</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Loại</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Từ ngày</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Đến ngày</th>
-                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Số ngày</th>
+                            <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Thời gian</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Người sắp</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Ngày sắp</th>
                             <th class="text-center text-uppercase text-secondary text-xxs font-weight-bolder opacity-9">Trạng thái</th>
@@ -140,9 +138,9 @@ const LEAVE_LABEL = { AL:'Phép năm', CL:'BHXH', SL:'Bệnh', NPL:'Không lươ
 const LEAVE_COLOR = { AL:'primary', CL:'info', SL:'danger', NPL:'secondary', OTH:'warning', NL:'secondary', SI:'danger', DT:'dark', DC:'danger', CT:'info', VS:'primary', DS:'warning', KT:'warning' };
 
 function statusBadge(status) {
-    if (status === 'CONFIRMED')       return `<span class="badge bg-success"><i class="bi bi-check-circle me-1"></i>Đã tiếp nhận thông tin</span>`;
-    if (status === 'WORKER_REJECTED') return `<span class="badge bg-danger"><i class="bi bi-x-circle me-1"></i>Không đồng ý</span>`;
-    return `<span class="badge bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chưa tiếp nhận thông tin</span>`;
+    if (status === 'CONFIRMED')       return `<span class="badge text-wrap bg-success"><i class="bi bi-check-circle me-1"></i>Đã tiếp nhận thông tin</span>`;
+    if (status === 'WORKER_REJECTED') return `<span class="badge text-wrap bg-danger"><i class="bi bi-x-circle me-1"></i>Không đồng ý</span>`;
+    return `<span class="badge text-wrap bg-warning text-dark"><i class="bi bi-hourglass-split me-1"></i>Chưa tiếp nhận thông tin</span>`;
 }
 
 function buildRow(item, idx) {
@@ -153,22 +151,21 @@ function buildRow(item, idx) {
     const assignerName = item.ASSIGNER_NAME ? escHtml(item.ASSIGNER_NAME).toUpperCase() : '';
     return `<tr>
         <td class="px-2 text-xs text-secondary">${idx}</td>
-        <td class="px-2 text-sm font-monospace">${escHtml(item.EMPCD||'')}</td>
-        <td class="px-2">
+        <td class="px-2 td-wrap">
+            <div class="text-xs fw-bold text-dark font-monospace">${escHtml(item.EMPCD||'')}</div>
             <div class="vni-font" style="text-transform:uppercase;font-size:.9rem;">${escHtml(item.EMP_NAME||'')}</div>
         </td>
-        <td class="px-2 text-xs text-secondary">${dept}${line}</td>
+        <td class="px-2 text-xs text-secondary td-wrap">${dept}${line}</td>
         <td class="px-2"><span class="badge bg-${lc}">${lt}</span></td>
-        <td class="px-2 text-sm text-nowrap">${formatDate(item.FROM_DATE)}</td>
-        <td class="px-2 text-sm text-nowrap">${formatDate(item.TO_DATE)}</td>
-        <td class="px-2 text-sm fw-bold">${item.TOTAL_DAYS ?? '-'}</td>
+        <td class="px-2 text-sm text-nowrap">${formatDate(item.FROM_DATE)}${item.TO_DATE && formatDate(item.TO_DATE) !== formatDate(item.FROM_DATE) ? '<br>→ ' + formatDate(item.TO_DATE) : ''}
+            <div class="text-xs fw-bold text-dark">${item.TOTAL_DAYS ?? '-'} ngày</div></td>
         <td class="px-2">
             <div class="text-sm font-monospace">${escHtml(item.ASSIGNED_BY||'')}</div>
             <div class="text-xxs text-secondary vni-font">${assignerName}</div>
         </td>
         <td class="px-2 text-sm text-nowrap text-secondary">${formatDate(item.ASSIGN_DATE)}${item.ASSIGN_NOTE && item.ASSIGN_NOTE.indexOf('HR sắp lùi') === 0
             ? `<div><span class="badge bg-warning text-dark" style="font-size:.65rem;" title="${escHtml(item.ASSIGN_NOTE)}">Sắp lùi</span></div>` : ''}</td>
-        <td class="text-center">${statusBadge(item.CONFIRM_STATUS)}</td>
+        <td class="text-center td-wrap">${statusBadge(item.CONFIRM_STATUS)}</td>
         <td class="px-2 text-sm text-nowrap text-secondary">${item.CONFIRM_DATE ? formatDate(item.CONFIRM_DATE) : '<span class="text-muted">-</span>'}</td>
     </tr>`;
 }

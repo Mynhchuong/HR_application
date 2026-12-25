@@ -25,7 +25,7 @@
 
 <div class="container-fluid py-4">
     <div class="row">
-        <div class="col-lg-4 mb-4">
+        <div class="col-12 col-xxl-3 mb-4">   @* < 1400px: khung phân loại nằm trên, bảng quà đủ rộng (laptop HR 1366 bị cắt cột) *@
             <div class="card">
                 <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
                     <div class="bg-gradient-danger shadow-danger border-radius-lg pt-3 pb-2 px-3">
@@ -33,7 +33,7 @@
                     </div>
                 </div>
                 <div class="card-body">
-                    <p class="text-xxs text-secondary mb-2"><i class="bi bi-info-circle"></i> Bấm vào 1 phân loại để lọc danh sách quà bên phải.</p>
+                    <p class="text-xxs text-secondary mb-2"><i class="bi bi-info-circle"></i> Bấm vào 1 phân loại để lọc danh mục quà.</p>
                     <div class="d-flex flex-wrap align-items-end gap-2 mb-2 filter-bar">
                         <div style="flex:1 1 auto;">
                             <input type="text" id="catSearch" class="form-control form-control-sm" placeholder="🔍 Tìm phân loại..." />
@@ -50,7 +50,7 @@
             </div>
         </div>
 
-        <div class="col-lg-8">
+        <div class="col-12 col-xxl-9">
             <div class="card">
                 <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
                     <div class="bg-gradient-danger shadow-danger border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -90,10 +90,10 @@
                             <thead>
                                 <tr>
                                     <th class="text-xs text-secondary" style="width:48px;">Ảnh</th>
-                                    <th class="text-xs text-secondary">Tên quà</th>
-                                    <th class="text-xs text-secondary">Phân loại</th>
+                                    <th class="text-xs text-secondary td-wrap" style="min-width:100px">Tên quà</th>
+                                    <th class="text-xs text-secondary td-wrap" style="min-width:100px">Phân loại</th>
                                     <th class="text-xs text-secondary">Loại</th>
-                                    <th class="text-xs text-secondary">Thành phần combo</th>
+                                    <th class="text-xs text-secondary td-wrap">Thành phần combo</th>
                                     <th class="text-xs text-secondary text-center">Sửa</th>
                                 </tr>
                             </thead>
@@ -348,10 +348,10 @@ function renderItemTable() {
     $('#itemTableBody').html(pageRows.map(item => `
         <tr>
             <td><img src="${GIFT_IMG_URL}?itemId=${item.ID}" class="gc-item-thumb" onerror="this.style.display='none'" /></td>
-            <td class="text-sm">${escHtml(item.ITEM_NAME)}</td>
-            <td class="text-xs text-secondary">${escHtml(item.CATEGORY_NAME)}</td>
+            <td class="text-sm td-wrap" style="min-width:90px;max-width:150px">${escHtml(item.ITEM_NAME)}</td>
+            <td class="text-xs text-secondary td-wrap" style="min-width:90px;max-width:150px">${escHtml(item.CATEGORY_NAME)}</td>
             <td class="text-xs"><span class="badge ${item.ITEM_TYPE === 'COMBO' ? 'bg-warning text-dark' : 'bg-info text-dark'}">${item.ITEM_TYPE === 'COMBO' ? 'Combo' : 'Đơn lẻ'}</span></td>
-            <td class="text-xs">${renderComboBadges(item.COMBO_DETAILS)}</td>
+            <td class="text-xs td-wrap" style="max-width:160px">${renderComboBadges(item.COMBO_DETAILS)}</td>
             <td class="text-center"><button class="btn btn-sm btn-outline-secondary" onclick='openItemModal(${JSON.stringify(item).replace(/'/g,"&apos;")})'><i class="bi bi-pencil"></i></button></td>
         </tr>`).join('') || '<tr><td colspan="6" class="text-center text-secondary py-3">Không có quà nào khớp bộ lọc</td></tr>');
 

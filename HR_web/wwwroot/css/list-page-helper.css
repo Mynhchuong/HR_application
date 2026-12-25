@@ -127,3 +127,10 @@
         flex: none !important;
     }
 }
+
+/* ── Cột chữ dài trong bảng HR được xuống dòng (25/12/2026) ──
+   Theme đặt mọi ô bảng nowrap → tên đợt quà / combo / công việc / lý do kéo bảng rộng hàng trăm px,
+   màn laptop của HR bị cắt cột cuối (nút thao tác). Gắn class vào <th> + <td> cột chữ dài. */
+.table td.td-wrap, .table th.td-wrap { white-space: normal !important; min-width: 120px; max-width: 260px; overflow-wrap: anywhere; }
+.table td.td-wrap-lg, .table th.td-wrap-lg { white-space: normal !important; min-width: 160px; max-width: 360px; overflow-wrap: anywhere; }
+.td-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }

@@ -429,9 +429,21 @@ public class OrgChartController : ControllerBase
             new OracleParameter("U", actor), new OracleParameter("N", nodeId));
     }
 
-    private async Task BumpRevisionAsync(OracleTxScope tx, int chartId, string actor) =>
+    // Nhóm "Chưa xếp chỗ" (tạo khi nhập Excel) hết người thì tự ẩn — sau khi nhập hoặc HR kéo người cuối cùng ra
+    private async Task HideEmptyUnplacedAsync(OracleTxScope tx, int chartId, string actor) =>
+        await _db.ExecuteNonQueryAsync(tx, @"
+            UPDATE HRMS.HR_ORG_NODE G SET G.IS_ACTIVE = 0, G.UPDT_ID = :U, G.UPDT_DT = SYSDATE
+             WHERE G.CHART_ID = :C AND G.IS_ACTIVE = 1 AND G.NODE_TYPE = 'GROUP' AND G.PARENT_ID IS NULL AND G.TITLE = :T
+               AND NOT EXISTS (SELECT 1 FROM HRMS.HR_ORG_NODE N WHERE N.PARENT_ID = G.ID AND N.IS_ACTIVE = 1)",
+            new OracleParameter("U", actor), new OracleParameter("C", chartId), new OracleParameter("T", OracleDbType.NVarchar2) { Value = UnplacedTitle });
+
+    // Mọi thao tác sửa sơ đồ đều đi qua đây -> dọn luôn nhóm "Chưa xếp chỗ" đã hết người (kéo thả / sửa / xoá / nhập)
+    private async Task BumpRevisionAsync(OracleTxScope tx, int chartId, string actor)
+    {
+        await HideEmptyUnplacedAsync(tx, chartId, actor);
         await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_ORG_CHART SET REVISION_NO = REVISION_NO + 1, REVISED_DT = SYSDATE, REVISED_BY = :U WHERE ID = :C",
             new OracleParameter("U", actor), new OracleParameter("C", chartId));
+    }
 
     // ── HR sửa trực tiếp 1 hộp (không qua đề xuất) ───────────────────────────────────────────────
     public class NodeBody
@@ -604,28 +616,23 @@ public class OrgChartController : ControllerBase
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
 
-    // ── Nhập Excel cả sơ đồ (24/12/2026, HR yêu cầu) ─────────────────────────────────────────────────────────
-    // File mẫu tải từ trang (OrgChartExcel.BuildTemplate): mỗi hộp 1 dòng, cấp trên ghi bằng STT dòng (hộp trống / nhóm không có
-    // mã NV vẫn làm cấp trên được), cột "Mã hộp" giữ hộp cũ (không đổi ID, đề xuất cũ vẫn trỏ đúng). File = TOÀN BỘ sơ đồ:
-    // dòng nào bị xoá khỏi file -> ẩn hộp. Commit=false: xem trước thêm / sửa / chuyển / ẩn + lỗi từng dòng; Commit=true chỉ khi
-    // hết lỗi và sơ đồ chưa bị ai sửa từ lúc xem trước (Revision). Thứ tự anh em = thứ tự dòng trong file.
+    // ── Nhập Excel sơ đồ theo DANH SÁCH NGƯỜI (viết lại 25/12/2026) ─────────────────────────────────────────────
+    // Bản 24/12 (mỗi hộp 1 dòng, cấp trên = STT dòng, cột "Mã hộp", file = toàn bộ sơ đồ) quá dễ hỏng: HR không biết Mã hộp,
+    // dán danh sách đè cột A–G, để trống STT cấp trên -> lưu là PHẲNG cả sơ đồ + gán nhầm hộp (file P1 của HR 25/12).
+    // Giờ chỉ đọc theo MÃ NV: Mã NV · Mã NV cấp trên (tuỳ chọn) · Cấp bậc · Chức năng · Xoá (X).
+    //  - Người đã có trong sơ đồ: ô trống = giữ như cũ; có Mã NV cấp trên khác hiện tại -> chuyển xuống dưới người đó.
+    //  - Người mới: có cấp trên -> vào dưới cấp trên; không -> nhóm "Chưa xếp chỗ" (HR kéo thả trên sơ đồ).
+    //  - KHÔNG tự ẩn ai vắng mặt trong file; chỉ ẩn dòng ghi X (cấp dưới của người bị ẩn lên cấp trên kế tiếp).
+    //  - Hộp Trống / Nhóm không có trong file -> giữ nguyên. Commit chỉ khi hết lỗi + sơ đồ chưa đổi từ lúc xem trước.
     public class ImportRow
     {
-        public int RowNo { get; set; } public string? Stt { get; set; } public string? ParentStt { get; set; } public string? Type { get; set; }
-        public string? Empcd { get; set; } public string? Level { get; set; } public string? Title { get; set; } public int? NodeId { get; set; }
+        public int RowNo { get; set; } public string? Empcd { get; set; } public string? Boss { get; set; }
+        public string? Level { get; set; } public string? Title { get; set; } public bool Delete { get; set; }
     }
     public class ImportBody { public int ChartId { get; set; } public int? FileChartId { get; set; } public List<ImportRow>? Rows { get; set; }
         public bool Commit { get; set; } public int? Revision { get; set; } public string? Actor { get; set; } }
 
-    private static string? ImportType(string? t, bool hasEmp)
-    {
-        var k = (t ?? "").Trim().ToUpperInvariant();
-        if (k == "") return hasEmp ? "PERSON" : "VACANT";
-        if (k is "PERSON" or "NGƯỜI" or "NGUOI") return "PERSON";
-        if (k is "VACANT" or "TRỐNG" or "TRONG" or "VỊ TRÍ TRỐNG") return "VACANT";
-        if (k is "GROUP" or "NHÓM" or "NHOM") return "GROUP";
-        return null;
-    }
+    const string UnplacedTitle = "Chưa xếp chỗ";
 
     [HttpPost("node-import")]
     public async Task<IActionResult> ImportNodes([FromBody] ImportBody b)
@@ -644,169 +651,206 @@ public class OrgChartController : ControllerBase
                 new OracleParameter("C", b.ChartId))).FirstOrDefault();
             if (chartRev == null) return Ok(new { success = false, message = "Không tìm thấy sơ đồ" });
 
-            var rows = (b.Rows ?? new()).Select(r => new ImportRow
+            var rows = (b.Rows ?? new()).Where(r => !string.IsNullOrWhiteSpace(r.Empcd)).Select(r => new ImportRow
             {
-                RowNo = r.RowNo, Stt = r.Stt?.Trim(), ParentStt = r.ParentStt?.Trim(), Type = r.Type?.Trim(), Empcd = r.Empcd?.Trim(),
-                Level = Cut(r.Level, 60), Title = Cut(r.Title, 200), NodeId = r.NodeId
+                RowNo = r.RowNo, Empcd = r.Empcd!.Trim(), Boss = string.IsNullOrWhiteSpace(r.Boss) ? null : r.Boss.Trim(),
+                Level = Cut(r.Level, 60), Title = Cut(r.Title, 200), Delete = r.Delete
             }).ToList();
-            if (rows.Count == 0) return Ok(new { success = false, message = "File không có dòng nào" });
-            if (rows.Count > 3000) return Ok(new { success = false, message = "Tối đa 3.000 dòng mỗi sơ đồ" });
+            if (rows.Count == 0) return Ok(new { success = false, message = "File không có dòng nào có Mã NV" });
+            if (rows.Count > 3000) return Ok(new { success = false, message = "Tối đa 3.000 dòng mỗi lần nhập" });
 
-            // hộp đang có trong sơ đồ
+            // hộp đang có
             var cur = (await _db.ExecuteQueryAsync(@"
-                SELECT N.ID, N.PARENT_ID, N.NODE_TYPE, N.LEVEL_NAME, N.TITLE, N.EMPCD, N.SORT_ORDER, E.CNAME,
-                       (SELECT COUNT(*) FROM HRMS.HR_ORG_CHANGE G WHERE G.NODE_ID = N.ID AND G.STATUS = 'PENDING') PENDING
+                SELECT N.ID, N.PARENT_ID, N.NODE_TYPE, N.LEVEL_NAME, N.TITLE, N.EMPCD, N.SORT_ORDER, E.CNAME
                   FROM HRMS.HR_ORG_NODE N LEFT JOIN HRMS.ECM100 E ON E.EMPCD = N.EMPCD
-                 WHERE N.CHART_ID = :C AND N.IS_ACTIVE = 1",
+                 WHERE N.CHART_ID = :C AND N.IS_ACTIVE = 1 ORDER BY N.SORT_ORDER, N.ID",
                 r => new
                 {
                     Id = Convert.ToInt32(r["ID"]), Parent = r["PARENT_ID"] == DBNull.Value ? (int?)null : Convert.ToInt32(r["PARENT_ID"]),
                     Type = r["NODE_TYPE"].ToString()!, Level = S(r["LEVEL_NAME"]), Title = S(r["TITLE"]), Empcd = S(r["EMPCD"]),
-                    Sort = Convert.ToInt32(r["SORT_ORDER"]), Name = U(r["CNAME"]), Pending = Convert.ToInt32(r["PENDING"])
+                    Sort = Convert.ToInt32(r["SORT_ORDER"]), Name = U(r["CNAME"])
                 }, new OracleParameter("C", b.ChartId))).ToDictionary(x => x.Id);
+            // cấp trên "thật" của 1 hộp = người gần nhất phía trên (bỏ qua hộp Trống / Nhóm)
+            string? EffBoss(int id)
+            {
+                var p = cur[id].Parent; int guard = 0;
+                while (p is int pid && cur.TryGetValue(pid, out var pn) && guard++ < 200)
+                {
+                    if (pn.Type == "PERSON" && !string.IsNullOrEmpty(pn.Empcd)) return pn.Empcd;
+                    p = pn.Parent;
+                }
+                return null;
+            }
+            var boxesOf = cur.Values.Where(c => c.Type == "PERSON" && !string.IsNullOrEmpty(c.Empcd))
+                             .GroupBy(c => c.Empcd!).ToDictionary(g => g.Key, g => g.Select(c => c.Id).ToList());
 
-            // tên + đang làm của các mã; Excel hay làm rớt số 0 đầu -> thử thêm bản đệm đủ 8 số
+            // tên + đang làm; Excel hay rớt số 0 đầu -> thử bản đệm đủ 8 số
             static string Pad(string e) => e.All(char.IsDigit) && e.Length < 8 ? e.PadLeft(8, '0') : e;
             var info = new Dictionary<string, (string? Name, bool Active)>();
-            var codes = rows.Where(r => !string.IsNullOrEmpty(r.Empcd)).SelectMany(r => new[] { r.Empcd!, Pad(r.Empcd!) }).Distinct().ToList();
+            var codes = rows.SelectMany(r => new[] { r.Empcd!, Pad(r.Empcd!), r.Boss ?? "", Pad(r.Boss ?? "") }).Where(x => x != "").Distinct().ToList();
             foreach (var chunk in codes.Chunk(500))
             {
-                var ps = chunk.Select((e, i) => new OracleParameter($"E{i}", e)).ToArray();
-                foreach (var x in await _db.ExecuteQueryAsync($"SELECT EMPCD, CNAME, JEAJIKGB FROM HRMS.ECM100 WHERE EMPCD IN ({string.Join(",", ps.Select(p => ":" + p.ParameterName))})",
+                var ps = chunk.Select((e, k) => new OracleParameter($"E{k}", e)).ToArray();
+                foreach (var x in await _db.ExecuteQueryAsync($"SELECT EMPCD, CNAME, JEAJIKGB FROM HRMS.ECM100 WHERE EMPCD IN ({string.Join(",", ps.Select(q => ":" + q.ParameterName))})",
                              r => (E: r["EMPCD"].ToString()!, N: U(r["CNAME"]), A: S(r["JEAJIKGB"]) == "Y"), ps))
                     info[x.E] = (x.N, x.A);
             }
+            string Norm(string e) => info.ContainsKey(e) ? e : info.ContainsKey(Pad(e)) ? Pad(e) : boxesOf.ContainsKey(Pad(e)) ? Pad(e) : e;
 
-            var bySttCount = rows.Where(r => !string.IsNullOrEmpty(r.Stt)).GroupBy(r => r.Stt!).ToDictionary(g => g.Key, g => g.Count());
-            var bySttRow = rows.Where(r => !string.IsNullOrEmpty(r.Stt)).GroupBy(r => r.Stt!).ToDictionary(g => g.Key, g => g.First());
-            var seenEmp = new HashSet<string>(); var seenNode = new HashSet<int>();
-            var res = new List<(ImportRow R, string? Type, string? Emp, string? Name, int? Keep, string? Err, string? Warn)>();
+            // từng dòng -> hộp (khóa: "n{id}" hộp cũ, "w{emp}" hộp mới)
+            var used = new Dictionary<string, int>();   // emp -> số dòng đã khớp (1 người đứng nhiều hộp: dòng thứ k khớp hộp thứ k)
+            var res = new List<(ImportRow R, string Emp, string? Name, string? BossEmp, string? BossName, int? Keep, string Key, string? Err, string? Warn)>();
+            var fileEmps = rows.Where(r => !r.Delete).Select(r => Norm(r.Empcd!)).ToHashSet();
+            // người được ghi làm cấp trên của ai đó trong file (người mới không ghi cấp trên mà là sếp -> đặt trên cùng, không vào "Chưa xếp chỗ")
+            var fileBosses = rows.Where(r => !r.Delete && !string.IsNullOrWhiteSpace(r.Boss)).Select(r => Norm(r.Boss!)).ToHashSet();
+            bool chartEmpty = !boxesOf.Any();
             foreach (var r in rows)
             {
-                string? err = null, warn = null, name = null, emp = string.IsNullOrEmpty(r.Empcd) ? null : r.Empcd;
-                if (string.IsNullOrEmpty(r.Stt)) err = "Thiếu STT";
-                else if (bySttCount[r.Stt] > 1) err = $"STT {r.Stt} bị lặp";
-                if (!string.IsNullOrEmpty(r.ParentStt))
+                string emp = Norm(r.Empcd!); string? err = null, warn = null, name = null;
+                if (info.TryGetValue(emp, out var me)) { name = me.Name; if (!me.Active) warn = "NV đã nghỉ việc"; }
+                else if (!boxesOf.ContainsKey(emp)) err = $"Không có mã NV {r.Empcd}";
+                string? boss = r.Boss == null ? null : Norm(r.Boss); string? bossName = null;
+                if (boss != null)
                 {
-                    if (r.ParentStt == r.Stt) err ??= "Cấp trên là chính dòng này";
-                    else if (!bySttRow.ContainsKey(r.ParentStt)) err ??= $"Không có dòng STT {r.ParentStt} để làm cấp trên";
+                    if (boss == emp) err ??= "Cấp trên là chính người này";
+                    else if (!boxesOf.ContainsKey(boss) && !fileEmps.Contains(boss)) err ??= $"Cấp trên {r.Boss} không có trong sơ đồ / file";
+                    bossName = info.TryGetValue(boss, out var bi) ? bi.Name : null;
                 }
-                var type = ImportType(r.Type, emp != null);
-                if (type == null) err ??= $"Loại “{r.Type}” không hợp lệ (Người / Trống / Nhóm)";
-                else if (type != "PERSON" && emp != null) err ??= $"Hộp loại {(type == "VACANT" ? "Trống" : "Nhóm")} không được có mã NV";
-                if (emp != null)
-                {
-                    if (!info.ContainsKey(emp) && info.ContainsKey(Pad(emp))) emp = Pad(emp);
-                    if (!info.TryGetValue(emp, out var x)) err ??= $"Không có mã NV {emp}";
-                    else { name = x.Name; if (!x.Active) warn = "NV đã nghỉ việc"; }
-                    // 1 người đứng nhiều hộp trong cùng sơ đồ là có thật (13 trường hợp lúc 24/12/2026) -> chỉ cảnh báo
-                    if (!seenEmp.Add(emp)) warn = (warn == null ? "" : warn + "; ") + "Mã NV này có ở nhiều hộp";
-                }
-                else if (type == "PERSON" && string.IsNullOrEmpty(r.Title)) warn = "Hộp người chưa có mã NV / chức năng";
-                int? keep = null;
-                if (r.NodeId is int nid)
-                {
-                    if (!cur.ContainsKey(nid)) warn = (warn == null ? "" : warn + "; ") + "Mã hộp không còn trong sơ đồ — sẽ thêm hộp mới";
-                    else if (!seenNode.Add(nid)) warn = (warn == null ? "" : warn + "; ") + "Mã hộp lặp (dòng chép) — sẽ thêm hộp mới";
-                    else keep = nid;
-                }
-                res.Add((r, type, emp, name, keep, err, warn));
-            }
-            // vòng lặp cấp trên (A dưới B, B dưới A)
-            foreach (var r in res.Where(x => x.Err == null).ToList())
-            {
-                var seen = new HashSet<string>(); var s = r.R.Stt; bool loop = false;
-                while (!string.IsNullOrEmpty(s) && bySttRow.TryGetValue(s, out var rr))
-                {
-                    if (!seen.Add(s)) { loop = true; break; }
-                    s = rr.ParentStt;
-                }
-                if (loop) { int i = res.IndexOf(r); res[i] = r with { Err = "Cấp trên bị vòng lặp" }; }
+                int k = used.GetValueOrDefault(emp); used[emp] = k + 1;
+                int? keep = boxesOf.TryGetValue(emp, out var bx) && k < bx.Count ? bx[k] : null;
+                if (k > 0 && keep == null) warn = (warn == null ? "" : warn + "; ") + "Mã NV này có 2 dòng trong file — sẽ thêm 1 hộp nữa cho người này (xoá bớt 1 dòng nếu gõ trùng)";
+                if (r.Delete && keep == null) warn = (warn == null ? "" : warn + "; ") + "Không có trong sơ đồ — bỏ qua cột Xoá";
+                res.Add((r, emp, name, boss, bossName, keep, keep is int kid ? "n" + kid : "w" + emp + "#" + k, err, warn));
             }
 
-            // so với sơ đồ hiện tại
-            var keepBySttMap = res.Where(x => !string.IsNullOrEmpty(x.R.Stt)).GroupBy(x => x.R.Stt!).ToDictionary(g => g.Key, g => g.First().Keep);
-            string Action((ImportRow R, string? Type, string? Emp, string? Name, int? Keep, string? Err, string? Warn) x)
+            // hộp "Chưa xếp chỗ" có sẵn?
+            int? unplacedId = cur.Values.Where(c => c.Type == "GROUP" && c.Parent == null && c.Title == UnplacedTitle).Select(c => (int?)c.Id).FirstOrDefault();
+            // hộp đích của 1 mã NV cấp trên: hộp cũ đầu tiên, hoặc hộp mới của người đó trong file
+            string? TargetKey(string bossEmp) =>
+                boxesOf.TryGetValue(bossEmp, out var bb) ? "n" + bb[0] : res.Where(x => x.Emp == bossEmp && x.Keep == null && !x.R.Delete).Select(x => x.Key).FirstOrDefault();
+
+            // hành động + cha mới (để kiểm vòng lặp)
+            var finalParent = cur.Values.ToDictionary(c => "n" + c.Id, c => c.Parent is int pp ? "n" + pp : null);
+            var acts = new List<(int I, string Action, string? NewParentKey, bool Unplaced, string? Change)>();
+            for (int i = 0; i < res.Count; i++)
             {
-                if (x.Keep is not int id) return "add";
-                var c = cur[id];
-                int? newParent = string.IsNullOrEmpty(x.R.ParentStt) ? null : keepBySttMap.GetValueOrDefault(x.R.ParentStt);
-                bool parentNew = !string.IsNullOrEmpty(x.R.ParentStt) && newParent == null;
-                if (parentNew || newParent != c.Parent) return "move";
-                if (x.Type != c.Type || (x.Emp ?? "") != (c.Empcd ?? "") || (x.R.Level ?? "") != (c.Level ?? "") || (x.R.Title ?? "") != (c.Title ?? "")) return "edit";
-                return "same";
+                var x = res[i];
+                if (x.Err != null) { acts.Add((i, "", null, false, null)); continue; }
+                if (x.R.Delete) { acts.Add((i, x.Keep != null ? "remove" : "same", null, false, null)); continue; }
+                string? np = x.BossEmp != null ? TargetKey(x.BossEmp) : null;
+                if (x.Keep is int id)
+                {
+                    var c = cur[id]; var ch = new List<string>();
+                    // khác chữ hoa/thường hoặc khoảng trắng thừa ("PROD SUPERVISOR" / "Prod Supervisor") = như cũ, không tính là sửa
+                    static bool Same(string? a, string? b) => string.Equals(System.Text.RegularExpressions.Regex.Replace((a ?? "").Trim(), @"\s+", " "),
+                                                                            System.Text.RegularExpressions.Regex.Replace((b ?? "").Trim(), @"\s+", " "), StringComparison.OrdinalIgnoreCase);
+                    bool lvlCh = x.R.Level != null && !Same(x.R.Level, c.Level), ttlCh = x.R.Title != null && !Same(x.R.Title, c.Title);
+                    if (lvlCh) ch.Add($"Cấp bậc: {c.Level ?? "—"} → {x.R.Level}");
+                    if (ttlCh) ch.Add($"Chức năng: {c.Title ?? "—"} → {x.R.Title}");
+                    if (!lvlCh || !ttlCh) res[i] = x = x with { R = new ImportRow { RowNo = x.R.RowNo, Empcd = x.R.Empcd, Boss = x.R.Boss, Delete = x.R.Delete,
+                                                                                     Level = lvlCh ? x.R.Level : null, Title = ttlCh ? x.R.Title : null } };
+                    bool move = x.BossEmp != null && x.BossEmp != EffBoss(id);
+                    if (move) { finalParent["n" + id] = np; ch.Insert(0, $"Cấp trên: {EffBoss(id) ?? "—"} → {x.BossEmp}"); }
+                    acts.Add((i, move ? "move" : ch.Count > 0 ? "edit" : "same", move ? np : null, false, ch.Count > 0 ? string.Join(" · ", ch) : null));
+                }
+                else
+                {
+                    // không ghi cấp trên: là sếp của người khác trong file / sơ đồ đang trống -> hộp trên cùng; còn lại -> "Chưa xếp chỗ"
+                    bool top = np == null && (fileBosses.Contains(x.Emp) || chartEmpty);
+                    bool unpl = np == null && !top;
+                    finalParent[x.Key] = np ?? (top ? null : "unplaced");
+                    acts.Add((i, "add", np, unpl, unpl ? "Vào nhóm “Chưa xếp chỗ” — kéo vào đúng chỗ trên sơ đồ" : top ? "Đặt ở trên cùng sơ đồ" : null));
+                }
             }
-            var kept = res.Where(x => x.Keep != null).Select(x => x.Keep!.Value).ToHashSet();
-            var removed = cur.Values.Where(c => !kept.Contains(c.Id)).ToList();
-            var data = res.Select(x => new
+            // ẩn hộp: cấp dưới lên cấp trên của hộp bị ẩn
+            foreach (var a in acts.Where(a => a.Action == "remove"))
             {
-                row = x.R.RowNo, stt = x.R.Stt, parentStt = x.R.ParentStt, type = x.Type, empcd = x.Emp, name = x.Name, level = x.R.Level, title = x.R.Title,
-                action = x.Err == null ? Action(x) : null, error = x.Err, warning = x.Warn
-            }).ToList();
+                var key = "n" + res[a.I].Keep; var up = finalParent.GetValueOrDefault(key);
+                foreach (var kv in finalParent.Where(kv => kv.Value == key).ToList()) finalParent[kv.Key] = up;
+                finalParent.Remove(key);
+            }
+            // vòng lặp cấp trên (A dưới B, B dưới A)
+            for (int a = 0; a < acts.Count; a++)
+            {
+                if (acts[a].Action is not ("move" or "add")) continue;
+                // chỉ báo dòng NẰM TRONG vòng lặp (đi lên lại gặp chính nó); dòng chỉ đi ngang qua vòng lặp của người khác thì không
+                var start = res[acts[a].I].Key; var seen = new HashSet<string>(); var p = finalParent.GetValueOrDefault(start); bool loop = false;
+                while (p != null && p != "unplaced" && finalParent.ContainsKey(p) && seen.Add(p)) { if (p == start) { loop = true; break; } p = finalParent[p]; }
+                if (loop) { var x = res[acts[a].I]; res[acts[a].I] = x with { Err = "Cấp trên bị vòng lặp (người này đang là cấp trên của cấp trên mới)" }; acts[a] = (acts[a].I, "", null, false, null); }
+            }
+
+            var data = acts.Select(a => { var x = res[a.I]; return new
+            {
+                // hiển thị đúng giá trị trong file (x.R đã bỏ phần trùng hiện tại để lúc lưu không ghi đè)
+                row = x.R.RowNo, empcd = x.Emp, name = x.Name, boss = x.BossEmp, bossName = x.BossName, level = rows[a.I].Level, title = rows[a.I].Title,
+                action = x.Err == null ? a.Action : null, change = a.Change, error = x.Err, warning = x.Warn
+            }; }).ToList();
             int errs = data.Count(x => x.error != null);
             var summary = new
             {
                 add = data.Count(x => x.action == "add"), edit = data.Count(x => x.action == "edit"), move = data.Count(x => x.action == "move"),
-                same = data.Count(x => x.action == "same"), remove = removed.Count, removePending = removed.Sum(c => c.Pending), errors = errs,
-                warnings = data.Count(x => x.warning != null)
+                same = data.Count(x => x.action == "same"), remove = data.Count(x => x.action == "remove"), errors = errs,
+                warnings = data.Count(x => x.warning != null), unplaced = acts.Count(a => a.Unplaced && res[a.I].Err == null),
+                untouched = cur.Values.Count(c => c.Type == "PERSON" && !string.IsNullOrEmpty(c.Empcd) && !res.Any(x => x.Keep == c.Id))
             };
-            var removedList = removed.Select(c => new
-            {
-                id = c.Id, type = c.Type, empcd = c.Empcd, name = c.Name, level = c.Level, title = c.Title, pending = c.Pending
-            }).ToList();
-            if (!b.Commit)
-                return Ok(new { success = true, committed = false, revision = chartRev, summary, data, removed = removedList });
-            if (errs > 0) return Ok(new { success = false, message = $"Còn {errs} dòng lỗi — sửa file rồi nhập lại", summary, data, removed = removedList });
+            if (!b.Commit) return Ok(new { success = true, committed = false, revision = chartRev, summary, data });
+            if (errs > 0) return Ok(new { success = false, message = $"Còn {errs} dòng lỗi — sửa file rồi nhập lại", summary, data });
             if (b.Revision != null && b.Revision != chartRev)
                 return Ok(new { success = false, message = "Sơ đồ vừa được sửa sau lúc xem trước — bấm Xem trước lại rồi lưu" });
 
-            // ghi: cha trước con (theo cây trong file), thứ tự anh em = thứ tự dòng
             await using var tx = await _db.BeginTransactionAsync();
-            var idBySt = new Dictionary<string, int>();
-            var children = res.GroupBy(x => x.R.ParentStt ?? "").ToDictionary(g => g.Key, g => g.ToList());
-            var queue = new Queue<string>(); queue.Enqueue("");
-            int added = 0, updated = 0;
-            while (queue.Count > 0)
+            var maxSort = cur.Values.GroupBy(c => c.Parent ?? 0).ToDictionary(g => g.Key, g => g.Max(c => c.Sort));
+            int NextSort(int? parent) { var k = parent ?? 0; var s2 = maxSort.GetValueOrDefault(k, -10) + 10; maxSort[k] = s2; return s2; }
+            async Task<int> Insert(int? parent, string type, string? emp, string? lvl, string? ttl)
             {
-                var pk = queue.Dequeue();
-                if (!children.TryGetValue(pk, out var kids)) continue;
-                int? parentId = pk == "" ? null : idBySt[pk];
-                int sort = 0;
-                foreach (var x in kids)
+                var outId = new OracleParameter("OUT_ID", OracleDbType.Decimal, System.Data.ParameterDirection.Output);
+                await _db.ExecuteNonQueryAsync(tx, @"
+                    INSERT INTO HRMS.HR_ORG_NODE (CHART_ID, PARENT_ID, NODE_TYPE, LEVEL_NAME, TITLE, EMPCD, SORT_ORDER, UPDT_ID)
+                    VALUES (:C, :P, :T, :L, :TT, :E, :S, :U) RETURNING ID INTO :OUT_ID",
+                    new OracleParameter("C", b.ChartId), new OracleParameter("P", (object?)parent ?? DBNull.Value), new OracleParameter("T", type),
+                    OracleNv(lvl)("L"), OracleNv(ttl)("TT"), new OracleParameter("E", (object?)emp ?? DBNull.Value), new OracleParameter("S", NextSort(parent)),
+                    new OracleParameter("U", v.Empcd), outId);
+                return (int)((Oracle.ManagedDataAccess.Types.OracleDecimal)outId.Value).Value;
+            }
+            var idOf = cur.Keys.ToDictionary(id => "n" + id, id => id);
+            // thêm hộp mới: cấp trên trước, cấp dưới sau (cấp trên cũng có thể là người mới trong file).
+            // Nhóm "Chưa xếp chỗ" tạo SAU các hộp khác để nằm cuối sơ đồ.
+            var pending = acts.Where(a => a.Action == "add").ToList(); int added = 0;
+            for (int pass = 0; pending.Count > 0 && pass < 50; pass++)
+            {
+                if (pending.All(a => a.Unplaced) && unplacedId == null)
+                    unplacedId = await Insert(null, "GROUP", null, null, UnplacedTitle);
+                foreach (var a in pending.ToList())
                 {
-                    var lvl = OracleNv(x.R.Level); var ttl = OracleNv(x.R.Title);
-                    if (x.Keep is int id)
-                    {
-                        await _db.ExecuteNonQueryAsync(tx, @"
-                            UPDATE HRMS.HR_ORG_NODE SET PARENT_ID = :P, NODE_TYPE = :T, LEVEL_NAME = :L, TITLE = :TT, EMPCD = :E, SORT_ORDER = :S,
-                                   UPDT_ID = :U, UPDT_DT = SYSDATE
-                             WHERE ID = :ID AND CHART_ID = :C",
-                            new OracleParameter("P", (object?)parentId ?? DBNull.Value), new OracleParameter("T", x.Type), lvl("L"), ttl("TT"),
-                            new OracleParameter("E", (object?)x.Emp ?? DBNull.Value), new OracleParameter("S", sort),
-                            new OracleParameter("U", v.Empcd), new OracleParameter("ID", id), new OracleParameter("C", b.ChartId));
-                        idBySt[x.R.Stt!] = id; updated++;
-                    }
-                    else
-                    {
-                        var outId = new OracleParameter("OUT_ID", OracleDbType.Decimal, System.Data.ParameterDirection.Output);
-                        await _db.ExecuteNonQueryAsync(tx, @"
-                            INSERT INTO HRMS.HR_ORG_NODE (CHART_ID, PARENT_ID, NODE_TYPE, LEVEL_NAME, TITLE, EMPCD, SORT_ORDER, UPDT_ID)
-                            VALUES (:C, :P, :T, :L, :TT, :E, :S, :U) RETURNING ID INTO :OUT_ID",
-                            new OracleParameter("C", b.ChartId), new OracleParameter("P", (object?)parentId ?? DBNull.Value), new OracleParameter("T", x.Type),
-                            lvl("L"), ttl("TT"), new OracleParameter("E", (object?)x.Emp ?? DBNull.Value), new OracleParameter("S", sort),
-                            new OracleParameter("U", v.Empcd), outId);
-                        idBySt[x.R.Stt!] = (int)((Oracle.ManagedDataAccess.Types.OracleDecimal)outId.Value).Value; added++;
-                    }
-                    sort += 10;
-                    queue.Enqueue(x.R.Stt!);
+                    int? parent;
+                    if (a.Unplaced) { if (unplacedId == null) continue; parent = unplacedId; }
+                    else if (a.NewParentKey == null) parent = null;   // hộp trên cùng
+                    else if (idOf.TryGetValue(a.NewParentKey, out var pid)) parent = pid;
+                    else continue;
+                    var x = res[a.I];
+                    idOf[x.Key] = await Insert(parent, "PERSON", x.Emp, x.R.Level, x.R.Title);
+                    pending.Remove(a); added++;
                 }
             }
-            foreach (var c in removed)
-                await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_ORG_NODE SET IS_ACTIVE = 0, UPDT_ID = :U, UPDT_DT = SYSDATE WHERE ID = :N AND CHART_ID = :C",
-                    new OracleParameter("U", v.Empcd), new OracleParameter("N", c.Id), new OracleParameter("C", b.ChartId));
+            int moved = 0, edited = 0;
+            foreach (var a in acts.Where(a => a.Action is "move" or "edit"))
+            {
+                var x = res[a.I]; int id = x.Keep!.Value;
+                int? newParent = a.Action == "move" && a.NewParentKey != null ? idOf[a.NewParentKey] : cur[id].Parent;
+                bool mv = a.Action == "move";
+                await _db.ExecuteNonQueryAsync(tx, $@"
+                    UPDATE HRMS.HR_ORG_NODE SET {(mv ? "PARENT_ID = :P, SORT_ORDER = :S, " : "")}LEVEL_NAME = NVL(:L, LEVEL_NAME), TITLE = NVL(:TT, TITLE),
+                           UPDT_ID = :U, UPDT_DT = SYSDATE WHERE ID = :ID AND CHART_ID = :C",
+                    (mv ? new[] { new OracleParameter("P", (object?)newParent ?? DBNull.Value), new OracleParameter("S", NextSort(newParent)) } : Array.Empty<OracleParameter>())
+                    .Concat(new[] { OracleNv(x.R.Level)("L"), OracleNv(x.R.Title)("TT"), new OracleParameter("U", v.Empcd), new OracleParameter("ID", id), new OracleParameter("C", b.ChartId) }).ToArray());
+                if (mv) moved++; else edited++;
+            }
+            int removedN = 0;
+            foreach (var a in acts.Where(a => a.Action == "remove")) { await RemoveNodeAsync(tx, res[a.I].Keep!.Value, v.Empcd); removedN++; }
             await BumpRevisionAsync(tx, b.ChartId, v.Empcd);
             await tx.CommitAsync();
-            return Ok(new { success = true, committed = true, message = $"Đã nhập sơ đồ: thêm {added}, cập nhật {updated}, ẩn {removed.Count} hộp" });
+            return Ok(new { success = true, committed = true,
+                message = $"Đã nhập: thêm {added}, chuyển {moved}, sửa {edited}, ẩn {removedN}" + (summary.unplaced > 0 ? $" — {summary.unplaced} người ở nhóm “{UnplacedTitle}”, kéo vào đúng chỗ" : "") });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
@@ -831,6 +875,10 @@ public class OrgChartController : ControllerBase
             if (!await InChart(b.Id)) return Ok(new { success = false, message = "Hộp không thuộc sơ đồ này" });
             if (b.ParentId != null)
             {
+                // Hoàn tác đưa người về nhóm "Chưa xếp chỗ" đã tự ẩn (hết người) -> mở lại nhóm (25/12/2026)
+                await _db.ExecuteNonQueryAsync(tx, "UPDATE HRMS.HR_ORG_NODE SET IS_ACTIVE = 1, UPDT_ID = :U, UPDT_DT = SYSDATE WHERE ID = :N AND CHART_ID = :C AND IS_ACTIVE = 0 AND NODE_TYPE = 'GROUP' AND TITLE = :T",
+                    new OracleParameter("U", v.Empcd), new OracleParameter("N", b.ParentId), new OracleParameter("C", b.ChartId),
+                    new OracleParameter("T", OracleDbType.NVarchar2) { Value = UnplacedTitle });
                 if (!await InChart(b.ParentId.Value)) return Ok(new { success = false, message = "Cấp trên không thuộc sơ đồ này" });
                 if (await IsDescendantAsync(tx, b.ParentId.Value, b.Id)) return Ok(new { success = false, message = "Không thể đặt vào chính hộp này hoặc hộp bên dưới nó" });
             }

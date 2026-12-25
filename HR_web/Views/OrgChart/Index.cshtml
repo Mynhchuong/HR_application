@@ -87,6 +87,20 @@
     .oc-node.drop-child { outline: 3px dashed #16a34a; outline-offset: 3px; background: #f0fdf4; }
     .oc-node.drop-before { box-shadow: -7px 0 0 #16a34a; } .oc-node.drop-after { box-shadow: 7px 0 0 #16a34a; }
     .oc-mini.drop-before { box-shadow: 0 -6px 0 #16a34a; } .oc-mini.drop-after { box-shadow: 0 6px 0 #16a34a; }
+    /* 25/12/2026 — kéo thả dễ thấy: chữ báo cạnh con trỏ; khung "Kéo vào sơ đồ" (Chưa xếp chỗ + tìm NV) */
+    .oc-drop-tip { position: fixed; z-index: 3000; pointer-events: none; display: none; max-width: 300px; padding: 5px 10px; border-radius: 8px;
+                   background: #14532d; color: #fff; font-size: .78rem; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.22); }
+    .oc-drop-tip.bad { background: #991b1b; }
+    .oc-side { position: fixed; right: 16px; top: 170px; width: 270px; max-height: calc(100vh - 210px); overflow: auto; z-index: 1040; display: none;
+               background: #fff; border: 1px solid #e2e8f0; border-radius: 14px; box-shadow: 0 10px 30px rgba(15,23,42,.16); padding: 10px 12px; }
+    .oc-side-h { display: flex; align-items: center; justify-content: space-between; font-weight: 800; font-size: .85rem; color: #0f172a; }
+    .oc-side h6 { font-size: .74rem; font-weight: 800; color: #475569; margin: 10px 0 6px; text-transform: uppercase; letter-spacing: .02em; }
+    .oc-side-item { display: flex; flex-direction: column; padding: 6px 9px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 6px;
+                    cursor: grab; font-size: .8rem; background: #f8fafc; }
+    .oc-side-item:hover { border-color: #16a34a; background: #f0fdf4; }
+    .oc-side-item .s { color: #64748b; font-size: .72rem; }
+    .oc-side input { width: 100%; height: 36px; border: 1px solid #cbd5e1; border-radius: 9px; padding: 0 10px; font-size: .85rem; }
+    .oc-wrap.with-side { margin-right: 290px; }   /* chừa chỗ cho khung bên phải, không che sơ đồ / nút zoom */
     .oc-pop { position: absolute; z-index: 1060; width: 290px; background: #fff; border: 1.5px solid #e2e8f0; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.18); padding: .6rem; }
     .oc-pop-h { display: flex; align-items: center; justify-content: space-between; gap: .4rem; font-size: .82rem; margin-bottom: .4rem; }
     .oc-pop input { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 9px; padding: .4rem .6rem; font-size: .85rem; margin-bottom: .35rem; }
@@ -246,6 +260,10 @@
             {
                 <label class="oc-btn mb-0 oc-editsw" id="ocEditSw" title="Hiện nút nhanh trên từng hộp + kéo thả để chuyển / đổi thứ tự"><input type="checkbox" id="ocEdit" onchange="setEdit(this.checked)"><i class="bi bi-pencil-square"></i> Chế độ sửa</label>
             }
+            @if (isHr)
+            {
+                <button type="button" class="oc-btn" id="ocUndoBtn" style="display:none" onclick="undoLast()" title="Hoàn tác thao tác vừa làm (Ctrl+Z)"><i class="bi bi-arrow-counterclockwise me-1"></i>Hoàn tác <span id="ocUndoN"></span></button>
+            }
             <span style="flex:1"></span>
             <span class="oc-grp" id="ocZoom">
                 <span class="oc-seg"><button type="button" class="oc-btn" onclick="expandAll(true)">@tx["expandAll"]</button><button type="button" class="oc-btn" onclick="expandAll(false)">@tx["collapse"]</button></span>
@@ -264,10 +282,14 @@
         @if (isHr)
         {
             <div class="oc-mode sel" id="ocSelBar" style="display:none"><i class="bi bi-check2-square"></i>
-                <span>Bấm vào các hộp cần xoá · đã chọn <b id="ocSelN">0</b> hộp</span><span style="flex:1"></span>
+                <span>Bấm vào các hộp để chọn · đã chọn <b id="ocSelN">0</b> hộp</span><span style="flex:1"></span>
                 <button type="button" class="oc-btn" onclick="clearSelect()">Bỏ chọn</button>
                 <button type="button" class="oc-btn" onclick="endSelect()">Xong</button>
+                <button type="button" class="oc-btn pri" id="ocSelMove" onclick="startMoveSelected()" disabled><i class="bi bi-arrow-return-right me-1"></i>Chuyển vào dưới…</button>
                 <button type="button" class="oc-btn red" id="ocSelDel" onclick="deleteSelected()" disabled><i class="bi bi-trash me-1"></i>Xoá các hộp đã chọn</button></div>
+            <div class="oc-mode pick" id="ocMoveBar" style="display:none"><i class="bi bi-hand-index"></i>
+                <span>Bấm vào hộp sẽ làm <b>cấp trên</b> của <b id="ocMoveN"></b> hộp đã chọn</span><span style="flex:1"></span>
+                <button type="button" class="oc-btn" onclick="cancelMoveSelected()">Huỷ</button></div>
         }
         <div class="oc-mode branch" id="ocBranch" style="display:none"><i class="bi bi-diagram-2"></i>
             <span>@tx["viewing"]: <b id="ocBranchName"></b></span><span style="flex:1"></span>
@@ -277,6 +299,19 @@
         <div class="oc-wrap" id="ocWrap">
             <div class="oc-canvas" id="ocCanvas"><div class="oc-empty">@tx["loading"]</div></div>
         </div>
+        @if (isHr)
+        {
+            <div class="oc-side" id="ocSide">
+                <div class="oc-side-h"><span><i class="bi bi-hand-index-thumb me-1"></i>Kéo vào sơ đồ</span>
+                    <button type="button" class="btn-close" style="font-size:.6rem" title="Ẩn khung" aria-label="Ẩn khung" onclick="hideSide()"></button></div>
+                <div class="oc-sub small mt-1">Kéo thả lên hộp sẽ làm cấp trên (mép trái / phải = đứng cạnh).</div>
+                <div id="ocSideUnpl"></div>
+                <h6>Thêm người</h6>
+                <input id="ocSideQ" type="search" placeholder="Tìm mã NV / tên…" autocomplete="off" aria-label="Tìm nhân viên để kéo vào sơ đồ">
+                <div id="ocSideRes" class="mt-2"></div>
+            </div>
+            <div class="oc-drop-tip" id="ocDropTip"></div>
+        }
     </div>
     <datalist id="ocLevels"></datalist>
 </div>
@@ -299,7 +334,7 @@
 <div class="modal fade" id="ocImp" tabindex="-1"><div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content" style="border-radius:16px">
     <div class="modal-header py-2"><h6 class="modal-title" style="font-weight:800"><i class="bi bi-upload me-1"></i>Nhập Excel vào “<span id="ocImpName"></span>”</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
     <div class="modal-body">
-        <div class="oc-sub mb-2">Dùng file mẫu (Quản trị → <a href="#" onclick="importTemplate();return false">Tải file mẫu</a>). File là <b>toàn bộ sơ đồ</b>: hộp không còn trong file sẽ bị ẩn. Bấm chọn file để xem trước, chưa lưu ngay.</div>
+        <div class="oc-sub mb-2">Dùng file mẫu (Quản trị → <a href="#" onclick="importTemplate();return false">Tải file mẫu</a>): mỗi người 1 dòng, khớp theo <b>Mã NV</b>. Ô trống = giữ như cũ; người không có trong file vẫn giữ nguyên; bỏ người thì ghi X ở cột Xoá. Bấm chọn file để xem trước, chưa lưu ngay.</div>
         <input type="file" id="ocImpFile" class="form-control" accept=".xlsx">
         <div id="ocImpRes" class="mt-3"></div>
     </div>
@@ -419,7 +454,7 @@
         $('ocCanvas').innerHTML = `<div class="oc-empty">${TX.loading}</div>`;
         const d = await getJson(`${URL.chart}?id=${id}`);
         if (!d.success) { $('ocCanvas').innerHTML = `<div class="oc-empty">${esc(d.message || '')}</div>`; return; }
-        if (!chart || chart.id !== id) { preFit = null; scale = 1; }   // sang sơ đồ khác: bỏ "Xem toàn bộ", về 100%
+        if (!chart || chart.id !== id) { preFit = null; scale = 1; undoStack.length = 0; updUndo(); }   // sang sơ đồ khác: bỏ "Xem toàn bộ", về 100%, bỏ lịch sử hoàn tác
         chart = d.chart; nodes = d.nodes || []; canPropose = !!d.canPropose;
         if ([...$('ocSel').options].some(o => +o.value === id)) $('ocSel').value = id;   // mở từ hàng chờ / sơ đồ mới -> ô chọn khớp
         $('ocLevels').innerHTML = (d.levels || []).map(l => `<option value="${esc(l)}"></option>`).join('');
@@ -494,6 +529,7 @@
     }
 
     function render() {
+        renderSide();
         if (branchId && !byId[branchId]) branchId = null;   // hộp đang xem nhánh vừa bị xoá
         const roots = branchId ? [byId[branchId]] : (kids[0] || []);
         const bb = $('ocBranch');
@@ -649,6 +685,10 @@
         if (q) { e.stopPropagation(); quickAct(q.dataset.qa, +q.closest('[data-id]').dataset.id); return; }
         const n = e.target.closest('[data-id]'); if (!n) return;
         const id = +n.dataset.id;
+        if (movePick) {   // đang chọn cấp trên cho các hộp đã chọn
+            if (movePick.includes(id) || movePick.some(m => isUnder(id, m))) { toast('Không chọn được hộp đang chuyển hoặc hộp bên dưới nó', 'warning'); return; }
+            moveSelectedTo(id); return;
+        }
         if (selMode) {   // đang chọn nhiều: bấm hộp = chọn / bỏ chọn, không mở chi tiết
             selected.has(id) ? selected.delete(id) : selected.add(id);
             n.classList.toggle('sel', selected.has(id)); updSelBar(); return;
@@ -661,7 +701,7 @@
     });
     function endPick() { pick = null; $('ocPick').style.display = 'none'; render(); }
     window.cancelPick = () => { const d = pick; endPick(); if (d) showNode(d.id, d); };
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && pick) cancelPick(); else if (e.key === 'Escape' && selMode) endSelect(); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && movePick) cancelMoveSelected(); else if (e.key === 'Escape' && pick) cancelPick(); else if (e.key === 'Escape' && selMode) endSelect(); });
 
     // ── HR chọn nhiều hộp rồi xoá 1 lần (22/12/2026) — cấp dưới chuyển lên cấp trên như nút "Xoá hộp" ──
     function updSelBar() {
@@ -669,6 +709,7 @@
         bar.style.display = selMode ? '' : 'none';
         $('ocSelN').textContent = selected.size;
         $('ocSelDel').disabled = !selected.size;
+        if ($('ocSelMove')) $('ocSelMove').disabled = !selected.size;
     }
     window.startSelect = () => { if (pick) endPick(); selMode = true; selected.clear(); updSelBar(); $('ocSelBar').scrollIntoView({ block: 'nearest' }); };
     window.endSelect = () => { selMode = false; selected.clear(); updSelBar(); render(); };
@@ -690,13 +731,101 @@
         refreshCharts();
     };
 
+    // ── Chọn nhiều rồi chuyển vào dưới 1 hộp (25/12/2026) — trước chỉ xoá được, chuyển phải kéo từng người ──
+    let movePick = null;
+    window.startMoveSelected = () => {
+        if (!selected.size) return;
+        movePick = [...selected];
+        $('ocSelBar').style.display = 'none'; $('ocMoveN').textContent = movePick.length; $('ocMoveBar').style.display = '';
+    };
+    window.cancelMoveSelected = () => { movePick = null; $('ocMoveBar').style.display = 'none'; updSelBar(); };
+    async function moveSelectedTo(target) {
+        // bỏ hộp đã có cấp trên cũng được chọn (chuyển cấp trên là kéo theo cả nhánh)
+        const ids = movePick.filter(id => !movePick.some(o => o !== id && isUnder(id, o)));
+        const batch = ids.map(snapPos); let fail = 0;
+        for (const id of ids) {
+            const d = await postJson(URL.place, { ChartId: chart.id, Id: id, ParentId: target, BeforeId: null });
+            if (!d.success) { fail++; batch.splice(batch.findIndex(b => b.id === id), 1); }
+        }
+        pushUndo(batch);
+        movePick = null; selMode = false; selected.clear(); $('ocMoveBar').style.display = 'none'; updSelBar();
+        toast(fail ? `Chuyển được ${ids.length - fail}/${ids.length} hộp` : `Đã chuyển ${ids.length} hộp xuống dưới “${nameOf(byId[target])}”`, fail ? 'warning' : 'success');
+        open.add(target);
+        await loadChart(chart.id, { focus: target, keepQuery: true, keepBranch: true });
+        refreshCharts();
+    }
+
+    // ── Hoàn tác (nút + Ctrl/⌘+Z) cho kéo thả, chuyển nhiều hộp, thêm người từ khung bên phải (25/12/2026) ──
+    const undoStack = [];
+    function snapPos(id) {
+        const n = byId[id], sib = kids[(n && n.parentId) || 0] || [], i = sib.findIndex(x => x.id === id);
+        return { kind: 'move', id, parentId: (n && n.parentId) || null, beforeId: (sib[i + 1] || {}).id || null };
+    }
+    function pushUndo(batch) { if (!batch || !batch.length) return; undoStack.push(batch); if (undoStack.length > 20) undoStack.shift(); updUndo(); }
+    function updUndo() {
+        const b = $('ocUndoBtn'); if (!b) return;
+        b.style.display = undoStack.length ? '' : 'none';
+        $('ocUndoN').textContent = undoStack.length > 1 ? `(${undoStack.length})` : '';
+    }
+    window.undoLast = async () => {
+        const batch = undoStack.pop(); updUndo();
+        if (!batch || !chart) return;
+        let fail = 0;
+        for (const u of [...batch].reverse()) {
+            const d = u.kind === 'add' ? await postJson(URL.delMany, { ChartId: chart.id, Ids: [u.id] })
+                                       : await postJson(URL.place, { ChartId: chart.id, Id: u.id, ParentId: u.parentId, BeforeId: u.beforeId });
+            if (!d.success) fail++;
+        }
+        toast(fail ? `Hoàn tác được một phần (${fail} thao tác không làm lại được)` : 'Đã hoàn tác', fail ? 'warning' : 'success');
+        const f = batch.find(u => u.kind === 'move');
+        await loadChart(chart.id, { focus: f ? f.id : (f && f.parentId), keepQuery: true, keepBranch: true });
+        refreshCharts();
+    };
+    document.addEventListener('keydown', e => {
+        if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.key.toLowerCase() !== 'z' || !undoStack.length) return;
+        if (/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '') || document.querySelector('.modal.show')) return;
+        e.preventDefault(); undoLast();
+    });
+
     // ── Xem riêng 1 nhánh (sơ đồ nhiều nhánh như DEV 40 nhánh) ──
     window.showBranch = id => { branchId = id && byId[id] ? id : null; if (branchId) open.add(branchId); hitId = null; render(); $('ocWrap').scrollTo({ top: 0, left: 0 }); };
     window.branchUp = () => { const b = byId[branchId]; showBranch(b && b.parentId ? b.parentId : null); };
 
     // ═══ Chế độ sửa (HR, 22/12/2026 — HR báo thêm / sửa / chuyển khó) ═══
     const nameOf = x => !x ? '—' : x.type === 'GROUP' ? (x.title || x.level) : x.type === 'VACANT' ? TX.vacant : (x.nameU || x.title || x.empcd);
-    window.setEdit = on => { editMode = !!on; if (!on) closePop(); render(); };
+    window.setEdit = on => { editMode = !!on; sideHidden = false; if (!on) closePop(); render(); };
+    // ── Khung "Kéo vào sơ đồ" (25/12/2026): người ở nhóm "Chưa xếp chỗ" + tìm NV bất kỳ, kéo thẳng lên hộp ──
+    const UNPLACED = 'Chưa xếp chỗ';
+    let sideHidden = false, sideT = null;
+    window.hideSide = () => { sideHidden = true; renderSide(); };
+    function renderSide() {
+        const box = $('ocSide'); if (!box) return;
+        const show = editing() && !isMobile() && !sideHidden && !!chart;
+        box.style.display = show ? 'block' : 'none';
+        $('ocWrap').classList.toggle('with-side', show);
+        if (!show) return;
+        // ngang mép trên vùng sơ đồ (dưới thanh công cụ), không thấp hơn đầu trang
+        const wr = $('ocWrap').getBoundingClientRect();
+        box.style.top = Math.max(76, Math.round(wr.top)) + 'px';
+        box.style.maxHeight = `calc(100vh - ${Math.max(76, Math.round(wr.top)) + 20}px)`;
+        const grp = nodes.find(n => n.type === 'GROUP' && !n.parentId && (n.title || '') === UNPLACED);
+        const list = grp ? (kids[grp.id] || []) : [];
+        $('ocSideUnpl').innerHTML = list.length
+            ? `<h6>${UNPLACED} (${list.length})</h6>` + list.map(n => `<div class="oc-side-item" draggable="true" data-side-node="${n.id}"><span class="vni-font fw-bold">${esc(nameOf(n))}</span><span class="s">${esc([n.empcd, n.level].filter(Boolean).join(' · '))}</span></div>`).join('')
+            : '';
+    }
+    async function sideSearch() {
+        const v = ($('ocSideQ').value || '').trim();
+        if (v.length < 2) { $('ocSideRes').innerHTML = ''; return; }
+        let d = [];
+        try { d = (await getJson(`${URL.emp}?term=${encodeURIComponent(v)}`)) || []; } catch { }
+        $('ocSideRes').innerHTML = d.slice(0, 12).map(h => {
+            const ex = nodes.find(n => n.empcd === String(h.id));
+            return `<div class="oc-side-item" draggable="true" ${ex ? `data-side-node="${ex.id}"` : `data-side-emp="${esc(h.id)}"`}>` +
+                   `<span class="vni-font fw-bold">${esc(h.text)}</span><span class="s">${ex ? 'Đã có trên sơ đồ — kéo để chuyển chỗ' : 'Chưa có trên sơ đồ — kéo để thêm'}</span></div>`;
+        }).join('') || '<div class="oc-sub small">Không tìm thấy</div>';
+    }
+    if ($('ocSideQ')) $('ocSideQ').addEventListener('input', () => { clearTimeout(sideT); sideT = setTimeout(sideSearch, 300); });
 
     function quickAct(act, id) {
         const n = byId[id]; if (!n) return;
@@ -823,31 +952,65 @@
     }
 
     // ── Kéo thả (máy tính): thả giữa hộp = làm cấp dưới hộp đó; thả mép trái / phải (thẻ trong cụm: mép trên / dưới) = đứng trước / sau ──
-    let dragId = null, dropT = null, dropZone = null;
+    // 25/12/2026: kéo được cả từ khung "Kéo vào sơ đồ" (dragEmp = NV chưa có trên sơ đồ -> thêm mới), chữ báo cạnh con trỏ,
+    // kéo sát mép khung sơ đồ thì tự cuộn, mỗi lần thả lưu lại để Hoàn tác.
+    let dragId = null, dragEmp = null, dropT = null, dropZone = null, lastPt = null, scrollRaf = null;
+    const tip = $('ocDropTip');
+    const hideTip = () => { if (tip) tip.style.display = 'none'; };
+    const showTip = (txt, bad, e) => {
+        if (!tip) return;
+        tip.textContent = txt; tip.classList.toggle('bad', !!bad); tip.style.display = 'block';
+        tip.style.left = Math.min(e.clientX + 16, window.innerWidth - 310) + 'px'; tip.style.top = (e.clientY + 18) + 'px';
+    };
     const clearDrop = () => { $('ocCanvas').querySelectorAll('.drop-child,.drop-before,.drop-after').forEach(x => x.classList.remove('drop-child', 'drop-before', 'drop-after')); };
+    function autoScroll() {
+        if (!dragId && !dragEmp) { scrollRaf = null; return; }
+        if (lastPt) {
+            const w = $('ocWrap'), r = w.getBoundingClientRect(), M = 60, V = 16;
+            const dy = lastPt.y < r.top + M ? -V : lastPt.y > r.bottom - M ? V : 0;
+            const dx = lastPt.x < r.left + M ? -V : lastPt.x > r.right - M ? V : 0;
+            if (dx) w.scrollLeft += dx;
+            if (dy) { const before = w.scrollTop; w.scrollTop += dy; if (w.scrollTop === before) window.scrollBy(0, dy); }
+        }
+        scrollRaf = requestAnimationFrame(autoScroll);
+    }
+    const startDrag = () => { if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll); };
+    const endDrag = () => {
+        clearDrop(); hideTip(); dragId = null; dragEmp = null; dropT = null; lastPt = null;
+        document.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging'));
+    };
+    document.addEventListener('dragover', e => { if (dragId || dragEmp) lastPt = { x: e.clientX, y: e.clientY }; });
     $('ocCanvas').addEventListener('dragstart', e => {
         const el = e.target.closest('.oc-node[draggable=true]'); if (!el) return;
-        dragId = +el.dataset.id; el.classList.add('dragging'); closePop();
-        e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragId));
+        dragId = +el.dataset.id; dragEmp = null; el.classList.add('dragging'); closePop();
+        e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragId)); startDrag();
+    });
+    if ($('ocSide')) $('ocSide').addEventListener('dragstart', e => {
+        const el = e.target.closest('.oc-side-item'); if (!el) return;
+        dragId = el.dataset.sideNode ? +el.dataset.sideNode : null; dragEmp = dragId ? null : el.dataset.sideEmp;
+        el.classList.add('dragging'); closePop();
+        e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', String(dragId || dragEmp)); startDrag();
     });
     $('ocCanvas').addEventListener('dragover', e => {
-        if (!dragId) return;
+        if (!dragId && !dragEmp) return;
         const el = e.target.closest('.oc-node'); clearDrop(); dropT = null;
-        if (!el) return;
-        const tid = +el.dataset.id;
-        if (tid === dragId || isUnder(tid, dragId)) return;   // không thả vào chính nó / cấp dưới của nó
+        if (!el) { hideTip(); return; }
+        const tid = +el.dataset.id, t = byId[tid];
+        if (dragId && (tid === dragId || isUnder(tid, dragId))) { showTip('Không thả vào chính hộp này hoặc hộp bên dưới nó', true, e); return; }
         e.preventDefault();
         const r = el.getBoundingClientRect(), vert = el.classList.contains('oc-mini');
         const f = vert ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width;
         dropZone = f < (vert ? .3 : .25) ? 'before' : f > (vert ? .7 : .75) ? 'after' : 'child';
-        if (dropZone !== 'child' && !byId[tid].parentId && branchId === tid) dropZone = 'child';   // gốc nhánh đang xem: chỉ thả vào trong
+        if (dropZone !== 'child' && !t.parentId && branchId === tid) dropZone = 'child';   // gốc nhánh đang xem: chỉ thả vào trong
         dropT = tid; el.classList.add('drop-' + dropZone);
+        const nm = `“${nameOf(t)}”`;
+        showTip(dropZone === 'child' ? `Thả vào làm cấp dưới của ${nm}` : dropZone === 'before' ? (vert ? `Đặt phía trên ${nm}` : `Đặt bên trái ${nm}`) : (vert ? `Đặt phía dưới ${nm}` : `Đặt bên phải ${nm}`), false, e);
     });
-    $('ocCanvas').addEventListener('dragleave', e => { if (!e.relatedTarget || !$('ocCanvas').contains(e.relatedTarget)) clearDrop(); });
+    $('ocCanvas').addEventListener('dragleave', e => { if (!e.relatedTarget || !$('ocCanvas').contains(e.relatedTarget)) { clearDrop(); hideTip(); } });
     $('ocCanvas').addEventListener('drop', async e => {
         e.preventDefault();
-        const id = dragId, tid = dropT, zone = dropZone; clearDrop(); dragId = null; dropT = null;
-        if (!id || !tid || !chart) return;
+        const id = dragId, emp = dragEmp, tid = dropT, zone = dropZone; endDrag();
+        if ((!id && !emp) || !tid || !chart) return;
         const t = byId[tid];
         let parentId, beforeId = null;
         if (zone === 'child') parentId = tid;
@@ -856,14 +1019,28 @@
             const sib = (kids[parentId || 0] || []).filter(x => x.id !== id);
             beforeId = zone === 'before' ? tid : ((sib[sib.findIndex(x => x.id === tid) + 1] || {}).id || null);
         }
+        if (emp) {   // NV chưa có trên sơ đồ: thêm hộp mới dưới cấp trên, đứng cạnh thì đặt lại chỗ
+            const d = await postJson(URL.addMany, { ChartId: chart.id, ParentId: parentId, Rows: [{ Empcd: emp }], Commit: true });
+            if (!d.success) { toast(d.message || 'Thêm không được', 'error'); return; }
+            const newId = (d.ids || [])[0];
+            if (newId && zone !== 'child') await postJson(URL.place, { ChartId: chart.id, Id: newId, ParentId: parentId, BeforeId: beforeId });
+            if (newId) pushUndo([{ kind: 'add', id: newId }]);
+            toast(parentId ? `Đã thêm vào dưới “${nameOf(byId[parentId])}” — bấm Hoàn tác nếu nhầm` : 'Đã thêm vào sơ đồ (hộp trên cùng)', 'success');
+            if (parentId) open.add(parentId);
+            $('ocSideQ').value = ''; $('ocSideRes').innerHTML = '';
+            await loadChart(chart.id, { focus: newId || parentId, keepQuery: true, keepBranch: true });
+            refreshCharts(); return;
+        }
+        const snap = snapPos(id);
         const d = await postJson(URL.place, { ChartId: chart.id, Id: id, ParentId: parentId, BeforeId: beforeId });
         if (!d.success) { toast(d.message || 'Chuyển không được', 'error'); render(); return; }
-        toast(zone === 'child' ? `Đã chuyển “${nameOf(byId[id])}” xuống dưới “${nameOf(t)}”` : 'Đã đổi vị trí', 'success');
+        pushUndo([snap]);
+        toast(zone === 'child' ? `Đã chuyển “${nameOf(byId[id])}” xuống dưới “${nameOf(t)}” — bấm Hoàn tác nếu nhầm` : 'Đã đổi vị trí', 'success');
         if (parentId) open.add(parentId);
         await loadChart(chart.id, { focus: id, keepQuery: true, keepBranch: true });
         refreshCharts();
     });
-    $('ocCanvas').addEventListener('dragend', () => { clearDrop(); dragId = null; $('ocCanvas').querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
+    document.addEventListener('dragend', endDrag);
 
     // ── Chi tiết hộp ──
     // draft: giá trị HR đang sửa dở (khi quay lại từ "Chọn trên sơ đồ")
@@ -1158,34 +1335,30 @@
         $('ocImpName').textContent = chart.name || ''; $('ocImpFile').value = ''; $('ocImpRes').innerHTML = ''; $('ocImpSum').textContent = ''; $('ocImpSave').disabled = true;
         bootstrap.Modal.getOrCreateInstance($('ocImp')).show();
     };
-    const IMP_LBL = { add: 'Thêm', edit: 'Sửa', move: 'Chuyển cấp trên', same: 'Giữ nguyên', remove: 'Ẩn khỏi sơ đồ' };
-    const TYPE_LBL = { PERSON: 'Người', VACANT: 'Trống', GROUP: 'Nhóm' };
+    const IMP_LBL = { add: 'Thêm', edit: 'Sửa', move: 'Chuyển cấp trên', same: 'Giữ nguyên', remove: 'Bỏ khỏi sơ đồ' };
+    // Nhập theo danh sách người (25/12/2026): khớp theo Mã NV, ô trống = giữ như cũ, người mới không cấp trên -> "Chưa xếp chỗ"
     function renderImport() {
         if (!imp) return;
         const sm = imp.summary || {};
         const chip = (k, cls, n, lbl) => `<button type="button" class="oc-imp-chip ${cls} ${impFilter === k ? 'on' : ''}" data-f="${k}">${lbl}<b>${n}</b></button>`;
-        let h = `<div class="oc-imp-chips mb-2">` + chip('changed', '', (sm.add || 0) + (sm.edit || 0) + (sm.move || 0) + (sm.errors || 0), 'Có thay đổi / lỗi') +
-            (sm.errors ? chip('err', 'err', sm.errors, 'Lỗi') : '') + chip('add', 'add', sm.add || 0, 'Thêm') + chip('edit', 'edit', sm.edit || 0, 'Sửa') +
-            chip('move', 'move', sm.move || 0, 'Chuyển') + chip('remove', 'remove', sm.remove || 0, 'Ẩn') + chip('same', '', sm.same || 0, 'Giữ nguyên') +
+        let h = `<div class="oc-imp-chips mb-2">` + chip('changed', '', (sm.add || 0) + (sm.edit || 0) + (sm.move || 0) + (sm.remove || 0) + (sm.errors || 0), 'Có thay đổi / lỗi') +
+            (sm.errors ? chip('err', 'err', sm.errors, 'Lỗi') : '') + chip('add', 'add', sm.add || 0, 'Thêm') + chip('move', 'move', sm.move || 0, 'Chuyển') +
+            chip('edit', 'edit', sm.edit || 0, 'Sửa') + chip('remove', 'remove', sm.remove || 0, 'Bỏ') + chip('same', '', sm.same || 0, 'Giữ nguyên') +
             chip('all', '', (imp.data || []).length, 'Tất cả dòng') + `</div>`;
-        if (sm.remove && sm.removePending) h += `<div class="text-warning small mb-2"><i class="bi bi-exclamation-triangle me-1"></i>${sm.removePending} đề xuất đang chờ duyệt nằm trên hộp sẽ bị ẩn.</div>`;
-        if (impFilter === 'remove') {
-            const rm = imp.removed || [];
-            h += rm.length ? `<table class="oc-bulk-tbl"><thead><tr><th></th><th>Loại</th><th>Mã NV</th><th>Họ tên</th><th>Cấp bậc</th><th>Chức năng</th></tr></thead><tbody>` +
-                rm.map(r => `<tr><td><span class="oc-imp-tag remove">Ẩn</span></td><td>${TYPE_LBL[r.type] || r.type}</td><td>${esc(r.empcd || '')}</td><td>${esc(r.name || (r.type === 'VACANT' ? TX.vacant : ''))}</td><td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td></tr>`).join('') +
-                '</tbody></table>' : `<div class="oc-sub py-3 text-center">Không hộp nào bị ẩn</div>`;
-        } else {
-            const rows = (imp.data || []).filter(r => impFilter === 'all' ? true : impFilter === 'err' ? r.error : impFilter === 'changed' ? (r.error || (r.action && r.action !== 'same')) : r.action === impFilter && !r.error);
-            h += rows.length ? `<table class="oc-bulk-tbl"><thead><tr><th>Dòng Excel</th><th>STT</th><th>Cấp trên</th><th>Loại</th><th>Mã NV</th><th>Họ tên</th><th>Cấp bậc</th><th>Chức năng</th><th></th></tr></thead><tbody>` +
-                rows.map(r => `<tr class="${r.error ? 'err' : r.warning ? 'warn' : ''}"><td>${r.row}</td><td>${esc(r.stt || '')}</td><td>${esc(r.parentStt || '—')}</td><td>${TYPE_LBL[r.type] || esc(r.type || '')}</td>` +
-                    `<td>${esc(r.empcd || '')}</td><td>${r.empcd ? esc(r.name || '') : r.type === 'VACANT' ? `<i class="oc-sub">${TX.vacant}</i>` : ''}</td><td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td>` +
-                    `<td>${r.error ? `<b class="text-danger">${esc(r.error)}</b>` : `<span class="oc-imp-tag ${r.action}">${IMP_LBL[r.action] || ''}</span>${r.warning ? ` <span class="text-warning small">${esc(r.warning)}</span>` : ''}`}</td></tr>`).join('') +
-                '</tbody></table>' : `<div class="oc-sub py-3 text-center">Không có dòng nào</div>`;
-        }
+        if (sm.unplaced) h += `<div class="small mb-2" style="color:#1d4ed8"><i class="bi bi-info-circle me-1"></i>${sm.unplaced} người mới chưa ghi cấp trên → vào nhóm “Chưa xếp chỗ”, lưu xong kéo vào đúng chỗ trên sơ đồ.</div>`;
+        if (sm.untouched) h += `<div class="oc-sub small mb-2">${sm.untouched} người đang có trong sơ đồ không có trong file — giữ nguyên.</div>`;
+        const rows = (imp.data || []).filter(r => impFilter === 'all' ? true : impFilter === 'err' ? r.error : impFilter === 'changed' ? (r.error || (r.action && r.action !== 'same')) : r.action === impFilter && !r.error);
+        h += rows.length ? `<table class="oc-bulk-tbl"><thead><tr><th>Dòng Excel</th><th>Mã NV</th><th>Họ tên</th><th>Cấp trên</th><th>Cấp bậc</th><th>Chức năng</th><th></th></tr></thead><tbody>` +
+            rows.map(r => `<tr class="${r.error ? 'err' : r.warning ? 'warn' : ''}"><td>${r.row}</td><td>${esc(r.empcd || '')}</td><td>${esc(r.name || '')}</td>` +
+                `<td>${r.boss ? esc(r.boss) + (r.bossName ? ` <span class="oc-sub">${esc(r.bossName)}</span>` : '') : '<span class="oc-sub">giữ như cũ</span>'}</td>` +
+                `<td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td>` +
+                `<td>${r.error ? `<b class="text-danger">${esc(r.error)}</b>` : `<span class="oc-imp-tag ${r.action}">${IMP_LBL[r.action] || ''}</span>` +
+                    (r.change ? `<div class="oc-sub small">${esc(r.change)}</div>` : '') + (r.warning ? `<div class="text-warning small">${esc(r.warning)}</div>` : '')}</td></tr>`).join('') +
+            '</tbody></table>' : `<div class="oc-sub py-3 text-center">Không có dòng nào</div>`;
         $('ocImpRes').innerHTML = h;
         $('ocImpRes').querySelectorAll('[data-f]').forEach(b => b.onclick = () => { impFilter = b.dataset.f; renderImport(); });
         const nChange = (sm.add || 0) + (sm.edit || 0) + (sm.move || 0) + (sm.remove || 0);
-        $('ocImpSum').textContent = sm.errors ? `${sm.errors} dòng lỗi — sửa file rồi chọn lại` : nChange ? `Thêm ${sm.add || 0} · sửa ${sm.edit || 0} · chuyển ${sm.move || 0} · ẩn ${sm.remove || 0}` : 'File giống hệt sơ đồ hiện tại';
+        $('ocImpSum').textContent = sm.errors ? `${sm.errors} dòng lỗi — sửa file rồi chọn lại` : nChange ? `Thêm ${sm.add || 0} · chuyển ${sm.move || 0} · sửa ${sm.edit || 0} · bỏ ${sm.remove || 0}` : 'Không có gì thay đổi so với sơ đồ hiện tại';
         $('ocImpSave').disabled = !!sm.errors || !nChange;
     }
     if ($('ocImp')) {
@@ -1206,7 +1379,7 @@
         $('ocImpSave').onclick = async () => {
             if (!imp) return;
             const sm = imp.summary || {};
-            if (sm.remove && !(await window.askConfirm?.(`Lưu sơ đồ theo file? ${sm.remove} hộp không có trong file sẽ bị ẩn khỏi sơ đồ.`, { okText: 'Lưu' }))) return;
+            if (sm.remove && !(await window.askConfirm?.(`Lưu? ${sm.remove} người ghi X sẽ bị bỏ khỏi sơ đồ (cấp dưới của họ được đưa lên cấp trên kế tiếp).`, { okText: 'Lưu' }))) return;
             $('ocImpSave').disabled = true;
             const d = await postJson('@Url.Action("ImportCommit", "OrgChart")', { ChartId: chart.id, FileChartId: imp.fileChartId, Revision: imp.revision, Rows: imp.rows });
             if (!d.success) { toast(d.message || 'Lỗi', 'error'); $('ocImpSave').disabled = false; return; }

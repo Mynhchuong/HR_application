@@ -2144,7 +2144,7 @@ END;";
                     SELECT T.*, ROW_NUMBER() OVER (ORDER BY T.FROM_DATE DESC) RN
                     FROM (
                         SELECT L.REQUEST_ID, L.EMPCD, EC.CNAME EMP_NAME,
-                               B.DEPTNM DEPT_NAME, B.TEAMNM LINE_NAME,
+                               B.DEPTNM DEPT_NAME, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME,
                                L.LEAVE_TYPE, L.FROM_DATE, L.TO_DATE, L.TOTAL_DAYS, L.REASON,
                                R.STATUS, L.CONFIRM_STATUS, L.CONFIRM_DATE, R.CREATED_DATE ASSIGN_DATE
                         {fromSql}{whereSql}
@@ -2162,6 +2162,7 @@ END;";
                 EMP_NAME       = r["EMP_NAME"]?.ToString(),
                 DEPT_NAME      = r["DEPT_NAME"]?.ToString(),
                 LINE_NAME      = r["LINE_NAME"]?.ToString(),
+                WORK_NAME      = r["WORK_NAME"]?.ToString(),
                 LEAVE_TYPE     = r["LEAVE_TYPE"]?.ToString(),
                 FROM_DATE      = r["FROM_DATE"]     == DBNull.Value ? null : Convert.ToDateTime(r["FROM_DATE"]),
                 TO_DATE        = r["TO_DATE"]       == DBNull.Value ? null : Convert.ToDateTime(r["TO_DATE"]),

@@ -115,6 +115,7 @@ public class LeaveAssignmentModel
     public string?   EMP_NAME       { get; set; }
     public string?   DEPT_NAME      { get; set; }
     public string?   LINE_NAME      { get; set; }
+    public string?   WORK_NAME      { get; set; }
     public string?   LEAVE_TYPE     { get; set; }
     public DateTime? FROM_DATE      { get; set; }
     public DateTime? TO_DATE        { get; set; }

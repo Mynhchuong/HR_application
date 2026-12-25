@@ -469,7 +469,7 @@
                     ${canBulk ? `<input type="checkbox" class="rv-sel form-check-input mt-1" value="${r.ID}" ${selected.has(r.ID) ? 'checked' : ''}>` : ''}
                 </div>
                 <div class="rows">
-                    <span class="k">${T.team}</span><span>${esc(r.LINE_NAME || r.LINECD)} · ${esc(r.WORKCD)}</span>
+                    <span class="k">${T.dept}</span><span>${[r.DEPT_NAME || r.DEPTCD, r.LINE_NAME || r.LINECD, r.WORK_NAME || r.WORKCD].filter(Boolean).map(esc).join(' / ')}</span>
                     <span class="k">${T.end}</span><span><b>${dmy(r.END_DATE)}</b> <span class="rv-sub">${T.next}: ${nextTxt(r)}</span></span>
                     ${r.FORM_TYPE === 'RENEW' ? `<span class="k">${T.hrScore}</span><span>${hrCell(r)}</span>` : ''}
                     ${r.PREV_LEVEL || (tab === 'FINAL' && r.FINAL_RESULT) ? `<span class="k">${T.prev}</span><span>${prevCell(r)}${tab === 'FINAL' && r.FINAL_RESULT ? ` · <b class="${['RENEW', 'PASS'].includes(r.FINAL_RESULT) ? 'rv-ok' : 'rv-bad'}">${esc(({ RENEW: T.finRenew, NOT_RENEW: T.finNot, PASS: T.pass, FAIL: T.fail })[r.FINAL_RESULT] || r.FINAL_RESULT)}</b>` : ''}</span>` : ''}

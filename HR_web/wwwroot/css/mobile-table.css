@@ -65,11 +65,23 @@
     font-size: 0.88rem;
     font-weight: 700;
     color: #1e293b;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    min-width: 0;
+    /* Họ tên phải hiện ĐỦ (quản lý nhận người qua tên) — xuống dòng thay vì cắt "..." (25/12/2026) */
+    white-space: normal;
+    overflow-wrap: anywhere;
     font-family: 'Vnitbi__', 'Times New Roman', serif !important;
 }
+
+/* ── Dòng Bộ phận / Chuyền / Nhóm (slot org) — luôn hiện, không cắt ── */
+.mt-org {
+    font-size: 0.74rem;
+    line-height: 1.3;
+    color: #475569;
+    margin: 2px 0 4px;
+    overflow-wrap: anywhere;
+}
+.mt-org > div { display: inline; }
+.mt-org > div + div::before { content: " / "; }
 
 /* ── Badges row ─────────────────────────────────────────────── */
 .mt-badges-row {

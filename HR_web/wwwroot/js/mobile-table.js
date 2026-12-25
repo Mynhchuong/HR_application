@@ -11,6 +11,8 @@
  *   code  → small identifier chip (top-left of card)
  *   name  → bold primary text (next to code)
  *   badge → inline badges row (bottom of card)
+ *   org   → dòng Bộ phận / Chuyền / Nhóm ngay dưới tên, LUÔN hiện trên thẻ (quản lý bắt buộc thấy, 25/12/2026).
+ *           Cột org có thể ẩn trên máy tính (th/td class="d-none") nếu bảng đã có cột riêng.
  *   (none) → treated same as badge
  *
  * Roles:
@@ -110,7 +112,8 @@
 
         var codeCols    = colCfg.filter(function (c) { return c.role === 'primary' && c.slot === 'code'; });
         var nameCols    = colCfg.filter(function (c) { return c.role === 'primary' && c.slot === 'name'; });
-        var badgeCols   = colCfg.filter(function (c) { return c.role === 'primary' && c.slot !== 'code' && c.slot !== 'name'; });
+        var orgCols     = colCfg.filter(function (c) { return c.role === 'primary' && c.slot === 'org'; });
+        var badgeCols   = colCfg.filter(function (c) { return c.role === 'primary' && c.slot !== 'code' && c.slot !== 'name' && c.slot !== 'org'; });
         var detailCols  = colCfg.filter(function (c) { return c.role !== 'hidden'; });
 
         var fragment = document.createDocumentFragment();
@@ -136,6 +139,11 @@
                 return '<span class="mt-name vni-font">' + get(c.index) + '</span>';
             }).join('');
 
+            // Ô gộp xuống dòng bằng <br> (bảng máy tính hẹp) → nối " / " cho gọn 1 dòng trên thẻ
+            var orgHtml = orgCols.map(function (c) {
+                return get(c.index).replace(/<br\s*\/?>/gi, ' / ').trim();
+            }).filter(Boolean).join(' / ');
+
             var badgesHtml = badgeCols.map(function (c) {
                 return '<span class="mt-badge-item">' + get(c.index) + '</span>';
             }).join('');
@@ -145,6 +153,7 @@
             });
 
             var headerRow  = (codeHtml || nameHtml) ? '<div class="mt-header-row">' + codeHtml + nameHtml + '</div>' : '';
+            var orgRow     = orgHtml ? '<div class="mt-org">' + orgHtml + '</div>' : '';
             var badgesRow  = badgesHtml ? '<div class="mt-badges-row">' + badgesHtml + '</div>' : '';
 
             // Ảnh NV (Cài đặt → "Hiện ảnh nhân viên", xem emp-photo.js): ô nào có data-emp-photo thì
@@ -157,7 +166,7 @@
             var card = document.createElement('div');
             card.className   = 'mt-card' + (photoHtml ? ' mt-card--photo' : '');
             card.innerHTML   = photoHtml +
-                '<div class="mt-card-body">' + headerRow + badgesRow + '</div>' +
+                '<div class="mt-card-body">' + headerRow + orgRow + badgesRow + '</div>' +
                 '<button class="mt-more-btn" aria-label="Chi tiết"><i class="bi bi-chevron-right"></i></button>';
 
             var openDetail = function () { _showModal(detailData); };

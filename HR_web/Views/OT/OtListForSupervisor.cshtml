@@ -82,6 +82,7 @@
                                 data-mobile="primary" data-mobile-slot="code" data-mobile-label="Mã NV">Mã NV</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2"
                                 data-mobile="primary" data-mobile-slot="name" data-mobile-label="Họ & Tên">Họ &amp; Tên</th>
+                            <th class="d-none" data-mobile="primary" data-mobile-slot="org" data-mobile-label="Bộ phận / Chuyền / Nhóm"></th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 d-none d-md-table-cell"
                                 data-mobile="detail" data-mobile-label="Chuyền">Chuyền</th>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 d-none d-md-table-cell"
@@ -139,6 +140,7 @@ function buildRow(item, idx) {
         <td class="px-2 text-xs text-secondary">${idx}</td>
         <td class="px-2 text-sm text-nowrap" data-emp-photo="${escHtml(item.EMPCD||'')}" data-emp-name="${escHtml(item.EMP_NAME||'')}">${escHtml(item.EMPCD||'')}</td>
         <td class="px-2 text-sm emp-name vni-font" style="text-transform:uppercase;">${escHtml(item.EMP_NAME||'')}</td>
+        <td class="d-none">${[item.DEPT_NAME, item.LINE_NAME, item.WORK_NAME].filter(Boolean).map(escHtml).join(' / ')}</td>
         <td class="px-2 text-sm d-none d-md-table-cell">${escHtml(item.LINE_NAME||'')}</td>
         <td class="px-2 text-sm d-none d-md-table-cell">${escHtml(item.WORK_NAME||'')}</td>
         <td class="px-2 text-sm text-center"><span class="badge border border-info text-info fw-normal">${otType}: ${item.OT_HOURS||0}h</span></td>

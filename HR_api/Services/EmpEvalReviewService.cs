@@ -35,14 +35,14 @@ public class EmpEvalReviewService
         };
         var rows = await _db.ExecuteQueryAsync($@"
             SELECT * FROM (
-                SELECT K.ID, K.FORM_TYPE, K.EMPCD, E.CNAME, K.DEPTCD, K.LINECD, K.WORKCD, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME,
+                SELECT K.ID, K.FORM_TYPE, K.EMPCD, E.CNAME, K.DEPTCD, K.LINECD, K.WORKCD, B.DEPTNM DEPT_NAME, B.TEAMNM LINE_NAME, B.WORKNM WORK_NAME,
                        K.IS_STAFF, K.END_DATE, K.NEXT_TERM, K.HR_SCORE, K.HR_PASS, K.LONG_LEAVE, K.STATUS, K.FINAL_RESULT,
                        L.SEQ MY_SEQ, L.LEVEL_CD MY_LEVEL, L.STATUS MY_STATUS, L.DUE_DT MY_DUE, L.AGREE MY_AGREE,
                        (SELECT MAX(P.SEQ) FROM HRMS.HR_EVAL_CASE_LEVEL P WHERE P.CASE_ID = K.ID AND P.SEQ < L.SEQ AND P.STATUS = 'DONE') PREV_SEQ
                   FROM HRMS.HR_EVAL_CASE_LEVEL L
                   JOIN HRMS.HR_EVAL_CASE K ON K.ID = L.CASE_ID
                   JOIN HRMS.ECM100 E ON E.EMPCD = K.EMPCD
-                  LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
+                  LEFT JOIN (SELECT DEPTCD, LINECD, WORKCD, MAX(DEPTNM) DEPTNM, MAX(TEAMNM) TEAMNM, MAX(WORKNM) WORKNM FROM HRMS.EAM410
                               GROUP BY DEPTCD, LINECD, WORKCD) B
                          ON B.DEPTCD = K.DEPTCD AND B.LINECD = K.LINECD AND B.WORKCD = K.WORKCD
                  WHERE L.EMPCD = :A AND {cond}
@@ -52,7 +52,7 @@ public class EmpEvalReviewService
             {
                 ["ID"] = Convert.ToInt32(r["ID"]), ["FORM_TYPE"] = r["FORM_TYPE"].ToString(), ["EMPCD"] = r["EMPCD"].ToString(),
                 ["CNAME"] = Str(r["CNAME"]), ["DEPTCD"] = Str(r["DEPTCD"]), ["LINECD"] = Str(r["LINECD"]), ["WORKCD"] = Str(r["WORKCD"]),
-                ["LINE_NAME"] = Str(r["LINE_NAME"]), ["WORK_NAME"] = Str(r["WORK_NAME"]), ["IS_STAFF"] = Str(r["IS_STAFF"]) == "Y",
+                ["DEPT_NAME"] = Str(r["DEPT_NAME"]), ["LINE_NAME"] = Str(r["LINE_NAME"]), ["WORK_NAME"] = Str(r["WORK_NAME"]), ["IS_STAFF"] = Str(r["IS_STAFF"]) == "Y",
                 ["END_DATE"] = DateStr(r["END_DATE"]), ["NEXT_TERM"] = Str(r["NEXT_TERM"]),
                 ["HR_SCORE"] = r["HR_SCORE"] == DBNull.Value ? null : Convert.ToDecimal(r["HR_SCORE"]), ["HR_PASS"] = Str(r["HR_PASS"]),
                 ["LONG_LEAVE"] = Str(r["LONG_LEAVE"]) == "Y", ["STATUS"] = r["STATUS"].ToString(), ["FINAL_RESULT"] = Str(r["FINAL_RESULT"]),

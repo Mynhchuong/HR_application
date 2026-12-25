@@ -53,7 +53,7 @@ public static class EmpEvalDecision
     public record Level(int Seq, string LevelCd, string Status, string? Agree, decimal? Score);
     public record Outcome(string? Result, string Reason);
 
-    static readonly Dictionary<string, string> LvName = new()
+    internal static readonly Dictionary<string, string> LvName = new()
         { ["TEAMLEAD"] = "Team Lead", ["SUP"] = "Supervisor", ["DEPUTY"] = "Deputy", ["MANAGER"] = "Manager", ["EXPAT"] = "Expat" };
     static string F(decimal? d) => d?.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture) ?? "";
     static string Res(string r) => r switch { "RENEW" => "Tái ký", "NOT_RENEW" => "Không tái ký", "PASS" => "Đạt", "FAIL" => "Không đạt", _ => r };

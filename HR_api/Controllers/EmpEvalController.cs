@@ -290,6 +290,18 @@ public class EmpEvalController : ControllerBase
         catch { return Ok(new { success = true, count = 0 }); }
     }
 
+    // GET /apiHR/EmpEval/my/is-evaluator?approver= — Worker có được gán chấm / có hồ sơ chấm không (menu + quyền vào trang, 25/12/2026)
+    [HttpGet("my/is-evaluator")]
+    public async Task<IActionResult> MyIsEvaluator(string approver)
+    {
+        try
+        {
+            if (!await _cases.TablesReadyAsync() || string.IsNullOrWhiteSpace(approver)) return Ok(new { success = true, data = false });
+            return Ok(new { success = true, data = await _review.IsEvaluatorAsync(approver.Trim()) });
+        }
+        catch { return Ok(new { success = true, data = false }); }
+    }
+
     // GET /apiHR/EmpEval/my/assignments?approver= — sơ đồ phân công và tiến độ các tổ người này được giao
     [HttpGet("my/assignments")]
     public async Task<IActionResult> MyAssignments(string approver)

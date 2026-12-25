@@ -1,17 +1,20 @@
 @using HR_web.Helpers
 @using HR_web.Models.Account
 @inject HR_web.API.Service.TrainingService TrainingService
+@inject HR_web.API.Service.EmpEvalService EmpEvalService
 
 @{
     var user = AuthHelper.GetCurrentUser(User);
     var currentPath = Context.Request.Path.Value?.ToLower().TrimEnd('/') ?? "";
     var isMobileApp = MobileHelper.IsMobileApp(Context);
     bool isActiveTeacher = false;
+    bool isWorkerEvaluator = false;
     if (user != null)
     {
         isActiveTeacher = await TrainingService.IsActiveTeacherAsync(user.EmpCd);
+        if (user.RoleName == "Worker" && SideMenuBuilder.EvalMenuOn) isWorkerEvaluator = await EmpEvalService.IsEvaluatorAsync(user.EmpCd);
     }
-    var menus = SideMenuBuilder.Build(user, isMobileApp, isActiveTeacher);
+    var menus = SideMenuBuilder.Build(user, isMobileApp, isActiveTeacher, isWorkerEvaluator);
     var menuThemes = new[]
     {
         "menu-theme-personal",

@@ -85,6 +85,7 @@ public static class NotificationLinkHelper
             "AI_CSR"              => "~/AiCsr/Chat",
             "EVAL_TODO"           => "~/EvalReview/Index",               // đánh giá tái ký / thử việc chờ quản lý chấm
             "EVAL_RESULT"         => "~/EvalReview/Index?tab=FINAL",     // HR đã chốt kết quả
+            "EVAL_ASSIGNED"       => "~/EvalReview/Index?tab=AREAS",     // HR vừa phân công chấm (25/12/2026) -> tab Khu vực xem tổ được giao
             _                     => null      // mã lạ / "SYSTEM" / rỗng: không có trang đích
         };
     }

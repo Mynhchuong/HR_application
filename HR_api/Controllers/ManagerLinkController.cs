@@ -13,7 +13,8 @@ namespace HR_api.Controllers;
 public class ManagerLinkController : ControllerBase
 {
     private readonly OracleService _db;
-    public ManagerLinkController(OracleService db) { _db = db; }
+    private readonly HR_api.Services.EmpEvalCaseService _cases;   // báo người nhận ô đánh giá (EVAL_ASSIGNED)
+    public ManagerLinkController(OracleService db, HR_api.Services.EmpEvalCaseService cases) { _db = db; _cases = cases; }
 
     // Vai dùng phạm vi để duyệt / xác nhận; vai được gán vào phân công đánh giá (EvalAssignController.ManagerRoles)
     public static readonly string[] ScopeRoles = { "Clerk", "Supervisor", "DeputyManager", "Manager", "Expat" };
@@ -299,8 +300,12 @@ public class ManagerLinkController : ControllerBase
                     new OracleParameter("T", to), new OracleParameter("A", actor), new OracleParameter("F", from), new OracleParameter("T2", to));
             if (b.RemoveOldScope)
                 sDel = await _db.ExecuteNonQueryAsync(tx, "DELETE FROM HRMS.HR_USERS_DEPT WHERE EMPCD = :F", new OracleParameter("F", from));
+            var movedCells = new List<(string D, string L, string W, string Lv)>();
             if (b.Eval && evalCells > 0)
             {
+                movedCells = await _db.ExecuteQueryAsync(tx, "SELECT DEPTCD, LINECD, WORKCD, LEVEL_CD FROM HRMS.HR_EVAL_ASSIGN WHERE EMPCD = :F",
+                    r => (r["DEPTCD"].ToString()!, r["LINECD"].ToString()!, r["WORKCD"].ToString()!, r["LEVEL_CD"].ToString()!),
+                    new OracleParameter("F", from));
                 await _db.ExecuteNonQueryAsync(tx, @"
                     INSERT INTO HRMS.HR_EVAL_ASSIGN_LOG (DEPTCD, LINECD, WORKCD, LEVEL_CD, OLD_EMPCD, NEW_EMPCD, SOURCE, ACTOR_EMPCD)
                     SELECT DEPTCD, LINECD, WORKCD, LEVEL_CD, EMPCD, :T, 'MANUAL', :A FROM HRMS.HR_EVAL_ASSIGN WHERE EMPCD = :F",
@@ -320,6 +325,7 @@ public class ManagerLinkController : ControllerBase
                 pUpd = await _db.ExecuteNonQueryAsync(tx, $"UPDATE HRMS.HR_EVAL_CASE_LEVEL L SET EMPCD = :T0 WHERE L.EMPCD = :F AND L.STATUS IN ('WAITING','ACTIVE') AND {PendingOkSql}",
                     new OracleParameter("T0", to), new OracleParameter("F", from), new OracleParameter("T", to), new OracleParameter("T2", to));
             await tx.CommitAsync();
+            if (eUpd > 0) await _cases.NotifyAssignedAsync(new() { [to] = movedCells });
             var parts = new List<string>();
             if (sAdd > 0) parts.Add($"thêm {sAdd} dòng phạm vi cho {to}");
             if (sDel > 0) parts.Add($"bỏ {sDel} dòng phạm vi của {from}");

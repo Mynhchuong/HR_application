@@ -449,10 +449,10 @@ public class EmpEvalCaseService
             SELECT A.LEVEL_CD, A.EMPCD FROM HRMS.HR_EVAL_ASSIGN A
               JOIN HRMS.ECM100 P ON P.EMPCD = A.EMPCD AND P.JEAJIKGB = 'Y'
              WHERE A.DEPTCD = :D AND A.LINECD = :L AND A.WORKCD = :W AND A.EMPCD <> :E
-               -- người bị đổi role sau khi gán (vd về Worker) không vào được trang chấm -> bỏ qua như ô trống
+               -- người bị đổi sang role không được chấm (Clerk/HR/…) -> bỏ qua như ô trống; Worker được chấm từ 25/12/2026
                AND EXISTS (SELECT 1 FROM HRMS.HR_USERS U JOIN HRMS.HR_ROLES R ON R.ID = U.ROLE_ID
                             WHERE U.EMPCD = A.EMPCD AND U.IS_ACTIVE = 1
-                              AND R.ROLE_NAME IN ('Supervisor','DeputyManager','Manager','Expat'))",
+                              AND R.ROLE_NAME IN ('Supervisor','DeputyManager','Manager','Expat','Worker'))",
             r => (Lv: r["LEVEL_CD"].ToString()!, Emp: r["EMPCD"].ToString()!),
             new OracleParameter("D", (object?)c.Dept ?? DBNull.Value), new OracleParameter("L", (object?)c.Line ?? DBNull.Value),
             new OracleParameter("W", (object?)c.Work ?? DBNull.Value), new OracleParameter("E", c.Emp));
@@ -995,11 +995,10 @@ public class EmpEvalCaseService
     internal async Task NotifyTodoAsync(Dictionary<string, (int Count, DateTime Due, string Form)> map)
     {
         if (map.Count == 0) return;
-        var allow = (_config["EmpEval:NotifyTestEmpCds"] ?? "")
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+        var can = NotifyFilter();
         foreach (var (emp, x) in map)
         {
-            if (!_env.IsProduction() && !allow.Contains(emp)) continue;   // test local dùng DB thật -> không báo người thật
+            if (!can(emp)) continue;
             try
             {
                 var ph = new Dictionary<string, string>
@@ -1021,6 +1020,48 @@ public class EmpEvalCaseService
             }
             catch (Exception ex) { Console.WriteLine($"[EmpEval] notify {emp} failed: {ex.Message}"); }
         }
+    }
+
+    // Test local dùng DB thật -> ngoài Production chỉ báo EmpEval:NotifyTestEmpCds
+    private Func<string, bool> NotifyFilter()
+    {
+        var allow = (_config["EmpEval:NotifyTestEmpCds"] ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToHashSet();
+        return emp => _env.IsProduction() || allow.Contains(emp);
+    }
+
+    // Báo người vừa được phân công chấm (25/12/2026, mẫu EVAL_ASSIGNED) — gọi SAU commit từ trang Phân công (gán tay / Excel)
+    // và Chuyển giao. byEmp: người MỚI vào ô -> các ô (tổ + cấp); 1 người nhiều ô gộp 1 tin. Lỗi không làm hỏng việc đã lưu.
+    public async Task NotifyAssignedAsync(Dictionary<string, List<(string D, string L, string W, string Lv)>> byEmp)
+    {
+        try
+        {
+            var can = NotifyFilter();
+            var targets = byEmp.Where(x => x.Value.Count > 0 && can(x.Key)).ToList();
+            if (targets.Count == 0 || !await _noti.IsTemplateActiveAsync("EVAL_ASSIGNED")) return;
+            var names = (await _db.ExecuteQueryAsync(
+                "SELECT DEPTCD, LINECD, WORKCD, MAX(TEAMNM) LN, MAX(WORKNM) WN FROM HRMS.EAM410 GROUP BY DEPTCD, LINECD, WORKCD",
+                r => (K: $"{r["DEPTCD"]}|{r["LINECD"]}|{r["WORKCD"]}", N: $"{Str(r["LN"])} · {Str(r["WN"])}".Trim(' ', '·'))))
+                .GroupBy(x => x.K).ToDictionary(g => g.Key, g => g.First().N);
+            foreach (var (emp, cells) in targets)
+            {
+                try
+                {
+                    var teams = cells.Select(c => $"{(names.GetValueOrDefault($"{c.D}|{c.L}|{c.W}") is { Length: > 0 } n ? n : $"{c.L} · {c.W}")} ({EmpEvalDecision.LvName.GetValueOrDefault(c.Lv, c.Lv)})")
+                                     .Distinct().ToList();
+                    string list = string.Join(", ", teams.Take(3)), more = teams.Count > 3 ? $" (+{teams.Count - 3})" : "";
+                    var ph = new Dictionary<string, string> { ["count"] = teams.Count.ToString(), ["teams"] = list + more };
+                    var (title, body, titleEn, bodyEn) = await _noti.GetTemplateAsync("EVAL_ASSIGNED", ph);
+                    await _noti.SendNotificationAsync(new SendNotificationRequest
+                    {
+                        TITLE = title, BODY = body, TITLE_EN = titleEn, BODY_EN = bodyEn,
+                        NOTI_TYPE = "EMPCD", TARGET_VAL = emp, LINK_ACTION = "EVAL_ASSIGNED", CREATED_BY = "SYSTEM"
+                    });
+                }
+                catch (Exception ex) { Console.WriteLine($"[EmpEval] notify assigned {emp} failed: {ex.Message}"); }
+            }
+        }
+        catch (Exception ex) { Console.WriteLine($"[EmpEval] notify assigned failed: {ex.Message}"); }
     }
 
     internal async Task LogAsync(OracleTxScope? tx, int caseId, string action, int? levelSeq, string detail, string actor)

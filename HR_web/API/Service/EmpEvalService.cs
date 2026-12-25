@@ -1,10 +1,13 @@
+using Microsoft.Extensions.Caching.Memory;
+
 namespace HR_web.API.Service;
 
 /// <summary>Đánh giá tái ký HĐ / thử việc — chuyển tiếp nguyên JSON của HR_api/Controllers/EmpEvalController.cs.</summary>
 public class EmpEvalService
 {
     private readonly ApiService _api;
-    public EmpEvalService(ApiService api) { _api = api; }
+    private readonly IMemoryCache _cache;
+    public EmpEvalService(ApiService api, IMemoryCache cache) { _api = api; _cache = cache; }
 
     private const string Fail = "{\"success\":false,\"message\":\"Không kết nối được máy chủ\"}";
 
@@ -31,6 +34,23 @@ public class EmpEvalService
     public Task<string> MyCaseRawAsync(int id, string approver)     => GetRawAsync($"EmpEval/my/{id}", $"approver={Uri.EscapeDataString(approver)}");
     public Task<string> SubmitRawAsync(object body)                 => PostRawAsync("EmpEval/my/submit", body);
     public Task<string> ConfirmBulkRawAsync(object body)            => PostRawAsync("EmpEval/my/confirm-bulk", body);
+
+    // Worker được HR gán chấm (25/12/2026): hiện menu + cho vào trang. Menu gọi mỗi lần tải trang -> nhớ 5 phút.
+    // fresh = bỏ qua bộ nhớ (lúc mở trang: HR vừa gán xong, bấm thông báo vào là được ngay, menu cập nhật theo)
+    public async Task<bool> IsEvaluatorAsync(string empcd, bool fresh = false)
+    {
+        string key = "evalr:" + empcd;
+        if (!fresh && _cache.TryGetValue(key, out bool v)) return v;
+        try
+        {
+            var res = await _api.GetAsync<HR_web.Models.Training.HasScopeResponse>("EmpEval/my/is-evaluator", $"approver={Uri.EscapeDataString(empcd)}");
+            if (res == null) return false;   // lỗi kết nối -> không nhớ, lần sau hỏi lại
+            v = res.success && res.data;
+        }
+        catch { return false; }
+        _cache.Set(key, v, TimeSpan.FromMinutes(5));
+        return v;
+    }
 
     // ── HR xử lý cuối (bước 4) ──
     public Task<string> DayToggleRawAsync(int id, object body) => PostRawAsync($"EmpEval/cases/{id}/day-toggle", body);

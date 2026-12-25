@@ -11,7 +11,7 @@ public static class SideMenuBuilder
     // Sơ đồ tổ chức (12/12/2026): công nhân thấy menu khi HR bật công tắc (OrgChartService.RefreshWorkerFlagAsync cập nhật)
     public static bool OrgWorkerOn { get; set; }
 
-    public static List<SideMenuItem> Build(UserInfoModel? user, bool isMobileApp = false, bool isActiveTeacher = false)
+    public static List<SideMenuItem> Build(UserInfoModel? user, bool isMobileApp = false, bool isActiveTeacher = false, bool isWorkerEvaluator = false)
     {
         if (user == null) return new List<SideMenuItem>();
 
@@ -74,6 +74,8 @@ public static class SideMenuBuilder
 
                     new SideMenuItem { Title = "Đào tạo cá nhân",     Url = "~/Training/Index",                  Icon = "school",             Group = "training" },
                     new SideMenuItem { Title = "Kaizen",              Url = "~/Kaizen/Index",                    Icon = "tips_and_updates",   Group = "training" },
+                    // Công nhân được HR gán chấm đánh giá HĐ (25/12/2026) — quản lý / Expat thấy ở nhóm của họ
+                    new SideMenuItem { Title = "Đánh giá nhân viên",  Url = "~/EvalReview/Index",                Icon = "fact_check",   BadgeId = "sideEvalBadge", VisibleWhen = () => EvalMenuOn && isWorkerEvaluator && user.RoleName == "Worker" },
 
                     new SideMenuItem { Title = "Phiếu lương",         Url = "~/Payslip/Index",                   Icon = "payments"      },
                     new SideMenuItem { Title = "Sơ đồ tổ chức",       Url = "~/OrgChart/Index",                  Icon = "account_tree", VisibleWhen = () => OrgWorkerOn && !isClerk && !isSupervisor && !isDeputyManager && !isManager && !isExpat && !isHR && !isAdmin },

@@ -14,14 +14,17 @@ namespace HR_api.Controllers;
 public class EvalAssignController : ControllerBase
 {
     public static readonly string[] Levels = { "TEAMLEAD", "SUP", "DEPUTY", "MANAGER", "EXPAT" };
-    // Chỉ người có role quản lý mới vào được trang đánh giá -> chỉ được gán những role này (yêu cầu 2026-11-26)
-    public static readonly string[] ManagerRoles = { "Supervisor", "DeputyManager", "Manager", "Expat" };
-    private const string ManagerRolesSql = "'Supervisor','DeputyManager','Manager','Expat'";
+    // Role được gán làm người chấm (yêu cầu 2026-11-26). 25/12/2026: thêm Worker — vài tổ trưởng là công nhân,
+    // HR gán thì chỉ được thêm trang chấm điểm (menu "Cá nhân"), không có quyền quản lý nào khác.
+    public static readonly string[] ManagerRoles = { "Supervisor", "DeputyManager", "Manager", "Expat", "Worker" };
+    private const string ManagerRolesSql = "'Supervisor','DeputyManager','Manager','Expat','Worker'";
 
     private readonly OracleService _db;
     private readonly HR_api.Services.EmpEvalRuleService _rules;
+    private readonly HR_api.Services.EmpEvalCaseService _cases;   // báo người vừa được phân công (EVAL_ASSIGNED)
 
-    public EvalAssignController(OracleService db, HR_api.Services.EmpEvalRuleService rules) { _db = db; _rules = rules; }
+    public EvalAssignController(OracleService db, HR_api.Services.EmpEvalRuleService rules, HR_api.Services.EmpEvalCaseService cases)
+    { _db = db; _rules = rules; _cases = cases; }
 
     // Phòng có cấp Expat = phòng văn phòng trong quy tắc tái ký hiện hành (HR đặt, mặc định A01001).
     // Chỉ nhận mã chữ / số -> ghép thẳng vào SQL an toàn.
@@ -227,7 +230,7 @@ public class EvalAssignController : ControllerBase
         }
     }
 
-    // GET /apiHR/EvalAssign/emp-search?term= — ô chọn người: chỉ NV đang làm có tài khoản role quản lý
+    // GET /apiHR/EvalAssign/emp-search?term= — ô chọn người: chỉ NV đang làm có tài khoản role được chấm (quản lý + Worker)
     [HttpGet("emp-search")]
     public async Task<IActionResult> EmpSearch(string? term)
     {
@@ -335,6 +338,7 @@ public class EvalAssignController : ControllerBase
 
             await ApplyAsync(tx, dept, line, work, level, current, emp, "MANUAL", actor);
             await tx.CommitAsync();
+            if (emp != null) await _cases.NotifyAssignedAsync(new() { [emp] = new() { (dept, line, work, level) } });
             return Ok(new { success = true, changed = true, message = emp == null ? "Đã xoá" : "Đã lưu" });
         }
         catch (OracleException ex) when (ex.Number == 1)
@@ -444,9 +448,19 @@ public class EvalAssignController : ControllerBase
             await using var tx = await _db.BeginTransactionAsync();
             // Khoá + đọc lại trong transaction: nếu ai đó vừa sửa tay sau lúc xem trước thì ghi log đúng giá trị cũ
             var fresh = await LoadAllAssignAsync(tx);
+            var added = new Dictionary<string, List<(string D, string L, string W, string Lv)>>();
             foreach (var c in changes)
-                await ApplyAsync(tx, c.D, c.L, c.W, c.Lv, fresh.GetValueOrDefault(CellKey(c.D, c.L, c.W, c.Lv)), c.New, "IMPORT", actor);
+            {
+                var old = fresh.GetValueOrDefault(CellKey(c.D, c.L, c.W, c.Lv));
+                await ApplyAsync(tx, c.D, c.L, c.W, c.Lv, old, c.New, "IMPORT", actor);
+                if (c.New != null && c.New != old)
+                {
+                    if (!added.TryGetValue(c.New, out var l)) added[c.New] = l = new();
+                    l.Add((c.D, c.L, c.W, c.Lv));
+                }
+            }
             await tx.CommitAsync();
+            await _cases.NotifyAssignedAsync(added);
 
             return Ok(new { success = true, committed = true, stats, results,
                             message = $"Đã lưu: thêm {stats.adds}, đổi {stats.updates}, xoá {stats.deletes}" });
@@ -480,7 +494,7 @@ public class EvalAssignController : ControllerBase
         if (!info.Active)      return $"{emp} đã nghỉ việc";
         if (!info.HasAccount)  return $"{emp} chưa có tài khoản My Samho (hoặc đã bị khoá)";
         if (!ManagerRoles.Contains(info.RoleName ?? ""))
-            return $"{emp} không có role quản lý (Supervisor / DeputyManager / Manager / Expat) — hiện là {(string.IsNullOrEmpty(info.RoleName) ? "chưa có role" : info.RoleName)}";
+            return $"{emp} không có role được chấm (Supervisor / DeputyManager / Manager / Expat / Worker) — hiện là {(string.IsNullOrEmpty(info.RoleName) ? "chưa có role" : info.RoleName)}";
         return null;
     }
 

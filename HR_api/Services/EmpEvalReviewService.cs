@@ -89,6 +89,13 @@ public class EmpEvalReviewService
              WHERE L.EMPCD = :A AND L.STATUS = 'ACTIVE' AND K.STATUS = 'IN_PROGRESS'",
             r => Convert.ToInt32(r["N"]), new OracleParameter("A", approver))).FirstOrDefault();
 
+    // Có phân công chấm ở tổ nào, hoặc còn tên trong hồ sơ chấm (kể cả đã chấm xong, để xem lại lịch sử)
+    public async Task<bool> IsEvaluatorAsync(string approver)
+        => (await _db.ExecuteQueryAsync(@"
+            SELECT CASE WHEN EXISTS (SELECT 1 FROM HRMS.HR_EVAL_ASSIGN WHERE EMPCD = :A)
+                          OR EXISTS (SELECT 1 FROM HRMS.HR_EVAL_CASE_LEVEL WHERE EMPCD = :A2) THEN 1 ELSE 0 END N FROM DUAL",
+            r => Convert.ToInt32(r["N"]), new OracleParameter("A", approver), new OracleParameter("A2", approver))).FirstOrDefault() == 1;
+
     // Tab "Khu vực" (05/12/2026): quản lý / Expat xem ai đang chấm đánh giá các tổ mình QUẢN LÝ, vị trí nào đang trống,
     // muốn đổi thì nhắn HR. Phạm vi = tổ trong phạm vi quản lý (HR_USERS_DEPT, cùng phạm vi duyệt phép / OT)
     // + tổ mình được gán chấm; chỉ tổ đang có nhân viên làm việc. Cấp Expat chỉ áp dụng cho phòng văn phòng (quy tắc tái ký).
@@ -188,7 +195,7 @@ public class EmpEvalReviewService
     }
 
     // Role được phép làm người chấm (khớp EvalAssignController.ManagerRoles)
-    private static readonly HashSet<string> EvalAssignRoles = new(StringComparer.OrdinalIgnoreCase) { "Supervisor", "DeputyManager", "Manager", "Expat" };
+    private static readonly HashSet<string> EvalAssignRoles = new(StringComparer.OrdinalIgnoreCase) { "Supervisor", "DeputyManager", "Manager", "Expat", "Worker" };
 
     // Chi tiết để chấm — chỉ người có cấp trong hồ sơ mới xem được
     public async Task<object?> MyCaseAsync(int caseId, string approver)

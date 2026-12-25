@@ -114,7 +114,7 @@
 {
             <a href="@Url.Action("ChangeLogImportTemplate", "CanteenBread")" class="btn btn-sm btn-outline-secondary mb-0" download title="Tải file mẫu import"><i class="bi bi-file-earmark-arrow-down me-1"></i>Tải file mẫu</a>
             <button class="btn btn-sm btn-outline-primary mb-0" onclick="document.getElementById('changelogImportFile').click()" title="Import Excel hàng loạt"><i class="bi bi-file-earmark-arrow-up me-1"></i>Import Excel</button>
-            <input type="file" id="changelogImportFile" accept=".xlsx,.xls" class="d-none" onchange="submitChangeLogImport(this.files[0])" />
+            <input type="file" id="changelogImportFile" accept=".xlsx" class="d-none" onchange="submitChangeLogImport(this.files[0])" />
 }
             <span id="totalBadge" class="total-badge ms-1" style="display:none;"></span>
         </div>

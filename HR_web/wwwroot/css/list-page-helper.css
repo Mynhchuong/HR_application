@@ -134,3 +134,100 @@
 .table td.td-wrap, .table th.td-wrap { white-space: normal !important; min-width: 120px; max-width: 260px; overflow-wrap: anywhere; }
 .table td.td-wrap-lg, .table th.td-wrap-lg { white-space: normal !important; min-width: 160px; max-width: 360px; overflow-wrap: anywhere; }
 .td-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; }
+
+/* ── Bộ lọc trên điện thoại: gọn + đồng bộ (25/12/2026, quản lý chê "xấu") ──
+   Trước: ô mã NV không viền, select2 (Bộ phận/Line/Nhóm) khác cỡ chữ + viền với select thường,
+   nút xoá chỉ có dấu ×, ô "Hiển thị" lạc lõng. Giờ: lưới 2 cột, mọi ô cao 42px cùng viền,
+   ô chữ (tìm mã NV / tên) chiếm cả hàng, nút "Xóa bộ lọc" có chữ. */
+@media (max-width: 767.98px) {
+    .filter-bar.lp-open,
+    .filter-wrap.lp-open {
+        display: grid !important;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px 12px !important;
+        padding: 12px !important;
+    }
+    .filter-bar.lp-open > *,
+    .filter-wrap.lp-open > * { width: auto !important; margin: 0 !important; }
+    .filter-bar.lp-open > :has(input[type="text"], input[type="search"]),
+    .filter-wrap.lp-open > :has(input[type="text"], input[type="search"]),
+    .filter-bar.lp-open > .lp-clear-filter,
+    .filter-wrap.lp-open > .lp-clear-filter,
+    .filter-bar.lp-open > :has(> .lp-clear-filter),
+    .filter-wrap.lp-open > :has(> .lp-clear-filter) { grid-column: 1 / -1; }
+
+    .filter-bar.lp-open label,
+    .filter-wrap.lp-open label,
+    .filter-bar.lp-open .filter-label,
+    .filter-wrap.lp-open .filter-label {
+        font-size: .74rem !important;
+        font-weight: 700 !important;
+        color: #475569 !important;
+        margin: 0 0 4px !important;
+        text-transform: none;
+    }
+    .filter-bar.lp-open .form-control,
+    .filter-bar.lp-open .form-select,
+    .filter-wrap.lp-open .form-control,
+    .filter-wrap.lp-open .form-select {
+        width: 100% !important;
+        height: 42px !important;
+        font-size: .95rem !important;
+        color: #1e293b;
+        background-color: #fff !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 10px !important;
+        padding: 0 12px !important;
+        box-shadow: none !important;
+    }
+    .filter-bar.lp-open .form-select,
+    .filter-wrap.lp-open .form-select { padding-right: 32px !important; background-position: right 10px center !important; }
+    .filter-bar.lp-open .form-control:focus,
+    .filter-bar.lp-open .form-select:focus,
+    .filter-wrap.lp-open .form-control:focus,
+    .filter-wrap.lp-open .form-select:focus { border-color: #3b82f6 !important; box-shadow: 0 0 0 3px rgba(59,130,246,.15) !important; }
+
+    /* select2 cùng kiểu với select thường */
+    .filter-bar.lp-open .select2-container,
+    .filter-wrap.lp-open .select2-container { width: 100% !important; }
+    .filter-bar.lp-open .select2-selection--single,
+    .filter-wrap.lp-open .select2-selection--single {
+        height: 42px !important;
+        border: 1px solid #cbd5e1 !important;
+        border-radius: 10px !important;
+        display: flex !important;
+        align-items: center;
+    }
+    .filter-bar.lp-open .select2-selection__rendered,
+    .filter-wrap.lp-open .select2-selection__rendered {
+        font-size: .95rem !important;
+        line-height: 40px !important;
+        padding-left: 12px !important;
+        color: #1e293b !important;
+    }
+    .filter-bar.lp-open .select2-selection__placeholder,
+    .filter-wrap.lp-open .select2-selection__placeholder { color: #1e293b !important; }
+    .filter-bar.lp-open .select2-selection__arrow,
+    .filter-wrap.lp-open .select2-selection__arrow { height: 40px !important; right: 6px !important; }
+
+    .filter-bar.lp-open .lp-clear-filter,
+    .filter-wrap.lp-open .lp-clear-filter {
+        height: 42px !important;
+        border-radius: 10px !important;
+        font-size: .9rem !important;
+        font-weight: 700;
+        color: #dc2626 !important;
+        border-color: #fecaca !important;
+        background: #fff5f5 !important;
+        gap: 6px;
+    }
+}
+.lp-clear-text { display: none; }
+@media (max-width: 767.98px) { .lp-clear-text { display: inline; } }
+@media (max-width: 767.98px) {
+    /* select gốc select2 đã giấu — đừng để rule .form-control 100% ở trên kéo rộng (tràn ngang 541px) */
+    .filter-bar.lp-open select.select2-hidden-accessible,
+    .filter-wrap.lp-open select.select2-hidden-accessible {
+        width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important;
+    }
+}

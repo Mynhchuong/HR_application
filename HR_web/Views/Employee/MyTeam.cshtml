@@ -81,6 +81,20 @@
         .search-wrap { flex:1 1 100%; }
         .search-input { width:100%; }
     }
+    /* Bộ lọc mở trên điện thoại: cùng kiểu bộ lọc chung (list-page-helper.css — ô 42px, chữ to) — 25/12/2026 */
+    @@media (max-width: 767.98px) {
+        .filter-bar.lp-open .filter-select,
+        .filter-bar.lp-open .search-input,
+        .filter-bar.lp-open .combo-display { width:100% !important; min-width:0 !important; height:42px; font-size:.95rem; border-radius:10px; border:1px solid #cbd5e1; }
+        .filter-bar.lp-open .search-wrap { display:flex; }
+        .filter-bar.lp-open .search-wrap i { left:12px; font-size:.9rem; }
+        .filter-bar.lp-open .search-input { padding-left:34px; }
+        .filter-bar.lp-open .combo-wrap,
+        .filter-bar.lp-open .filter-toggle,
+        .filter-bar.lp-open .total-badge { grid-column:1 / -1; }
+        .filter-bar.lp-open .combo-wrap { display:block; }
+        .filter-bar.lp-open .filter-toggle { justify-content:center; height:42px; border-radius:10px; font-size:.85rem; }
+    }
 </style>
 }
 

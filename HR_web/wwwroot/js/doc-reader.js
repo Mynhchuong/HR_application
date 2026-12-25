@@ -10,7 +10,16 @@
     'use strict';
 
     var KEY = 'docFontLevel';
-    var SIZES = [15, 17, 19];   // px — mức giữa là mặc định trên điện thoại
+    // Nhãn theo ngôn ngữ giao diện (window.UI_LANG do _LayoutExpat đặt; layout tiếng Việt không đặt) — 25/12/2026
+    var L = {
+        vi: { sizes: ['Chữ nhỏ', 'Chữ vừa', 'Chữ lớn', 'Chữ rất lớn'], group: 'Cỡ chữ', top: 'Lên đầu trang', swipe: 'Vuốt ngang để xem hết bảng' },
+        en: { sizes: ['Small text', 'Normal text', 'Large text', 'Extra large text'], group: 'Text size', top: 'Back to top', swipe: 'Swipe sideways to see the whole table' },
+        ko: { sizes: ['작은 글자', '보통 글자', '큰 글자', '아주 큰 글자'], group: '글자 크기', top: '맨 위로', swipe: '표 전체를 보려면 옆으로 밀어 주세요' }
+    }[window.UI_LANG] || null;
+    if (!L) L = { sizes: ['Chữ nhỏ', 'Chữ vừa', 'Chữ lớn', 'Chữ rất lớn'], group: 'Cỡ chữ', top: 'Lên đầu trang', swipe: 'Vuốt ngang để xem hết bảng' };
+    // 4 mức, khoảng rộng hơn (25/12/2026: người lớn tuổi cần chữ to hẳn) — mức 1 (17px) là mặc định;
+    // lựa chọn cũ đã lưu (0..2) vẫn hợp lệ.
+    var SIZES = [14, 17, 21, 26];
 
     function load() {
         try { var v = parseInt(localStorage.getItem(KEY), 10); if (v >= 0 && v < SIZES.length) return v; } catch (e) { }
@@ -29,10 +38,10 @@
     }
 
     function buildFontBar(host) {
-        var labels = [['A−', 'Chữ nhỏ'], ['A', 'Chữ vừa'], ['A+', 'Chữ lớn']];
+        var labels = [['A−', L.sizes[0]], ['A', L.sizes[1]], ['A+', L.sizes[2]], ['A++', L.sizes[3]]];
         host.classList.add('doc-font-bar');
         host.setAttribute('role', 'group');
-        host.setAttribute('aria-label', 'Cỡ chữ');
+        host.setAttribute('aria-label', L.group);
         host.innerHTML = labels.map(function (l, i) {
             return '<button type="button" class="doc-font-btn doc-font-' + i + '" data-level="' + i +
                    '" aria-label="' + l[1] + '">' + l[0] + '</button>';
@@ -51,7 +60,7 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'doc-totop';
-        btn.setAttribute('aria-label', 'Lên đầu trang');
+        btn.setAttribute('aria-label', L.top);
         btn.innerHTML = '<i class="bi bi-arrow-up"></i>';
         btn.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
         document.body.appendChild(btn);
@@ -74,7 +83,7 @@
             if (box && box.scrollWidth > box.clientWidth + 4 && !(box.previousElementSibling && box.previousElementSibling.classList.contains('doc-swipe-hint'))) {
                 var hint = document.createElement('div');
                 hint.className = 'doc-swipe-hint';
-                hint.innerHTML = '<i class="bi bi-arrow-left-right"></i> Vuốt ngang để xem hết bảng';
+                hint.innerHTML = '<i class="bi bi-arrow-left-right"></i> ' + L.swipe;
                 box.parentNode.insertBefore(hint, box);
             }
         });

@@ -119,15 +119,15 @@
                     </div>
 
                     <div class="time-field mb-4" id="outTimeWrap" style="display:none;">
-                        <label class="gp-label" id="outTimeLabel" for="outHour">Giờ Ra</label>
+                        <label class="gp-label" id="outTimeLabel" for="outTimeHour">Giờ Ra</label>
                         <div class="time-picker">
                             <div>
-                                <select id="outHour" class="hour-select" onchange="onHourChange('out')"></select>
+                                <select id="outTimeHour" class="hour-select"></select>
                                 <div class="time-label-hint">Giờ</div>
                             </div>
                             <span class="time-colon">:</span>
                             <div>
-                                <select id="outMin" onchange="syncTime('out')"></select>
+                                <select id="outTimeMin"></select>
                                 <div class="time-label-hint">Phút</div>
                             </div>
                         </div>
@@ -136,15 +136,15 @@
                     </div>
 
                     <div class="time-field mb-4" id="inTimeWrap" style="display:none;">
-                        <label class="gp-label" id="inTimeLabel" for="inHour">Giờ Vào</label>
+                        <label class="gp-label" id="inTimeLabel" for="inTimeHour">Giờ Vào</label>
                         <div class="time-picker">
                             <div>
-                                <select id="inHour" class="hour-select" onchange="onHourChange('in')"></select>
+                                <select id="inTimeHour" class="hour-select"></select>
                                 <div class="time-label-hint">Giờ</div>
                             </div>
                             <span class="time-colon">:</span>
                             <div>
-                                <select id="inMin" onchange="syncTime('in')"></select>
+                                <select id="inTimeMin"></select>
                                 <div class="time-label-hint">Phút</div>
                             </div>
                         </div>
@@ -229,73 +229,17 @@ function showRangeHint(prefix, range) {
     $('#' + prefix + 'TimeHint').text(rangeLabel(range));
 }
 
-// Icon + chữ + màu theo buổi trong ngày — giúp công nhân nhìn phát hiểu ngay, đỡ lúng túng
-function hourBand(h) {
-    if (h <= 4)  return { icon: '🌙', label: 'Đêm',   color: '#4c1d95' }; // 00-04
-    if (h <= 10) return { icon: '🌅', label: 'Sáng',  color: '#c2410c' }; // 05-10
-    if (h <= 12) return { icon: '☀️', label: 'Trưa',  color: '#b45309' }; // 11-12
-    if (h <= 17) return { icon: '🌤️', label: 'Chiều', color: '#0369a1' }; // 13-17
-    return             { icon: '🌆', label: 'Tối',   color: '#1e293b' }; // 18-23
+// Chọn giờ dùng helper chung TimePickerHelper (wwwroot/js/time-picker-helper.js) — 25/12/2026 gộp bản tự viết của
+// form này (icon buổi, lọc giờ/phút theo ca, qua nửa đêm) vào helper để cả web chỉ còn 1 kiểu chọn giờ.
+// Ô: #outTimeHour/#outTimeMin + input ẩn #outTime (tương tự in). prefix 'out'/'in' -> id helper 'outTime'/'inTime'.
+const tp = prefix => prefix + 'Time';
+// khoảng ca cho helper: "HH:mm" min/max; helper tự hiểu ca qua đêm khi min > max
+function helperRange(range) {
+    if (!range) return null;
+    const f = (h, m) => String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    return { min: f(range.sh, range.sm), max: f(range.eh, range.em) };
 }
-
-function makeHourOption(h) {
-    const band = hourBand(h);
-    const o = document.createElement('option');
-    o.value = String(h).padStart(2, '0');
-    o.text  = `${band.icon} ${String(h).padStart(2, '0')}h ${band.label}`;
-    o.style.color = band.color;
-    return o;
-}
-
-// Lọc dropdown giờ chỉ còn các giờ nằm trong ca — tránh công nhân chọn giờ ngoài ca
-function populateHourOptions(prefix, range) {
-    const sel = document.getElementById(prefix + 'Hour');
-    const prevVal = sel.value;
-    sel.innerHTML = '';
-    for (let h = 0; h < 24; h++) {
-        if (!hourInRange(h, range)) continue;
-        sel.appendChild(makeHourOption(h));
-    }
-    if (!sel.options.length) { // an toàn: ca lỗi dữ liệu thì không khoá chết dropdown
-        for (let h = 0; h < 24; h++) sel.appendChild(makeHourOption(h));
-    }
-    sel.value = [...sel.options].some(o => o.value === prevVal) ? prevVal : sel.options[0].value;
-}
-
-// Lọc dropdown phút theo giờ biên đầu/cuối ca (giờ giữa ca thì đủ 12 mốc như cũ)
-function populateMinuteOptions(prefix, range) {
-    const hourSel = document.getElementById(prefix + 'Hour');
-    const minSel  = document.getElementById(prefix + 'Min');
-    const h = parseInt(hourSel.value, 10);
-    const prevVal = minSel.value;
-    let minM = 0, maxM = 55;
-    if (range) {
-        if (h === range.sh) minM = Math.ceil(range.sm / 5) * 5;
-        if (h === range.eh) maxM = Math.floor(range.em / 5) * 5;
-    }
-    minSel.innerHTML = '';
-    for (let m = 0; m < 60; m += 5) {
-        if (m < minM || m > maxM) continue;
-        const o = document.createElement('option');
-        o.value = String(m).padStart(2, '0');
-        o.text  = String(m).padStart(2, '0');
-        minSel.appendChild(o);
-    }
-    if (!minSel.options.length) {
-        for (let m = 0; m < 60; m += 5) {
-            const o = document.createElement('option');
-            o.value = String(m).padStart(2, '0');
-            o.text  = String(m).padStart(2, '0');
-            minSel.appendChild(o);
-        }
-    }
-    minSel.value = [...minSel.options].some(o => o.value === prevVal) ? prevVal : minSel.options[0].value;
-}
-
-function onHourChange(prefix) {
-    populateMinuteOptions(prefix, getShiftRange());
-    syncTime(prefix);
-}
+function applyRange(prefix, range) { TimePickerHelper.setRange(tp(prefix), helperRange(range)); }
 
 function fmtDate(isoStr) {
     if (!isoStr) return '';
@@ -328,28 +272,10 @@ function selectDateCard(val) {
     currentDate = val;
 }
 
-// Khởi tạo dropdown giờ (00-23) và phút (00-59)
 function initTimePickers() {
-    ['outHour', 'inHour'].forEach(id => {
-        const sel = document.getElementById(id);
-        for (let h = 0; h < 24; h++) sel.appendChild(makeHourOption(h));
-    });
-    ['outMin', 'inMin'].forEach(id => {
-        const sel = document.getElementById(id);
-        for (let m = 0; m < 60; m += 5) {
-            const o = document.createElement('option');
-            o.value = String(m).padStart(2, '0');
-            o.text  = String(m).padStart(2, '0');
-            sel.appendChild(o);
-        }
-    });
-}
-
-function syncTime(prefix) {
-    const h = document.getElementById(prefix + 'Hour').value;
-    const m = document.getElementById(prefix + 'Min').value;
-    document.getElementById(prefix + 'Time').value = h + ':' + m;
-    showRealDayHint(prefix);
+    // onChange chạy sau khi helper đã ghi giá trị vào input ẩn
+    TimePickerHelper.init('outTime', () => showRealDayHint('out'));
+    TimePickerHelper.init('inTime',  () => showRealDayHint('in'));
 }
 
 // Ca đêm: giờ trước giờ vào ca là SÁNG HÔM SAU ngày ca — ghi rõ ngày thật để NV thấy mình chọn đúng ca chưa.
@@ -369,24 +295,16 @@ function showRealDayHint(prefix) {
 }
 
 function setTimePicker(prefix, hhmm, locked) {
-    const parts = (hhmm || '').split(':');
-    const h = parts[0] || '00', m = parts[1] || '00';
-    const selH = document.getElementById(prefix + 'Hour');
-    const selM = document.getElementById(prefix + 'Min');
-    selH.value = h; selM.value = m;
-    selH.disabled = !!locked; selM.disabled = !!locked;
-    selH.classList.toggle('auto-time', !!locked);
-    selM.classList.toggle('auto-time', !!locked);
-    syncTime(prefix);
+    TimePickerHelper.setValue(tp(prefix), hhmm, !!locked);
+    document.getElementById(prefix + 'TimeHour').disabled = !!locked;
+    document.getElementById(prefix + 'TimeMin').disabled  = !!locked;
+    showRealDayHint(prefix);
 }
 
 function resetTimePicker(prefix) {
-    const selH = document.getElementById(prefix + 'Hour');
-    const selM = document.getElementById(prefix + 'Min');
-    selH.value = '00'; selM.value = '00';
-    selH.disabled = false; selM.disabled = false;
-    selH.classList.remove('auto-time'); selM.classList.remove('auto-time');
-    document.getElementById(prefix + 'Time').value = '';
+    TimePickerHelper.setValue(tp(prefix), '');   // input ẩn rỗng -> bắt NV tự chọn giờ trước khi gửi
+    document.getElementById(prefix + 'TimeHour').disabled = false;
+    document.getElementById(prefix + 'TimeMin').disabled  = false;
     showRealDayHint(prefix);
 }
 
@@ -459,7 +377,7 @@ function onTypeChange(type) {
     if (type === 'IN') {
         $('#inTimeWrap').show();
         $('#inTimeLabel').text('Giờ Đến Thực Tế ✱');
-        populateHourOptions('in', range);
+        applyRange('in', range);
         showRangeHint('in', range);
 
         const now = new Date();
@@ -468,24 +386,21 @@ function onTypeChange(type) {
         if (range && !hourInRange(nowH, range)) { // chưa tới ca -> mặc định về đầu ca
             nowH = range.sh; nowM = Math.ceil(range.sm / 5) * 5;
         }
-        // Set giờ trước rồi mới build lại dropdown phút theo đúng giờ đó (tránh lệch biên ca)
-        document.getElementById('inHour').value = String(nowH).padStart(2, '0');
-        populateMinuteOptions('in', range);
+        // helper.setValue tự dựng lại ô phút theo đúng giờ đó (tránh lệch biên ca)
         setTimePicker('in', String(nowH).padStart(2,'0') + ':' + String(nowM).padStart(2,'0'), false);
 
     } else if (type === 'OUT') {
         $('#outTimeWrap').show();
         $('#outTimeLabel').text('Giờ Về Sớm ✱');
-        populateHourOptions('out', range);
-        populateMinuteOptions('out', range);
+        applyRange('out', range);
         showRangeHint('out', range);
 
     } else if (type === 'MID') {
         $('#outTimeWrap').show(); $('#inTimeWrap').show();
         $('#outTimeLabel').text('Giờ Ra Ngoài ✱');
         $('#inTimeLabel').text('Giờ Vào Lại ✱');
-        populateHourOptions('out', range); populateMinuteOptions('out', range);
-        populateHourOptions('in', range);  populateMinuteOptions('in', range);
+        applyRange('out', range);
+        applyRange('in', range);
         showRangeHint('out', range); showRangeHint('in', range);
     }
 }

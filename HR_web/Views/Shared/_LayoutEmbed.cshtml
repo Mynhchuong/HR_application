@@ -55,6 +55,7 @@
     
     <script>
         window.showToast = function(message, type) {
+            if (type === 'danger') type = 'error';   // giống _Layout: gọi 'danger' (tên lớp Bootstrap) trước rơi về toast xanh ✓
             const colors = { success: 'text-bg-success', error: 'text-bg-danger', warning: 'text-bg-warning', info: 'text-bg-info' };
             const icons  = { success: 'check_circle', error: 'error', warning: 'warning', info: 'info' };
             const cls = colors[type||'success'] || colors.success;

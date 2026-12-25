@@ -35,7 +35,9 @@
         var controls = bar.querySelectorAll('input, select');
         controls.forEach(function (el) {
             if (el.id === 'pageSizeSelect') return;
-            if (el.type === 'date' || el.type === 'month') return;
+            if (el.type === 'date' || el.type === 'month' || el.type === 'hidden') return;
+            // ô tick / radio: chỉ tính khi đang chọn (trước luôn tính vì value mặc định "on")
+            if (el.type === 'checkbox' || el.type === 'radio') { if (el.checked) count++; return; }
             if ((el.value || '').trim() !== '') count++;
         });
         return count;
@@ -60,6 +62,7 @@
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'lp-filter-toggle';
+        btn.setAttribute('aria-expanded', 'false');
         btn.innerHTML = '<i class="bi bi-funnel"></i> <span class="lp-label">' + LBL.filter + '</span> <span class="lp-badge" style="display:none;"></span>';
         bar.parentNode.insertBefore(btn, bar);
 
@@ -77,6 +80,7 @@
         btn.addEventListener('click', function () {
             var isOpen = bar.classList.toggle('lp-open');
             btn.classList.toggle('active', isOpen);
+            btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
             var icon = btn.querySelector('i');
             if (icon) icon.className = isOpen ? 'bi bi-funnel-fill' : 'bi bi-funnel';
         });
@@ -140,6 +144,7 @@
 
         // Refresh the "Bộ lọc" toggle badge (it listens for 'change' on the bar).
         bar.dispatchEvent(new Event('change', { bubbles: true }));
+        document.querySelectorAll('.stats-card.lp-active').forEach(function (c) { c.classList.remove('lp-active'); c.setAttribute('aria-pressed', 'false'); });   // xoá lọc = chưa chọn thẻ nào
 
         // Reload. Every Leave/GatePass/OT list page exposes a global loadData().
         if (typeof window.loadData === 'function') {
@@ -159,15 +164,26 @@
         if (bar.dataset.lpClearInit) return;
         bar.dataset.lpClearInit = '1';
 
-        // Skip bars that already ship their own reset control.
-        if (bar.querySelector('[data-clear-filter], [onclick*="resetFilter"], [onclick*="clearFilter"]')) return;
+        // Skip bars that already ship their own reset control — nhưng nút riêng chỉ có icon thì khoác cùng
+        // kiểu nút "Xóa bộ lọc" (điện thoại hiện chữ, cả hàng) cho đồng bộ (25/12/2026).
+        var own = bar.querySelector('[data-clear-filter], [onclick*="resetFilter"], [onclick*="clearFilter"]');
+        if (own) {
+            if (own.tagName === 'BUTTON' && !own.textContent.trim()) {
+                own.classList.add('lp-clear-filter');
+                own.insertAdjacentHTML('beforeend', '<span class="lp-clear-text">' + LBL.clear + '</span>');
+                if (!own.getAttribute('aria-label')) own.setAttribute('aria-label', LBL.clear);
+            }
+            return;
+        }
 
         var btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'btn btn-sm btn-outline-secondary mb-0 lp-clear-filter';
         btn.setAttribute('data-clear-filter', '');
         btn.title = LBL.clear;
-        btn.innerHTML = '<i class="bi bi-x-circle"></i>';
+        // Chữ chỉ hiện trên điện thoại (máy tính giữ nút icon gọn) — 25/12/2026
+        btn.innerHTML = '<i class="bi bi-x-circle"></i><span class="lp-clear-text">' + LBL.clear + '</span>';
+        btn.setAttribute('aria-label', LBL.clear);
         btn.addEventListener('click', function () { clearFilterBar(bar); });
 
         // When the bar is itself a Bootstrap .row, wrap the button in a column
@@ -185,13 +201,33 @@
         else bar.appendChild(node);
     }
 
+    // Thẻ thống kê sáng đúng theo ô Tình trạng (đổi tay ở ô chọn / bấm Xóa bộ lọc cũng cập nhật)
+    function syncStatCards() {
+        var fs = document.getElementById('filterStatus');
+        if (!fs) return;
+        var v = fs.value || '';
+        document.querySelectorAll('.stats-card[data-filter-status]').forEach(function (c) {
+            var cs = c.dataset.filterStatus || '';
+            // Giữ đúng cách cũ: thẻ trạng thái sáng khi ô Tình trạng = trạng thái đó; thẻ "Tổng" chỉ sáng khi
+            // người dùng bấm nó (giữ nguyên ở đây), tắt khi đang lọc 1 trạng thái
+            if (cs === '') { if (v !== '') c.classList.remove('lp-active'); }
+            else c.classList.toggle('lp-active', cs === v);
+            c.setAttribute('aria-pressed', c.classList.contains('lp-active') ? 'true' : 'false');
+        });
+    }
+
     function initStatCards() {
         var cards = document.querySelectorAll('.stats-card[data-filter-status]');
         if (!cards.length) return;
         var filterStatus = document.getElementById('filterStatus');
         if (!filterStatus) return;
+        filterStatus.addEventListener('change', syncStatCards);
 
         cards.forEach(function (card) {
+            // bấm được bằng bàn phím (Enter/Space: bộ bắt phím chung cho [role=button] ở hr-nav.js)
+            card.setAttribute('role', 'button');
+            card.setAttribute('tabindex', '0');
+            card.setAttribute('aria-pressed', 'false');
             card.addEventListener('click', function () {
                 var value = card.dataset.filterStatus;
                 var isActive = card.classList.contains('lp-active');

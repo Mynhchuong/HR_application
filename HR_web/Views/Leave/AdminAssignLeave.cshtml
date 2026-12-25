@@ -173,6 +173,7 @@
                             <select id="ctOutHour" class="form-select form-select-sm ct-hour-select"></select>
                             <span class="input-group-text px-1">:</span>
                             <select id="ctOutMin" class="form-select form-select-sm ct-min-select"></select>
+                            <input type="hidden" id="ctOut" />
                             <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ" onclick="clearCtTime('ctOut')">✕</button>
                         </div>
                     </div>
@@ -182,6 +183,7 @@
                             <select id="ctInHour" class="form-select form-select-sm ct-hour-select"></select>
                             <span class="input-group-text px-1">:</span>
                             <select id="ctInMin" class="form-select form-select-sm ct-min-select"></select>
+                            <input type="hidden" id="ctIn" />
                             <button type="button" class="btn btn-outline-secondary px-2" title="Xoá giờ" onclick="clearCtTime('ctIn')">✕</button>
                         </div>
                     </div>
@@ -615,40 +617,12 @@
         if (vb) vb.disabled = selectedSet.size === 0;
     }
 
-    // ─── Giờ công tác (CT): 2 select Giờ/Phút thay cho <input type="time"> — input type=time không
-    // chắc tôn trọng step=5 phút trên mọi trình duyệt/thiết bị (phản hồi thực tế), dùng select đảm
-    // bảo luôn tròn 5 phút (00,05,...,55) bất kể máy nào.
-    function buildCtTimeSelects() {
-        document.querySelectorAll('.ct-hour-select').forEach(sel => {
-            if (sel.options.length) return;
-            let html = '<option value="">--</option>';
-            for (let h = 0; h < 24; h++) { const v = String(h).padStart(2, '0'); html += `<option value="${v}">${v}</option>`; }
-            sel.innerHTML = html;
-        });
-        document.querySelectorAll('.ct-min-select').forEach(sel => {
-            if (sel.options.length) return;
-            let html = '<option value="">--</option>';
-            for (let m = 0; m < 60; m += 5) { const v = String(m).padStart(2, '0'); html += `<option value="${v}">${v}</option>`; }
-            sel.innerHTML = html;
-        });
-    }
-    buildCtTimeSelects();
-
-    function getCtTime(prefix) {
-        const h = document.getElementById(`${prefix}Hour`).value, m = document.getElementById(`${prefix}Min`).value;
-        return (h && m) ? `${h}:${m}` : '';
-    }
-    function setCtTime(prefix, hhmm) {
-        if (!hhmm) { clearCtTime(prefix); return; }
-        const [h, m] = hhmm.split(':');
-        const roundedMin = String(Math.round(parseInt(m, 10) / 5) * 5 % 60).padStart(2, '0');
-        document.getElementById(`${prefix}Hour`).value = h;
-        document.getElementById(`${prefix}Min`).value = roundedMin;
-    }
-    function clearCtTime(prefix) {
-        document.getElementById(`${prefix}Hour`).value = '';
-        document.getElementById(`${prefix}Min`).value = '';
-    }
+    // ─── Giờ công tác (CT): dùng helper chung TimePickerHelper (allowEmpty: có "--", được bỏ trống) — 25/12/2026
+    // gộp bản tự viết vào helper để cả web 1 kiểu chọn giờ. Giữ tên hàm cũ cho nơi gọi.
+    ['ctOut', 'ctIn'].forEach(p => TimePickerHelper.init(p, null, { allowEmpty: true }));
+    function getCtTime(prefix)       { return TimePickerHelper.getValue(prefix); }
+    function setCtTime(prefix, hhmm) { TimePickerHelper.setValue(prefix, hhmm || ''); }
+    function clearCtTime(prefix)     { TimePickerHelper.setValue(prefix, ''); }
 
     // ─── Auto-calc days from date range ──────────────────────────
     function autoCalcDays() {

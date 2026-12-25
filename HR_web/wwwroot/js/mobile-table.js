@@ -170,7 +170,12 @@
                 '<button class="mt-more-btn" aria-label="Chi tiết"><i class="bi bi-chevron-right"></i></button>';
 
             var openDetail = function () { _showModal(detailData); };
-            card.addEventListener('click', openDetail);
+            // Bấm nút / link / ô nhập nằm trong thẻ (Duyệt, Từ chối, Nhắc...) thì KHÔNG mở thêm hộp chi tiết —
+            // trước đây trang nào quên event.stopPropagation() là bấm Duyệt bật luôn popup chi tiết (25/12/2026)
+            card.addEventListener('click', function (e) {
+                if (e.target.closest('a, button, input, select, textarea, label, [role="button"]')) return;
+                openDetail();
+            });
             card.querySelector('.mt-more-btn').addEventListener('click', function (e) {
                 e.stopPropagation();
                 openDetail();

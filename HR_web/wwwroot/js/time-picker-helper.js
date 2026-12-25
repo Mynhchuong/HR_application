@@ -13,6 +13,8 @@
  *   TimePickerHelper.setValue('wfTimeIn', '07:30', isAuto);  // set giá trị (isAuto = true để tô màu gợi ý tự động)
  *   TimePickerHelper.getValue('wfTimeIn');                   // đọc lại "HH:mm" hiện tại
  *   TimePickerHelper.setRange('wfTimeIn', { min: '07:30', max: null });  // giới hạn theo ca làm việc
+ *   TimePickerHelper.init('ctOut', null, { allowEmpty: true });  // ô được bỏ trống: thêm "--", getValue() = '' khi chưa chọn
+ *     (giờ công tác ở Đơn nghỉ phép / Sắp lịch — gộp vào helper 25/12/2026)
  *
  * CSS đi kèm: ~/css/time-picker.css (class .time-picker, .hour-select, .min-select, .auto-time).
  */
@@ -20,6 +22,12 @@
     'use strict';
 
     var _ranges = {}; // prefix -> {min, max} đang áp dụng — cần nhớ lại để lọc phút mỗi khi đổi giờ
+    var _empty = {};  // prefix -> true: ô được bỏ trống (có lựa chọn "--")
+    function addEmpty(sel, prefix) {
+        if (!_empty[prefix]) return;
+        var o = document.createElement('option'); o.value = ''; o.text = '--';
+        sel.insertBefore(o, sel.firstChild);
+    }
 
     // Nhãn buổi trong ngày theo ngôn ngữ giao diện. NV nước ngoài (Expat) thấy Anh/Hàn —
     // window.UI_LANG do _LayoutExpat đặt trước mọi script; layout tiếng Việt không đặt nên mặc định 'vi'.
@@ -120,7 +128,8 @@
     function sync(prefix, onChange) {
         var hourSel = el(prefix, 'Hour'), minSel = el(prefix, 'Min'), hidden = el(prefix, '');
         if (!hourSel || !minSel) return;
-        if (hidden) hidden.value = hourSel.value + ':' + minSel.value;
+        if (_empty[prefix] && (!hourSel.value || !minSel.value)) { if (hidden) hidden.value = ''; }
+        else if (hidden) hidden.value = hourSel.value + ':' + minSel.value;
         hourSel.classList.remove('auto-time');
         minSel.classList.remove('auto-time');
         if (typeof onChange === 'function') onChange();
@@ -130,21 +139,29 @@
      * @param {string} prefix
      * @param {function} [onChange] gọi mỗi khi người dùng đổi giờ/phút (sau khi đã đồng bộ input ẩn)
      */
-    function init(prefix, onChange) {
+    function init(prefix, onChange, opts) {
         var hourSel = el(prefix, 'Hour'), minSel = el(prefix, 'Min');
         if (!hourSel || !minSel) return;
+        _empty[prefix] = !!(opts && opts.allowEmpty);
 
         buildHourOptions(hourSel, null);
         buildMinuteOptions(minSel, parseInt(hourSel.value, 10) || 0, null);
+        addEmpty(hourSel, prefix); addEmpty(minSel, prefix);
+        if (_empty[prefix]) { hourSel.value = ''; minSel.value = ''; }
 
         hourSel.onchange = function () {
+            // Ô được trống: chọn "--" ở Giờ thì Phút cũng về "--"
+            if (_empty[prefix] && !hourSel.value) { minSel.value = ''; sync(prefix, onChange); return; }
             // Đổi giờ → phút hợp lệ có thể đổi theo (VD ca giới hạn tới 16h30, chọn 16h thì phút
             // chỉ còn 00-30) — rebuild lại theo range đang áp dụng cho prefix này, giữ nguyên nếu có thể.
             var range = _ranges[prefix];
             var curM = minSel.value;
             buildMinuteOptions(minSel, parseInt(hourSel.value, 10), range);
-            var stillValid = Array.prototype.some.call(minSel.options, function (o) { return o.value === curM; });
-            minSel.value = stillValid ? curM : (minSel.options[0] ? minSel.options[0].value : '00');
+            addEmpty(minSel, prefix);
+            var stillValid = curM !== '' && Array.prototype.some.call(minSel.options, function (o) { return o.value === curM; });
+            // vừa chọn giờ mà phút đang "--" -> lấy mốc phút hợp lệ đầu tiên cho tiện
+            var firstReal = Array.prototype.find.call(minSel.options, function (o) { return o.value !== ''; });
+            minSel.value = stillValid ? curM : (firstReal ? firstReal.value : '00');
             sync(prefix, onChange);
         };
         minSel.onchange = function () { sync(prefix, onChange); };
@@ -163,10 +180,12 @@
 
         var curH = hourSel.value, curM = minSel.value;
         buildHourOptions(hourSel, range);
+        addEmpty(hourSel, prefix);
         var hourStillValid = Array.prototype.some.call(hourSel.options, function (o) { return o.value === curH; });
         hourSel.value = hourStillValid ? curH : (hourSel.options[0] ? hourSel.options[0].value : '00');
 
-        buildMinuteOptions(minSel, parseInt(hourSel.value, 10), range);
+        buildMinuteOptions(minSel, parseInt(hourSel.value, 10) || 0, range);
+        addEmpty(minSel, prefix);
         var minStillValid = Array.prototype.some.call(minSel.options, function (o) { return o.value === curM; });
         minSel.value = minStillValid ? curM : (minSel.options[0] ? minSel.options[0].value : '00');
     }
@@ -185,7 +204,8 @@
         if (!hourSel || !minSel) return;
 
         if (!hhmm) {
-            hourSel.value = '00'; minSel.value = '00';
+            var z = _empty[prefix] ? '' : '00';
+            hourSel.value = z; minSel.value = z;
             if (hidden) hidden.value = '';
             hourSel.classList.remove('auto-time'); minSel.classList.remove('auto-time');
             return;
@@ -210,6 +230,7 @@
         // duyệt âm thầm bỏ qua (giữ nguyên giá trị cũ) — case thật: ca N6 tăng ca sau 3h, chọn
         // 19:10 nhưng ô Phút bị kẹt ở "55" (option duy nhất còn lại từ lúc setRange tính trần/sàn).
         buildMinuteOptions(minSel, h, _ranges[prefix]);
+        addEmpty(minSel, prefix);
         minSel.value = mStr;
         if (hidden) hidden.value = exact ? hhmm : (hStr + ':' + mStr);
         hourSel.classList.toggle('auto-time', !!isAuto);

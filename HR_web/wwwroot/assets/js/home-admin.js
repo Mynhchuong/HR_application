@@ -172,10 +172,11 @@
         });
 
         async function deleteBanner(id) {
-            if (!confirm('Xoá banner #' + id + '?')) return;
+            // Popup chung thay confirm()/alert() trình duyệt (quy tắc dự án, rà 25/12/2026)
+            if (!(await window.askConfirm('Xoá banner #' + id + '?', { okText: 'Xoá' }))) return;
             const json = await postJson(ROOT + 'HomeAdmin/BannerDelete', { Id: id });
             if (json.success) { loadList(); }
-            else alert(json.message || 'Lỗi xoá');
+            else window.showToast(json.message || 'Lỗi xoá', 'error');
         }
 
         // Modal
@@ -533,10 +534,10 @@
         });
 
         async function deleteItem(id) {
-            if (!confirm('Xoá câu chào #' + id + '?')) return;
+            if (!(await window.askConfirm('Xoá câu chào #' + id + '?', { okText: 'Xoá' }))) return;
             const json = await postJson(ROOT + 'HomeAdmin/GreetingDelete', { Id: id });
             if (json.success) loadList(currentSlot);
-            else alert(json.message || 'Lỗi');
+            else window.showToast(json.message || 'Lỗi', 'error');
         }
 
         const modal = $('#greetingModal');
@@ -626,7 +627,7 @@
             if (json.success) {
                 btn.textContent = '✓ Đã lưu';
                 setTimeout(() => btn.textContent = 'Lưu', 1500);
-            } else alert(json.message || 'Lỗi');
+            } else window.showToast(json.message || 'Lỗi', 'error');
         });
     })();
 

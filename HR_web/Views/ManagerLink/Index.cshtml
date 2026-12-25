@@ -193,7 +193,7 @@
                 showToast(r.message || (r.success ? 'Đã chuyển' : 'Lỗi'), r.success ? 'success' : 'error');
                 if (r.success) load(); else $('#hoGoBtn').prop('disabled', false);
             } catch { showToast('Lỗi kết nối', 'error'); $('#hoGoBtn').prop('disabled', false); }
-        });
+        }, { title: 'Chuyển giao', okText: 'Chuyển giao', okClass: 'btn-primary' });
     }
     load();
 })();

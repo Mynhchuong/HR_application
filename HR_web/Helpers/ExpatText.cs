@@ -1948,6 +1948,9 @@ public static class ExpatText
         ["Employee evaluation"] = "직원 평가",
         ["Contract renewal, probation"] = "재계약, 수습",
         ["Something wrong? Tell HR via the Inbox so HR can fix it."] = "잘못된 부분이 있으면 문의함으로 HR에 알려 주세요.",
+        // Bản tin: nút cỡ chữ + bấm ảnh xem lớn (25/12/2026)
+        ["Text size"] = "글자 크기",
+        ["View full image"] = "이미지 크게 보기",
 };
 
     /// <summary>

@@ -122,12 +122,15 @@
                     </select>
                 </div>
                 <div class="mb-3" id="editOutWrap">
-                    <label class="form-label fw-bold" id="editOutLabel" for="editOutTime">Giờ Ra</label>
-                    <input type="time" id="editOutTime" class="form-control" />
+                    <label class="form-label fw-bold" id="editOutLabel" for="editOutTimeHour">Giờ Ra</label>
+                    @* Cùng kiểu chọn giờ với form đăng ký (TimePickerHelper) — trước là ô giờ trần của trình duyệt (25/12/2026) *@
+                    <div class="time-picker"><select id="editOutTimeHour" class="hour-select" aria-label="Giờ"></select><span class="time-colon">:</span><select id="editOutTimeMin" class="min-select" aria-label="Phút"></select></div>
+                    <input type="hidden" id="editOutTime" />
                 </div>
                 <div class="mb-3" id="editInWrap">
-                    <label class="form-label fw-bold" id="editInLabel" for="editInTime">Giờ Vào</label>
-                    <input type="time" id="editInTime" class="form-control" />
+                    <label class="form-label fw-bold" id="editInLabel" for="editInTimeHour">Giờ Vào</label>
+                    <div class="time-picker"><select id="editInTimeHour" class="hour-select" aria-label="Giờ"></select><span class="time-colon">:</span><select id="editInTimeMin" class="min-select" aria-label="Phút"></select></div>
+                    <input type="hidden" id="editInTime" />
                 </div>
                 <div class="mb-3">
                     <label class="form-label fw-bold" for="editReason">Lý Do</label>
@@ -375,6 +378,9 @@ function openEdit(id, type, outTime, inTime, reason) {
     new bootstrap.Modal('#editModal').show();
 }
 
+TimePickerHelper.init('editOutTime');
+TimePickerHelper.init('editInTime');
+
 function onEditTypeChange(type, outTime, inTime) {
     $('#editOutWrap').show(); $('#editInWrap').show();
     if (type === 'IN') {
@@ -386,8 +392,13 @@ function onEditTypeChange(type, outTime, inTime) {
     } else {
         $('#editOutLabel').text('Giờ Ra *'); $('#editInLabel').text('Giờ Vào Lại *');
     }
-    if (outTime) $('#editOutTime').val(formatTime(outTime));
-    if (inTime)  $('#editInTime').val(formatTime(inTime));
+    // Lúc MỞ phiếu (có truyền giờ, kể cả null): đặt lại cả 2 ô — trước chỉ đặt khi có giờ nên mở phiếu thứ 2
+    // còn dính giờ của phiếu trước. Đổi Loại trong hộp sửa (onchange không truyền giờ) thì GIỮ giờ đang nhập.
+    // exact = true: giữ đúng giờ gốc của phiếu (vd 14:03) nếu NV không đổi giờ — ô chọn chỉ có bước 5 phút
+    if (outTime !== undefined || inTime !== undefined) {
+        TimePickerHelper.setValue('editOutTime', outTime ? formatTime(outTime) : '', false, true);
+        TimePickerHelper.setValue('editInTime',  inTime  ? formatTime(inTime)  : '', false, true);
+    }
 }
 
 async function saveEdit() {

@@ -472,10 +472,10 @@
     <script>
         $(document).ready(function () {
             Select2Helper.init();
+            // Xoá lọc = về danh sách không lọc. Trước chỉ form.reset(): ô Mã NV quay lại đúng giá trị đang lọc
+            // (value do server điền sẵn) và không tải lại danh sách, bấm như không có tác dụng (rà 25/12/2026).
             $('#clearFilter').click(function () {
-                $('#filterForm')[0].reset();
-                $('.select2').val(null).trigger('change');
-                $('#exportBtn').attr('href', '@Url.Action("ExportExcel")');
+                window.location.href = '@Url.Action("UserManager")?pageSize=' + encodeURIComponent($('#hiddenPageSize').val() || 50);
             });
 
             // Cập nhật link export theo filter hiện tại

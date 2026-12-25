@@ -77,7 +77,7 @@
                     <div class="d-flex gap-2 flex-wrap">
                         <a href="@Url.Action("SessionImportTemplate", "TrainingAdmin")" class="btn btn-sm btn-outline-secondary mb-0" download><i class="bi bi-download me-1"></i>Tải file mẫu</a>
                         <button onclick="document.getElementById('session-import-file').click()" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-file-earmark-excel me-1"></i>Nhập từ Excel</button>
-                        <input type="file" id="session-import-file" accept=".xlsx,.xls" class="d-none" onchange="submitSessionImport(this.files[0])" />
+                        <input type="file" id="session-import-file" accept=".xlsx" class="d-none" onchange="submitSessionImport(this.files[0])" />
                         <button onclick="openCreateSessionModal()" class="btn btn-sm btn-primary mb-0"><i class="bi bi-plus-lg me-1"></i>Sắp lịch buổi học</button>
                     </div>
                 </div>
@@ -124,7 +124,7 @@
                             <div class="d-flex gap-2 flex-wrap">
                                 <a href="@Url.Action("StudentImportTemplate", "TrainingAdmin")" class="btn btn-sm btn-outline-secondary mb-0" download><i class="bi bi-download me-1"></i>Tải mẫu</a>
                                 <button onclick="document.getElementById('student-import-file').click()" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-file-earmark-excel me-1"></i>Nhập Excel</button>
-                                <input type="file" id="student-import-file" accept=".xlsx,.xls" class="d-none" onchange="submitStudentImport(this.files[0])" />
+                                <input type="file" id="student-import-file" accept=".xlsx" class="d-none" onchange="submitStudentImport(this.files[0])" />
                                 <a href="#" onclick="exportStudents(); return false;" class="btn btn-sm btn-outline-success mb-0"><i class="bi bi-box-arrow-up me-1"></i>Xuất Excel</a>
                                 <button onclick="openAssignStudentModal()" class="btn btn-sm btn-primary mb-0"><i class="bi bi-person-plus me-1"></i>Thêm học viên</button>
                             </div>

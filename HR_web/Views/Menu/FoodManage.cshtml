@@ -446,10 +446,9 @@ function goPage(p) {
 }
 
 // ── Alert ─────────────────────────────────────────────────────────────────────
+// Dùng toast chung (25/12/2026) — trước tự vẽ ô alert riêng ở đầu trang, khác mọi trang khác
 function showAlert(msg, type = 'success') {
-    const a = document.getElementById('alertArea');
-    a.innerHTML = `<div class="alert alert-${type} py-2 mt-2">${msg}</div>`;
-    setTimeout(() => a.innerHTML = '', 4000);
+    window.showToast(msg, type === 'danger' ? 'error' : type);
 }
 
 // ── Modal ─────────────────────────────────────────────────────────────────────

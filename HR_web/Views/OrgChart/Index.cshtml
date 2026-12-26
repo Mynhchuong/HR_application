@@ -1346,12 +1346,13 @@
             chip('edit', 'edit', sm.edit || 0, 'Sửa') + chip('remove', 'remove', sm.remove || 0, 'Bỏ') + chip('same', '', sm.same || 0, 'Giữ nguyên') +
             chip('all', '', (imp.data || []).length, 'Tất cả dòng') + `</div>`;
         if (sm.unplaced) h += `<div class="small mb-2" style="color:#1d4ed8"><i class="bi bi-info-circle me-1"></i>${sm.unplaced} người mới chưa ghi cấp trên → vào nhóm “Chưa xếp chỗ”, lưu xong kéo vào đúng chỗ trên sơ đồ.</div>`;
+        if (sm.newGroups && sm.newGroups.length) h += `<div class="small mb-2" style="color:#047857"><i class="bi bi-diagram-3 me-1"></i>Sẽ tạo ${sm.newGroups.length} nhóm mới: <b>${sm.newGroups.map(esc).join(', ')}</b></div>`;
         if (sm.untouched) h += `<div class="oc-sub small mb-2">${sm.untouched} người đang có trong sơ đồ không có trong file — giữ nguyên.</div>`;
         const rows = (imp.data || []).filter(r => impFilter === 'all' ? true : impFilter === 'err' ? r.error : impFilter === 'changed' ? (r.error || (r.action && r.action !== 'same')) : r.action === impFilter && !r.error);
-        h += rows.length ? `<table class="oc-bulk-tbl"><thead><tr><th>Dòng Excel</th><th>Mã NV</th><th>Họ tên</th><th>Cấp trên</th><th>Cấp bậc</th><th>Chức năng</th><th></th></tr></thead><tbody>` +
+        h += rows.length ? `<table class="oc-bulk-tbl"><thead><tr><th>Dòng Excel</th><th>Mã NV</th><th>Họ tên</th><th>Cấp trên</th><th>Nhóm</th><th>Cấp bậc</th><th>Chức năng</th><th></th></tr></thead><tbody>` +
             rows.map(r => `<tr class="${r.error ? 'err' : r.warning ? 'warn' : ''}"><td>${r.row}</td><td>${esc(r.empcd || '')}</td><td>${esc(r.name || '')}</td>` +
                 `<td>${r.boss ? esc(r.boss) + (r.bossName ? ` <span class="oc-sub">${esc(r.bossName)}</span>` : '') : '<span class="oc-sub">giữ như cũ</span>'}</td>` +
-                `<td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td>` +
+                `<td>${esc(r.group || '')}</td><td>${esc(r.level || '')}</td><td>${esc(r.title || '')}</td>` +
                 `<td>${r.error ? `<b class="text-danger">${esc(r.error)}</b>` : `<span class="oc-imp-tag ${r.action}">${IMP_LBL[r.action] || ''}</span>` +
                     (r.change ? `<div class="oc-sub small">${esc(r.change)}</div>` : '') + (r.warning ? `<div class="text-warning small">${esc(r.warning)}</div>` : '')}</td></tr>`).join('') +
             '</tbody></table>' : `<div class="oc-sub py-3 text-center">Không có dòng nào</div>`;

@@ -624,10 +624,13 @@ public class OrgChartController : ControllerBase
     //  - Người mới: có cấp trên -> vào dưới cấp trên; không -> nhóm "Chưa xếp chỗ" (HR kéo thả trên sơ đồ).
     //  - KHÔNG tự ẩn ai vắng mặt trong file; chỉ ẩn dòng ghi X (cấp dưới của người bị ẩn lên cấp trên kế tiếp).
     //  - Hộp Trống / Nhóm không có trong file -> giữ nguyên. Commit chỉ khi hết lỗi + sơ đồ chưa đổi từ lúc xem trước.
+    //  - 26/12/2026 cột "Nhóm / Division": người vào hộp Nhóm cùng tên ngay dưới cấp trên (cấp trên trong file, hoặc cấp trên
+    //    hiện tại nếu để trống); cấp trên đó chưa có nhóm tên này -> TẠO hộp Nhóm mới. Ô trống = giữ như cũ.
     public class ImportRow
     {
         public int RowNo { get; set; } public string? Empcd { get; set; } public string? Boss { get; set; }
         public string? Level { get; set; } public string? Title { get; set; } public bool Delete { get; set; }
+        public string? Group { get; set; }
     }
     public class ImportBody { public int ChartId { get; set; } public int? FileChartId { get; set; } public List<ImportRow>? Rows { get; set; }
         public bool Commit { get; set; } public int? Revision { get; set; } public string? Actor { get; set; } }
@@ -654,7 +657,7 @@ public class OrgChartController : ControllerBase
             var rows = (b.Rows ?? new()).Where(r => !string.IsNullOrWhiteSpace(r.Empcd)).Select(r => new ImportRow
             {
                 RowNo = r.RowNo, Empcd = r.Empcd!.Trim(), Boss = string.IsNullOrWhiteSpace(r.Boss) ? null : r.Boss.Trim(),
-                Level = Cut(r.Level, 60), Title = Cut(r.Title, 200), Delete = r.Delete
+                Level = Cut(r.Level, 60), Title = Cut(r.Title, 200), Delete = r.Delete, Group = Cut(r.Group, 200)
             }).ToList();
             if (rows.Count == 0) return Ok(new { success = false, message = "File không có dòng nào có Mã NV" });
             if (rows.Count > 3000) return Ok(new { success = false, message = "Tối đa 3.000 dòng mỗi lần nhập" });
@@ -681,6 +684,30 @@ public class OrgChartController : ControllerBase
                 }
                 return null;
             }
+            // hộp người gần nhất phía trên ("root" nếu không có) và hộp Nhóm gần nhất trước khi gặp người đó
+            string PersonKeyAbove(int id)
+            {
+                var p = cur[id].Parent; int guard = 0;
+                while (p is int pid && cur.TryGetValue(pid, out var pn) && guard++ < 200)
+                {
+                    if (pn.Type == "PERSON" && !string.IsNullOrEmpty(pn.Empcd)) return "n" + pid;
+                    p = pn.Parent;
+                }
+                return "root";
+            }
+            int? GroupAbove(int id)
+            {
+                var p = cur[id].Parent; int guard = 0;
+                while (p is int pid && cur.TryGetValue(pid, out var pn) && guard++ < 200)
+                {
+                    if (pn.Type == "PERSON" && !string.IsNullOrEmpty(pn.Empcd)) return null;
+                    if (pn.Type == "GROUP") return pid;
+                    p = pn.Parent;
+                }
+                return null;
+            }
+            static string GNorm(string? g) => System.Text.RegularExpressions.Regex.Replace((g ?? "").Trim(), @"\s+", " ").ToUpperInvariant();
+            string GName(int gid) => cur[gid].Title ?? cur[gid].Level ?? "";
             var boxesOf = cur.Values.Where(c => c.Type == "PERSON" && !string.IsNullOrEmpty(c.Empcd))
                              .GroupBy(c => c.Empcd!).ToDictionary(g => g.Key, g => g.Select(c => c.Id).ToList());
 
@@ -731,6 +758,30 @@ public class OrgChartController : ControllerBase
 
             // hành động + cha mới (để kiểm vòng lặp)
             var finalParent = cur.Values.ToDictionary(c => "n" + c.Id, c => c.Parent is int pp ? "n" + pp : null);
+
+            // hộp Nhóm theo (hộp cấp trên, tên): có sẵn -> "n{id}"; chưa có -> khóa "g{cấp trên}|{tên}", tạo lúc lưu
+            var curGroups = cur.Values.Where(c => c.Type == "GROUP" && !(c.Parent == null && c.Title == UnplacedTitle)).ToList();
+            var newGroups = new Dictionary<string, (string? ParentKey, string Title, string Level)>();
+            string GroupKey(string bossKey, string name)
+            {
+                var hit = curGroups.FirstOrDefault(c => PersonKeyAbove(c.Id) == bossKey && GNorm(c.Title ?? c.Level) == GNorm(name));
+                if (hit != null) return "n" + hit.Id;
+                var key = "g" + bossKey + "|" + GNorm(name);
+                if (!newGroups.ContainsKey(key))
+                {
+                    // cấp bậc hộp mới: theo các nhóm cùng cấp trên (vd Division / Section), không có thì "Division"
+                    var lvl = curGroups.Where(c => PersonKeyAbove(c.Id) == bossKey && !string.IsNullOrEmpty(c.Level) && !string.IsNullOrEmpty(c.Title))
+                                       .GroupBy(c => c.Level!).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault() ?? "Division";
+                    newGroups[key] = (bossKey == "root" ? null : bossKey, name.Trim(), lvl);
+                    finalParent[key] = bossKey == "root" ? null : bossKey;
+                }
+                return key;
+            }
+            // "Tên (mã)" của hộp người: hộp cũ hoặc người mới trong file
+            string BossLabel(string key) => key.StartsWith("n") && cur.TryGetValue(int.Parse(key[1..]), out var bn)
+                ? $"{bn.Name ?? bn.Empcd} {bn.Empcd}".Trim()
+                : res.Where(r => r.Key == key).Select(r => $"{r.Name ?? r.Emp} {r.Emp}".Trim()).FirstOrDefault() ?? key;
+            string GroupLabel(string key) => key.StartsWith("g") ? $"nhóm mới “{newGroups[key].Title}”" : $"nhóm “{GName(int.Parse(key[1..]))}”";
             var acts = new List<(int I, string Action, string? NewParentKey, bool Unplaced, string? Change)>();
             for (int i = 0; i < res.Count; i++)
             {
@@ -747,19 +798,36 @@ public class OrgChartController : ControllerBase
                     bool lvlCh = x.R.Level != null && !Same(x.R.Level, c.Level), ttlCh = x.R.Title != null && !Same(x.R.Title, c.Title);
                     if (lvlCh) ch.Add($"Cấp bậc: {c.Level ?? "—"} → {x.R.Level}");
                     if (ttlCh) ch.Add($"Chức năng: {c.Title ?? "—"} → {x.R.Title}");
-                    if (!lvlCh || !ttlCh) res[i] = x = x with { R = new ImportRow { RowNo = x.R.RowNo, Empcd = x.R.Empcd, Boss = x.R.Boss, Delete = x.R.Delete,
+                    if (!lvlCh || !ttlCh) res[i] = x = x with { R = new ImportRow { RowNo = x.R.RowNo, Empcd = x.R.Empcd, Boss = x.R.Boss, Delete = x.R.Delete, Group = x.R.Group,
                                                                                      Level = lvlCh ? x.R.Level : null, Title = ttlCh ? x.R.Title : null } };
                     bool move = x.BossEmp != null && x.BossEmp != EffBoss(id);
-                    if (move) { finalParent["n" + id] = np; ch.Insert(0, $"Cấp trên: {EffBoss(id) ?? "—"} → {x.BossEmp}"); }
-                    acts.Add((i, move ? "move" : ch.Count > 0 ? "edit" : "same", move ? np : null, false, ch.Count > 0 ? string.Join(" · ", ch) : null));
+                    string? newPar = np;
+                    if (move) ch.Insert(0, $"Cấp trên: {EffBoss(id) ?? "—"} → {x.BossEmp}");
+                    if (x.R.Group != null)
+                    {
+                        var gk = GroupKey(move ? np! : PersonKeyAbove(id), x.R.Group);
+                        if (move || !(GroupAbove(id) is int cg && "n" + cg == gk))
+                        {
+                            ch.Insert(move ? 1 : 0, $"Vào {GroupLabel(gk)}" + (!move && GroupAbove(id) is int og ? $" (đang ở “{GName(og)}”)" : ""));
+                            move = true; newPar = gk;
+                        }
+                    }
+                    if (move) finalParent["n" + id] = newPar;
+                    acts.Add((i, move ? "move" : ch.Count > 0 ? "edit" : "same", move ? newPar : null, false, ch.Count > 0 ? string.Join(" · ", ch) : null));
                 }
                 else
                 {
                     // không ghi cấp trên: là sếp của người khác trong file / sơ đồ đang trống -> hộp trên cùng; còn lại -> "Chưa xếp chỗ"
                     bool top = np == null && (fileBosses.Contains(x.Emp) || chartEmpty);
                     bool unpl = np == null && !top;
+                    string? gNote = null;
+                    if (x.R.Group != null)
+                    {
+                        if (np != null) { np = GroupKey(np, x.R.Group); gNote = $"Vào {GroupLabel(np)}"; }
+                        else res[i] = x = x with { Warn = (x.Warn == null ? "" : x.Warn + "; ") + "Có ghi Nhóm nhưng không ghi Mã NV cấp trên — không biết nhóm nằm dưới ai, bỏ qua cột Nhóm" };
+                    }
                     finalParent[x.Key] = np ?? (top ? null : "unplaced");
-                    acts.Add((i, "add", np, unpl, unpl ? "Vào nhóm “Chưa xếp chỗ” — kéo vào đúng chỗ trên sơ đồ" : top ? "Đặt ở trên cùng sơ đồ" : null));
+                    acts.Add((i, "add", np, unpl, unpl ? "Vào nhóm “Chưa xếp chỗ” — kéo vào đúng chỗ trên sơ đồ" : top ? "Đặt ở trên cùng sơ đồ" : gNote));
                 }
             }
             // ẩn hộp: cấp dưới lên cấp trên của hộp bị ẩn
@@ -782,15 +850,20 @@ public class OrgChartController : ControllerBase
             var data = acts.Select(a => { var x = res[a.I]; return new
             {
                 // hiển thị đúng giá trị trong file (x.R đã bỏ phần trùng hiện tại để lúc lưu không ghi đè)
-                row = x.R.RowNo, empcd = x.Emp, name = x.Name, boss = x.BossEmp, bossName = x.BossName, level = rows[a.I].Level, title = rows[a.I].Title,
+                row = x.R.RowNo, empcd = x.Emp, name = x.Name, boss = x.BossEmp, bossName = x.BossName, level = rows[a.I].Level, title = rows[a.I].Title, group = rows[a.I].Group,
                 action = x.Err == null ? a.Action : null, change = a.Change, error = x.Err, warning = x.Warn
             }; }).ToList();
             int errs = data.Count(x => x.error != null);
+            // chỉ tạo nhóm mới còn người vào (dòng lỗi / vòng lặp đã bỏ)
+            var usedGroups = acts.Where(a => res[a.I].Err == null && a.Action is "add" or "move" && a.NewParentKey != null && a.NewParentKey.StartsWith("g"))
+                                 .Select(a => a.NewParentKey!).ToHashSet();
+            foreach (var k in newGroups.Keys.Where(k => !usedGroups.Contains(k)).ToList()) newGroups.Remove(k);
             var summary = new
             {
                 add = data.Count(x => x.action == "add"), edit = data.Count(x => x.action == "edit"), move = data.Count(x => x.action == "move"),
                 same = data.Count(x => x.action == "same"), remove = data.Count(x => x.action == "remove"), errors = errs,
                 warnings = data.Count(x => x.warning != null), unplaced = acts.Count(a => a.Unplaced && res[a.I].Err == null),
+                newGroups = newGroups.Values.Select(g => g.ParentKey == null ? g.Title : $"{g.Title} (dưới {BossLabel(g.ParentKey)})").ToList(),
                 untouched = cur.Values.Count(c => c.Type == "PERSON" && !string.IsNullOrEmpty(c.Empcd) && !res.Any(x => x.Keep == c.Id))
             };
             if (!b.Commit) return Ok(new { success = true, committed = false, revision = chartRev, summary, data });
@@ -816,8 +889,17 @@ public class OrgChartController : ControllerBase
             // thêm hộp mới: cấp trên trước, cấp dưới sau (cấp trên cũng có thể là người mới trong file).
             // Nhóm "Chưa xếp chỗ" tạo SAU các hộp khác để nằm cuối sơ đồ.
             var pending = acts.Where(a => a.Action == "add").ToList(); int added = 0;
-            for (int pass = 0; pending.Count > 0 && pass < 50; pass++)
+            var pendingGroups = newGroups.ToList(); int groupsAdded = 0;
+            for (int pass = 0; (pending.Count > 0 || pendingGroups.Count > 0) && pass < 50; pass++)
             {
+                // nhóm mới trước (cấp trên của nhóm có thể là người mới trong file -> chờ người đó được tạo ở vòng trước)
+                foreach (var g in pendingGroups.ToList())
+                {
+                    int? gp = null;
+                    if (g.Value.ParentKey != null) { if (!idOf.TryGetValue(g.Value.ParentKey, out var gpid)) continue; gp = gpid; }
+                    idOf[g.Key] = await Insert(gp, "GROUP", null, g.Value.Level, g.Value.Title);
+                    pendingGroups.Remove(g); groupsAdded++;
+                }
                 if (pending.All(a => a.Unplaced) && unplacedId == null)
                     unplacedId = await Insert(null, "GROUP", null, null, UnplacedTitle);
                 foreach (var a in pending.ToList())
@@ -832,6 +914,8 @@ public class OrgChartController : ControllerBase
                     pending.Remove(a); added++;
                 }
             }
+            // nhóm mới mà cấp trên là người được CHUYỂN (không phải thêm) đã có sẵn idOf -> vòng trên đã tạo; còn sót thì báo
+            if (pendingGroups.Count > 0) throw new Exception("Không tạo được nhóm: " + string.Join(", ", pendingGroups.Select(g => g.Value.Title)));
             int moved = 0, edited = 0;
             foreach (var a in acts.Where(a => a.Action is "move" or "edit"))
             {
@@ -850,7 +934,7 @@ public class OrgChartController : ControllerBase
             await BumpRevisionAsync(tx, b.ChartId, v.Empcd);
             await tx.CommitAsync();
             return Ok(new { success = true, committed = true,
-                message = $"Đã nhập: thêm {added}, chuyển {moved}, sửa {edited}, ẩn {removedN}" + (summary.unplaced > 0 ? $" — {summary.unplaced} người ở nhóm “{UnplacedTitle}”, kéo vào đúng chỗ" : "") });
+                message = $"Đã nhập: thêm {added}, chuyển {moved}, sửa {edited}, ẩn {removedN}" + (groupsAdded > 0 ? $", tạo {groupsAdded} nhóm mới" : "") + (summary.unplaced > 0 ? $" — {summary.unplaced} người ở nhóm “{UnplacedTitle}”, kéo vào đúng chỗ" : "") });
         }
         catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }

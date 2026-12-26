@@ -373,6 +373,63 @@ public class GiftService
         return new GiftActionResult { RECIPIENT_ID = batchId, OK = true, MESSAGE = "Đã tạo đợt quà" };
     }
 
+    // ═══════════════════════════════════════════════════════════════
+    // XOÁ (26/12/2026) — đợt / người nhận tạo nhầm (vd đợt 33/34 trùng hệt nhau, 107 người). Chỉ xoá được khi CHƯA phát cho
+    // ai (DELIVERED_DT trống) — đã phát là dữ liệu thật, phải giữ cho báo cáo (dùng "Kết thúc đợt"). Đợt đã kết thúc mà
+    // chưa phát ai vẫn xoá được. Xoá kèm HR_GIFT_LOG (FK tới RECIPIENT) trong 1 transaction.
+    // ═══════════════════════════════════════════════════════════════
+    public async Task<GiftActionResult> DeleteBatchAsync(GiftBatchCloseRequest req)
+    {
+        var info = (await _oracleService.ExecuteQueryAsync(@"
+            SELECT B.BATCH_NAME,
+                   (SELECT COUNT(*) FROM HRMS.HR_GIFT_RECIPIENT R WHERE R.BATCH_ID = B.ID) TOTAL,
+                   (SELECT COUNT(*) FROM HRMS.HR_GIFT_RECIPIENT R WHERE R.BATCH_ID = B.ID AND R.DELIVERED_DT IS NOT NULL) DLV
+              FROM HRMS.HR_GIFT_BATCH B WHERE B.ID = :ID",
+            r => new { NAME = r["BATCH_NAME"]?.ToString() ?? "", TOTAL = Convert.ToInt32(r["TOTAL"]), DLV = Convert.ToInt32(r["DLV"]) },
+            new OracleParameter("ID", req.BATCH_ID))).FirstOrDefault();
+        if (info == null) return new GiftActionResult { OK = false, MESSAGE = "Không tìm thấy đợt quà" };
+        if (info.DLV > 0)
+            return new GiftActionResult { OK = false, MESSAGE = $"Đợt đã phát cho {info.DLV} người — không xoá được (dùng “Kết thúc đợt” để chốt)" };
+
+        await using var tx = await _oracleService.BeginTransactionAsync();
+        await _oracleService.ExecuteNonQueryAsync(tx,
+            "DELETE FROM HRMS.HR_GIFT_LOG WHERE RECIPIENT_ID IN (SELECT ID FROM HRMS.HR_GIFT_RECIPIENT WHERE BATCH_ID = :ID)",
+            new OracleParameter("ID", req.BATCH_ID));
+        await _oracleService.ExecuteNonQueryAsync(tx, "DELETE FROM HRMS.HR_GIFT_RECIPIENT WHERE BATCH_ID = :ID AND DELIVERED_DT IS NULL",
+            new OracleParameter("ID", req.BATCH_ID));
+        int n = await _oracleService.ExecuteNonQueryAsync(tx,
+            "DELETE FROM HRMS.HR_GIFT_BATCH B WHERE B.ID = :ID AND NOT EXISTS (SELECT 1 FROM HRMS.HR_GIFT_RECIPIENT R WHERE R.BATCH_ID = B.ID)",
+            new OracleParameter("ID", req.BATCH_ID));
+        if (n == 0)
+        {
+            await tx.RollbackAsync();
+            return new GiftActionResult { OK = false, MESSAGE = "Đợt vừa có người được phát quà — không xoá được" };
+        }
+        await tx.CommitAsync();
+        return new GiftActionResult { RECIPIENT_ID = req.BATCH_ID, OK = true, MESSAGE = $"Đã xoá đợt “{info.NAME}” ({info.TOTAL} người nhận)" };
+    }
+
+    public async Task<GiftBulkActionResponse> DeleteRecipientsAsync(GiftSendConfirmBulkRequest req)
+    {
+        var res = new GiftBulkActionResponse { success = true };
+        foreach (var id in req.RECIPIENT_IDS.Distinct())
+        {
+            var r = await GetRecipientBasicAsync(id);
+            if (r == null) { res.failed++; res.results.Add(new GiftActionResult { RECIPIENT_ID = id, OK = false, MESSAGE = "Không tìm thấy" }); continue; }
+            if (r.DeliveredDt != null) { res.skipped++; res.results.Add(new GiftActionResult { RECIPIENT_ID = id, OK = false, SKIPPED = true, MESSAGE = "Đã phát quà — không xoá" }); continue; }
+            if (await IsBatchClosedAsync(r.BatchId)) { res.skipped++; res.results.Add(new GiftActionResult { RECIPIENT_ID = id, OK = false, SKIPPED = true, MESSAGE = "Đợt quà đã kết thúc" }); continue; }
+
+            await using var tx = await _oracleService.BeginTransactionAsync();
+            await _oracleService.ExecuteNonQueryAsync(tx, "DELETE FROM HRMS.HR_GIFT_LOG WHERE RECIPIENT_ID = :ID", new OracleParameter("ID", id));
+            int n = await _oracleService.ExecuteNonQueryAsync(tx, "DELETE FROM HRMS.HR_GIFT_RECIPIENT WHERE ID = :ID AND DELIVERED_DT IS NULL", new OracleParameter("ID", id));
+            await tx.CommitAsync();
+            if (n > 0) { res.processed++; res.results.Add(new GiftActionResult { RECIPIENT_ID = id, OK = true, MESSAGE = "Đã xoá" }); }
+            else { res.skipped++; res.results.Add(new GiftActionResult { RECIPIENT_ID = id, OK = false, SKIPPED = true, MESSAGE = "Vừa được phát quà — không xoá" }); }
+        }
+        res.message = $"Xoá người nhận: {res.processed} người" + (res.skipped > 0 ? $", bỏ qua {res.skipped} (đã phát / đợt đã kết thúc)" : "") + (res.failed > 0 ? $", lỗi {res.failed}" : "");
+        return res;
+    }
+
     // Import danh sách người nhận theo đợt — MERGE INTO theo UNIQUE(BATCH_ID, EMPCD),
     // copy pattern UserDeptController.cs (HR_api) Import.
     public async Task<GiftBulkActionResponse> ImportRecipientsAsync(GiftRecipientImportRequest req)

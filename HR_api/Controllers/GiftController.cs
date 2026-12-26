@@ -87,6 +87,25 @@ public class GiftController : ControllerBase
         catch (Exception ex) { return Ok(new GiftActionResult { OK = false, MESSAGE = ex.Message }); }
     }
 
+    [HttpPost("batch/delete")]
+    public async Task<IActionResult> DeleteBatch([FromBody] GiftBatchCloseRequest req)
+    {
+        try { return Ok(await _svc.DeleteBatchAsync(req)); }
+        catch (Exception ex) { return Ok(new GiftActionResult { OK = false, MESSAGE = ex.Message }); }
+    }
+
+    [HttpPost("recipient/delete")]
+    public async Task<IActionResult> DeleteRecipients([FromBody] GiftSendConfirmBulkRequest req)
+    {
+        try
+        {
+            if (req?.RECIPIENT_IDS == null || req.RECIPIENT_IDS.Count == 0)
+                return Ok(new GiftBulkActionResponse { success = false, message = "Danh sách rỗng" });
+            return Ok(await _svc.DeleteRecipientsAsync(req));
+        }
+        catch (Exception ex) { return Ok(new GiftBulkActionResponse { success = false, message = ex.Message }); }
+    }
+
     [HttpPost("batch/import")]
     public async Task<IActionResult> ImportRecipients([FromBody] GiftRecipientImportRequest req)
     {

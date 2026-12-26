@@ -110,6 +110,23 @@ public class GiftAdminController : BaseController
         return Json(await _svc.CloseBatchAsync(req));
     }
 
+    // Xoá đợt / người nhận tạo nhầm (26/12/2026) — API chỉ cho xoá khi chưa phát quà
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> DeleteBatch([FromBody] GiftBatchCloseRequest req)
+    {
+        if (CurrentUser == null) return Json(new { success = false, message = "Phiên đăng nhập hết hạn" });
+        req.ACTOR_EMPCD = CurrentUser.EmpCd;
+        return Json(await _svc.DeleteBatchAsync(req));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> DeleteRecipients([FromBody] List<int> recipientIds)
+    {
+        if (CurrentUser == null) return Json(new { success = false, message = "Phiên đăng nhập hết hạn" });
+        if (recipientIds == null || recipientIds.Count == 0) return Json(new { success = false, message = "Chưa chọn người nhận nào" });
+        return Json(await _svc.DeleteRecipientsAsync(new GiftSendConfirmBulkRequest { RECIPIENT_IDS = recipientIds, ACTOR_EMPCD = CurrentUser.EmpCd }));
+    }
+
     [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
     public async Task<IActionResult> Import(IFormFile file, int batchId)
     {

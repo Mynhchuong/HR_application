@@ -120,6 +120,20 @@ public class GiftService
         return new GiftBulkActionResponse { success = false, message = "Lỗi kết nối server" };
     }
 
+    public async Task<GiftActionResult> DeleteBatchAsync(GiftBatchCloseRequest req)
+        => await PostForResult("gift/batch/delete", req);
+
+    public async Task<GiftBulkActionResponse> DeleteRecipientsAsync(GiftSendConfirmBulkRequest req)
+    {
+        var response = await _api.PostAsync("gift/recipient/delete", req);
+        if (response != null)
+        {
+            var json = await response.Content.ReadAsStringAsync();
+            return JsonConvert.DeserializeObject<GiftBulkActionResponse>(json) ?? new GiftBulkActionResponse { success = false, message = "Lỗi parse response" };
+        }
+        return new GiftBulkActionResponse { success = false, message = "Lỗi kết nối server" };
+    }
+
     public async Task<GiftBulkActionResponse> RemindRecipientsAsync(GiftSendConfirmBulkRequest req)
     {
         var response = await _api.PostAsync("gift/remind", req);

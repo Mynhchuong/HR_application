@@ -49,6 +49,12 @@
                     <button type="button" id="closeBatchBtn" class="btn btn-sm mb-0 text-nowrap" style="background:#fff;color:#991b1b;font-weight:600;">
                         <i class="bi bi-lock-fill me-1"></i> Kết thúc đợt
                     </button>
+                    <button type="button" id="deleteSelBtn" class="btn btn-sm mb-0 text-nowrap" style="background:#fff;color:#b91c1c;font-weight:600;" disabled title="Xoá người nhận thêm nhầm (chưa phát quà)">
+                        <i class="bi bi-person-x me-1"></i> Xoá người đã chọn<span id="selDeleteBadge" class="badge bg-danger ms-1" style="display:none;">0</span>
+                    </button>
+                    <button type="button" id="deleteBatchBtn" class="btn btn-sm mb-0 text-nowrap" style="background:#fff;color:#b91c1c;font-weight:600;display:none;" title="Xoá cả đợt tạo nhầm (chưa phát cho ai)">
+                        <i class="bi bi-trash me-1"></i> Xoá đợt
+                    </button>
                 </div>
             </div>
         </div>
@@ -173,6 +179,7 @@ document.getElementById('exportExcelBtn').href = `${EXPORT_URL}?batch_id=${BATCH
 
 let currentPage = 1, totalPages = 1, totalRecords = 0, pageSize = 50;
 let isClosed = false;
+let batchInfo = null;
 let deliverBulkMode = 'selected'; // 'selected' | 'all'
 
 const STATUS_LABEL = { READY: 'Sẵn sàng nhận', DELIVERED: 'Đã nhận (chưa xác nhận)', COMPLETED: 'Hoàn tất', EXPIRED: 'Quá hạn' };
@@ -259,6 +266,8 @@ async function loadBatchHeader() {
     const b = res && res.data;
     if (!b) return;
     isClosed = !!b.IS_CLOSED;
+    batchInfo = b;
+    $('#deleteBatchBtn').toggle((b.DELIVERED_COUNT || 0) === 0);   // chưa phát cho ai -> xoá được cả đợt (kể cả đã kết thúc)
     $('#batchNameTitle').text('— ' + b.BATCH_NAME);
     $('#closedBadge').toggle(isClosed);
     $('#deliverBulkBtn, #deliverAllBtn, #sendConfirmBtn, #remindConfirmAllBtn, #importLabel, #closeBatchBtn').prop('disabled', isClosed).toggleClass('disabled', isClosed);
@@ -321,6 +330,8 @@ function updateSelCount() {
     $('#selCountBadge').toggle(nConfirm > 0).text(nConfirm);
     $('#deliverBulkBtn').prop('disabled', nDeliver === 0 || isClosed);
     $('#selDeliverBadge').toggle(nDeliver > 0).text(nDeliver);
+    $('#deleteSelBtn').prop('disabled', nDeliver === 0 || isClosed);   // chỉ xoá được người CHƯA phát quà
+    $('#selDeleteBadge').toggle(nDeliver > 0).text(nDeliver);
 }
 
 $('#selectAllChk').on('change', function () {
@@ -417,6 +428,29 @@ $('#closeBatchBtn').on('click', function () {
         showToast ? showToast(res.MESSAGE || 'Đã xử lý', res.OK ? 'success' : 'error') : null;
         if (res.OK) { await loadBatchHeader(); loadData(currentPage); }
     }, { title: 'Kết thúc đợt quà', okText: 'Kết thúc', okClass: 'btn-warning', icon: 'event_busy', iconColor: '#d97706', iconBg: '#fef3c7' });
+});
+
+// Xoá người nhận thêm nhầm (chỉ người chưa phát quà) / xoá cả đợt tạo nhầm (26/12/2026)
+$('#deleteSelBtn').on('click', async function () {
+    const ids = $('#recTableBody .rec-chk:checked').filter(function(){ return $(this).data('delivered')==0; }).map((_, el) => parseInt($(el).data('id'))).get();
+    if (!ids.length) return;
+    if (!await window.askConfirm(`Xoá ${ids.length} người nhận đã chọn khỏi đợt này?`, { title: 'Xoá người nhận', okText: 'Xoá', okClass: 'btn-danger' })) return;
+    const $btn = $(this).prop('disabled', true);
+    try {
+        const res = await $.ajax({ url: '@Url.Action("DeleteRecipients")', type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify(ids) });
+        showToast(res.message || 'Đã xử lý', res.success === false ? 'error' : (res.skipped || res.failed) ? 'warning' : 'success');
+        await loadBatchHeader();
+        loadData(currentPage);
+    } catch { showToast('Lỗi kết nối', 'error'); $btn.prop('disabled', false); }
+});
+$('#deleteBatchBtn').on('click', async function () {
+    const n = batchInfo ? batchInfo.TOTAL_RECIPIENT : 0;
+    if (!await window.askConfirm(`Xoá cả đợt quà này cùng ${n} người nhận? Không khôi phục được.`, { title: 'Xoá đợt quà', okText: 'Xoá đợt', okClass: 'btn-danger' })) return;
+    try {
+        const res = await $.ajax({ url: '@Url.Action("DeleteBatch")', type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify({ BATCH_ID: BATCH_ID }) });
+        showToast(res.MESSAGE || (res.OK ? 'Đã xoá' : 'Lỗi'), res.OK ? 'success' : 'error');
+        if (res.OK) setTimeout(() => { location.href = '@Url.Action("BatchList")'; }, 900);
+    } catch { showToast('Lỗi kết nối', 'error'); }
 });
 
 $('#downloadTemplateBtn').on('click', function () { window.location.href = TEMPLATE_URL; });

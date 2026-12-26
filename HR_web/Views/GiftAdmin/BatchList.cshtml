@@ -45,6 +45,7 @@
                             <th class="text-xs text-secondary text-center">Số người</th>
                             <th class="text-xs text-secondary text-center">Đã phát</th>
                             <th class="text-xs text-secondary text-center">Đã xác nhận</th>
+                            <th style="width:48px"></th>
                         </tr>
                     </thead>
                     <tbody id="batchTableBody"></tbody>
@@ -137,7 +138,20 @@ function renderBatches() {
             <td class="text-xs text-center">${b.TOTAL_RECIPIENT}</td>
             <td class="text-xs text-center">${b.DELIVERED_COUNT}</td>
             <td class="text-xs text-center">${b.CONFIRMED_COUNT}</td>
-        </tr>`).join('') || '<tr><td colspan="8" class="text-center text-secondary py-3">Chưa có đợt quà nào</td></tr>');
+            <td class="text-center">${b.DELIVERED_COUNT === 0 ? `<button type="button" class="btn btn-sm btn-outline-danger mb-0 px-2" title="Xoá đợt tạo nhầm" onclick="event.stopPropagation(); deleteBatch(${b.ID})"><i class="bi bi-trash"></i></button>` : ''}</td>
+        </tr>`).join('') || '<tr><td colspan="9" class="text-center text-secondary py-3">Chưa có đợt quà nào</td></tr>');
+}
+
+// Xoá đợt tạo nhầm — chỉ hiện nút khi chưa phát cho ai (API kiểm lại)
+async function deleteBatch(id) {
+    const b = allBatches.find(x => x.ID === id);
+    if (!b) return;
+    if (!await window.askConfirm(`Xoá đợt “${escHtml(b.BATCH_NAME)}” cùng ${b.TOTAL_RECIPIENT} người nhận? Không khôi phục được.`, { title: 'Xoá đợt quà', okText: 'Xoá', okClass: 'btn-danger' })) return;
+    try {
+        const res = await $.ajax({ url: '@Url.Action("DeleteBatch")', type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify({ BATCH_ID: id }) });
+        showToast(res.MESSAGE || (res.OK ? 'Đã xoá' : 'Lỗi'), res.OK ? 'success' : 'error');
+        if (res.OK) await loadBatches();
+    } catch { showToast('Lỗi kết nối', 'error'); }
 }
 
 async function loadGiftItems() {

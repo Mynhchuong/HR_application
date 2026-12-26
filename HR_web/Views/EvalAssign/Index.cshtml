@@ -223,7 +223,7 @@ const eaEsc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const eaDebounce = (fn, d) => { let t; return (...a) => { clearTimeout(t); t = setTimeout(() => fn(...a), d); }; };
 
 let eaPage = 1, eaPageSize = 50, eaTotalPages = 0, eaRows = [], eaSeq = 0;
-// ?deptcd=&linecd=&workcd= : mở từ trang Đối chiếu -> lọc đúng 1 tổ (đổi bộ lọc Bộ phận là bỏ ghim) — 24/12/2026
+// ?deptcd=&linecd=&workcd= : mở bằng link -> lọc đúng 1 tổ (đổi bộ lọc Bộ phận là bỏ ghim) — 24/12/2026
 const eaQ = new URLSearchParams(location.search);
 let eaPin = eaQ.get('deptcd') ? { dept: eaQ.get('deptcd'), line: eaQ.get('linecd') || '', work: eaQ.get('workcd') || '' } : null;
 

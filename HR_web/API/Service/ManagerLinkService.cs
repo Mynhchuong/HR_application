@@ -11,6 +11,5 @@ public class ManagerLinkService
         => res?.IsSuccessStatusCode == true ? await res.Content.ReadAsStringAsync() : Err;
 
     public async Task<string> HandoverAsync(object body) => await ReadAsync(await _api.PostAsync("ManagerLink/handover", body));
-    public async Task<string> AuditAsync() => await ReadAsync(await _api.GetAsync_Raw("ManagerLink/audit"));
     public async Task<string> PersonAsync(string empcd) => await ReadAsync(await _api.GetAsync_Raw("ManagerLink/person", $"empcd={Uri.EscapeDataString(empcd ?? "")}"));
 }

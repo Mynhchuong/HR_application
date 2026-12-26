@@ -27,10 +27,6 @@ public class ManagerLinkController : BaseController
         r.FromEmp, r.ToEmp, r.Commit, r.CopyScope, r.RemoveOldScope, r.Eval, r.Org, r.PendingEval, Actor = CurrentUser?.EmpCd
     }), "application/json");
 
-    // Trang Đối chiếu: các chỗ Tài khoản / Phạm vi / Phân công đánh giá / Sơ đồ đang lệch nhau
-    public IActionResult Audit() => View();
-    [HttpGet] public async Task<IActionResult> AuditData() => Content(await _svc.AuditAsync(), "application/json");
-
     // Thông tin 1 người trên 4 bảng (hộp đổi vai, Hồ sơ quản lý)
     [HttpGet] public async Task<IActionResult> Person(string empcd) => Content(await _svc.PersonAsync(empcd), "application/json");
 }

@@ -1,0 +1,173 @@
+@{
+    ViewData["Title"] = "Quy trình đào tạo";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+@* 26/12/2026 — HR/CSR không hiểu "1 lớp nhiều nhóm": data cho thấy không khoá nào dùng nhóm, đào tạo định kỳ ATVSLĐ
+   tạo 16 lớp (mỗi ngày 1 lớp), công nhân mới mỗi tháng 1 khoá + mỗi ngày 1 lớp. Đó cũng là chuẩn LMS (Docebo/Absorb:
+   Course > Session). Chốt khái niệm: KHOÁ HỌC = chương trình, LỚP = 1 buổi / 1 đợt học cụ thể. Trang này chỉ hướng dẫn
+   4 kiểu tổ chức thường gặp, mỗi bước có nút đi thẳng tới đúng chỗ. Kiểu đang xem nhớ theo #hash. *@
+@section Styles {
+    <link href="~/assets/css/training-t.css" rel="stylesheet" asp-append-version="true" />
+    <style>
+        .tg-concept { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+        .tg-concept .c { flex: 1 1 200px; border: 1px solid #f6e3ec; border-radius: 12px; padding: 12px 14px; background: #fff; }
+        .tg-concept .c b { display: block; color: #9d174d; font-size: .95rem; }
+        .tg-concept .c span { font-size: .82rem; color: #64748b; }
+        .tg-concept .arrow { display: flex; align-items: center; color: #f0abcb; font-size: 1.4rem; }
+        .tg-pick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+        @@media (max-width: 991px) { .tg-pick { grid-template-columns: repeat(2, minmax(0, 1fr)); } .tg-concept .arrow { display: none; } }
+        .tg-card { border: 2px solid #f1f5f9; border-radius: 14px; padding: 14px; background: #fff; cursor: pointer; text-align: left; width: 100%; transition: border-color .15s, box-shadow .15s; }
+        .tg-card:hover { border-color: #f9a8d4; }
+        .tg-card.on { border-color: #db2777; box-shadow: 0 4px 14px rgba(219, 39, 119, .15); }
+        .tg-card .ic { font-size: 1.6rem; }
+        .tg-card .t { font-weight: 700; color: #1e293b; margin-top: 4px; }
+        .tg-card .d { font-size: .8rem; color: #64748b; margin-top: 2px; }
+        .tg-steps { counter-reset: st; list-style: none; padding: 0; margin: 0; }
+        .tg-steps li { counter-increment: st; position: relative; padding: 0 0 14px 48px; }
+        .tg-steps li::before { content: counter(st); position: absolute; left: 0; top: 0; width: 32px; height: 32px; border-radius: 50%; background: #fce7f3; color: #9d174d; font-weight: 800; display: flex; align-items: center; justify-content: center; }
+        .tg-steps li::after { content: ""; position: absolute; left: 15px; top: 34px; bottom: 2px; width: 2px; background: #fce7f3; }
+        .tg-steps li:last-child::after { display: none; }
+        .tg-steps .h { font-weight: 700; color: #0f172a; }
+        .tg-steps .p { font-size: .875rem; color: #475569; margin-top: 2px; }
+        .tg-steps .btn { margin: 6px 0 0; }
+        .tg-tip { font-size: .85rem; background: #f8fafc; border-left: 3px solid #db2777; border-radius: 6px; padding: 8px 12px; color: #334155; }
+        .tg-ex { font-size: .8rem; color: #64748b; font-style: italic; }
+    </style>
+}
+
+<div class="container-fluid py-4 tr-hr">
+    <div class="card mb-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-primary shadow-primary border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><i class="bi bi-signpost-2 me-1"></i> Quy trình đào tạo</h6>
+                <a href="@Url.Action("Index", "TrainingAdmin")" class="btn btn-sm btn-light mb-0"><i class="bi bi-school me-1"></i>Quản lý đào tạo</a>
+            </div>
+        </div>
+        <div class="card-body pt-3">
+            <div class="tg-concept mb-4">
+                <div class="c"><b><i class="bi bi-journal-bookmark me-1"></i>Khoá học</b><span>Chương trình đào tạo. Vd: “Định kỳ ATVSLĐ 2026”, “Đào tạo công nhân mới tháng 12/2026”.</span></div>
+                <div class="arrow"><i class="bi bi-chevron-right"></i></div>
+                <div class="c"><b><i class="bi bi-easel me-1"></i>Lớp</b><span>1 buổi / 1 đợt học cụ thể: ngày, giảng viên, danh sách học viên, bài thi. Mỗi ngày học là 1 lớp.</span></div>
+                <div class="arrow"><i class="bi bi-chevron-right"></i></div>
+                <div class="c"><b><i class="bi bi-award me-1"></i>Chứng chỉ</b><span>Tự cấp khi học viên đạt (đủ chuyên cần + thi đạt bài cuối khoá).</span></div>
+            </div>
+
+            <div class="fw-bold mb-2">Bạn đang tổ chức kiểu nào?</div>
+            <div class="tg-pick mb-4" id="tgPick">
+                <button type="button" class="tg-card" data-k="newhire"><div class="ic">🧑‍🏭</div><div class="t">Công nhân mới hằng ngày</div><div class="d">Mỗi ngày 1 lớp cho người vào làm hôm đó</div></button>
+                <button type="button" class="tg-card" data-k="periodic"><div class="ic">🦺</div><div class="t">Đào tạo định kỳ nhiều ngày</div><div class="d">Vd ATVSLĐ: chia nhiều ngày, mỗi ngày 1 nhóm người</div></button>
+                <button type="button" class="tg-card" data-k="single"><div class="ic">🏫</div><div class="t">Một lớp tại chỗ</div><div class="d">Học 1 hoặc vài buổi, 1 danh sách học viên</div></button>
+                <button type="button" class="tg-card" data-k="online"><div class="ic">💻</div><div class="t">Lớp online</div><div class="d">Học viên xem video trên app rồi làm bài thi</div></button>
+            </div>
+
+            <!-- ── Công nhân mới hằng ngày ── -->
+            <div class="tg-flow" data-k="newhire">
+                <h6 class="fw-bold mb-3">Công nhân mới hằng ngày</h6>
+                <ol class="tg-steps">
+                    <li><div class="h">Đầu tháng: tạo 1 khoá học cho cả tháng</div>
+                        <div class="p">Quản lý đào tạo → tab <b>Khóa học</b> → <b>Thêm khóa học</b>.</div>
+                        <div class="tg-ex">Vd: ĐÀO TẠO CÔNG NHÂN MỚI THÁNG 1/2027</div></li>
+                    <li><div class="h">Mỗi ngày (làm từ hôm trước): bấm “Lớp công nhân mới”</div>
+                        <div class="p">Quản lý đào tạo → <b>Lớp công nhân mới</b> → chọn <b>ngày học</b>. Hệ thống tự điền: tên lớp, khoá tháng, lớp mẫu (lớp gần nhất),
+                            danh sách công nhân có <b>ngày vào làm</b> = ngày học. Kiểm lại danh sách (bỏ chọn / thêm mã nếu cần).</div>
+                        <a href="@Url.Action("Index", "TrainingAdmin")" class="btn btn-sm btn-outline-primary"><i class="bi bi-person-plus me-1"></i>Lớp công nhân mới</a></li>
+                    <li><div class="h">Bấm “Tạo lớp &amp; báo học viên” — xong</div>
+                        <div class="p">Hệ thống tự chép giảng viên, buổi học, đề thi; đặt bài cuối khoá; mở đề tới giờ kết thúc buổi; lên lịch và gửi thông báo cho học viên.
+                            Lớp đầu tiên (chưa có lớp mẫu) thì làm theo kiểu <b>Một lớp tại chỗ</b>.</div></li>
+                </ol>
+            </div>
+
+            <!-- ── Định kỳ nhiều ngày ── -->
+            <div class="tg-flow" data-k="periodic">
+                <h6 class="fw-bold mb-3">Đào tạo định kỳ nhiều ngày</h6>
+                <div class="tg-tip mb-3"><i class="bi bi-lightbulb me-1"></i>Mỗi ngày / mỗi ca là <b>1 lớp</b> trong cùng 1 khoá — không cần dùng “nhóm”. Báo cáo khoá học gộp kết quả mọi lớp.</div>
+                <ol class="tg-steps">
+                    <li><div class="h">Tạo 1 khoá học cho cả đợt</div>
+                        <div class="p">Tab <b>Khóa học</b> → <b>Thêm khóa học</b>.</div>
+                        <div class="tg-ex">Vd: Đào tạo định kỳ nhân sự và ATVSLĐ 2027</div></li>
+                    <li><div class="h">Lập lớp ngày đầu (lớp mẫu)</div>
+                        <div class="p"><b>Mở lớp học mới</b> → Tại lớp, Chỉ định học viên → vào lớp: buổi học, giảng viên, học viên ngày 1, bài thi + <b>Đặt cuối khoá</b>.</div>
+                        <div class="tg-ex">Vd: Nhóm 1 – 20/07</div>
+                        <a href="@Url.Action("Index", "TrainingAdmin")" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Mở lớp học mới</a></li>
+                    <li><div class="h">Các ngày còn lại: sao chép lớp mẫu</div>
+                        <div class="p">Mở lớp mẫu → <b>Sao chép sang đợt mới</b> → tên lớp, ngày học, dán danh sách mã NV của ngày đó
+                            (danh sách dài thì vào lớp → <b>Học viên</b> → <b>Nhập Excel</b>).</div></li>
+                    <li><div class="h">Mỗi lớp: Xuất bản đề + “Lên lịch học”</div>
+                        <div class="p">Đề đã được chép sang (ở trạng thái Nháp) — chỉ cần Xuất bản, rồi bấm Lên lịch học để báo học viên.</div></li>
+                    <li><div class="h">Theo dõi cả đợt</div>
+                        <div class="p">Tab <b>Khóa học</b> → <b>Báo cáo</b> của khoá: tổng số người học, đạt, chưa đạt của mọi lớp.</div></li>
+                </ol>
+            </div>
+
+            <!-- ── Một lớp tại chỗ ── -->
+            <div class="tg-flow" data-k="single">
+                <h6 class="fw-bold mb-3">Một lớp tại chỗ</h6>
+                <ol class="tg-steps">
+                    <li><div class="h">Mở lớp học mới</div>
+                        <div class="p">Chọn khoá học, tên lớp, ngày bắt đầu – kết thúc, hình thức <b>Tại lớp</b>.
+                            Chọn <b>Chỉ định học viên</b> (HR đưa danh sách) hoặc <b>Đăng ký tự do</b> (NV tự đăng ký trên app trước hạn chót).</div>
+                        <a href="@Url.Action("Index", "TrainingAdmin")" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Mở lớp học mới</a></li>
+                    <li><div class="h">Sắp lịch buổi học</div>
+                        <div class="p">Trong lớp → <b>Buổi học</b> → thêm từng buổi, hoặc <b>Tải file mẫu</b> rồi nhập Excel nếu nhiều buổi.</div></li>
+                    <li><div class="h">Gán giảng viên</div>
+                        <div class="p">Mục <b>Giảng viên</b> → chọn giảng viên chính và trợ giảng. Giảng viên sẽ điểm danh và chấm bài.</div></li>
+                    <li><div class="h">Học viên</div>
+                        <div class="p">Chỉ định: <b>Thêm học viên</b> (dán mã) hoặc nhập Excel. Đăng ký tự do: bấm <b>Mở đăng ký tự do</b> — hệ thống tự đăng bản tin; duyệt người đăng ký ở mục Học viên.</div></li>
+                    <li><div class="h">Bài thi + đặt bài cuối khoá</div>
+                        <div class="p"><b>Bài thi · Chấm bài</b> → Tạo bài thi mới (hoặc Copy đề từ lớp khác) → Xuất bản → <b>Thêm → Đặt cuối khoá</b>.</div></li>
+                    <li><div class="h">“Lên lịch học” (hoặc “Chốt DS & Lên lịch học”)</div>
+                        <div class="p">Học viên nhận thông báo, lịch học hiện trên Home của họ.</div></li>
+                </ol>
+            </div>
+
+            <!-- ── Online ── -->
+            <div class="tg-flow" data-k="online">
+                <h6 class="fw-bold mb-3">Lớp online</h6>
+                <div class="tg-tip mb-3"><i class="bi bi-lightbulb me-1"></i>Lớp online <b>không điểm danh</b>: mỗi buổi là 1 video học viên phải xem hết; đạt hay không dựa vào <b>bài thi cuối khoá</b>.</div>
+                <ol class="tg-steps">
+                    <li><div class="h">Mở lớp học mới — hình thức ONLINE</div>
+                        <div class="p">Chọn khoá, tên lớp, ngày bắt đầu – kết thúc (khoảng thời gian học viên được học), hình thức <b>ONLINE (Trực tuyến)</b>.</div>
+                        <a href="@Url.Action("Index", "TrainingAdmin")" class="btn btn-sm btn-outline-primary"><i class="bi bi-plus-lg me-1"></i>Mở lớp học mới</a></li>
+                    <li><div class="h">Mỗi buổi gắn 1 video</div>
+                        <div class="p">Trong lớp → <b>Buổi học</b> → tạo buổi → cột <b>Video</b> → tải video lên. Học viên phải xem hết video mới tính là học xong buổi.</div></li>
+                    <li><div class="h">Bài thi + đặt bài cuối khoá</div>
+                        <div class="p">Rất quan trọng với lớp online — đây là điều kiện đạt chính. Xuất bản đề, mở trong suốt thời gian lớp → <b>Thêm → Đặt cuối khoá</b>.</div></li>
+                    <li><div class="h">Học viên + “Lên lịch học”</div>
+                        <div class="p">Thêm học viên (dán mã / nhập Excel) rồi Lên lịch học. Học viên học trên app bất cứ lúc nào trong khoảng ngày của lớp.</div></li>
+                </ol>
+            </div>
+
+            <hr class="my-4" />
+            <h6 class="fw-bold mb-3"><i class="bi bi-check2-circle me-1"></i>Sau khi học (mọi kiểu lớp)</h6>
+            <ol class="tg-steps">
+                <li><div class="h">Giảng viên điểm danh và bấm Lưu</div>
+                    <div class="p">Chỉ điểm danh giảng viên đã lưu mới được tính chuyên cần (lớp online bỏ qua bước này). Hệ thống nhắc giảng viên lúc 18h nếu còn chưa lưu.</div></li>
+                <li><div class="h">Giảng viên chấm bài tự luận (nếu có)</div>
+                    <div class="p">Bài trắc nghiệm hệ thống tự chấm.</div></li>
+                <li><div class="h">Chốt kết quả — hệ thống tự làm</div>
+                    <div class="p"><b>2 ngày sau khi lớp kết thúc</b>, hệ thống tự chốt và cấp chứng chỉ nếu đã đủ: điểm danh đã lưu, bài đã chấm, đã đặt bài cuối khoá.
+                        Muốn chốt sớm: vào lớp → <b>Chốt kết quả &amp; cấp chứng chỉ</b>. Lớp còn thiếu sẽ hiện ở ô <b>“Chưa chốt chứng chỉ”</b> trên trang Quản lý đào tạo.</div></li>
+                <li><div class="h">Xem / in chứng chỉ</div>
+                    <div class="p">Học viên tự xem chứng chỉ trên app. HR xem toàn bộ ở trang Chứng chỉ đào tạo.</div>
+                    <a href="@Url.Action("Certificates", "TrainingAdmin")" class="btn btn-sm btn-outline-primary"><i class="bi bi-award me-1"></i>Chứng chỉ đào tạo</a></li>
+            </ol>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const cards = document.querySelectorAll('#tgPick .tg-card');
+    const flows = document.querySelectorAll('.tg-flow');
+    function show(k) {
+        if (![...cards].some(c => c.dataset.k === k)) k = 'newhire';
+        cards.forEach(c => c.classList.toggle('on', c.dataset.k === k));
+        flows.forEach(f => f.style.display = f.dataset.k === k ? '' : 'none');
+        if (location.hash !== '#' + k) history.replaceState(null, '', '#' + k);
+    }
+    cards.forEach(c => c.addEventListener('click', () => show(c.dataset.k)));
+    show(location.hash.slice(1));
+})();
+</script>
+}

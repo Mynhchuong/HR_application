@@ -25,6 +25,11 @@ public class TrainingAdminController : BaseController
         return View();
     }
 
+    // GET /TrainingAdmin/Guide — trang hướng dẫn quy trình đào tạo (26/12/2026): HR/CSR không hiểu "1 lớp nhiều nhóm"
+    // (data: không khoá nào dùng nhóm, đào tạo định kỳ tạo 16 lớp) -> chốt theo chuẩn LMS: Khoá học = chương trình,
+    // Lớp = 1 buổi / 1 đợt học cụ thể. Trang chỉ là hướng dẫn tĩnh + nút đi thẳng tới đúng chỗ.
+    public IActionResult Guide() => View();
+
     // GET /TrainingAdmin/Reports
     public async Task<IActionResult> Reports(int? classId = null, string? tab = null)
     {
@@ -1240,6 +1245,36 @@ public class TrainingAdminController : BaseController
         if (response == null) return Json(new { success = false, message = "Lỗi kết nối API" });
         var json = await response.Content.ReadAsStringAsync();
         return Content(json, "application/json");
+    }
+
+    // ── Lớp công nhân mới 1 bước (26/12/2026) — gợi ý (lớp mẫu, khoá tháng, công nhân vào làm đúng ngày) + tạo ──
+    [HttpGet, Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> NewHireSuggest(string date)
+    {
+        var res = await _training.GetFromApiAsync<object>("TrainingAdmin/class/newhire-suggest",
+            $"date={Uri.EscapeDataString(date ?? "")}&login_user={Uri.EscapeDataString(CurrentUser?.EmpCd ?? "")}");
+        return Json(res);
+    }
+
+    public class NewHireCreateWebRequest
+    {
+        public int SOURCE_CLASS_ID { get; set; }
+        public int COURSE_ID { get; set; }
+        public string CLASS_NAME { get; set; } = "";
+        public DateTime SESSION_DATE { get; set; }
+        public string? START_TIME { get; set; }
+        public List<string> EMPCDS { get; set; } = new();
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> NewHireCreate([FromBody] NewHireCreateWebRequest req)
+    {
+        var response = await _training.PostToApiAsync("TrainingAdmin/class/newhire-create", new
+        {
+            req.SOURCE_CLASS_ID, req.COURSE_ID, req.CLASS_NAME, req.SESSION_DATE, req.START_TIME, req.EMPCDS, LOGIN_USER = CurrentUser?.EmpCd ?? ""
+        });
+        if (response == null) return Json(new { success = false, message = "Lỗi kết nối API" });
+        return Content(await response.Content.ReadAsStringAsync(), "application/json");
     }
 
     [HttpPost]

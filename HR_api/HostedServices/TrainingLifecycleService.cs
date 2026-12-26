@@ -17,6 +17,7 @@ namespace HR_api.HostedServices;
 //   • Auto-open recurring (mùng N mỗi tháng)
 //   • Session reminders: 8h sáng + T-1h enqueue noti
 //   • Teacher confirm reminder: 18h nhắc GV còn điểm danh chưa confirm trong ngày
+//   • Tự chốt lớp (26/12/2026): 7h sáng, lớp COMPLETED đã kết thúc >= 2 ngày mà đủ điều kiện -> FinalizeClassAsync
 public class TrainingLifecycleService : BackgroundService
 {
     private readonly IServiceScopeFactory _scopeFactory;
@@ -67,6 +68,77 @@ public class TrainingLifecycleService : BackgroundService
         await SessionRemindersAsync(db, noti, stop);
         await TeacherConfirmRemindersAsync(db, noti, stop);
         await AutoOpenRecurringAsync(db, noti, sp.GetRequiredService<TrainingClassService>(), stop);
+        await AutoFinalizeAsync(db, sp.GetRequiredService<TrainingCompletionService>(), stop);
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  TỰ CHỐT LỚP (26/12/2026) — HR quên bấm "Chốt kết quả": 31 lớp (255 HV) kẹt chưa có chứng chỉ.
+    //  Chạy 1 lần/ngày từ 7h sáng (giờ DB) — chốt xong có gửi thông báo kết quả, tránh đẩy lên điện thoại lúc nửa đêm. Chỉ chốt lớp COMPLETED, END_DATE <= hôm nay - 2, còn HV ENROLLED,
+    //  và KHÔNG còn điều gì làm HV rớt oan — thiếu điều kiện nào thì bỏ qua, HR vẫn thấy ở "Chưa chốt chứng chỉ":
+    //   - bài tự luận chưa chấm;
+    //   - điểm danh GV chưa xác nhận (chỉ dòng đã xác nhận mới tính chuyên cần — KHÔNG tự coi "Có mặt" là đủ,
+    //     GV đã có nhắc 18h hằng ngày);
+    //   - lớp có bài thi (không tính nháp) mà chưa đặt bài cuối khoá -> điểm thi sẽ bị bỏ qua;
+    //   - bài cuối khoá chưa có điểm đạt / HV chưa xếp nhóm (FinalizeClassAsync tự chặn, bắt lỗi bỏ qua).
+    // ═══════════════════════════════════════════════════════════════
+    private static DateTime _lastAutoFinalize = DateTime.MinValue;
+    private const int AutoFinalizeAfterDays = 2;
+
+    private async Task AutoFinalizeAsync(OracleService db, TrainingCompletionService completion, CancellationToken stop)
+    {
+        var now = await GetDbNowAsync(db);
+        if (now.Hour < 7 || _lastAutoFinalize.Date == now.Date) return;
+        _lastAutoFinalize = now;
+
+        var candidates = await db.ExecuteQueryAsync($@"
+            SELECT CL.ID, CL.CLASS_NAME,
+                   (SELECT COUNT(*) FROM HRMS.HR_TRAINING_TEST_ATTEMPT A JOIN HRMS.HR_TRAINING_TEST T ON T.ID = A.TEST_ID
+                     WHERE T.CLASS_ID = CL.ID AND NVL(A.IS_GRADED, 0) = 0 AND A.STATUS <> 'IN_PROGRESS') UNGRADED,
+                   (SELECT COUNT(*) FROM HRMS.HR_TRAINING_ATTENDANCE A
+                      JOIN HRMS.HR_TRAINING_SESSION S ON S.ID = A.SESSION_ID
+                      JOIN HRMS.HR_TRAINING_ENROLLMENT E ON E.CLASS_ID = S.CLASS_ID AND E.EMPCD = A.EMPCD AND E.STATUS = 'ENROLLED'
+                     WHERE S.CLASS_ID = CL.ID AND S.STATUS = 'COMPLETED' AND NVL(A.TEACHER_CONFIRMED, 0) = 0) UNCONFIRMED,
+                   CASE WHEN CL.FINAL_TEST_ID IS NULL AND CO.COURSE_MODE <> 'EXPRESS'
+                         AND EXISTS (SELECT 1 FROM HRMS.HR_TRAINING_TEST T WHERE T.CLASS_ID = CL.ID AND T.STATUS <> 'DRAFT')
+                        THEN 1 ELSE 0 END NO_FINAL
+              FROM HRMS.HR_TRAINING_CLASS CL
+              JOIN HRMS.HR_TRAINING_COURSE CO ON CO.ID = CL.COURSE_ID
+             WHERE CL.STATUS = 'COMPLETED'
+               AND CL.END_DATE <= TRUNC(SYSDATE) - {AutoFinalizeAfterDays}
+               AND EXISTS (SELECT 1 FROM HRMS.HR_TRAINING_ENROLLMENT E WHERE E.CLASS_ID = CL.ID AND E.STATUS = 'ENROLLED')
+             ORDER BY CL.ID",
+            r => new
+            {
+                ID          = Convert.ToInt32(r["ID"]),
+                NAME        = r["CLASS_NAME"]?.ToString() ?? "",
+                UNGRADED    = Convert.ToInt32(r["UNGRADED"]),
+                UNCONFIRMED = Convert.ToInt32(r["UNCONFIRMED"]),
+                NO_FINAL    = Convert.ToInt32(r["NO_FINAL"]) == 1,
+            });
+
+        foreach (var c in candidates)
+        {
+            if (stop.IsCancellationRequested) return;
+            if (c.UNGRADED > 0 || c.UNCONFIRMED > 0 || c.NO_FINAL)
+            {
+                _log.LogInformation("Tự chốt: bỏ qua lớp {Id} {Name} — chưa chấm {U}, điểm danh chưa xác nhận {A}, thiếu bài cuối khoá {F}",
+                    c.ID, c.NAME, c.UNGRADED, c.UNCONFIRMED, c.NO_FINAL);
+                continue;
+            }
+            try
+            {
+                var r = await completion.FinalizeClassAsync(new FinalizeClassRequest { CLASS_ID = c.ID, LOGIN_USER = "SYSTEM" });
+                _log.LogInformation("Tự chốt lớp {Id} {Name}: {Ok} đạt, {Fail} không đạt", c.ID, c.NAME, r.COMPLETED_COUNT, r.FAILED_COUNT);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _log.LogInformation("Tự chốt: bỏ qua lớp {Id} {Name} — {Msg}", c.ID, c.NAME, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Tự chốt lớp {Id} lỗi", c.ID);
+            }
+        }
     }
 
     // ═══════════════════════════════════════════════════════════════

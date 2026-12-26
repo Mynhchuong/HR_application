@@ -217,6 +217,7 @@ public static class SideMenuBuilder
 
                     new SideMenuItem { Title = "Chứng chỉ Đào tạo",    Url = "~/TrainingAdmin/Certificates",        Icon = "card_membership", Group = "training" },
                     new SideMenuItem { Title = "Quản lý Đào tạo",      Url = "~/TrainingAdmin/Index",             Icon = "school",             Group = "training" },
+                    new SideMenuItem { Title = "Quy trình đào tạo",    Url = "~/TrainingAdmin/Guide",             Icon = "signpost",           Group = "training" },
                 }
             },
 
@@ -304,6 +305,7 @@ public static class SideMenuBuilder
 
                     new SideMenuItem { Title = "Chứng chỉ Đào tạo",     Url = "~/TrainingAdmin/Certificates", Icon = "card_membership", Group = "training" },
                     new SideMenuItem { Title = "Quản lý Đào tạo",       Url = "~/TrainingAdmin/Index",        Icon = "school",          Group = "training" },
+                    new SideMenuItem { Title = "Quy trình đào tạo",     Url = "~/TrainingAdmin/Guide",        Icon = "signpost",        Group = "training" },
 
                     new SideMenuItem { Title = "Phân loại nhanh",       Url = "~/HrInquiry/Triage",           Icon = "bolt",            Group = "chat" },
                     new SideMenuItem { Title = "Quản lý hội thoại",     Url = "~/HrInquiry/Index",            Icon = "forum",           Group = "chat", BadgeId = "sideHrInqBadge" },
@@ -341,6 +343,7 @@ public static class SideMenuBuilder
                     new SideMenuItem { Title = "Quản lý Bản tin",  Url = "~/BulletinAdmin/Manage", Icon = "campaign" },
                     new SideMenuItem { Title = "Bình luận bản tin",  Url = "~/BulletinAdmin/Comments", Icon = "forum"       },
                     new SideMenuItem { Title = "Quản lý Đào tạo",  Url = "~/TrainingAdmin/Index",  Icon = "school"   },
+                    new SideMenuItem { Title = "Quy trình đào tạo", Url = "~/TrainingAdmin/Guide",  Icon = "signpost" },
                     new SideMenuItem { Title = "Chứng chỉ Đào tạo", Url = "~/TrainingAdmin/Certificates", Icon = "card_membership" },
                     new SideMenuItem { Title = "Quản lý Kaizen",    Url = "~/KaizenAdmin/Index",     Icon = "tips_and_updates" },
                 }

@@ -98,7 +98,14 @@
                 </div>
                 <div class="d-flex justify-content-between align-items-center mt-3 flex-wrap gap-2">
                     <span class="text-sm text-secondary" id="class-list-summary"></span>
-                    <button onclick="openCreateClassModal()" class="btn btn-primary mb-0"><i class="bi bi-plus-lg me-1"></i>Mở lớp học mới</button>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a href="@Url.Action("Guide", "TrainingAdmin")" class="btn btn-outline-primary mb-0"><i class="bi bi-signpost-2 me-1"></i>Quy trình đào tạo</a>
+                        @if (isAdminOrHr)
+                        {
+                            <button type="button" onclick="openNewHire()" class="btn btn-outline-primary mb-0"><i class="bi bi-person-plus me-1"></i>Lớp công nhân mới</button>
+                        }
+                        <button onclick="openCreateClassModal()" class="btn btn-primary mb-0"><i class="bi bi-plus-lg me-1"></i>Mở lớp học mới</button>
+                    </div>
                 </div>
             </div>
             <div class="card-body px-0 pt-3 pb-2">
@@ -309,10 +316,150 @@
             </div>
         </div>
     </div>
+
+    @* Lớp công nhân mới 1 bước (26/12/2026): sao chép lớp gần nhất + công nhân vào làm đúng ngày + báo học viên luôn *@
+    <div class="modal fade tr-hr" id="newHireModal" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
+            <div class="modal-content border-0" style="border-radius: 16px;">
+                <div class="modal-header border-0 pb-0">
+                    <h5 class="fw-bold modal-title"><i class="bi bi-person-plus me-1"></i>Lớp công nhân mới</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-muted small mb-3">Chép giảng viên, buổi học, đề thi từ lớp mẫu; học viên lấy theo <b>ngày vào làm</b>. Bấm Tạo là học viên nhận thông báo ngay.</p>
+                    <div class="row g-3">
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Ngày học</label>
+                            <input type="date" id="nh-date" class="form-control" onchange="loadNewHire()">
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Giờ bắt đầu</label>
+                            <div class="time-picker">
+                                <select id="nhStartHour" class="hour-select"></select><span class="time-colon">:</span><select id="nhStartMin" class="min-select"></select>
+                            </div>
+                            <input type="hidden" id="nhStart" />
+                            <div class="small text-muted mt-1" id="nh-end"></div>
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label small fw-bold">Tên lớp</label>
+                            <input type="text" id="nh-name" class="form-control" maxlength="80">
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Khoá học</label>
+                            <select id="nh-course" class="form-select"></select>
+                            <div class="small text-danger mt-1 d-none" id="nh-course-warn"></div>
+                        </div>
+                        <div class="col-md-6">
+                            <label class="form-label small fw-bold">Lớp mẫu (chép giảng viên, buổi, đề thi)</label>
+                            <select id="nh-tpl" class="form-select"></select>
+                            <div class="small text-muted mt-1 vni-font" id="nh-teachers"></div>
+                        </div>
+                    </div>
+                    <div class="alert alert-warning text-dark small py-2 mt-3 mb-0 d-none" id="nh-sameday"></div>
+                    <div class="mt-3">
+                        <label class="form-label small fw-bold mb-1">Học viên <span class="text-muted fw-normal" id="nh-count"></span></label>
+                        <div id="nh-emps" class="border rounded-3 p-2" style="max-height: 240px; overflow-y: auto;"></div>
+                        <textarea id="nh-extra" class="form-control mt-2" rows="2" placeholder="Thêm mã NV khác (cách nhau dấu phẩy / xuống dòng)"></textarea>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-primary w-100 fw-bold" id="nh-save" onclick="createNewHire()"><i class="bi bi-send me-1"></i>Tạo lớp &amp; báo học viên</button>
+                </div>
+            </div>
+        </div>
+    </div>
 }
 
 @section Scripts {
     <script>
+        // ── Lớp công nhân mới (26/12/2026) ──
+        let nhData = null;
+        function nhNextWorkday() {
+            const d = new Date(); d.setDate(d.getDate() + 1);
+            if (d.getDay() === 0) d.setDate(d.getDate() + 1);   // CN -> T2
+            return d.toISOString().slice(0, 10);
+        }
+        const nhEsc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+        const nhHm = v => v && v.length === 4 ? v.slice(0, 2) + ':' + v.slice(2) : '';
+        function openNewHire() {
+            if (!window._nhInit) { TimePickerHelper.init('nhStart'); window._nhInit = true; }
+            document.getElementById('nh-date').value = nhNextWorkday();
+            document.getElementById('nh-extra').value = '';
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('newHireModal')).show();
+            loadNewHire();
+        }
+        async function loadNewHire() {
+            const date = document.getElementById('nh-date').value;
+            const box = document.getElementById('nh-emps');
+            if (!date) return;
+            box.innerHTML = '<div class="text-center py-3"><span class="spinner-border spinner-border-sm text-primary"></span></div>';
+            let res;
+            try { res = await (await fetch('@Url.Action("NewHireSuggest", "TrainingAdmin")?date=' + date)).json(); }
+            catch { box.innerHTML = '<div class="text-danger small">Lỗi kết nối</div>'; return; }
+            if (!res || !res.success) { box.innerHTML = `<div class="text-danger small">${nhEsc(res && res.message || 'Lỗi')}</div>`; return; }
+            nhData = res.data;
+            document.getElementById('nh-name').value = nhData.CLASS_NAME;
+            document.getElementById('nh-course').innerHTML = (nhData.COURSES || []).map(c => `<option value="${c.ID}" ${c.ID === nhData.COURSE_ID ? 'selected' : ''}>${nhEsc(c.TITLE)}</option>`).join('');
+            const cw = document.getElementById('nh-course-warn');
+            cw.classList.toggle('d-none', !!nhData.MONTH_COURSE_FOUND);
+            cw.innerHTML = nhData.MONTH_COURSE_FOUND ? '' : `Chưa có khoá “… ${nhEsc(nhData.MONTH_TAG)}”. Tạo khoá tháng mới ở tab <b>Khóa học</b>, hoặc dùng khoá đang chọn.`;
+            const tpls = nhData.TEMPLATES || [];
+            document.getElementById('nh-tpl').innerHTML = tpls.map(t => `<option value="${t.ID}">${nhEsc(t.CLASS_NAME)} (${nhEsc((t.START_DATE || '').split('-').reverse().join('/'))})</option>`).join('')
+                || '<option value="">Chưa có lớp công nhân mới nào để làm mẫu</option>';
+            const tp = tpls[0];
+            TimePickerHelper.setValue('nhStart', tp && tp.START_TIME ? nhHm(tp.START_TIME) : '08:00');
+            document.getElementById('nh-end').textContent = tp && tp.END_TIME ? 'Kết thúc ' + nhHm(tp.END_TIME) + ' (như lớp mẫu)' : '';
+            document.getElementById('nh-teachers').innerHTML = (nhData.TEACHERS || []).length
+                ? 'GV: ' + nhData.TEACHERS.map(t => nhEsc(t.NAME) + (t.IS_PRIMARY ? ' <span class="badge bg-light text-dark">Chính</span>' : '')).join(', ') : '';
+            const sd = document.getElementById('nh-sameday');
+            sd.classList.toggle('d-none', !(nhData.SAME_DAY || []).length);
+            sd.innerHTML = (nhData.SAME_DAY || []).map(c => `<i class="bi bi-exclamation-triangle-fill me-1"></i>Ngày này đã có lớp <a href="${window.TRAINING_URLS.classAssign.replace('__ID__', c.ID)}"><b>${nhEsc(c.CLASS_NAME)}</b></a> — kiểm lại để khỏi tạo trùng.`).join('<br>');
+            const emps = nhData.EMPLOYEES || [];
+            box.innerHTML = emps.length ? emps.map(e => `
+                <label class="d-flex align-items-center gap-2 py-1 px-1 mb-0" style="cursor:pointer">
+                    <input type="checkbox" class="nh-emp" style="width:18px;height:18px;accent-color:#db2777;flex-shrink:0" value="${nhEsc(e.EMPCD)}" ${e.IN_CLASS ? '' : 'checked'} onchange="nhCount()">
+                    <span class="text-sm">${nhEsc(e.EMPCD)}</span><span class="text-sm vni-font fw-bold">${nhEsc(e.NAME)}</span>
+                    ${e.IN_CLASS ? `<span class="badge bg-secondary-subtle text-secondary-emphasis">Đã ở ${nhEsc(e.IN_CLASS)}</span>` : ''}
+                </label>`).join('')
+                : '<div class="text-muted small p-2">Chưa có công nhân nào có ngày vào làm này trong ERP — nhập mã ở ô bên dưới.</div>';
+            nhCount();
+        }
+        function nhPicked() {
+            const a = [...document.querySelectorAll('#nh-emps .nh-emp:checked')].map(x => x.value);
+            const extra = document.getElementById('nh-extra').value.split(/[\s,;]+/).map(x => x.trim()).filter(Boolean);
+            return [...new Set(a.concat(extra))];
+        }
+        function nhCount() { document.getElementById('nh-count').textContent = '(' + nhPicked().length + ' người)'; }
+        document.addEventListener('input', e => { if (e.target && e.target.id === 'nh-extra') nhCount(); });
+        async function createNewHire() {
+            const emps = nhPicked();
+            const tplId = parseInt(document.getElementById('nh-tpl').value);
+            if (!tplId) { showToast('Chưa có lớp mẫu', 'error'); return; }
+            if (!emps.length) { showToast('Chưa chọn học viên nào', 'error'); return; }
+            const btn = document.getElementById('nh-save');
+            if (btn.disabled) return;
+            btn.disabled = true;
+            const old = btn.innerHTML;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tạo lớp...';
+            try {
+                const res = await (await fetch('@Url.Action("NewHireCreate", "TrainingAdmin")', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]')?.value || '' },
+                    body: JSON.stringify({
+                        SOURCE_CLASS_ID: tplId, COURSE_ID: parseInt(document.getElementById('nh-course').value) || 0,
+                        CLASS_NAME: document.getElementById('nh-name').value.trim(), SESSION_DATE: document.getElementById('nh-date').value,
+                        START_TIME: (TimePickerHelper.getValue('nhStart') || '').replace(':', '') || null, EMPCDS: emps
+                    })
+                })).json();
+                if (!res.success) { showToast(res.message || 'Lỗi tạo lớp', 'error'); return; }
+                const d = res.data || {};
+                const w = (d.warnings || []).length ? ' — Lưu ý: ' + d.warnings.join(' · ') : '';
+                showToast(`Đã tạo lớp, báo ${d.notified ?? 0}/${d.students ?? 0} học viên, đề mở tới ${d.testOpenUntil || ''}${w}`, w ? 'warning' : 'success');
+                setTimeout(() => { location.href = window.TRAINING_URLS.classAssign.replace('__ID__', d.id); }, 1500);
+            } catch { showToast('Lỗi kết nối', 'error'); }
+            finally { btn.disabled = false; btn.innerHTML = old; }
+        }
+
         // Cài đặt bài thi — đảo câu / đáp án (chỉ HR/Admin có nút mở)
         async function openShuffleSetting() {
             let res;

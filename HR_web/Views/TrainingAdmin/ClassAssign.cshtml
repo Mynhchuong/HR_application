@@ -570,6 +570,11 @@
                 CANCELLED: 'Lớp đã huỷ.'
             };
             document.getElementById('ca-next-hint').textContent = hints[cls.STATUS] || '';
+            // 26/12/2026: lớp có thi mà quên đặt bài cuối khoá -> chốt không tính điểm thi (thi rớt vẫn có chứng chỉ)
+            if (cls.COURSE_MODE !== 'EXPRESS' && !cls.FINAL_TEST_ID && ['SCHEDULED', 'IN_PROGRESS', 'COMPLETED'].includes(cls.STATUS)) {
+                document.getElementById('ca-next-hint').insertAdjacentHTML('beforeend',
+                    '<div class="text-danger fw-bold mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Chưa đặt bài thi cuối khoá — lớp có thi thì vào <b>Bài thi · Chấm bài</b> → <b>Thêm → Đặt cuối khoá</b> trước khi chốt, nếu không điểm thi sẽ không được tính.</div>');
+            }
             const badge = document.getElementById('detail-class-status-badge');
 
             // Bản tin quảng cáo tự tạo khi bấm "Mở Đăng ký tự do" — link nhanh sang Bulletin để xem/sửa.

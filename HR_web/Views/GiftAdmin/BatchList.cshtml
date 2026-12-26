@@ -96,7 +96,7 @@
                 </div>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-success" onclick="saveBatch()"><i class="bi bi-check-lg me-1"></i>Tạo</button>
+                <button type="button" class="btn btn-sm btn-success" id="bSaveBtn" onclick="saveBatch()"><i class="bi bi-check-lg me-1"></i>Tạo</button>
             </div>
         </div>
     </div>
@@ -110,7 +110,7 @@ const BATCH_SAVE_URL  = '@Url.Action("CreateBatch")';
 const BATCH_DETAIL_URL_BASE = '@Url.Action("BatchDetail")';
 const CSRF_TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
 
-function escHtml(str) { return String(str==null?'':str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+function escHtml(str) { return String(str==null?'':str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
 function formatDate(s) { if(!s) return '-'; const p = s.split('-'); return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : s; }
 
 let allBatches = [];
@@ -143,7 +143,11 @@ function renderBatches() {
 async function loadGiftItems() {
     const res = await $.getJSON(CATALOG_URL + '?active_only=true');
     const rows = (res && res.data) || [];
-    $('#bGiftItem').html(rows.map(i => `<option value="${i.ID}">${escHtml(i.ITEM_NAME)} (${escHtml(i.CATEGORY_NAME)})</option>`).join(''));
+    // gom theo nhóm quà; API active_only đã bỏ quà ẩn + quà thuộc nhóm ẩn (26/12/2026)
+    const groups = {};
+    rows.forEach(i => { (groups[i.CATEGORY_NAME || ''] = groups[i.CATEGORY_NAME || ''] || []).push(i); });
+    $('#bGiftItem').html(Object.keys(groups).map(g => `<optgroup label="${escHtml(g)}">` +
+        groups[g].map(i => `<option value="${i.ID}">${escHtml(i.ITEM_NAME)}</option>`).join('') + '</optgroup>').join(''));
 }
 
 function toggleCompanyWideArea() {
@@ -171,7 +175,18 @@ async function saveBatch() {
         IS_COMPANY_WIDE: isCompanyWide,
         LOCATION: isCompanyWide ? ($('#bLocation').val() || null) : null
     };
-    const res = await $.ajax({ url: BATCH_SAVE_URL, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify(payload) });
+    const $btn = $('#bSaveBtn');
+    if ($btn.prop('disabled')) return;   // chặn bấm 2 lần tạo 2 đợt trùng
+    $btn.prop('disabled', true);
+    let res;
+    try {
+        res = await $.ajax({ url: BATCH_SAVE_URL, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify(payload) });
+    } catch (e) {
+        $btn.prop('disabled', false);
+        showToast('Lỗi kết nối', 'error');
+        return;
+    }
+    if (!res.OK) $btn.prop('disabled', false);
     if (res.OK) {
         showToast ? showToast(isCompanyWide ? 'Đã tạo đợt quà toàn công ty' : 'Đã tạo đợt quà', 'success') : null;
         window.location.href = BATCH_DETAIL_URL_BASE + '/' + res.RECIPIENT_ID;

@@ -60,7 +60,13 @@ public class GiftService
     public async Task<GiftActionResult> SaveCategoryAsync(GiftCategoryItem req, string actorEmpCd)
     {
         if (string.IsNullOrWhiteSpace(req.NAME))
-            return new GiftActionResult { OK = false, MESSAGE = "Tên phân loại không được trống" };
+            return new GiftActionResult { OK = false, MESSAGE = "Tên nhóm quà không được trống" };
+        req.NAME = req.NAME.Trim();
+        var dup = await _oracleService.ExecuteQueryAsync(
+            "SELECT COUNT(*) CNT FROM HRMS.HR_GIFT_CATEGORY WHERE UPPER(TRIM(NAME)) = UPPER(:NAME) AND ID <> :ID",
+            r => Convert.ToInt32(r["CNT"]), new OracleParameter("NAME", req.NAME), new OracleParameter("ID", req.ID));
+        if (dup.FirstOrDefault() > 0)
+            return new GiftActionResult { OK = false, MESSAGE = $"Đã có nhóm quà “{req.NAME}”" };
 
         if (req.ID > 0)
         {
@@ -83,7 +89,7 @@ public class GiftService
             new OracleParameter("DORDER", req.DISPLAY_ORDER),
             new OracleParameter("ACTIVE", req.IS_ACTIVE ? 1 : 0),
             new OracleParameter("ACTOR",  actorEmpCd));
-        return new GiftActionResult { OK = true, MESSAGE = "Đã thêm phân loại" };
+        return new GiftActionResult { OK = true, MESSAGE = "Đã thêm nhóm quà" };
     }
 
     public async Task<GiftActionResult> DeleteCategoryAsync(int id)
@@ -93,24 +99,26 @@ public class GiftService
             r => Convert.ToInt32(r["CNT"]), new OracleParameter("ID", id));
         int itemCount = countRows.FirstOrDefault();
         if (itemCount > 0)
-            return new GiftActionResult { OK = false, MESSAGE = $"Không thể xóa: đang có {itemCount} quà thuộc phân loại này" };
+            return new GiftActionResult { OK = false, MESSAGE = $"Không thể xóa: đang có {itemCount} quà trong nhóm này" };
 
         int n = await _oracleService.ExecuteNonQueryAsync(
             "DELETE FROM HRMS.HR_GIFT_CATEGORY WHERE ID = :ID", new OracleParameter("ID", id));
         return n > 0
-            ? new GiftActionResult { RECIPIENT_ID = id, OK = true, MESSAGE = "Đã xóa phân loại" }
-            : new GiftActionResult { OK = false, MESSAGE = "Không tìm thấy phân loại" };
+            ? new GiftActionResult { RECIPIENT_ID = id, OK = true, MESSAGE = "Đã xóa nhóm quà" }
+            : new GiftActionResult { OK = false, MESSAGE = "Không tìm thấy nhóm quà" };
     }
 
     public async Task<List<GiftCatalogItem>> GetCatalogAsync(int? categoryId = null, bool activeOnly = false)
     {
         string sql = @"
-            SELECT I.ID, I.CATEGORY_ID, C.NAME CATEGORY_NAME, I.ITEM_NAME, I.ITEM_TYPE, I.IMAGE_PATH, I.IS_ACTIVE
+            SELECT I.ID, I.CATEGORY_ID, C.NAME CATEGORY_NAME, I.ITEM_NAME, I.ITEM_TYPE, I.IMAGE_PATH, I.IS_ACTIVE, C.IS_ACTIVE CAT_ACTIVE,
+                   (SELECT COUNT(*) FROM HRMS.HR_GIFT_BATCH B WHERE B.GIFT_ITEM_ID = I.ID) USED_COUNT,
+                   (SELECT TO_CHAR(MAX(B.RECEIVE_FROM_DATE),'YYYY-MM-DD') FROM HRMS.HR_GIFT_BATCH B WHERE B.GIFT_ITEM_ID = I.ID) LAST_USED
             FROM HRMS.HR_GIFT_ITEM I
             JOIN HRMS.HR_GIFT_CATEGORY C ON C.ID = I.CATEGORY_ID
             WHERE (:CID_FLAG IS NULL OR I.CATEGORY_ID = :CID_VAL)
-              AND (:ACT_FLAG IS NULL OR I.IS_ACTIVE = 1)
-            ORDER BY C.DISPLAY_ORDER, I.ITEM_NAME";
+              AND (:ACT_FLAG IS NULL OR (I.IS_ACTIVE = 1 AND C.IS_ACTIVE = 1))
+            ORDER BY C.DISPLAY_ORDER, C.NAME, I.ID DESC";
 
         var items = await _oracleService.ExecuteQueryAsync(sql, r => new GiftCatalogItem
         {
@@ -120,7 +128,10 @@ public class GiftService
             ITEM_NAME     = r["ITEM_NAME"]?.ToString() ?? "",
             ITEM_TYPE     = r["ITEM_TYPE"]?.ToString() ?? "SINGLE",
             IMAGE_PATH    = r["IMAGE_PATH"]?.ToString(),
-            IS_ACTIVE     = r["IS_ACTIVE"]?.ToString() == "1"
+            IS_ACTIVE     = r["IS_ACTIVE"]?.ToString() == "1",
+            CATEGORY_ACTIVE = r["CAT_ACTIVE"]?.ToString() == "1",
+            USED_COUNT    = Convert.ToInt32(r["USED_COUNT"]),
+            LAST_USED     = r["LAST_USED"] == DBNull.Value ? null : r["LAST_USED"].ToString()
         },
         new OracleParameter("CID_FLAG", (object?)(categoryId.HasValue ? "Y" : null) ?? DBNull.Value),
         new OracleParameter("CID_VAL",  (object?)categoryId ?? DBNull.Value),
@@ -162,9 +173,23 @@ public class GiftService
         if (string.IsNullOrWhiteSpace(req.ITEM_NAME))
             return new GiftActionResult { OK = false, MESSAGE = "Tên quà không được trống" };
         if (req.CATEGORY_ID <= 0)
-            return new GiftActionResult { OK = false, MESSAGE = "Vui lòng chọn phân loại" };
+            return new GiftActionResult { OK = false, MESSAGE = "Vui lòng chọn nhóm quà" };
+        if (req.ITEM_TYPE == "COMBO" && !req.COMBO_COMPONENTS.Any(c => !string.IsNullOrWhiteSpace(c.NAME)))
+            return new GiftActionResult { OK = false, MESSAGE = "Combo cần ít nhất 1 thành phần" };
 
         int itemId = req.ID;
+        // Quà đã dùng ở đợt nào: CHỈ đổi tên / nhóm (ảnh đổi riêng). Sửa thành phần làm đổi luôn thông tin các đợt
+        // đã phát (đợt chỉ lưu GIFT_ITEM_ID) -> muốn quà khác thì Nhân bản thành quà mới (26/12/2026).
+        if (itemId > 0 && await CountBatchesOfItemAsync(itemId) > 0)
+        {
+            await _oracleService.ExecuteNonQueryAsync(@"
+                UPDATE HRMS.HR_GIFT_ITEM SET CATEGORY_ID = :CAT, ITEM_NAME = :NAME, UPDT_ID = :ACTOR WHERE ID = :ID",
+                new OracleParameter("CAT",   req.CATEGORY_ID),
+                new OracleParameter("NAME",  req.ITEM_NAME.Trim()),
+                new OracleParameter("ACTOR", req.ACTOR_EMPCD),
+                new OracleParameter("ID",    itemId));
+            return new GiftActionResult { RECIPIENT_ID = itemId, OK = true, MESSAGE = "Đã lưu (quà đã dùng ở đợt quà nên giữ nguyên thành phần)" };
+        }
         if (itemId > 0)
         {
             await _oracleService.ExecuteNonQueryAsync(@"
@@ -214,6 +239,31 @@ public class GiftService
         }
 
         return new GiftActionResult { RECIPIENT_ID = itemId, OK = true, MESSAGE = "Đã lưu danh mục quà" };
+    }
+
+    private async Task<int> CountBatchesOfItemAsync(int itemId) => (await _oracleService.ExecuteQueryAsync(
+        "SELECT COUNT(*) CNT FROM HRMS.HR_GIFT_BATCH WHERE GIFT_ITEM_ID = :ID",
+        r => Convert.ToInt32(r["CNT"]), new OracleParameter("ID", itemId))).FirstOrDefault();
+
+    // Ẩn / hiện quà: quà ẩn không hiện ở ô chọn quà khi tạo đợt (đợt cũ vẫn giữ nguyên)
+    public async Task<GiftActionResult> SetItemActiveAsync(int id, bool active, string actorEmpCd)
+    {
+        int n = await _oracleService.ExecuteNonQueryAsync(
+            "UPDATE HRMS.HR_GIFT_ITEM SET IS_ACTIVE = :A, UPDT_ID = :ACTOR WHERE ID = :ID",
+            new OracleParameter("A", active ? 1 : 0), new OracleParameter("ACTOR", actorEmpCd), new OracleParameter("ID", id));
+        return n > 0 ? new GiftActionResult { RECIPIENT_ID = id, OK = true, MESSAGE = active ? "Đã hiện quà" : "Đã ẩn quà" }
+                     : new GiftActionResult { OK = false, MESSAGE = "Không tìm thấy quà" };
+    }
+
+    // Xoá quà: chỉ quà CHƯA dùng ở đợt nào (đã dùng thì Ẩn)
+    public async Task<GiftActionResult> DeleteItemAsync(int id)
+    {
+        int used = await CountBatchesOfItemAsync(id);
+        if (used > 0) return new GiftActionResult { OK = false, MESSAGE = $"Quà đã dùng ở {used} đợt — không xoá được, hãy Ẩn" };
+        await _oracleService.ExecuteNonQueryAsync("DELETE FROM HRMS.HR_GIFT_COMBO_DETAIL WHERE GIFT_ITEM_ID = :ID", new OracleParameter("ID", id));
+        int n = await _oracleService.ExecuteNonQueryAsync("DELETE FROM HRMS.HR_GIFT_ITEM WHERE ID = :ID", new OracleParameter("ID", id));
+        return n > 0 ? new GiftActionResult { RECIPIENT_ID = id, OK = true, MESSAGE = "Đã xoá quà" }
+                     : new GiftActionResult { OK = false, MESSAGE = "Không tìm thấy quà" };
     }
 
     // ═══════════════════════════════════════════════════════════════
@@ -331,8 +381,24 @@ public class GiftService
             return new GiftBulkActionResponse { success = false, message = "Đợt quà đã kết thúc, không thể import thêm" };
 
         var res = new GiftBulkActionResponse { success = true };
+        var codes = req.ROWS.Where(r => !string.IsNullOrWhiteSpace(r.EMPCD)).Select(r => r.EMPCD.Trim()).Distinct().ToList();
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var chunk in codes.Chunk(500))
+        {
+            var ps = chunk.Select((e, k) => new OracleParameter($"E{k}", e)).ToArray();
+            foreach (var e in await _oracleService.ExecuteQueryAsync(
+                         $"SELECT EMPCD FROM HRMS.ECM100 WHERE EMPCD IN ({string.Join(",", ps.Select(p => ":" + p.ParameterName))})",
+                         r => r["EMPCD"].ToString()!, ps))
+                known.Add(e);
+        }
         foreach (var row in req.ROWS)
         {
+            if (!string.IsNullOrWhiteSpace(row.EMPCD) && !known.Contains(row.EMPCD.Trim()))
+            {
+                res.failed++;
+                res.results.Add(new GiftActionResult { OK = false, MESSAGE = $"Dòng {row.EMPCD}: không có mã NV này" });
+                continue;
+            }
             if (string.IsNullOrWhiteSpace(row.EMPCD) ||
                 !DateTime.TryParseExact(row.RECEIVE_DATE, "yyyy-MM-dd", null, System.Globalization.DateTimeStyles.None, out var receiveDate))
             {

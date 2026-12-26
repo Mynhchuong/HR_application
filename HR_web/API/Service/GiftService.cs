@@ -36,6 +36,12 @@ public class GiftService
     public async Task<GiftActionResult> SaveCatalogItemAsync(GiftCatalogSaveRequest req)
         => await PostForResult("gift/catalog", req);
 
+    public async Task<GiftActionResult> SetItemActiveAsync(int id, bool active, string actorEmpcd)
+        => await PostForResult($"gift/catalog/active?id={id}&active={active}&actor_empcd={Uri.EscapeDataString(actorEmpcd)}", new { });
+
+    public async Task<GiftActionResult> DeleteItemAsync(int id)
+        => await PostForResult($"gift/catalog/delete?id={id}", new { });
+
     // ── Đợt quà ───────────────────────────────────────────────
     public async Task<List<GiftBatchItem>> GetBatchListAsync(int? batchId = null)
     {

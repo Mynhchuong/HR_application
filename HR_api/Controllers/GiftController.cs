@@ -51,6 +51,20 @@ public class GiftController : ControllerBase
         catch (Exception ex) { return Ok(new GiftActionResult { OK = false, MESSAGE = ex.Message }); }
     }
 
+    [HttpPost("catalog/active")]
+    public async Task<IActionResult> SetItemActive([FromQuery] int id, [FromQuery] bool active, [FromQuery] string actor_empcd)
+    {
+        try { return Ok(await _svc.SetItemActiveAsync(id, active, actor_empcd)); }
+        catch (Exception ex) { return Ok(new GiftActionResult { OK = false, MESSAGE = ex.Message }); }
+    }
+
+    [HttpPost("catalog/delete")]
+    public async Task<IActionResult> DeleteItem([FromQuery] int id)
+    {
+        try { return Ok(await _svc.DeleteItemAsync(id)); }
+        catch (Exception ex) { return Ok(new GiftActionResult { OK = false, MESSAGE = ex.Message }); }
+    }
+
     // ── Đợt quà ───────────────────────────────────────────────
     [HttpGet("batch")]
     public async Task<IActionResult> GetBatchList(int? batch_id = null)

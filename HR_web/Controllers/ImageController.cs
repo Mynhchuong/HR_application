@@ -659,6 +659,26 @@ public class ImageController : BaseController
         }
     }
 
+    // Nhân bản quà (Catalog, 26/12/2026): chép ảnh quà gốc sang quà mới. Không có ảnh gốc thì thôi.
+    [HttpPost]
+    [Authorize(Roles = "Admin,HR")]
+    [ValidateAntiForgeryToken]
+    public IActionResult CopyGiftImage(int fromId, int toId)
+    {
+        if (fromId <= 0 || toId <= 0 || fromId == toId) return Json(new { success = false });
+        try
+        {
+            using (new NetworkShareHelper(ShareRoot, ShareCred))
+            {
+                var src = Path.Combine(GiftFolder, fromId + ".jpg");
+                if (!System.IO.File.Exists(src)) return Json(new { success = true, copied = false });
+                System.IO.File.Copy(src, Path.Combine(GiftFolder, toId + ".jpg"), true);
+            }
+            return Json(new { success = true, copied = true });
+        }
+        catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
+    }
+
     [HttpGet, AllowAnonymous]
     [ResponseCache(Duration = 3600)]
     public IActionResult GetGiftImage(int itemId)

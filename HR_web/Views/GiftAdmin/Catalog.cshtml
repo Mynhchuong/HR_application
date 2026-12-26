@@ -1,128 +1,87 @@
 @{
     ViewData["Title"] = "Danh mục Quà";
 }
+@* 26/12/2026 làm lại: HR hiểu nhầm "phân loại" là chính món quà (mỗi phân loại 1 quà trùng tên, tên kèm tháng/năm).
+   Giờ 1 danh sách theo NHÓM QUÀ (cố định: Quà Tết, Sữa bồi dưỡng...), quà nằm trong nhóm; mỗi lần quà khác thì thêm quà mới.
+   Quà đã dùng ở đợt nào thì khoá thành phần (đợt chỉ lưu mã quà, sửa là đổi luôn lịch sử) -> Nhân bản. Ẩn quà cũ, xoá quà chưa dùng. *@
 
 @section Styles {
 <style>
+    .gq-hint { font-size: .8rem; color: #64748b; background: #fdf2f8; border: 1px solid #fbcfe8; border-radius: 10px; padding: 8px 12px; }
+    .gq-hint b { color: #831843; }
+    .gq-group { border: 1px solid #e9ecef; border-radius: 12px; margin-bottom: 12px; background: #fff; overflow: hidden; }
+    .gq-group.off { opacity: .7; }
+    .gq-ghead { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f8fafc; cursor: pointer; user-select: none; }
+    .gq-ghead .gq-caret { color: #94a3b8; transition: transform .15s; }
+    .gq-group.collapsed .gq-caret { transform: rotate(-90deg); }
+    .gq-group.collapsed .gq-gbody { display: none; }
+    .gq-gname { font-weight: 700; color: #1e293b; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .gq-count { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: #fce7f3; color: #9d174d; font-weight: 700; white-space: nowrap; }
+    .gq-gbody { padding: 4px 14px 10px; }
+    .gq-item { display: flex; align-items: flex-start; gap: 12px; padding: 10px 0; border-bottom: 1px dashed #e9ecef; }
+    .gq-item:last-of-type { border-bottom: 0; }
+    .gq-item.off { opacity: .55; }
+    .gq-thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; background: #f1f5f9; flex-shrink: 0; display: flex; align-items: center; justify-content: center; color: #cbd5e1; font-size: 1.4rem; overflow: hidden; position: relative; }
+    .gq-thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #f1f5f9; }
+    .gq-main { flex: 1; min-width: 0; }
+    .gq-iname { font-weight: 600; color: #0f172a; overflow-wrap: anywhere; }
+    .gq-meta { font-size: .75rem; color: #64748b; margin-top: 2px; }
+    .gq-comps { margin-top: 4px; }
+    .gq-comps .badge { font-weight: 500; }
+    .gq-acts { display: flex; gap: 4px; flex-shrink: 0; flex-wrap: wrap; justify-content: flex-end; }
+    .gq-acts .btn { padding: 3px 8px; font-size: .75rem; margin: 0; }
+    .gq-add { font-size: .8rem; margin-top: 6px; }
     .gc-combo-row { display: flex; gap: 6px; margin-bottom: 6px; }
     .gc-combo-row input.combo-comp { flex: 1; }
     .gc-combo-row input.combo-qty { flex: 0 0 80px; }
-    .gc-item-thumb { width: 32px; height: 32px; border-radius: 6px; object-fit: cover; }
-    .gc-cat-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 10px; border-radius: 8px; cursor: pointer; margin-bottom: 2px; gap: 6px; }
-    .gc-cat-row:hover { background: #fdf2f8; }
-    .gc-cat-row.active { background: #fce7f3; }
-    .gc-cat-row.active .gc-cat-name { color: #831843; font-weight: 700; }
-    .gc-cat-count { font-size: .72rem; padding: 2px 8px; border-radius: 999px; background: #f1f5f9; color: #64748b; font-weight: 600; }
-    .gc-cat-row.active .gc-cat-count { background: #db2777; color: #fff; }
-    .gc-cat-name { flex: 1; min-width: 0; overflow-wrap: break-word; }
-    .gc-cat-actions { display: flex; gap: 2px; flex-shrink: 0; }
-    .gc-cat-actions .btn { padding: 1px 6px; font-size: .75rem; }
-    @@media (max-width: 767px) {
-        .container-fluid { padding-left: 8px !important; padding-right: 8px !important; }
-    }
+    .gq-lock { font-size: .78rem; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; border-radius: 8px; padding: 8px 10px; }
 </style>
 }
 
 <div class="container-fluid py-4">
-    <div class="row">
-        <div class="col-12 col-xxl-3 mb-4">   @* < 1400px: khung phân loại nằm trên, bảng quà đủ rộng (laptop HR 1366 bị cắt cột) *@
-            <div class="card">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-danger shadow-danger border-radius-lg pt-3 pb-2 px-3">
-                        <h6 class="text-white mb-0"><i class="bi bi-tags-fill me-1"></i> Phân loại quà</h6>
-                    </div>
-                </div>
-                <div class="card-body">
-                    <p class="text-xxs text-secondary mb-2"><i class="bi bi-info-circle"></i> Bấm vào 1 phân loại để lọc danh mục quà.</p>
-                    <div class="d-flex flex-wrap align-items-end gap-2 mb-2 filter-bar">
-                        <div style="flex:1 1 auto;">
-                            <input type="text" id="catSearch" class="form-control form-control-sm" placeholder="🔍 Tìm phân loại..." />
-                        </div>
-                        <div class="ms-auto"></div>
-                    </div>
-                    <div id="catList" class="mb-2"></div>
-                    <nav class="mb-3"><ul class="pagination pagination-sm justify-content-center mb-0" id="catPaginationBar"></ul></nav>
-                    <div class="input-group input-group-sm">
-                        <input type="text" id="newCatName" class="form-control" placeholder="Tên phân loại mới..." />
-                        <button class="btn btn-sm btn-outline-danger" onclick="addCategory()"><i class="bi bi-plus-lg"></i></button>
-                    </div>
-                </div>
+    <div class="card">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-danger shadow-danger border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h6 class="text-white mb-0"><i class="bi bi-gift-fill me-1"></i> Danh mục quà</h6>
+                <button type="button" class="btn btn-sm mb-0" style="background:#fff;color:#831843;font-weight:600;" onclick="openCatModal()">
+                    <i class="bi bi-plus-lg me-1"></i> Thêm nhóm quà
+                </button>
             </div>
         </div>
-
-        <div class="col-12 col-xxl-9">
-            <div class="card">
-                <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-                    <div class="bg-gradient-danger shadow-danger border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-                        <h6 class="text-white mb-0"><i class="bi bi-gift-fill me-1"></i> Danh mục quà <span id="itemCountBadge" class="badge bg-light text-dark ms-1"></span></h6>
-                        <button type="button" class="btn btn-sm mb-0" style="background:#fff;color:#831843;font-weight:600;" onclick="openItemModal()">
-                            <i class="bi bi-plus-lg me-1"></i> Thêm quà
-                        </button>
-                    </div>
-                </div>
-
-                <div class="px-3 pt-3 pb-2 d-flex flex-wrap align-items-end gap-2 filter-bar" style="background:#f8fafc;border-bottom:1px solid #e9ecef;">
-                    <div style="min-width:200px;flex:2 1 200px;">
-                        <label class="form-label small fw-bold mb-1 text-primary">Tìm theo tên quà</label>
-                        <input type="text" id="itemSearch" class="form-control form-control-sm" placeholder="🔍 Nhập tên quà..." />
-                    </div>
-                    <div style="min-width:160px;flex:1 1 160px;max-width:220px;">
-                        <label class="form-label small fw-bold mb-1 text-primary">Hình thức</label>
-                        <select id="typeFilter" class="form-select form-select-sm">
-                            <option value="">Tất cả</option>
-                            <option value="SINGLE">Đơn lẻ</option>
-                            <option value="COMBO">Combo</option>
-                        </select>
-                    </div>
-                    <div class="ms-auto"></div>
-                </div>
-
-                <div id="activeCatChip" class="px-3 pt-2" style="display:none;">
-                    <span class="badge bg-danger-subtle text-danger-emphasis" style="font-size:.78rem;">
-                        Đang lọc: <strong id="activeCatName"></strong>
-                        <i class="bi bi-x-circle ms-1" style="cursor:pointer;" onclick="setActiveCategory(null)"></i>
-                    </span>
-                </div>
-
-                <div class="card-body px-0">
-                    <div class="table-responsive px-3">
-                        <table class="table table-sm align-items-center mb-0">
-                            <thead>
-                                <tr>
-                                    <th class="text-xs text-secondary" style="width:48px;">Ảnh</th>
-                                    <th class="text-xs text-secondary td-wrap" style="min-width:100px">Tên quà</th>
-                                    <th class="text-xs text-secondary td-wrap" style="min-width:100px">Phân loại</th>
-                                    <th class="text-xs text-secondary">Loại</th>
-                                    <th class="text-xs text-secondary td-wrap">Thành phần combo</th>
-                                    <th class="text-xs text-secondary text-center">Sửa</th>
-                                </tr>
-                            </thead>
-                            <tbody id="itemTableBody"></tbody>
-                        </table>
-                    </div>
-                    <div class="d-flex justify-content-between align-items-center px-4 mt-3 mb-2">
-                        <div id="itemPaginationCount" class="text-sm text-secondary"></div>
-                        <nav><ul class="pagination pagination-sm mb-0" id="itemPaginationBar"></ul></nav>
-                    </div>
-                </div>
+        <div class="card-body pt-3">
+            <div class="gq-hint mb-3">
+                <i class="bi bi-lightbulb me-1"></i>
+                <b>Nhóm quà</b> = nhóm cố định (Quà Tết, Sữa…). Mỗi lần quà khác → <b>thêm quà mới trong nhóm</b> hoặc bấm <b>Nhân bản</b>.
             </div>
+            <div class="d-flex flex-wrap align-items-end gap-3 mb-3 filter-bar">
+                <div style="min-width:220px;flex:0 1 320px;">
+                    <input type="text" id="gqSearch" class="form-control form-control-sm" placeholder="🔍 Tìm nhóm / tên quà / thành phần..." />
+                </div>
+                <div class="form-check mb-1">
+                    <input class="form-check-input" type="checkbox" id="gqShowHidden">
+                    <label class="form-check-label text-sm" for="gqShowHidden">Hiện quà đã ẩn</label>
+                </div>
+                <div class="ms-auto"></div>
+            </div>
+            <div id="gqList"><div class="text-center py-5"><div class="spinner-border text-danger"></div></div></div>
         </div>
     </div>
 </div>
 
-<!-- Modal sửa phân loại -->
+<!-- Modal nhóm quà -->
 <div class="modal fade" id="catModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
             <div class="modal-header py-2">
-                <h6 class="modal-title mb-0">Sửa phân loại</h6>
+                <h6 class="modal-title mb-0" id="catModalTitle">Thêm nhóm quà</h6>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
                 <input type="hidden" id="catId" />
                 <div class="mb-2">
-                    <label class="form-label small fw-bold">Tên phân loại</label>
-                    <input type="text" id="catName" class="form-control form-control-sm" />
+                    <label class="form-label small fw-bold">Tên nhóm quà</label>
+                    <input type="text" id="catName" class="form-control form-control-sm" maxlength="200" placeholder="Vd: Quà Tết, Sữa bồi dưỡng ca 3..." />
+                    <div class="text-xxs text-secondary mt-1">Không cần ghi tháng/năm — tháng/năm ghi ở tên quà hoặc tên đợt.</div>
                 </div>
                 <div class="mb-2">
                     <label class="form-label small fw-bold">Thứ tự hiển thị</label>
@@ -130,17 +89,17 @@
                 </div>
                 <div class="form-check">
                     <input type="checkbox" class="form-check-input" id="catActive" checked>
-                    <label class="form-check-label small fw-bold" for="catActive">Đang sử dụng</label>
+                    <label class="form-check-label small fw-bold" for="catActive">Đang dùng (bỏ chọn = ẩn cả nhóm khi tạo đợt)</label>
                 </div>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-success" onclick="saveCategoryEdit()"><i class="bi bi-check-lg me-1"></i>Lưu</button>
+                <button type="button" class="btn btn-sm btn-success mb-0" id="catSaveBtn" onclick="saveCategory()"><i class="bi bi-check-lg me-1"></i>Lưu</button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Modal thêm/sửa quà -->
+<!-- Modal thêm / sửa / nhân bản quà -->
 <div class="modal fade" id="itemModal" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content">
@@ -150,25 +109,15 @@
             </div>
             <div class="modal-body">
                 <input type="hidden" id="itemId" />
-                <div id="itemImageArea" class="mb-3 text-center" style="display:none;">
-                    <img id="itemImagePreview" src="" style="max-width:120px;max-height:120px;border-radius:10px;object-fit:cover;display:none;" />
-                    <div>
-                        <label class="btn btn-sm btn-outline-secondary mt-1 mb-0">
-                            <i class="bi bi-camera me-1"></i> Chọn/đổi ảnh quà
-                            <input type="file" id="itemImageFile" accept="image/*" style="display:none;" onchange="uploadItemImage()" />
-                        </label>
-                    </div>
-                </div>
-                <div id="itemImageHint" class="text-xxs text-secondary mb-2" style="display:none;">
-                    <i class="bi bi-info-circle"></i> Lưu quà trước, sau đó bấm Sửa để thêm ảnh.
-                </div>
+                <input type="hidden" id="itemCloneFrom" />
+                <div id="itemLock" class="gq-lock mb-2" style="display:none;"></div>
                 <div class="mb-2">
-                    <label class="form-label small fw-bold">Phân loại</label>
+                    <label class="form-label small fw-bold">Nhóm quà</label>
                     <select id="itemCategory" class="form-select form-select-sm"></select>
                 </div>
                 <div class="mb-2">
                     <label class="form-label small fw-bold">Tên quà</label>
-                    <input type="text" id="itemName" class="form-control form-control-sm" />
+                    <input type="text" id="itemName" class="form-control form-control-sm" maxlength="200" placeholder="Vd: Quà Tết 2027" />
                 </div>
                 <div class="mb-2">
                     <label class="form-label small fw-bold">Hình thức</label>
@@ -177,14 +126,24 @@
                         <option value="COMBO">Combo (nhiều thành phần)</option>
                     </select>
                 </div>
-                <div id="comboArea" style="display:none;">
+                <div id="comboArea" class="mb-2" style="display:none;">
                     <label class="form-label small fw-bold">Thành phần combo</label>
                     <div id="comboRows"></div>
-                    <button type="button" class="btn btn-sm btn-outline-secondary" onclick="addComboRow('')"><i class="bi bi-plus-lg"></i> Thêm thành phần</button>
+                    <button type="button" id="comboAddBtn" class="btn btn-sm btn-outline-secondary mb-0" onclick="addComboRow('')"><i class="bi bi-plus-lg"></i> Thêm thành phần</button>
+                </div>
+                <div class="mb-1">
+                    <label class="form-label small fw-bold">Ảnh quà <span class="fw-normal text-secondary">(không bắt buộc)</span></label>
+                    <div class="d-flex align-items-center gap-2">
+                        <div class="gq-thumb" id="itemImgBox"><i class="bi bi-image"></i></div>
+                        <label class="btn btn-sm btn-outline-secondary mb-0">
+                            <i class="bi bi-camera me-1"></i> Chọn ảnh
+                            <input type="file" id="itemImageFile" accept="image/*" style="display:none;" onchange="previewItemImage()" />
+                        </label>
+                    </div>
                 </div>
             </div>
             <div class="modal-footer py-2">
-                <button type="button" class="btn btn-sm btn-success" onclick="saveItem()"><i class="bi bi-check-lg me-1"></i>Lưu</button>
+                <button type="button" class="btn btn-sm btn-success mb-0" id="itemSaveBtn" onclick="saveItem()"><i class="bi bi-check-lg me-1"></i>Lưu</button>
             </div>
         </div>
     </div>
@@ -195,289 +154,241 @@
 const CAT_URL         = '@Url.Action("GetCategories")';
 const CAT_SAVE_URL    = '@Url.Action("SaveCategory")';
 const CAT_DELETE_URL  = '@Url.Action("DeleteCategory")';
-const CATALOG_URL   = '@Url.Action("GetCatalog")';
-const ITEM_SAVE_URL = '@Url.Action("SaveCatalogItem")';
+const CATALOG_URL     = '@Url.Action("GetCatalog")';
+const ITEM_SAVE_URL   = '@Url.Action("SaveCatalogItem")';
+const ITEM_ACTIVE_URL = '@Url.Action("SetItemActive")';
+const ITEM_DELETE_URL = '@Url.Action("DeleteItem")';
 const GIFT_IMG_URL    = '@Url.Action("GetGiftImage", "Image")';
 const GIFT_IMG_UP_URL = '@Url.Action("UploadGiftImage", "Image")';
-
-let categories = [];
-let allItems = [];
-let activeCategoryId = null;
-let catPage = 1, catPageSize = 8;
-let itemPage = 1, itemPageSize = 10;
+const GIFT_IMG_COPY_URL = '@Url.Action("CopyGiftImage", "Image")';
 const CSRF_TOKEN = document.querySelector('input[name="__RequestVerificationToken"]')?.value ?? '';
 
+let categories = [], allItems = [];
+let imgVer = Date.now();          // ảnh cache 1 tiếng ở trình duyệt -> đổi ảnh xong tăng số này
+const collapsed = new Set();      // nhóm đang thu gọn (id)
+
 function escHtml(str) { return String(str==null?'':str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function fmtDate(s) { if (!s) return ''; const p = s.split('-'); return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : s; }
+const imgUrl = id => `${GIFT_IMG_URL}?itemId=${id}&v=${imgVer}`;
+const post = (url, body) => $.ajax({ url, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify(body || {}) });
 
-function renderPaginationBar($bar, currentPage, totalPages, onGoto) {
-    $bar.empty();
-    if (totalPages <= 1) return;
-    const mk = (label, p, disabled, active) => {
-        const li = $('<li class="page-item">').toggleClass('disabled', !!disabled).toggleClass('active', !!active);
-        $('<a class="page-link">').html(label).on('click', () => { if (!disabled && !active) onGoto(p); }).appendTo(li);
-        return li;
-    };
-    $bar.append(mk('&lsaquo;', currentPage-1, currentPage<=1));
-    let from = Math.max(1, currentPage-2), to = Math.min(totalPages, currentPage+2);
-    for (let p=from; p<=to; p++) $bar.append(mk(p, p, false, p===currentPage));
-    $bar.append(mk('&rsaquo;', currentPage+1, currentPage>=totalPages));
+async function loadAll() {
+    const [c, i] = await Promise.all([$.getJSON(CAT_URL), $.getJSON(CATALOG_URL)]);
+    categories = (c && c.data) || [];
+    allItems = (i && i.data) || [];
+    $('#itemCategory').html(categories.map(x => `<option value="${x.ID}">${escHtml(x.NAME)}${x.IS_ACTIVE ? '' : ' (đã ẩn)'}</option>`).join(''));
+    render();
 }
 
-function renderCategoryList() {
-    const search = ($('#catSearch').val() || '').trim().toUpperCase();
-    const filtered = search ? categories.filter(c => c.NAME.toUpperCase().includes(search)) : categories;
+function itemMatches(it, q) {
+    if (!q) return true;
+    return (it.ITEM_NAME || '').toUpperCase().includes(q) || (it.COMBO_DETAILS || []).some(d => (d.COMPONENT_NAME || '').toUpperCase().includes(q));
+}
 
-    const totalPages = Math.max(1, Math.ceil(filtered.length / catPageSize));
-    if (catPage > totalPages) catPage = totalPages;
-    const start = (catPage-1)*catPageSize;
-    const pageCats = filtered.slice(start, start+catPageSize);
+function renderItem(it) {
+    const comps = (it.COMBO_DETAILS || []).map(d => `<span class="badge bg-light text-dark border me-1 mb-1">${escHtml(d.COMPONENT_NAME)}${d.QTY > 1 ? ' ×' + d.QTY : ''}</span>`).join('');
+    const used = it.USED_COUNT > 0
+        ? `Đã dùng ở <b>${it.USED_COUNT}</b> đợt · gần nhất ${fmtDate(it.LAST_USED)}`
+        : 'Chưa dùng đợt nào';
+    return `<div class="gq-item ${it.IS_ACTIVE ? '' : 'off'}">
+        <div class="gq-thumb"><img src="${imgUrl(it.ID)}" alt="" onerror="this.remove()"><i class="bi bi-gift"></i></div>
+        <div class="gq-main">
+            <div class="gq-iname">${escHtml(it.ITEM_NAME)}
+                ${it.ITEM_TYPE === 'COMBO' ? '' : '<span class="badge bg-info text-dark ms-1">Đơn lẻ</span>'}
+                ${it.IS_ACTIVE ? '' : '<span class="badge bg-secondary ms-1">Đã ẩn</span>'}
+            </div>
+            <div class="gq-meta">${used}</div>
+            ${comps ? `<div class="gq-comps">${comps}</div>` : ''}
+        </div>
+        <div class="gq-acts">
+            <button type="button" class="btn btn-outline-secondary" onclick="openItemModal(${it.ID})" title="Sửa"><i class="bi bi-pencil"></i> Sửa</button>
+            <button type="button" class="btn btn-outline-primary" onclick="openItemModal(${it.ID}, true)" title="Tạo quà mới từ quà này"><i class="bi bi-copy"></i> Nhân bản</button>
+            <button type="button" class="btn btn-outline-dark" onclick="setItemActive(${it.ID}, ${!it.IS_ACTIVE})">${it.IS_ACTIVE ? '<i class="bi bi-eye-slash"></i> Ẩn' : '<i class="bi bi-eye"></i> Hiện'}</button>
+            ${it.USED_COUNT === 0 ? `<button type="button" class="btn btn-outline-danger" onclick="deleteItem(${it.ID})" title="Xoá"><i class="bi bi-trash"></i></button>` : ''}
+        </div>
+    </div>`;
+}
 
-    $('#catList').html(pageCats.map(c => {
-        const count = allItems.filter(i => i.CATEGORY_ID === c.ID).length;
-        const isActive = activeCategoryId === c.ID;
-        return `<div class="gc-cat-row ${isActive ? 'active' : ''}" onclick="setActiveCategory(${isActive ? 'null' : c.ID})">
-            <span class="gc-cat-name text-sm">${escHtml(c.NAME)}${c.IS_ACTIVE ? '' : ' <span class=\"badge bg-secondary\">Ẩn</span>'}</span>
-            <span class="gc-cat-count">${count}</span>
-            <span class="gc-cat-actions">
-                <button type="button" class="btn btn-outline-secondary" title="Sửa" onclick="event.stopPropagation(); openCatModal(${c.ID})"><i class="bi bi-pencil"></i></button>
-                <button type="button" class="btn btn-outline-danger" title="Xóa" onclick="event.stopPropagation(); deleteCategory(${c.ID})"><i class="bi bi-trash"></i></button>
-            </span>
+function render() {
+    const q = ($('#gqSearch').val() || '').trim().toUpperCase();
+    const showHidden = $('#gqShowHidden').is(':checked');
+    const html = categories.map(c => {
+        const items = allItems.filter(i => i.CATEGORY_ID === c.ID);
+        const visible = items.filter(i => showHidden || i.IS_ACTIVE);
+        const catHit = !q || c.NAME.toUpperCase().includes(q);
+        const shown = catHit ? visible : visible.filter(i => itemMatches(i, q));
+        if (q && !catHit && !shown.length) return '';
+        const hiddenN = items.length - visible.length;
+        const isCol = collapsed.has(c.ID) && !q;
+        return `<div class="gq-group ${c.IS_ACTIVE ? '' : 'off'} ${isCol ? 'collapsed' : ''}">
+            <div class="gq-ghead" onclick="toggleGroup(${c.ID})">
+                <i class="bi bi-chevron-down gq-caret"></i>
+                <span class="gq-gname">${escHtml(c.NAME)}${c.IS_ACTIVE ? '' : ' <span class="badge bg-secondary">Nhóm đã ẩn</span>'}</span>
+                <span class="gq-count">${visible.length} quà${hiddenN ? ` · ${hiddenN} ẩn` : ''}</span>
+                <span class="gq-acts" onclick="event.stopPropagation()">
+                    <button type="button" class="btn btn-outline-secondary" onclick="openCatModal(${c.ID})" title="Sửa nhóm"><i class="bi bi-pencil"></i></button>
+                    ${items.length === 0 ? `<button type="button" class="btn btn-outline-danger" onclick="deleteCategory(${c.ID})" title="Xoá nhóm"><i class="bi bi-trash"></i></button>` : ''}
+                </span>
+            </div>
+            <div class="gq-gbody">
+                ${shown.map(renderItem).join('') || `<div class="text-sm text-secondary py-2">${items.length ? 'Các quà trong nhóm đều đã ẩn — bật “Hiện quà đã ẩn” để xem' : 'Chưa có quà nào trong nhóm này'}</div>`}
+                <button type="button" class="btn btn-link text-danger p-0 gq-add mb-0" onclick="openItemModal(null, false, ${c.ID})"><i class="bi bi-plus-circle me-1"></i>Thêm quà</button>
+            </div>
         </div>`;
-    }).join('') || `<div class="text-secondary text-sm">${search ? 'Không tìm thấy phân loại nào khớp' : 'Chưa có phân loại nào'}</div>`);
-
-    renderPaginationBar($('#catPaginationBar'), catPage, totalPages, p => { catPage = p; renderCategoryList(); });
+    }).join('');
+    $('#gqList').html(html || `<div class="text-center text-secondary py-4">${q ? 'Không tìm thấy' : 'Chưa có nhóm quà nào — bấm “Thêm nhóm quà” để bắt đầu'}</div>`);
 }
 
-function openCatModal(catId) {
-    const cat = categories.find(c => c.ID === catId);
-    if (!cat) return;
-    $('#catId').val(cat.ID);
-    $('#catName').val(cat.NAME);
-    $('#catOrder').val(cat.DISPLAY_ORDER || 0);
-    $('#catActive').prop('checked', !!cat.IS_ACTIVE);
-    new bootstrap.Modal(document.getElementById('catModal')).show();
+function toggleGroup(id) { collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); render(); }
+
+// ── Nhóm quà ──
+function openCatModal(id) {
+    const c = id ? categories.find(x => x.ID === id) : null;
+    $('#catModalTitle').text(c ? 'Sửa nhóm quà' : 'Thêm nhóm quà');
+    $('#catId').val(c ? c.ID : 0);
+    $('#catName').val(c ? c.NAME : '');
+    $('#catOrder').val(c ? (c.DISPLAY_ORDER || 0) : 0);
+    $('#catActive').prop('checked', c ? !!c.IS_ACTIVE : true);
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('catModal')).show();
+    setTimeout(() => $('#catName').trigger('focus'), 300);
 }
 
-async function saveCategoryEdit() {
+async function saveCategory() {
     const name = $('#catName').val().trim();
-    if (!name) { showToast ? showToast('Vui lòng nhập tên phân loại', 'error') : alert('Vui lòng nhập tên phân loại'); return; }
-    const payload = {
-        ID: parseInt($('#catId').val()),
-        NAME: name,
-        DISPLAY_ORDER: parseInt($('#catOrder').val()) || 0,
-        IS_ACTIVE: $('#catActive').is(':checked')
-    };
-    const res = await $.ajax({ url: CAT_SAVE_URL, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify(payload) });
-    if (res.OK) {
+    if (!name) { showToast('Vui lòng nhập tên nhóm quà', 'error'); return; }
+    const $b = $('#catSaveBtn');
+    if ($b.prop('disabled')) return;
+    $b.prop('disabled', true);
+    try {
+        const res = await post(CAT_SAVE_URL, { ID: parseInt($('#catId').val()) || 0, NAME: name, DISPLAY_ORDER: parseInt($('#catOrder').val()) || 0, IS_ACTIVE: $('#catActive').is(':checked') });
+        if (!res.OK) { showToast(res.MESSAGE || 'Lỗi', 'error'); return; }
         bootstrap.Modal.getInstance(document.getElementById('catModal'))?.hide();
-        showToast ? showToast(res.MESSAGE || 'Đã lưu', 'success') : null;
-        await loadCategories();
-        await loadCatalog();
-    } else {
-        showToast ? showToast(res.MESSAGE || 'Lỗi', 'error') : alert(res.MESSAGE || 'Lỗi');
-    }
+        showToast(res.MESSAGE || 'Đã lưu', 'success');
+        await loadAll();
+    } catch { showToast('Lỗi kết nối', 'error'); }
+    finally { $b.prop('disabled', false); }
 }
 
-async function deleteCategory(catId) {
-    const cat = categories.find(c => c.ID === catId);
-    if (!cat) return;
-    if (!await window.askConfirm(`Xóa phân loại "${cat.NAME}"?`, { title: 'Xác nhận xoá', okText: 'Xoá', okClass: 'btn-danger' })) return;
-    const res = await $.ajax({ url: CAT_DELETE_URL + '?id=' + catId, type: 'POST', headers: { 'RequestVerificationToken': CSRF_TOKEN } });
-    if (res.OK) {
-        showToast ? showToast(res.MESSAGE || 'Đã xóa', 'success') : null;
-        if (activeCategoryId === catId) activeCategoryId = null;
-        await loadCategories();
-        await loadCatalog();
-    } else {
-        showToast ? showToast(res.MESSAGE || 'Lỗi', 'error') : alert(res.MESSAGE || 'Lỗi');
-    }
+async function deleteCategory(id) {
+    const c = categories.find(x => x.ID === id);
+    if (!c || !await window.askConfirm(`Xoá nhóm quà “${c.NAME}”?`, { title: 'Xoá nhóm quà', okText: 'Xoá', okClass: 'btn-danger' })) return;
+    const res = await $.ajax({ url: CAT_DELETE_URL + '?id=' + id, type: 'POST', headers: { 'RequestVerificationToken': CSRF_TOKEN } });
+    showToast(res.MESSAGE || (res.OK ? 'Đã xoá' : 'Lỗi'), res.OK ? 'success' : 'error');
+    if (res.OK) await loadAll();
 }
 
-async function loadCategories() {
-    const res = await $.getJSON(CAT_URL);
-    categories = (res && res.data) || [];
-    const $sel = $('#itemCategory').empty();
-    categories.forEach(c => $sel.append(`<option value="${c.ID}">${escHtml(c.NAME)}</option>`));
-}
-
-async function addCategory() {
-    const name = $('#newCatName').val().trim();
-    if (!name) return;
-    await $.ajax({ url: CAT_SAVE_URL, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify({ NAME: name, IS_ACTIVE: true }) });
-    $('#newCatName').val('');
-    await loadCategories();
-    renderCategoryList();
-}
-
-function setActiveCategory(catId) {
-    activeCategoryId = catId;
-    itemPage = 1;
-    renderCategoryList();
-    renderItemTable();
-}
-
-function renderComboBadges(details) {
-    if (!details || !details.length) return '-';
-    return details.map(d => `<span class="badge bg-light text-dark border me-1 mb-1">${escHtml(d.COMPONENT_NAME)}${d.QTY > 1 ? ' x' + d.QTY : ''}</span>`).join('');
-}
-
-function renderItemTable() {
-    const search = ($('#itemSearch').val() || '').trim().toUpperCase();
-    const typeFilter = $('#typeFilter').val();
-
-    $('#activeCatChip').toggle(activeCategoryId !== null);
-    if (activeCategoryId !== null) {
-        const cat = categories.find(c => c.ID === activeCategoryId);
-        $('#activeCatName').text(cat ? cat.NAME : '');
-    }
-
-    const rows = allItems.filter(item => {
-        if (activeCategoryId !== null && item.CATEGORY_ID !== activeCategoryId) return false;
-        if (typeFilter && item.ITEM_TYPE !== typeFilter) return false;
-        if (search && !item.ITEM_NAME.toUpperCase().includes(search)) return false;
-        return true;
-    });
-
-    $('#itemCountBadge').text(rows.length + ' quà');
-
-    const totalPages = Math.max(1, Math.ceil(rows.length / itemPageSize));
-    if (itemPage > totalPages) itemPage = totalPages;
-    const start = (itemPage-1)*itemPageSize;
-    const pageRows = rows.slice(start, start+itemPageSize);
-
-    $('#itemTableBody').html(pageRows.map(item => `
-        <tr>
-            <td><img src="${GIFT_IMG_URL}?itemId=${item.ID}" class="gc-item-thumb" onerror="this.style.display='none'" /></td>
-            <td class="text-sm td-wrap" style="min-width:90px;max-width:150px">${escHtml(item.ITEM_NAME)}</td>
-            <td class="text-xs text-secondary td-wrap" style="min-width:90px;max-width:150px">${escHtml(item.CATEGORY_NAME)}</td>
-            <td class="text-xs"><span class="badge ${item.ITEM_TYPE === 'COMBO' ? 'bg-warning text-dark' : 'bg-info text-dark'}">${item.ITEM_TYPE === 'COMBO' ? 'Combo' : 'Đơn lẻ'}</span></td>
-            <td class="text-xs td-wrap" style="max-width:160px">${renderComboBadges(item.COMBO_DETAILS)}</td>
-            <td class="text-center"><button class="btn btn-sm btn-outline-secondary" onclick='openItemModal(${JSON.stringify(item).replace(/'/g,"&apos;")})'><i class="bi bi-pencil"></i></button></td>
-        </tr>`).join('') || '<tr><td colspan="6" class="text-center text-secondary py-3">Không có quà nào khớp bộ lọc</td></tr>');
-
-    if (rows.length) {
-        const s = start+1, e = Math.min(start+itemPageSize, rows.length);
-        $('#itemPaginationCount').html(`<span class="text-xs">${s}-${e} / <strong>${rows.length}</strong> quà</span>`);
-    } else {
-        $('#itemPaginationCount').text('');
-    }
-    renderPaginationBar($('#itemPaginationBar'), itemPage, totalPages, p => { itemPage = p; renderItemTable(); });
-}
-
-async function loadCatalog() {
-    const res = await $.getJSON(CATALOG_URL);
-    allItems = (res && res.data) || [];
-    renderCategoryList();
-    renderItemTable();
-}
-
+// ── Quà ──
 function addComboRow(value, qty) {
-    const row = $(`<div class="gc-combo-row">
-        <input type="text" class="form-control form-control-sm combo-comp" value="${escHtml(value || '')}" placeholder="Vd: Chén, Tô, Muối..." />
-        <input type="number" min="1" class="form-control form-control-sm combo-qty" style="max-width:80px;" value="${qty || 1}" placeholder="SL" />
-        <button type="button" class="btn btn-sm btn-outline-danger" onclick="$(this).parent().remove()"><i class="bi bi-x"></i></button>
+    $('#comboRows').append(`<div class="gc-combo-row">
+        <input type="text" class="form-control form-control-sm combo-comp" value="${escHtml(value || '')}" maxlength="200" placeholder="Vd: Dầu ăn 1 lít" />
+        <input type="number" min="1" class="form-control form-control-sm combo-qty" value="${qty || 1}" title="Số lượng" />
+        <button type="button" class="btn btn-sm btn-outline-danger mb-0 combo-del" onclick="$(this).parent().remove()"><i class="bi bi-x"></i></button>
     </div>`);
-    $('#comboRows').append(row);
 }
 
 function toggleComboArea() {
-    $('#comboArea').toggle($('#itemType').val() === 'COMBO');
+    const combo = $('#itemType').val() === 'COMBO';
+    $('#comboArea').toggle(combo);
+    if (combo && !$('#comboRows .gc-combo-row').length) addComboRow('');
 }
 
-function openItemModal(item) {
+function setImgBox(src) {
+    $('#itemImgBox').html((src ? `<img src="${src}" alt="" onerror="this.remove()">` : '') + '<i class="bi bi-image"></i>');
+}
+
+function previewItemImage() {
+    const f = document.getElementById('itemImageFile').files[0];
+    if (f) setImgBox(URL.createObjectURL(f));
+}
+
+// clone = true: Nhân bản — form điền sẵn từ quà cũ nhưng lưu thành quà MỚI (chép luôn ảnh nếu không chọn ảnh khác)
+function openItemModal(id, clone, catId) {
+    const it = id ? allItems.find(x => x.ID === id) : null;
     $('#comboRows').empty();
     $('#itemImageFile').val('');
-    if (item) {
-        $('#itemModalTitle').text('Sửa quà');
-        $('#itemId').val(item.ID);
-        $('#itemCategory').val(item.CATEGORY_ID);
-        $('#itemName').val(item.ITEM_NAME);
-        $('#itemType').val(item.ITEM_TYPE);
-        (item.COMBO_DETAILS || []).forEach(d => addComboRow(d.COMPONENT_NAME, d.QTY));
+    const locked = !!(it && !clone && it.USED_COUNT > 0);
+    $('#itemModalTitle').text(!it ? 'Thêm quà' : clone ? 'Nhân bản quà' : 'Sửa quà');
+    $('#itemId').val(it && !clone ? it.ID : '');
+    $('#itemCloneFrom').val(it && clone ? it.ID : '');
+    $('#itemCategory').val(it ? it.CATEGORY_ID : (catId || $('#itemCategory option').first().val()));
+    $('#itemName').val(it ? it.ITEM_NAME : '');
+    $('#itemType').val(it ? it.ITEM_TYPE : 'SINGLE');
+    (it ? it.COMBO_DETAILS || [] : []).forEach(d => addComboRow(d.COMPONENT_NAME, d.QTY));
+    setImgBox(it ? imgUrl(it.ID) : null);
 
-        $('#itemImageHint').hide();
-        $('#itemImageArea').show();
-        const $preview = $('#itemImagePreview').attr('src', GIFT_IMG_URL + '?itemId=' + item.ID + '&t=' + Date.now());
-        $preview.off('error').on('error', function () { $(this).hide(); }).show();
-    } else {
-        $('#itemModalTitle').text('Thêm quà');
-        $('#itemId').val('');
-        $('#itemCategory').val(activeCategoryId || ($('#itemCategory option').first().val() || ''));
-        $('#itemName').val('');
-        $('#itemType').val('SINGLE');
-
-        $('#itemImageArea').hide();
-        $('#itemImageHint').show();
-    }
+    $('#itemLock').toggle(locked || !!clone).html(locked
+        ? `<i class="bi bi-lock-fill me-1"></i>Quà đã dùng ở <b>${it.USED_COUNT}</b> đợt nên <b>không sửa thành phần</b> được (sẽ làm sai các đợt đã phát). Chỉ đổi tên, nhóm, ảnh. Quà lần sau khác thì bấm <b>Nhân bản</b>.`
+        : clone ? '<i class="bi bi-copy me-1"></i>Tạo quà MỚI từ quà này — đặt tên mới (vd đổi năm), sửa thành phần nếu cần. Quà cũ và các đợt cũ giữ nguyên.' : '');
+    $('#itemType').prop('disabled', locked);
     toggleComboArea();
-    new bootstrap.Modal(document.getElementById('itemModal')).show();
-}
+    $('#comboRows input').prop('disabled', locked);
+    $('#comboRows .combo-del, #comboAddBtn').toggle(!locked);
 
-async function uploadItemImage() {
-    const itemId = parseInt($('#itemId').val());
-    const fileInput = document.getElementById('itemImageFile');
-    if (!itemId || !fileInput.files.length) return;
-
-    const formData = new FormData();
-    formData.append('itemId', itemId);
-    formData.append('file', fileInput.files[0]);
-    try {
-        const res = await $.ajax({ url: GIFT_IMG_UP_URL, type: 'POST', data: formData, contentType: false, processData: false });
-        if (res.success) {
-            showToast ? showToast('Đã cập nhật ảnh', 'success') : null;
-            $('#itemImagePreview').attr('src', GIFT_IMG_URL + '?itemId=' + itemId + '&t=' + Date.now()).show();
-            await loadCatalog();
-        } else {
-            showToast ? showToast(res.message || 'Lỗi upload ảnh', 'error') : alert(res.message || 'Lỗi upload ảnh');
-        }
-    } catch (e) {
-        showToast ? showToast('Lỗi upload ảnh', 'error') : null;
-    } finally {
-        fileInput.value = '';
-    }
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('itemModal')).show();
+    if (clone) setTimeout(() => $('#itemName').trigger('focus').trigger('select'), 300);
 }
 
 async function saveItem() {
     const name = $('#itemName').val().trim();
-    if (!name) { showToast ? showToast('Vui lòng nhập tên quà', 'error') : alert('Vui lòng nhập tên quà'); return; }
-
-    const components = $('.gc-combo-row').map((_, row) => {
-        const name = $(row).find('.combo-comp').val().trim();
-        const qty = parseInt($(row).find('.combo-qty').val()) || 1;
-        return name ? { NAME: name, QTY: qty } : null;
-    }).get().filter(Boolean);
-    const payload = {
-        ID: parseInt($('#itemId').val()) || 0,
-        CATEGORY_ID: parseInt($('#itemCategory').val()),
-        ITEM_NAME: name,
-        ITEM_TYPE: $('#itemType').val(),
-        COMBO_COMPONENTS: components
-    };
-    const res = await $.ajax({ url: ITEM_SAVE_URL, type: 'POST', contentType: 'application/json', headers: { 'RequestVerificationToken': CSRF_TOKEN }, data: JSON.stringify(payload) });
-    if (res.OK) {
-        bootstrap.Modal.getInstance(document.getElementById('itemModal'))?.hide();
-        showToast ? showToast(res.MESSAGE || 'Đã lưu', 'success') : null;
-        await loadCatalog();
-    } else {
-        showToast ? showToast(res.MESSAGE || 'Lỗi', 'error') : alert(res.MESSAGE || 'Lỗi');
+    if (!name) { showToast('Vui lòng nhập tên quà', 'error'); return; }
+    const cloneFrom = parseInt($('#itemCloneFrom').val()) || 0;
+    if (cloneFrom) {
+        const src = allItems.find(x => x.ID === cloneFrom);
+        if (src && src.ITEM_NAME.trim().toUpperCase() === name.toUpperCase()) { showToast('Đặt tên mới cho quà nhân bản (vd đổi năm) để khỏi nhầm với quà cũ', 'error'); return; }
     }
+    const components = $('#comboRows .gc-combo-row').map((_, row) => {
+        const n = $(row).find('.combo-comp').val().trim();
+        return n ? { NAME: n, QTY: parseInt($(row).find('.combo-qty').val()) || 1 } : null;
+    }).get().filter(Boolean);
+    const type = $('#itemType').val();
+    if (type === 'COMBO' && !components.length && !$('#itemType').prop('disabled')) { showToast('Combo cần ít nhất 1 thành phần', 'error'); return; }
+
+    const $b = $('#itemSaveBtn');
+    if ($b.prop('disabled')) return;
+    $b.prop('disabled', true);
+    try {
+        const res = await post(ITEM_SAVE_URL, { ID: parseInt($('#itemId').val()) || 0, CATEGORY_ID: parseInt($('#itemCategory').val()), ITEM_NAME: name, ITEM_TYPE: type, COMBO_COMPONENTS: components });
+        if (!res.OK) { showToast(res.MESSAGE || 'Lỗi', 'error'); return; }
+        const newId = res.RECIPIENT_ID;
+        const file = document.getElementById('itemImageFile').files[0];
+        let imgErr = null;
+        if (file && newId) {
+            const fd = new FormData(); fd.append('itemId', newId); fd.append('file', file);
+            try {
+                const up = await $.ajax({ url: GIFT_IMG_UP_URL, type: 'POST', data: fd, contentType: false, processData: false });
+                if (!up.success) imgErr = up.message || 'Lỗi tải ảnh';
+            } catch { imgErr = 'Lỗi tải ảnh'; }
+        } else if (cloneFrom && newId) {
+            try { await $.ajax({ url: GIFT_IMG_COPY_URL + `?fromId=${cloneFrom}&toId=${newId}`, type: 'POST', headers: { 'RequestVerificationToken': CSRF_TOKEN } }); } catch { }
+        }
+        imgVer = Date.now();
+        bootstrap.Modal.getInstance(document.getElementById('itemModal'))?.hide();
+        showToast(imgErr ? `Đã lưu quà, nhưng ảnh chưa lưu được: ${imgErr}` : (res.MESSAGE || 'Đã lưu'), imgErr ? 'warning' : 'success');
+        await loadAll();
+    } catch { showToast('Lỗi kết nối', 'error'); }
+    finally { $b.prop('disabled', false); }
 }
 
-let itemSearchTimeout;
-$('#itemSearch').on('input', function () { clearTimeout(itemSearchTimeout); itemPage = 1; itemSearchTimeout = setTimeout(renderItemTable, 250); });
-$('#typeFilter').on('change', function () { itemPage = 1; renderItemTable(); });
+async function setItemActive(id, active) {
+    const res = await $.ajax({ url: ITEM_ACTIVE_URL + `?id=${id}&active=${active}`, type: 'POST', headers: { 'RequestVerificationToken': CSRF_TOKEN } });
+    showToast(res.MESSAGE || (res.OK ? 'Đã lưu' : 'Lỗi'), res.OK ? 'success' : 'error');
+    if (res.OK) await loadAll();
+}
 
-let catSearchTimeout;
-$('#catSearch').on('input', function () { clearTimeout(catSearchTimeout); catPage = 1; catSearchTimeout = setTimeout(renderCategoryList, 250); });
+async function deleteItem(id) {
+    const it = allItems.find(x => x.ID === id);
+    if (!it || !await window.askConfirm(`Xoá quà “${it.ITEM_NAME}”?`, { title: 'Xoá quà', okText: 'Xoá', okClass: 'btn-danger' })) return;
+    const res = await $.ajax({ url: ITEM_DELETE_URL + '?id=' + id, type: 'POST', headers: { 'RequestVerificationToken': CSRF_TOKEN } });
+    showToast(res.MESSAGE || (res.OK ? 'Đã xoá' : 'Lỗi'), res.OK ? 'success' : 'error');
+    if (res.OK) await loadAll();
+}
 
-// Filter client-side (không phân trang server) — alias để nút "Xóa lọc" tự chèn bởi
-// list-page-helper.js (global, có 2 .filter-bar trên trang này) gọi đúng hàm render lại cả 2 khối
-// sau khi reset input.
-window.loadData = function () { itemPage = 1; catPage = 1; renderCategoryList(); renderItemTable(); };
+let searchTimer;
+$('#gqSearch').on('input', () => { clearTimeout(searchTimer); searchTimer = setTimeout(render, 200); });
+$('#gqShowHidden').on('change', render);
+// nút "Xóa lọc" tự chèn bởi list-page-helper.js gọi loadData sau khi reset ô lọc
+window.loadData = render;
 
-$(async function () {
-    await loadCategories();
-    await loadCatalog();
-});
+$(loadAll);
 </script>
 }

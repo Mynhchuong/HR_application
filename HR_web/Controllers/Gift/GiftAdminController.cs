@@ -73,6 +73,16 @@ public class GiftAdminController : BaseController
         return Json(await _svc.SaveCatalogItemAsync(req));
     }
 
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> SetItemActive(int id, bool active)
+    {
+        if (CurrentUser == null) return Json(new { success = false, message = "Phiên đăng nhập hết hạn" });
+        return Json(await _svc.SetItemActiveAsync(id, active, CurrentUser.EmpCd));
+    }
+
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
+    public async Task<IActionResult> DeleteItem(int id) => Json(await _svc.DeleteItemAsync(id));
+
     // ── Đợt quà ───────────────────────────────────────────────
     // KHÔNG khoá Admin/HR — Clerk cần danh sách đợt quà để lọc trang Báo cáo (chỉ đọc, không
     // phải thao tác quản trị). Trang quản trị BatchList/BatchDetail vẫn khoá riêng ở trên.
@@ -100,7 +110,7 @@ public class GiftAdminController : BaseController
         return Json(await _svc.CloseBatchAsync(req));
     }
 
-    [HttpPost, Authorize(Roles = "Admin,HR")]
+    [HttpPost, ValidateAntiForgeryToken, Authorize(Roles = "Admin,HR")]
     public async Task<IActionResult> Import(IFormFile file, int batchId)
     {
         try
@@ -125,6 +135,8 @@ public class GiftAdminController : BaseController
                 var location = ws.Cell(r, 3).GetString().Trim();
                 var qtyCell  = ws.Cell(r, 4).GetString().Trim();
                 if (string.IsNullOrEmpty(empcd)) continue;
+                // Excel để cột mã NV dạng số làm rớt số 0 đầu (01021218 -> 1021218) -> đệm lại đủ 8 số
+                if (empcd.All(char.IsDigit) && empcd.Length < 8) empcd = empcd.PadLeft(8, '0');
 
                 string receiveDate = dateCell.DataType == XLDataType.DateTime
                     ? dateCell.GetDateTime().ToString("yyyy-MM-dd")
@@ -174,7 +186,8 @@ public class GiftAdminController : BaseController
             cell.Style.Font.FontColor = XLColor.White;
         }
 
-        ws.Cell(2, 1).Value = "12345678";
+        ws.Range(2, 1, 5000, 1).Style.NumberFormat.Format = "@";   // mã NV dạng chữ, giữ số 0 đầu
+        ws.Cell(2, 1).SetValue("01234567");
         ws.Cell(2, 2).Value = DateTime.Today.ToString("yyyy-MM-dd");
         ws.Cell(2, 3).Value = "Phòng Nhân sự";
         ws.Cell(2, 4).Value = 1;
@@ -275,7 +288,7 @@ public class GiftAdminController : BaseController
         if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false, message = "Chưa đăng nhập" });
 
         var data = await _svc.GetRecipientsAsync(
-            CurrentUser.EmpCd, batch_id, dept_id, line_id, work_id, search, status, date_from, date_to, 1, 5000);
+            CurrentUser.EmpCd, batch_id, dept_id, line_id, work_id, search, status, date_from, date_to, 1, 100000);   // trước cắt 5000 dòng: báo cáo 2 tháng (~6.000 dòng) bị thiếu
 
         using var wb = new XLWorkbook();
         var ws = wb.Worksheets.Add("BaoCaoQua");

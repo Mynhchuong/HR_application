@@ -32,6 +32,10 @@ public class GiftCatalogItem
     public string? IMAGE_PATH    { get; set; }
     public bool    IS_ACTIVE     { get; set; } = true;
     public List<GiftComboDetailItem> COMBO_DETAILS { get; set; } = new();
+    // 26/12/2026: quà đã dùng ở đợt nào thì khoá thành phần (sửa sẽ làm sai lịch sử đợt cũ) -> HR bấm Nhân bản
+    public int     USED_COUNT      { get; set; }
+    public string? LAST_USED       { get; set; }   // yyyy-MM-dd ngày bắt đầu nhận của đợt gần nhất
+    public bool    CATEGORY_ACTIVE { get; set; } = true;
 }
 
 public class GiftCatalogSaveRequest

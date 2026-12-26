@@ -428,8 +428,11 @@ async function doImport() {
     formData.append('file', fileInput.files[0]);
     formData.append('batchId', BATCH_ID);
     try {
-        const res = await $.ajax({ url: IMPORT_URL, type: 'POST', data: formData, contentType: false, processData: false });
-        showToast ? showToast(res.message || 'Đã import', res.failed > 0 ? 'warning' : 'success') : null;
+        const res = await $.ajax({ url: IMPORT_URL, type: 'POST', data: formData, contentType: false, processData: false, headers: { 'RequestVerificationToken': CSRF_TOKEN } });
+        // dòng lỗi (mã NV không có, sai ngày...) — hiện tối đa 5 dòng để HR sửa file
+        const errs = (res.results || []).filter(r => !r.OK && !r.SKIPPED).map(r => r.MESSAGE);
+        const msg = (res.message || 'Đã import') + (errs.length ? ' — ' + errs.slice(0, 5).join(' · ') + (errs.length > 5 ? ` … và ${errs.length - 5} dòng khác` : '') : '');
+        showToast(msg, res.success === false ? 'error' : res.failed > 0 ? 'warning' : 'success');
         loadData(1);
     } catch (e) {
         showToast ? showToast('Lỗi import', 'error') : alert('Lỗi import');

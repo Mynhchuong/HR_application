@@ -119,9 +119,10 @@ const STATUS_TEXT  = { READY: '#1d4ed8', DELIVERED: '#b45309', COMPLETED: '#0478
 function escHtml(str) { return String(str==null?'':str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 function formatDate(s) { if(!s) return '-'; const p = s.split('-'); return p.length===3 ? `${p[2]}/${p[1]}/${p[0]}` : s; }
 
-function renderSummaryBar(rows) {
+// Đếm theo summary API trả về (toàn bộ kết quả lọc) — trước 26/12 đếm 50 dòng của trang đang xem nên số sai
+function renderSummaryBar(summary) {
     const counts = { READY: 0, DELIVERED: 0, COMPLETED: 0, EXPIRED: 0 };
-    rows.forEach(r => { if (counts[r.STATUS] !== undefined) counts[r.STATUS]++; });
+    Object.keys(counts).forEach(k => { counts[k] = (summary && summary[k] && summary[k].count) || 0; });
     $('#summaryBar').html(Object.keys(counts).map(k =>
         `<span class="rp-status-badge" style="background:${STATUS_COLOR[k]}22;color:${STATUS_TEXT[k]};">${STATUS_LABEL[k]}: <strong>${counts[k]}</strong></span>`).join(''));
 }
@@ -181,7 +182,7 @@ function loadData(page = 1) {
             totalRecords = res.total || 0;
             totalPages   = res.total_pages || 0;
             const rows   = res.data || [];
-            renderSummaryBar(rows);
+            renderSummaryBar(res.summary);
             if (!rows.length) {
                 $('#repTableBody').html(`<tr><td colspan="10" class="text-center text-secondary py-4">Không có dữ liệu</td></tr>`);
             } else {

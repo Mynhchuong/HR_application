@@ -85,13 +85,47 @@ public class TrainingController : BaseController
 
     // GET /Training/CertificateView/{classId}?empcd= — xem/in chứng chỉ; empcd chỉ dùng khi
     // HR/Admin xem giùm chứng chỉ nhân viên khác (từ trang Quản lý Chứng chỉ), mặc định là chính mình.
-    public IActionResult CertificateView(int classId, string? empcd)
+    public async Task<IActionResult> CertificateView(int classId, string? empcd)
     {
         var loginEmpcd = CurrentUser?.EmpCd;
         if (string.IsNullOrEmpty(loginEmpcd)) return RedirectToAction("Login", "Account");
-        ViewBag.EmpCd = string.IsNullOrEmpty(empcd) ? loginEmpcd : empcd;
+        var target = string.IsNullOrEmpty(empcd) ? loginEmpcd : empcd;
+        ViewBag.EmpCd = target;
         ViewBag.ClassId = classId;
-        return View();
+        // Vẽ chứng chỉ phía server bằng mẫu chung _CertificateSheet (giống hệt trang in nhiều) — API vẫn ép NV thường về chính mình / phạm vi
+        var list = await LoadCertificatesAsync(new[] { (classId, target) });
+        return View(list.FirstOrDefault());
+    }
+
+    // GET /Training/CertificatePrint?items=150:00063008,150:00063009 — HR in nhiều chứng chỉ (mỗi người 1 trang A4 ngang), xem trước rồi bấm In
+    public async Task<IActionResult> CertificatePrint(string items)
+    {
+        if (string.IsNullOrEmpty(CurrentUser?.EmpCd)) return RedirectToAction("Login", "Account");
+        var pairs = (items ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(x => x.Split(':')).Where(a => a.Length == 2 && int.TryParse(a[0], out _) && a[1].All(char.IsLetterOrDigit))
+            .Select(a => (int.Parse(a[0]), a[1])).Distinct().Take(500).ToList();
+        return View(await LoadCertificatesAsync(pairs));
+    }
+
+    // Lấy chứng chỉ theo (lớp, NV) — gom theo lớp (1 lần gọi API / lớp), giữ đúng thứ tự HR chọn; tên / bộ phận ERP (VNI) -> Unicode.
+    // Phạm vi xem (HR / Lean / CSR / NV) do API certificate/list kiểm theo loginUser.
+    private async Task<List<Newtonsoft.Json.Linq.JObject>> LoadCertificatesAsync(IEnumerable<(int ClassId, string Empcd)> pairs)
+    {
+        var want = pairs.ToList();
+        var loginUser = CurrentUser?.EmpCd ?? "";
+        var found = new Dictionary<string, Newtonsoft.Json.Linq.JObject>();
+        foreach (var g in want.GroupBy(p => p.ClassId))
+        {
+            var one = g.Count() == 1 ? $"&empcd={Uri.EscapeDataString(g.First().Empcd)}" : "";
+            var res = await _training.GetFromApiAsync<Newtonsoft.Json.Linq.JObject>("TrainingAdmin/certificate/list", $"classId={g.Key}{one}&loginUser={loginUser}&page_size=1000");
+            foreach (var r in (res?["data"] as Newtonsoft.Json.Linq.JArray ?? new()).OfType<Newtonsoft.Json.Linq.JObject>())
+            {
+                foreach (var k in new[] { "EMP_NAME", "DEPT_NAME", "LINE_NAME", "WORK_NAME" })
+                    if (r[k]?.Type == Newtonsoft.Json.Linq.JTokenType.String) r[k] = HR_web.Helpers.VniConverter.ToUnicode(r[k]!.ToString())?.Trim();
+                found[$"{g.Key}:{r["EMPCD"]}"] = r;
+            }
+        }
+        return want.Select(p => found.GetValueOrDefault($"{p.ClassId}:{p.Empcd}")).Where(r => r != null).Select(r => r!).ToList();
     }
 
     [HttpGet]
@@ -101,6 +135,15 @@ public class TrainingController : BaseController
         if (string.IsNullOrEmpty(loginUser)) return Json(new { success = false, message = "Chưa đăng nhập" });
         var targetEmpcd = string.IsNullOrEmpty(empcd) ? loginUser : empcd;
         var res = await _training.GetFromApiAsync<object>("TrainingAdmin/certificate/list", $"classId={classId}&empcd={targetEmpcd}&loginUser={loginUser}");
+        // Chứng chỉ in bằng font có chân (không phải VNI) -> tên NV / bộ phận đổi sang Unicode (26/12/2026)
+        if (res != null)
+        {
+            var o = Newtonsoft.Json.Linq.JToken.FromObject(res);
+            foreach (var r in (o["data"] as Newtonsoft.Json.Linq.JArray ?? new()).OfType<Newtonsoft.Json.Linq.JObject>())
+                foreach (var k in new[] { "EMP_NAME", "DEPT_NAME", "LINE_NAME", "WORK_NAME" })
+                    if (r[k]?.Type == Newtonsoft.Json.Linq.JTokenType.String) r[k] = HR_web.Helpers.VniConverter.ToUnicode(r[k]!.ToString())?.Trim();
+            return Content(o.ToString(Newtonsoft.Json.Formatting.None), "application/json");
+        }
         return Json(res);
     }
 

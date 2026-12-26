@@ -1,0 +1,51 @@
+@model List<Newtonsoft.Json.Linq.JObject>
+@{
+    Layout = null;
+    // In nhiều chứng chỉ (26/12/2026) — HR chọn ở trang Quản lý chứng chỉ, mỗi người 1 trang A4 ngang; xem trước rồi bấm In.
+    // Mẫu chung: _CertificateSheet + assets/css/certificate.css (giống hệt trang xem 1 người).
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>In chứng chỉ (@Model.Count)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Playfair+Display:wght@600;700&display=swap&subset=vietnamese" rel="stylesheet">
+<link href="~/assets/css/certificate.css" rel="stylesheet" asp-append-version="true" />
+<style>
+    :root { color-scheme: light; }
+    body { margin: 0; background: #e5e7eb; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: #1e293b; color: #fff; font-weight: 600; font-size: 14px; }
+    .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; background: #22c55e; color: #fff; }
+    .list { padding: 20px 16px 40px; display: flex; flex-direction: column; gap: 24px; }
+    .empty { max-width: 600px; margin: 60px auto; padding: 24px; background: #fff; border-radius: 12px; text-align: center; }
+    @@media print {
+        @@page { size: A4 landscape; margin: 0; }
+        body { background: #fff; }
+        .bar { display: none; }
+        .list { padding: 0; gap: 0; display: block; }
+        .cert-sheet { max-width: none; width: 297mm; break-after: page; page-break-after: always; }
+        .cert-sheet:last-child { break-after: auto; page-break-after: auto; }
+        .cert-paper { width: 297mm; height: 210mm; aspect-ratio: auto; box-shadow: none; box-sizing: border-box;
+                      -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+</style>
+</head>
+<body>
+@if (Model.Count == 0)
+{
+    <div class="empty">Không có chứng chỉ nào để in. Quay lại trang Quản lý chứng chỉ, tick chọn học viên cần in.</div>
+}
+else
+{
+    <div class="bar">
+        <button type="button" onclick="window.print()">🖨 In @Model.Count chứng chỉ</button>
+        <span>Đang xem trước · mỗi người 1 trang A4 ngang</span>
+    </div>
+    <div class="list">
+        @foreach (var c in Model) { <partial name="_CertificateSheet" model="c" /> }
+    </div>
+}
+</body>
+</html>

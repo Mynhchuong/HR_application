@@ -1,0 +1,58 @@
+/* Mẫu chứng chỉ đào tạo dùng chung (26/12/2026, làm lại lần 2): Views/Training/_CertificateSheet.cshtml — trang xem 1 người
+   (CertificateView) và trang in nhiều (CertificatePrint). Kích thước theo cqw: thu nhỏ đúng tỉ lệ trên điện thoại, in ra A4 ngang.
+   Màu riêng chứng chỉ (không theo theme app — in ra phải giống nhau). */
+.cert-sheet {
+    --navy: #13233f; --navy-2: #1c3157; --gold: #c9a54a; --gold-deep: #9c7a26; --ink: #16202e; --muted: #5b6676; --wine: #7a1e30;
+    container-type: inline-size; max-width: 1040px; margin: 0 auto;
+}
+.cert-paper {
+    aspect-ratio: 297 / 210; display: grid; grid-template-columns: 24% 1fr; background: #fff; overflow: hidden;
+    box-shadow: 0 14px 44px rgba(15, 23, 42, .18); -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+
+/* ── Dải trái ── */
+.cert-band {
+    position: relative; display: flex; flex-direction: column; align-items: center; padding: 4.2cqw 2cqw 2.6cqw; color: #f3e6bf;
+    background:
+        repeating-linear-gradient(45deg, rgba(201,165,74,.07) 0 .25cqw, transparent .25cqw 1.6cqw),
+        repeating-linear-gradient(-45deg, rgba(201,165,74,.07) 0 .25cqw, transparent .25cqw 1.6cqw),
+        linear-gradient(180deg, var(--navy-2), var(--navy));
+}
+.cert-band-line { position: absolute; inset: 1.1cqw; border: .12cqw solid rgba(201,165,74,.55); pointer-events: none; }
+.cert-band-logo { width: 8.4cqw; height: 8.4cqw; border-radius: 50%; background: #fff; display: grid; place-items: center;
+                  box-shadow: 0 0 0 .3cqw var(--gold), 0 0 0 .55cqw rgba(201,165,74,.35); }
+.cert-band-logo img { width: 5.8cqw; }
+.cert-band-name { margin-top: 2cqw; font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 2cqw; line-height: 1.2;
+                  letter-spacing: .5cqw; text-align: center; color: #f6e7b0; }
+.cert-band-tag { margin-top: .9cqw; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 1.25cqw; color: rgba(243,230,191,.8); }
+.cert-medal { margin-top: auto; width: 12cqw; filter: drop-shadow(0 .4cqw .6cqw rgba(0,0,0,.35)); }
+
+/* ── Phần giấy ── */
+.cert-main { position: relative; background: radial-gradient(ellipse at 50% 45%, #fffdf6 0%, #fbf6e8 100%); }
+.cert-guilloche { position: absolute; inset: 0; width: 100%; height: 100%; }   /* rosette vân chìm sau tên */
+.cert-frame { position: absolute; inset: 1.8cqw; border: .1cqw solid var(--gold); outline: .3cqw double rgba(201,165,74,.6); outline-offset: .5cqw; pointer-events: none; }
+.cert-content { position: relative; height: 100%; box-sizing: border-box; padding: 4.4cqw 5.2cqw 3.2cqw; display: flex; flex-direction: column;
+                align-items: center; text-align: center; color: var(--ink); }
+.cert-company { font-family: "Playfair Display", Georgia, serif; font-size: 1.1cqw; letter-spacing: .45cqw; text-transform: uppercase; color: var(--muted); }
+.cert-title { display: block; width: 52cqw; height: auto; margin-top: 1cqw; }
+.cert-subtitle { margin-top: .4cqw; font-family: "Playfair Display", Georgia, serif; font-weight: 600; font-size: 1.45cqw; letter-spacing: .55cqw; text-transform: uppercase; color: var(--navy); }
+.cert-subtitle-en { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 1.5cqw; color: var(--gold-deep); }
+.cert-mid { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 1cqw; }
+.cert-present { margin-top: 0; font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 1.7cqw; color: var(--muted); }
+.cert-present.mt { margin-top: 1.4cqw; }
+.cert-name { margin-top: .3cqw; font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 4.4cqw; line-height: 1.15; color: var(--navy); }
+.cert-flourish { width: 46cqw; height: 2.3cqw; margin-top: .2cqw; }
+.cert-who { margin-top: .5cqw; font-size: 1.1cqw; color: var(--muted); letter-spacing: .04cqw; }
+.cert-who b { color: var(--ink); font-weight: 600; }
+.cert-course { margin-top: .5cqw; font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 2.4cqw; line-height: 1.25; color: var(--wine); max-width: 62cqw; }
+.cert-class { margin-top: .4cqw; font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.5cqw; color: var(--muted); }
+
+.cert-foot { margin-top: auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr 1.35fr; align-items: end; gap: 2.4cqw; }
+.cert-meta { text-align: left; border-left: .22cqw solid var(--gold); padding-left: 1cqw; }
+.cert-k { font-size: .9cqw; letter-spacing: .22cqw; text-transform: uppercase; color: #8b95a5; }
+.cert-v { margin-top: .2cqw; font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 1.6cqw; color: var(--ink); white-space: nowrap; }
+.cert-sign { text-align: center; }
+.cert-sign-space { height: 4.6cqw; }                    /* chỗ ký tay + đóng dấu */
+.cert-sign-line { height: .12cqw; background: linear-gradient(90deg, transparent, var(--navy) 15%, var(--navy) 85%, transparent); margin-bottom: .6cqw; }
+.cert-sign-name { font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 1.4cqw; letter-spacing: .2cqw; color: var(--navy); }
+.cert-sign-sub { margin-top: .15cqw; font-size: 1cqw; color: var(--muted); }

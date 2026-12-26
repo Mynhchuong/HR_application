@@ -1,0 +1,105 @@
+@model Newtonsoft.Json.Linq.JObject
+@{
+    // 1 tờ chứng chỉ — dùng chung cho CertificateView (xem 1 người) và CertificatePrint (in nhiều). CSS: wwwroot/assets/css/certificate.css.
+    // 26/12/2026 làm lại lần 2 (HR: "vẫn xấu"): dải xanh đen bên trái + hoa văn vàng + huy chương ruy băng, phần giấy có vân chìm guilloche,
+    // chữ ánh kim. KHÔNG ghi điểm / chuyên cần (bằng thật không ghi). Người ký theo phòng tạo khoá học (CREATED_ROLE).
+    string V(string k) => Model[k]?.Type is null or Newtonsoft.Json.Linq.JTokenType.Null ? "" : Model[k]!.ToString().Trim();
+    var empcd = V("EMPCD");
+    var dept = string.Join(" · ", new[] { V("DEPT_NAME"), V("LINE_NAME") }.Where(x => x != ""));
+    DateTime? done = Model["COMPLETION_DATE"]?.Type == Newtonsoft.Json.Linq.JTokenType.Date ? Model["COMPLETION_DATE"]!.ToObject<DateTime>()
+                   : DateTime.TryParse(V("COMPLETION_DATE"), out var dd) ? dd : null;
+    var classId = V("CLASS_ID");
+    var certNo = $"SH-{done?.Year}-{(int.TryParse(classId, out var ci) ? ci.ToString("D4") : classId)}-{empcd}";   // cùng 1 chứng chỉ luôn ra cùng 1 số
+    var issuer = V("CREATED_ROLE").ToUpperInvariant() switch { "CSR" => "PHÒNG CSR", "LEAN" => "PHÒNG LEAN", _ => "PHÒNG ĐÀO TẠO" };
+    var gid = "g" + Guid.NewGuid().ToString("N")[..8];   // id gradient SVG riêng mỗi tờ (trang in nhiều tờ)
+}
+<div class="cert-sheet">
+    <div class="cert-paper">
+        @* ── Dải trái: xanh đen + hoa văn vàng, logo, huy chương ── *@
+        <aside class="cert-band">
+            <div class="cert-band-line"></div>
+            <div class="cert-band-logo"><img src="@Url.Content("~/assets/img/samho-logo.png")" alt="SAMHO" /></div>
+            <div class="cert-band-name">VIETNAM<br>SAMHO</div>
+            <div class="cert-band-tag">Training &amp; Development</div>
+            <svg class="cert-medal" viewBox="0 0 120 170" aria-hidden="true">
+                <defs>
+                    <linearGradient id="@(gid)au" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0" stop-color="#f6e7b0"/><stop offset=".45" stop-color="#d4af37"/><stop offset=".7" stop-color="#b8892a"/><stop offset="1" stop-color="#f1dc96"/>
+                    </linearGradient>
+                </defs>
+                <path d="M38 92 L22 162 L40 150 L52 166 L60 100 Z" fill="#8c1d2c"/>
+                <path d="M82 92 L98 162 L80 150 L68 166 L60 100 Z" fill="#a8233a"/>
+                <g transform="translate(60 62)">
+                    @for (int i = 0; i < 24; i++)
+                    {
+                        <path d="M0 -50 L5 -40 L-5 -40 Z" fill="url(#@(gid)au)" transform="rotate(@(i * 15))"/>
+                    }
+                    <circle r="41" fill="url(#@(gid)au)"/>
+                    <circle r="34" fill="none" stroke="#7a5a12" stroke-width="1.2" opacity=".7"/>
+                    <circle r="30" fill="none" stroke="#fff7d6" stroke-width=".8" opacity=".8"/>
+                    <text y="-4" text-anchor="middle" font-size="11" font-weight="700" letter-spacing="1.5" fill="#5b420c" font-family="Playfair Display, Georgia, serif">SAMHO</text>
+                    <text y="10" text-anchor="middle" font-size="7" letter-spacing="1.8" fill="#5b420c" font-family="Playfair Display, Georgia, serif">CERTIFIED</text>
+                    <text y="22" text-anchor="middle" font-size="8" font-weight="700" fill="#5b420c" font-family="Playfair Display, Georgia, serif">@done?.Year</text>
+                </g>
+            </svg>
+        </aside>
+
+        @* ── Phần giấy: vân chìm guilloche + nội dung ── *@
+        <section class="cert-main">
+            <svg class="cert-guilloche" viewBox="0 0 400 280" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+                <g fill="none" stroke="#b8892a" stroke-width=".28" opacity=".14" transform="translate(200 150)">
+                    @for (int i = 0; i < 48; i++)
+                    {
+                        <ellipse rx="150" ry="46" transform="rotate(@(i * 3.75))"/>
+                    }
+                </g>
+            </svg>
+            <div class="cert-frame"></div>
+
+            <div class="cert-content">
+                <div class="cert-company">Công ty TNHH Việt Nam SAMHO</div>
+                @* chữ ánh kim vẽ bằng SVG (background-clip:text bị dính khung chữ nhật khi in PDF) *@
+                <svg class="cert-title" viewBox="0 0 600 96" aria-label="Chứng nhận" role="img">
+                    <defs><linearGradient id="@(gid)tt" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0" stop-color="#e7cc78"/><stop offset=".5" stop-color="#bf9839"/><stop offset=".78" stop-color="#94721f"/><stop offset="1" stop-color="#d6b85f"/>
+                    </linearGradient></defs>
+                    <text x="300" y="80" text-anchor="middle" font-size="76" font-weight="700" textLength="580" lengthAdjust="spacingAndGlyphs" fill="url(#@(gid)tt)" font-family="Playfair Display, Georgia, serif">CHỨNG NHẬN</text>
+                </svg>
+                <div class="cert-subtitle">Hoàn thành khoá đào tạo</div>
+                <div class="cert-subtitle-en">Certificate of Completion</div>
+
+                <div class="cert-mid">
+                <div class="cert-present">Trân trọng chứng nhận</div>
+                <div class="cert-name">@(V("EMP_NAME") == "" ? empcd : V("EMP_NAME"))</div>
+                <svg class="cert-flourish" viewBox="0 0 400 20" aria-hidden="true">
+                    <path d="M0 10 H160 M240 10 H400" stroke="#c9a54a" stroke-width="1"/>
+                    <path d="M170 10 q15 -9 30 0 q15 9 30 0" fill="none" stroke="#c9a54a" stroke-width="1.2"/>
+                    <circle cx="200" cy="10" r="2.6" fill="#c9a54a"/>
+                </svg>
+                <div class="cert-who">Mã NV <b>@empcd</b>@(dept != "" ? "   ·   " + dept : "")</div>
+
+                <div class="cert-present mt">đã hoàn thành khoá học</div>
+                <div class="cert-course">@V("COURSE_TITLE")</div>
+                @if (V("CLASS_NAME") != "") { <div class="cert-class">Lớp @V("CLASS_NAME")</div> }
+                </div>
+
+                <div class="cert-foot">
+                    <div class="cert-meta">
+                        <div class="cert-k">Ngày cấp</div>
+                        <div class="cert-v">@(done.HasValue ? $"{done:dd} / {done:MM} / {done:yyyy}" : "")</div>
+                    </div>
+                    <div class="cert-meta">
+                        <div class="cert-k">Số chứng nhận</div>
+                        <div class="cert-v">@certNo</div>
+                    </div>
+                    <div class="cert-sign">
+                        <div class="cert-sign-space"></div>
+                        <div class="cert-sign-line"></div>
+                        <div class="cert-sign-name">@issuer</div>
+                        <div class="cert-sign-sub">Công ty TNHH Việt Nam SAMHO</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+</div>

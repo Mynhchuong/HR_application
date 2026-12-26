@@ -24,6 +24,7 @@ public class OrgChartController : BaseController
     {
         await _svc.RefreshWorkerFlagAsync(force: false);
         ViewBag.IsHr = CurrentUser.HasAnyRole("HR", "Admin");
+        ViewBag.CanExport = CanExport;
         ViewBag.Lang = CurrentUser?.UiLang ?? "vi";
         return View();
     }
@@ -93,14 +94,20 @@ public class OrgChartController : BaseController
 
     // HR xuất 1 file Excel cho TẤT CẢ sơ đồ đang hiện (user 12/12/2026: "xuất cho tất cả, kèm ảnh") — xem Helpers/OrgChartExcel.cs.
     // Ảnh lấy cùng hàm với ảnh thẻ trên web (ImageController.LoadThumbAsync: cache 12h, ổ mạng lỗi thì bỏ ảnh chứ không treo).
+    // Thư ký / quản lý xuất SƠ ĐỒ ĐANG MỞ (26/12/2026) — chỉ sơ đồ họ được xem (API charts đã lọc theo người xem). HR không truyền id = tất cả.
+    private bool CanExport => CurrentUser.HasAnyRole("HR", "Admin") || CurrentUser?.RoleName is "Clerk" or "Supervisor" or "DeputyManager" or "Manager";
+
     [HttpGet]
-    public async Task<IActionResult> ExportExcel()
+    public async Task<IActionResult> ExportExcel(int? id)
     {
-        if (!CurrentUser.HasAnyRole("HR", "Admin")) return Forbid();
+        bool isHr = CurrentUser.HasAnyRole("HR", "Admin");
+        if (!CanExport || (!isHr && id == null)) return Forbid();
         var list = JObject.Parse(await _svc.ChartsAsync(Emp));
         if (list["success"]?.Value<bool>() != true) return BadRequest(list["message"]?.ToString());
         var charts = new List<OrgChartExcel.Chart>();
-        foreach (var c in (list["data"] as JArray ?? new JArray()).Where(c => c["active"]?.Value<bool>() != false))
+        var visible = (list["data"] as JArray ?? new JArray()).Where(c => c["active"]?.Value<bool>() != false && (id == null || (int?)c["id"] == id)).ToList();
+        if (id != null && visible.Count == 0) return Forbid();
+        foreach (var c in visible)
         {
             var d = JObject.Parse(await _svc.ChartAsync((int)c["id"]!, Emp));
             if (d["success"]?.Value<bool>() != true) continue;
@@ -117,7 +124,8 @@ public class OrgChartController : BaseController
         });
         var now = DateTime.Now;
         var bytes = OrgChartExcel.Build(charts, photos, now);
-        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", $"SoDoToChuc_{now:yyyyMMdd_HHmm}.xlsx");
+        var fname = charts.Count == 1 ? $"SoDoToChuc_{System.Text.RegularExpressions.Regex.Replace(charts[0].Name, @"[^\p{L}\p{N}]+", "_").Trim('_')}_{now:yyyyMMdd_HHmm}.xlsx" : $"SoDoToChuc_{now:yyyyMMdd_HHmm}.xlsx";
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fname);
     }
 
     // Nhập Excel cả sơ đồ (24/12/2026) — xem Helpers/OrgChartImport.cs + HR_api node-import.

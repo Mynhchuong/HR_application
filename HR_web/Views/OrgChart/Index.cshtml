@@ -5,6 +5,7 @@
     // Tên lấy từ hồ sơ (Unicode, nameU) nên không cần font VNI; ảnh lấy thẳng ảnh thẻ (data-ep-thumb) — sơ đồ luôn cần ảnh,
     // không theo công tắc "hiện ảnh NV" của trang duyệt.
     bool isHr = ViewBag.IsHr is true;
+    bool canExport = ViewBag.CanExport is true;
     string lang = ViewBag.Lang as string ?? "vi";
     lang = lang is "en" or "ko" ? lang : "vi";
     string L(string vi, string en) => lang == "vi" ? vi : HR_web.Helpers.ExpatText.T(lang, en);   // tiếng Hàn: HR_web/Helpers/ExpatText.cs (Ko)
@@ -34,6 +35,9 @@
         ["a_SET_VACANT"] = L("Để trống vị trí", "Mark as vacant"),
         ["a_EDIT_TITLE"] = L("Sửa cấp bậc / chức năng", "Edit level / function"),
         ["a_ADD"] = L("Thêm vị trí bên dưới", "Add a position below"),
+        ["a_ADD_GROUP"] = L("Thêm Division / nhóm bên dưới", "Add a division / group below"),
+        ["grpName"] = L("Tên Division / nhóm", "Division / group name"),
+        ["proposeHint"] = L("Bấm vào ô trên sơ đồ để đề xuất thêm / sửa / xoá — HR duyệt xong sơ đồ tự cập nhật.", "Tap a box to suggest adding / editing / removing — the chart updates after HR approves."),
         ["a_REMOVE"] = L("Bỏ vị trí này", "Remove this position"),
         ["a_OTHER"] = L("Khác (ghi chú)", "Other (note)"),
         ["myReq"] = L("Đề xuất của tôi", "My suggestions"),
@@ -230,6 +234,10 @@
         <select id="ocSel" onchange="loadChart(+this.value)"></select>
         <span class="oc-rev" id="ocRev"></span>
         <span style="flex:1"></span>
+        @if (canExport && !isHr)
+        {
+            <button type="button" class="oc-btn" onclick="exportChart(this)" title="@L("Xuất sơ đồ đang xem ra Excel (có ảnh)", "Export this chart to Excel")"><i class="bi bi-file-earmark-excel me-1" style="color:#16a34a"></i>@L("Xuất Excel", "Export Excel")</button>
+        }
         <button type="button" class="oc-btn" id="ocMyBtn" style="display:none" onclick="toggleMine()"><i class="bi bi-list-check me-1"></i>@tx["myReq"]<span class="bdg" id="ocMyBdg" style="display:none"></span></button>
         @if (isHr)
         {
@@ -239,7 +247,8 @@
                 <div class="dropdown-menu dropdown-menu-end oc-menu">
                     <button type="button" class="dropdown-item" onclick="closeMenu(this);openSettings()"><i class="bi bi-gear me-2"></i>Cài đặt sơ đồ</button>
                     <button type="button" class="dropdown-item" id="ocSelBtn" onclick="closeMenu(this);startSelect()"><i class="bi bi-check2-square me-2"></i>Chọn nhiều để xoá</button>
-                    <a class="dropdown-item" id="ocXls" href="@Url.Action("ExportExcel", "OrgChart")" onclick="xlsBusy(this)" title="1 file, mỗi sơ đồ 1 sheet, có ảnh"><i class="bi bi-file-earmark-excel me-2" style="color:#16a34a"></i>Xuất Excel (tất cả)</a>
+<button type="button" class="dropdown-item" onclick="exportChart(this)" title="Chỉ sơ đồ đang mở, có ảnh"><i class="bi bi-file-earmark-excel me-2" style="color:#16a34a"></i>Xuất Excel (sơ đồ này)</button>
+                                        <a class="dropdown-item" id="ocXls" href="@Url.Action("ExportExcel", "OrgChart")" onclick="xlsBusy(this)" title="1 file, mỗi sơ đồ 1 sheet, có ảnh"><i class="bi bi-file-earmark-excel me-2" style="color:#16a34a"></i>Xuất Excel (tất cả)</a>
                     <div class="dropdown-divider"></div>
                     <button type="button" class="dropdown-item" onclick="closeMenu(this);importTemplate()" title="File có sẵn sơ đồ đang mở, sửa rồi nhập lại"><i class="bi bi-download me-2" style="color:#16a34a"></i>Tải file mẫu (sơ đồ này)</button>
                     <button type="button" class="dropdown-item" onclick="closeMenu(this);openImport()"><i class="bi bi-upload me-2" style="color:#16a34a"></i>Nhập Excel vào sơ đồ này</button>
@@ -250,6 +259,7 @@
         }
     </div>
 
+    <div class="oc-sub mb-2" id="ocProposeHint" style="display:none"><i class="bi bi-lightbulb me-1" style="color:#f59e0b"></i>@tx["proposeHint"]</div>
     <div class="oc-card">
         @* Tầng 2: công cụ xem sơ đồ — tìm, hộp đã nghỉ, mở/thu, zoom, xem toàn bộ *@
         <div class="oc-tools">
@@ -426,6 +436,7 @@
         if (!d.success) { $('ocCanvas').innerHTML = `<div class="oc-empty">${esc(d.message || '')}</div>`; return; }
         canPropose = !!d.canPropose;
         $('ocMyBtn').style.display = canPropose && !IS_HR ? '' : 'none';
+        $('ocProposeHint').style.display = canPropose && !IS_HR ? '' : 'none';
         charts = d.data || [];
         if (!charts.length) { $('ocCanvas').innerHTML = `<div class="oc-empty">${d.workerOff ? TX.workerOff : TX.noChart}</div>`; $('ocSel').style.display = 'none'; $('ocZoom').style.display = 'none'; return; }
         fillSel();
@@ -1058,11 +1069,11 @@
             html += `<button type="button" class="oc-btn mb-2" id="oBranch"><i class="bi bi-diagram-2 me-1"></i>${TX.branchOnly} (${(kids[n.id] || []).length})</button>`;
         // HR sửa trực tiếp ở phần dưới -> không hiện phần "Đề xuất sửa" (tự đề xuất rồi tự duyệt là thừa, rối)
         if (canPropose && !IS_HR) {
-            const acts = ['CHANGE_EMP', 'SET_VACANT', 'EDIT_TITLE', 'ADD', 'REMOVE', 'OTHER'].filter(a => !(n.type === 'GROUP' && (a === 'CHANGE_EMP' || a === 'SET_VACANT')));
+            const acts = ['CHANGE_EMP', 'SET_VACANT', 'EDIT_TITLE', 'ADD', 'ADD_GROUP', 'REMOVE', 'OTHER'].filter(a => !(n.type === 'GROUP' && (a === 'CHANGE_EMP' || a === 'SET_VACANT')));
             html += `<hr class="my-2"><div class="oc-form"><b style="font-size:.85rem">${TX.propose}</b>
                 <select id="pAct">${acts.map(a => `<option value="${a}">${TX['a_' + a]}</option>`).join('')}</select>
                 <div id="pEmpW"><label>${TX.code}</label><input id="pEmp" inputmode="numeric" maxlength="8" placeholder="vd 18042301"><div class="oc-hint vni-font" id="pEmpHint"></div></div>
-                <div id="pTitW"><label>${TX.level}</label><input id="pLvl" list="ocLevels" maxlength="60" value="${esc(n.level || '')}"><label>${TX.fn}</label><input id="pTit" maxlength="200" value="${esc(n.title || '')}"></div>
+                <div id="pTitW"><label>${TX.level}</label><input id="pLvl" list="ocLevels" maxlength="60" value="${esc(n.level || '')}"><label id="pTitL">${TX.fn}</label><input id="pTit" maxlength="200" value="${esc(n.title || '')}"></div>
                 <label>${TX.note}</label><textarea id="pNote" rows="2" maxlength="1000"></textarea>
                 <div class="text-end mt-2"><button type="button" class="oc-btn pri" id="pSend">${TX.send}</button></div></div>`;
         }
@@ -1090,9 +1101,13 @@
             const sync = () => {
                 const a = $('pAct').value;
                 $('pEmpW').style.display = (a === 'CHANGE_EMP' || a === 'ADD') ? '' : 'none';
-                $('pTitW').style.display = (a === 'EDIT_TITLE' || a === 'ADD' || a === 'CHANGE_EMP') ? '' : 'none';
-                // vị trí MỚI không lấy chức danh của hộp hiện tại; các thao tác khác điền sẵn giá trị đang có
-                $('pLvl').value = a === 'ADD' ? '' : (n.level || ''); $('pTit').value = a === 'ADD' ? '' : (n.title || '');
+                $('pTitW').style.display = (a === 'EDIT_TITLE' || a === 'ADD' || a === 'ADD_GROUP' || a === 'CHANGE_EMP') ? '' : 'none';
+                $('pTitL').textContent = a === 'ADD_GROUP' ? TX.grpName : TX.fn;
+                // vị trí MỚI không lấy chức danh của hộp hiện tại; các thao tác khác điền sẵn giá trị đang có.
+                // Division mới: cấp bậc gợi ý theo các nhóm đang có ngay dưới hộp này (vd Section), không có thì "Division"
+                const grpLvl = () => { const c = {}; (kids[n.id] || []).filter(k => k.type === 'GROUP' && k.level).forEach(k => c[k.level] = (c[k.level] || 0) + 1);
+                                       return Object.keys(c).sort((x, y) => c[y] - c[x])[0] || 'Division'; };
+                $('pLvl').value = a === 'ADD' ? '' : a === 'ADD_GROUP' ? grpLvl() : (n.level || ''); $('pTit').value = (a === 'ADD' || a === 'ADD_GROUP') ? '' : (n.title || '');
             };
             $('pAct').onchange = sync; sync();
             hookEmp('pEmp', 'pEmpHint');
@@ -1391,6 +1406,12 @@
         };
     }
 
+    // Xuất sơ đồ đang mở (thư ký / quản lý / HR) — file tải về bằng điều hướng, nút quay vòng vài giây
+    window.exportChart = b => {
+        if (!chart) return;
+        xlsBusy(b);
+        location.href = '@Url.Action("ExportExcel", "OrgChart")?id=' + chart.id;
+    };
     window.xlsBusy = a => {
         if (a.dataset.busy) return; a.dataset.busy = '1'; const old = a.innerHTML;
         a.innerHTML = '<span class="spinner-border spinner-border-sm me-1"></span>Đang tạo file...'; a.style.pointerEvents = 'none';

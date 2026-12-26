@@ -229,7 +229,8 @@ public class OrgChartController : ControllerBase
     }
 
     // ── Đề xuất sửa (quản lý / thư ký / HR) ──────────────────────────────────────────────────────
-    private static readonly string[] Actions = { "CHANGE_EMP", "SET_VACANT", "EDIT_TITLE", "ADD", "REMOVE", "OTHER" };
+    // ADD_GROUP (26/12/2026): thư ký / quản lý đề xuất thêm hộp Nhóm (Division / Section…) dưới 1 hộp — cần ALTER CHK_HR_ORG_CHANGE_ACT (note.txt)
+    private static readonly string[] Actions = { "CHANGE_EMP", "SET_VACANT", "EDIT_TITLE", "ADD", "ADD_GROUP", "REMOVE", "OTHER" };
 
     public class ProposeBody
     {
@@ -258,19 +259,31 @@ public class OrgChartController : ControllerBase
                     r => Convert.ToInt32(r["N"]), new OracleParameter("E", emp))).FirstOrDefault() == 0)
                 return Ok(new { success = false, message = $"Không tìm thấy NV đang làm mã {emp}" });
             if (act == "OTHER" && string.IsNullOrWhiteSpace(b.Note)) return Ok(new { success = false, message = "Ghi nội dung cần sửa" });
+            if (act == "ADD_GROUP")
+            {
+                if (string.IsNullOrWhiteSpace(b.NewTitle)) return Ok(new { success = false, message = "Nhập tên Division / nhóm" });
+                emp = null;   // hộp nhóm không gắn người
+            }
             if (b.NodeId != null && act is ("CHANGE_EMP" or "SET_VACANT")
                 && (await _db.ExecuteQueryAsync("SELECT NODE_TYPE FROM HRMS.HR_ORG_NODE WHERE ID = :N", r => r["NODE_TYPE"].ToString(),
                         new OracleParameter("N", b.NodeId))).FirstOrDefault() == "GROUP")
                 return Ok(new { success = false, message = "Hộp nhóm (khối / phòng / khu vực) không gắn người — dùng \"Thêm vị trí bên dưới\"" });
-            await _db.ExecuteNonQueryAsync(@"
-                INSERT INTO HRMS.HR_ORG_CHANGE (CHART_ID, NODE_ID, ACTION, NEW_EMPCD, NEW_LEVEL, NEW_TITLE, NOTE, REQ_BY)
-                VALUES (:C, :N, :A, :E, :L, :T, :NT, :R)",
-                new OracleParameter("C", b.ChartId), new OracleParameter("N", (object?)b.NodeId ?? DBNull.Value), new OracleParameter("A", act),
-                new OracleParameter("E", (object?)emp ?? DBNull.Value),
-                new OracleParameter("L", OracleDbType.NVarchar2) { Value = (object?)Cut(b.NewLevel, 60) ?? DBNull.Value },
-                new OracleParameter("T", OracleDbType.NVarchar2) { Value = (object?)Cut(b.NewTitle, 200) ?? DBNull.Value },
-                new OracleParameter("NT", OracleDbType.NVarchar2) { Value = (object?)Cut(b.Note, 1000) ?? DBNull.Value },
-                new OracleParameter("R", v.Empcd));
+            try
+            {
+                await _db.ExecuteNonQueryAsync(@"
+                    INSERT INTO HRMS.HR_ORG_CHANGE (CHART_ID, NODE_ID, ACTION, NEW_EMPCD, NEW_LEVEL, NEW_TITLE, NOTE, REQ_BY)
+                    VALUES (:C, :N, :A, :E, :L, :T, :NT, :R)",
+                    new OracleParameter("C", b.ChartId), new OracleParameter("N", (object?)b.NodeId ?? DBNull.Value), new OracleParameter("A", act),
+                    new OracleParameter("E", (object?)emp ?? DBNull.Value),
+                    new OracleParameter("L", OracleDbType.NVarchar2) { Value = (object?)Cut(b.NewLevel, 60) ?? DBNull.Value },
+                    new OracleParameter("T", OracleDbType.NVarchar2) { Value = (object?)Cut(b.NewTitle, 200) ?? DBNull.Value },
+                    new OracleParameter("NT", OracleDbType.NVarchar2) { Value = (object?)Cut(b.Note, 1000) ?? DBNull.Value },
+                    new OracleParameter("R", v.Empcd));
+            }
+            catch (Exception ex) when (act == "ADD_GROUP" && ex.Message.Contains("ORA-02290"))
+            {
+                return Ok(new { success = false, message = "Chức năng thêm Division chưa bật trên máy chủ (chờ IT cập nhật DB)" });
+            }
             var chartName = (await _db.ExecuteQueryAsync("SELECT NAME FROM HRMS.HR_ORG_CHART WHERE ID = :C", r => r["NAME"].ToString()!,
                 new OracleParameter("C", b.ChartId))).FirstOrDefault() ?? "";
             await NotifyAsync("ORG_PROPOSE", await HrEmpcdsAsync(), new Dictionary<string, string>
@@ -402,6 +415,21 @@ public class OrgChartController : ControllerBase
                     new OracleParameter("L", OracleDbType.NVarchar2) { Value = (object?)lvl ?? DBNull.Value },
                     new OracleParameter("TT", OracleDbType.NVarchar2) { Value = (object?)ttl ?? DBNull.Value },
                     new OracleParameter("E", (object?)emp ?? DBNull.Value),
+                    new OracleParameter("C2", chartId), new OracleParameter("P2", nodeId), new OracleParameter("U", actor));
+                break;
+            case "ADD_GROUP":
+                // cấp bậc: theo đề xuất, không ghi thì lấy theo các nhóm cùng cấp trên (vd Division / Section), không có thì "Division"
+                var grpLvl = lvl ?? (await _db.ExecuteQueryAsync(tx, @"
+                        SELECT LEVEL_NAME FROM (SELECT LEVEL_NAME, COUNT(*) N FROM HRMS.HR_ORG_NODE
+                         WHERE PARENT_ID = :P AND NODE_TYPE = 'GROUP' AND IS_ACTIVE = 1 AND LEVEL_NAME IS NOT NULL GROUP BY LEVEL_NAME ORDER BY N DESC) WHERE ROWNUM = 1",
+                        r => r["LEVEL_NAME"]?.ToString(), new OracleParameter("P", nodeId))).FirstOrDefault() ?? "Division";
+                await _db.ExecuteNonQueryAsync(tx, @"
+                    INSERT INTO HRMS.HR_ORG_NODE (CHART_ID, PARENT_ID, NODE_TYPE, LEVEL_NAME, TITLE, EMPCD, SORT_ORDER, UPDT_ID)
+                    VALUES (:C, :P, 'GROUP', :L, :TT, NULL,
+                            NVL((SELECT MAX(SORT_ORDER) + 1 FROM HRMS.HR_ORG_NODE WHERE CHART_ID = :C2 AND PARENT_ID = :P2), 0), :U)",
+                    new OracleParameter("C", chartId), new OracleParameter("P", nodeId),
+                    new OracleParameter("L", OracleDbType.NVarchar2) { Value = grpLvl },
+                    new OracleParameter("TT", OracleDbType.NVarchar2) { Value = (object?)ttl ?? DBNull.Value },
                     new OracleParameter("C2", chartId), new OracleParameter("P2", nodeId), new OracleParameter("U", actor));
                 break;
             case "REMOVE":

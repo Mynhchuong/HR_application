@@ -1404,6 +1404,40 @@ public class TrainingAdminController : BaseController
     }
 
     [HttpGet]
+    // GET /TrainingAdmin/CertificatePrePrint?classId=173 — IN CHỨNG CHỈ TRƯỚC cho cả lớp (26/12/2026, HR: in sẵn, học xong phát luôn).
+    // Lấy theo danh sách học viên (chưa cần hoàn thành), in hết kể cả trượt; chỉ bỏ người rút / bị từ chối / huỷ.
+    // Ngày cấp = ngày kết thúc lớp; số chứng nhận cùng công thức chứng chỉ thật (_CertificateSheet) -> tờ in sẵn khớp số với app sau này.
+    // Phạm vi: lớp phải nằm trong danh sách lớp người xem được (class/list theo login_user — Lean/CSR chỉ lớp của role mình).
+    [HttpGet]
+    public async Task<IActionResult> CertificatePrePrint(int classId)
+    {
+        var login = CurrentUser?.EmpCd ?? "";
+        var classes = await _training.GetFromApiAsync<Newtonsoft.Json.Linq.JObject>("TrainingAdmin/class/list", $"login_user={Uri.EscapeDataString(login)}");
+        var cls = (classes?["data"] as Newtonsoft.Json.Linq.JArray ?? new()).OfType<Newtonsoft.Json.Linq.JObject>().FirstOrDefault(c => (int?)c["ID"] == classId);
+        var list = new List<Newtonsoft.Json.Linq.JObject>();
+        if (cls != null)
+        {
+            var enr = await _training.GetFromApiAsync<Newtonsoft.Json.Linq.JObject>($"TrainingAdmin/class/{classId}/enrollments", "status=");
+            // In HẾT học viên của lớp, kể cả đã trượt — HR tự bỏ tờ người rớt cho nhanh (user 26/12/2026); chỉ bỏ người không còn thuộc lớp
+            var skip = new[] { "DROPPED", "REJECTED", "CANCELLED" };
+            foreach (var e in (enr?["data"] as Newtonsoft.Json.Linq.JArray ?? new()).OfType<Newtonsoft.Json.Linq.JObject>()
+                         .Where(e => !skip.Contains(e["STATUS"]?.ToString() ?? "")))
+                list.Add(new Newtonsoft.Json.Linq.JObject
+                {
+                    ["CLASS_ID"] = classId, ["EMPCD"] = e["EMPCD"],
+                    ["EMP_NAME"] = HR_web.Helpers.VniConverter.ToUnicode(e["EMP_NAME"]?.ToString())?.Trim(),
+                    ["DEPT_NAME"] = HR_web.Helpers.VniConverter.ToUnicode(e["DEPT_NAME"]?.ToString())?.Trim(),
+                    ["LINE_NAME"] = HR_web.Helpers.VniConverter.ToUnicode(e["LINE_NAME"]?.ToString())?.Trim(),
+                    ["COURSE_TITLE"] = cls["COURSE_TITLE"], ["CLASS_NAME"] = cls["CLASS_NAME"], ["CREATED_ROLE"] = cls["CREATED_ROLE"],
+                    ["COMPLETION_DATE"] = cls["END_DATE"] ?? cls["START_DATE"],
+                });
+            list = list.OrderBy(x => x["DEPT_NAME"]?.ToString()).ThenBy(x => x["LINE_NAME"]?.ToString()).ThenBy(x => x["EMPCD"]?.ToString()).ToList();
+        }
+        ViewBag.PrePrint = true;
+        ViewBag.ClassTitle = cls == null ? null : $"{cls["CLASS_NAME"]} · {cls["COURSE_TITLE"]}";
+        return View("~/Views/Training/CertificatePrint.cshtml", list);
+    }
+
     public async Task<IActionResult> GetEnrollments(int classId, string? status = null)
     {
         var qs = $"status={status}";

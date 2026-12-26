@@ -35,16 +35,20 @@
 <body>
 @if (Model.Count == 0)
 {
-    <div class="empty">Không có chứng chỉ nào để in. Quay lại trang Quản lý chứng chỉ, tick chọn học viên cần in.</div>
+    <div class="empty">@(ViewBag.PrePrint is true ? "Lớp này chưa có học viên nào để in (hoặc bạn không có quyền với lớp này)." : "Không có chứng chỉ nào để in. Quay lại trang Quản lý chứng chỉ, tick chọn học viên cần in.")</div>
 }
 else
 {
     <div class="bar">
         <button type="button" onclick="window.print()">🖨 In @Model.Count chứng chỉ</button>
         <span>Đang xem trước · mỗi người 1 trang A4 ngang</span>
+        @if (ViewBag.PrePrint is true)
+        {
+            <span style="color:#fde68a;font-weight:500">In trước cho lớp @ViewBag.ClassTitle — ngày cấp = ngày kết thúc lớp; in cả người trượt (HR tự bỏ), đã bỏ người rút khỏi lớp</span>
+        }
     </div>
     <div class="list">
-        @foreach (var c in Model) { <partial name="_CertificateSheet" model="c" /> }
+        @foreach (var c in Model) { <partial name="~/Views/Training/_CertificateSheet.cshtml" model="c" /> }
     </div>
 }
 </body>

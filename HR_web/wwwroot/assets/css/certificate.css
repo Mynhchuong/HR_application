@@ -1,9 +1,9 @@
 /* Mẫu chứng chỉ đào tạo dùng chung (26/12/2026, làm lại lần 2): Views/Training/_CertificateSheet.cshtml — trang xem 1 người
    (CertificateView) và trang in nhiều (CertificatePrint). Kích thước theo cqw: thu nhỏ đúng tỉ lệ trên điện thoại, in ra A4 ngang.
    Màu riêng chứng chỉ (không theo theme app — in ra phải giống nhau). */
-.cert-sheet {
+.cert-sheet { font-variant-numeric: lining-nums;
     --navy: #13233f; --navy-2: #1c3157; --gold: #c9a54a; --gold-deep: #9c7a26; --ink: #16202e; --muted: #5b6676; --wine: #7a1e30;
-    container-type: inline-size; max-width: 1040px; margin: 0 auto;
+    container-type: inline-size; width: 100%; max-width: 1040px; margin: 0 auto;   /* width: container-type + margin auto trong flex co về 0 */
 }
 .cert-paper {
     aspect-ratio: 297 / 210; display: grid; grid-template-columns: 24% 1fr; background: #fff; overflow: hidden;
@@ -45,12 +45,14 @@
 .cert-who { margin-top: .5cqw; font-size: 1.1cqw; color: var(--muted); letter-spacing: .04cqw; }
 .cert-who b { color: var(--ink); font-weight: 600; }
 .cert-course { margin-top: .5cqw; font-family: "Playfair Display", Georgia, serif; font-weight: 700; font-size: 2.4cqw; line-height: 1.25; color: var(--wine); max-width: 62cqw; }
-.cert-class { margin-top: .4cqw; font-family: "Cormorant Garamond", Georgia, serif; font-size: 1.5cqw; color: var(--muted); }
+/* chỗ có SỐ dùng Playfair + số thẳng hàng: số "1" của Cormorant (số kiểu cổ) trông như chữ l — HR chê 26/12/2026 */
+.cert-class { margin-top: .5cqw; font-family: "Playfair Display", Georgia, serif; font-size: 1.3cqw; color: var(--muted); font-variant-numeric: lining-nums; }
 
 .cert-foot { margin-top: auto; width: 100%; display: grid; grid-template-columns: 1fr 1fr 1.35fr; align-items: end; gap: 2.4cqw; }
 .cert-meta { text-align: left; border-left: .22cqw solid var(--gold); padding-left: 1cqw; }
 .cert-k { font-size: .9cqw; letter-spacing: .22cqw; text-transform: uppercase; color: #8b95a5; }
-.cert-v { margin-top: .2cqw; font-family: "Cormorant Garamond", Georgia, serif; font-weight: 600; font-size: 1.6cqw; color: var(--ink); white-space: nowrap; }
+.cert-v { margin-top: .25cqw; font-family: "Playfair Display", Georgia, serif; font-weight: 600; font-size: 1.35cqw; color: var(--ink); white-space: nowrap;
+          font-variant-numeric: lining-nums tabular-nums; letter-spacing: .03cqw; }
 .cert-sign { text-align: center; }
 .cert-sign-space { height: 4.6cqw; }                    /* chỗ ký tay + đóng dấu */
 .cert-sign-line { height: .12cqw; background: linear-gradient(90deg, transparent, var(--navy) 15%, var(--navy) 85%, transparent); margin-bottom: .6cqw; }

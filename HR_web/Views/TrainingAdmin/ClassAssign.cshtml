@@ -42,6 +42,8 @@
                     <a href="@Url.Action("ClassEdit", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-secondary mb-0"><i class="bi bi-gear me-1"></i>Cấu hình & bài cuối khoá</a>
                     <a href="@Url.Action("ClassReport", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-bar-chart me-1"></i>Báo cáo lớp</a>
                     <a href="@Url.Action("AttendanceReport", "TrainingAdmin", new { id = classId })" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-check2-square me-1"></i>Điểm danh tổng hợp</a>
+                    @* In sẵn chứng chỉ cả lớp trước khi kết thúc — học xong phát luôn (HR 26/12/2026) *@
+                    <a href="@Url.Action("CertificatePrePrint", "TrainingAdmin", new { classId })" target="_blank" class="btn btn-sm btn-outline-primary mb-0" title="In sẵn chứng chỉ cho mọi học viên của lớp (kể cả trượt — tự bỏ ra), ngày cấp = ngày kết thúc lớp"><i class="bi bi-award me-1"></i>In chứng chỉ trước</a>
                     @* HR/CSR/Lean chấm tự luận + trả lời hỏi đáp thay GV (HR chốt 10/12/2026) — dùng chung trang quản lý lớp của GV *@
                     <a href="@Url.Action("ClassManage", "TrainingTeach", new { id = classId })#tests" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-clipboard-check me-1"></i>Bài thi · Chấm bài · Hỏi đáp</a>
                 </div>

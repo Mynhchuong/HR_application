@@ -80,7 +80,11 @@
 
                 <div class="cert-present mt">đã hoàn thành khoá học</div>
                 <div class="cert-course">@V("COURSE_TITLE")</div>
-                @if (V("CLASS_NAME") != "") { <div class="cert-class">Lớp @V("CLASS_NAME")</div> }
+                @if (V("CLASS_NAME") != "")
+                {
+                    var cn = V("CLASS_NAME");   // tên lớp đã có chữ "Lớp" (vd "Lớp Công Nhân Mới T12.25") thì không thêm -> tránh "Lớp Lớp …"
+                    <div class="cert-class">@(cn.StartsWith("Lớp", StringComparison.OrdinalIgnoreCase) ? cn : "Lớp " + cn)</div>
+                }
                 </div>
 
                 <div class="cert-foot">

@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Đơn từ"
+  },
+  "title": {
+    "vi": "Đăng ký ra / vào cổng"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "pages": [
+    "/GatePass/GpRequestForm",
+    "/GatePass/GpMyRequests"
+  ]
+}

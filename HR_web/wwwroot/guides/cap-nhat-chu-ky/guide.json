@@ -1,0 +1,6 @@
+{
+  "category": { "vi": "Hồ sơ cá nhân" },
+  "title":    { "vi": "Cập nhật chữ ký" },
+  "roles":    ["Worker", "Clerk", "Manager", "HR", "CSR", "Lean"],
+  "order":    10
+}

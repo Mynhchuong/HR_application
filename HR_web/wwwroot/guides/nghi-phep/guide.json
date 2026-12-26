@@ -1,0 +1,20 @@
+{
+  "category": {
+    "vi": "Đơn từ"
+  },
+  "title": {
+    "vi": "Tạo đơn nghỉ phép"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 2,
+  "pages": [
+    "/Leave/LeaveMyRequests"
+  ]
+}

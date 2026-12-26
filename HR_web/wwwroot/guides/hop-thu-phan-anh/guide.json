@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Hộp thư"
+  },
+  "title": {
+    "vi": "Gửi phản ánh cho phòng Nhân sự"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "pages": [
+    "/EmployeeInquiry/Index",
+    "/EmployeeInquiry/Create"
+  ]
+}

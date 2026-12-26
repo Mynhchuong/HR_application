@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Sản xuất"
+  },
+  "title": {
+    "vi": "Báo máy sản xuất bị hư"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "pages": [
+    "/Tpm/Scan",
+    "/Tpm/History"
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "category": {
+    "vi": "Phát quà"
+  },
+  "title": {
+    "vi": "Xác nhận đã nhận quà"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "pages": [
+    "/Gift/MyGifts"
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Đào tạo"
+  },
+  "title": {
+    "vi": "Xem lớp học và chứng chỉ"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "pages": [
+    "/Training/MyClasses",
+    "/Training/Index"
+  ]
+}

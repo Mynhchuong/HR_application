@@ -1,0 +1,20 @@
+{
+  "category": {
+    "vi": "Căn tin"
+  },
+  "title": {
+    "vi": "Xem thực đơn và đổi món"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "pages": [
+    "/Menu/Today"
+  ]
+}

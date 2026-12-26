@@ -514,7 +514,7 @@ public class GiftService
                 r => Convert.ToInt32(r["CNT"]),
                 new OracleParameter("SE", callerEmpCd));
             if (hasScope.FirstOrDefault() == 0)
-                return new GiftRecipientListResponse { success = true, total = 0, page = page, page_size = pageSize, total_pages = 0, message = "Chưa được phân quyền bộ phận" };
+                return new GiftRecipientListResponse { success = true, total = 0, page = page, page_size = pageSize, total_pages = 0, message = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự" };
             scopeFilter = OTScopeFilterHelper.ForScopeByTuple(callerEmpCd, empAlias: "EC", prefix: "SC");
         }
 

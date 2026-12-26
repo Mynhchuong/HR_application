@@ -64,7 +64,7 @@
                     <button type="button" id="exportExcelBtn" class="btn btn-sm btn-success mb-0 text-nowrap d-flex align-items-center" style="height:36px;">
                         <i class="bi bi-file-earmark-excel me-1 fs-6"></i> @T("Export Excel")
                     </button>
-                    <div class="input-group input-group-sm bg-white border-radius-md px-2 py-1 align-items-center shadow-sm" style="min-height:36px;height:36px;">
+                    <div class="input-group input-group-sm bg-white border-radius-md px-2 py-1 align-items-center shadow-sm w-auto flex-nowrap" style="min-height:36px;height:36px;">
                         <label class="mb-0 text-dark fw-bold me-2 text-nowrap"><i class="bi bi-calendar3 text-primary me-1"></i> @T("Date:")</label>
                         <input type="date" name="work_date" class="form-control form-control-sm border-0 bg-transparent text-dark p-0"
                                style="width:120px;outline:none!important;box-shadow:none!important;"
@@ -189,8 +189,7 @@ function loadData(page = 1) {
             const data   = res.data || res.Data || [];
             const msg    = res.message || res.Message || '';
             if (!data.length) {
-                const hint = msg ? `<div class="text-xs text-warning mt-1"><i class="bi bi-exclamation-triangle me-1"></i>${msg}</div>` : '';
-                $('#otTableBody').html(`<tr><td colspan="7" class="text-center text-muted py-4"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />No data found${hint}</td></tr>`);
+                $('#otTableBody').html(window.EmptyState ? EmptyState.row(7, msg) : `<tr><td colspan="7" class="text-center text-muted py-4">${msg || 'Không có dữ liệu'}</td></tr>`);   // 26/12/2026: helper chung, không lặp "Không có dữ liệu" + câu thông báo
             } else {
                 $('#otTableBody').html(data.map((item, i) => buildRow(item, (page-1)*pageSize+i+1)).join(''));
             }

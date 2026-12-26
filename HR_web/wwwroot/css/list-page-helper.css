@@ -47,6 +47,9 @@
     .card-header [class*="bg-gradient-"] form {
         width: 100%;
     }
+    /* nút (Xuất Excel) + ô ngày cùng 1 hàng — trước chỉ thiếu ~3px nên ô ngày rớt dòng (Danh sách tăng ca 26/12/2026) */
+    .card-header [class*="bg-gradient-"] form.d-flex:has(input[type="date"]) { flex-wrap: nowrap !important; }
+    .card-header [class*="bg-gradient-"] form.d-flex:has(input[type="date"]) > .btn { flex-shrink: 0; }
 
     /* Ô lọc ngày trong header (input type=date, đơn hoặc theo khoảng from→to) */
     .card-header [class*="bg-gradient-"] input[type="date"] {
@@ -249,3 +252,20 @@
 .header-title-wrap:has(.guide-help-btn) { display: flex; align-items: center; }
 .header-title-wrap .header-title { min-width: 0; }
 .header-title-wrap .guide-help-btn { flex-shrink: 0; width: 26px; height: 26px; font-size: .95rem; margin-left: 6px; }
+
+/* Ô số liệu (stats-card): icon nét đã được hr-nav.js đổi sang icon 3D (img.ic3d-sw) -> nền gradient đậm cùng tông làm
+   icon chìm (vd "Từ chối": X hồng trên nền đỏ, 26/12/2026). Đổi nền ô icon sang màu NHẠT cùng tông, giữ ý nghĩa màu. */
+.stats-card .icon:has(img.ic3d-sw) { box-shadow: none !important; }
+.stats-card .icon.bg-gradient-danger:has(img.ic3d-sw)    { background: #fde8e8 !important; }
+.stats-card .icon.bg-gradient-success:has(img.ic3d-sw)   { background: #e3f6ea !important; }
+.stats-card .icon.bg-gradient-warning:has(img.ic3d-sw)   { background: #fff1dc !important; }
+.stats-card .icon.bg-gradient-info:has(img.ic3d-sw)      { background: #e2f2fb !important; }
+.stats-card .icon.bg-gradient-primary:has(img.ic3d-sw)   { background: #fde7ef !important; }
+.stats-card .icon.bg-gradient-dark:has(img.ic3d-sw),
+.stats-card .icon.bg-gradient-secondary:has(img.ic3d-sw) { background: #eceff3 !important; }
+
+/* "Không có dữ liệu" dùng chung (list-page-helper.js EmptyState) */
+.es-box { text-align: center; padding: 18px 8px 14px; color: #8b95a1; }
+.es-img { display: block; width: auto; max-width: 120px; max-height: 105px; margin: 0 auto 8px; opacity: .95; }
+.es-text { font-size: .9rem; font-weight: 500; }
+td.es-cell { background: transparent !important; }

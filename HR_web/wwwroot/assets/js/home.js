@@ -638,7 +638,8 @@
     // ─────────────────────────────────────────────────────────
     // Lịch của team (22/12/2026) — quản lý / Expat: mỗi ngày số người nghỉ (đỏ) + ra cổng (vàng);
     // chạm 1 ngày -> danh sách hiện ngay dưới lịch (không popup, dễ đọc trên điện thoại cho quản lý lớn tuổi).
-    // Nguồn giống trang "Lịch nghỉ & Cổng": Leave/GetTeamSchedulePage + phiếu ra cổng ĐÃ DUYỆT trong tháng.
+    // Nguồn giống trang "Lịch nghỉ & Cổng": Leave/GetTeamSchedulePage + phiếu ra cổng ĐÃ DUYỆT trong tháng
+    // + lịch học của team (Leave/GetTeamTrainingSchedule, 26/12/2026 user: "lịch team bao gồm lịch học").
     // ─────────────────────────────────────────────────────────
     (function initTeamCalendar() {
         const root = document.getElementById('homeTeamCalendar');
@@ -662,13 +663,14 @@
             grid.classList.add('mycal-loading');
             const first = new Date(curY, curM - 1, 1), last = new Date(curY, curM, 0);
             const get = async u => { try { const r = await fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest' }, credentials: 'same-origin' }); return r.ok ? r.json() : null; } catch { return null; } };
-            const [lv, gp] = await Promise.all([
+            const [lv, gp, tr] = await Promise.all([
                 get(`${root.dataset.leaveUrl}?month=${curM}&year=${curY}`),
-                get(`${root.dataset.gpUrl}?status=APPROVED&date_from=${key(first)}&date_to=${key(last)}&page=1&page_size=2000`)
+                get(`${root.dataset.gpUrl}?status=APPROVED&date_from=${key(first)}&date_to=${key(last)}&page=1&page_size=2000`),
+                root.dataset.trUrl ? get(`${root.dataset.trUrl}?month=${curM}&year=${curY}`) : null
             ]);
             if (my !== seq) return;
             const map = {};
-            const add = (k, kind, item) => { (map[k] = map[k] || { leave: [], gp: [] })[kind].push(item); };
+            const add = (k, kind, item) => { (map[k] = map[k] || { leave: [], gp: [], tr: [] })[kind].push(item); };
             ((lv && lv.data) || []).forEach(x => {
                 if (!x.FROM_DATE || !x.TO_DATE || x.STATUS === 'REJECTED' || x.STATUS === 'CANCELLED') return;
                 for (let d = new Date(x.FROM_DATE), end = new Date(x.TO_DATE); d <= end; d.setDate(d.getDate() + 1)) {
@@ -678,6 +680,7 @@
                 }
             });
             ((gp && gp.data) || []).forEach(x => { const v = x.OUT_TIME || x.IN_TIME; if (v) add(key(new Date(v)), 'gp', x); });
+            ((tr && tr.success && tr.data) || []).forEach(x => { if (x.SESSION_DATE && x.SESSION_STATUS !== 'CANCELLED') add(key(new Date(x.SESSION_DATE)), 'tr', x); });
             byDay = map;
             grid.classList.remove('mycal-loading');
             const t = new Date();
@@ -690,10 +693,10 @@
             let h = (L.dows || []).map(d => `<div class="mycal-dow">${esc(d)}</div>`).join('');
             for (let i = 0; i < first.getDay(); i++) h += '<div class="mycal-cell mycal-empty"></div>';
             for (let d = 1; d <= days; d++) {
-                const dt = new Date(curY, curM - 1, d), k = key(dt), e = byDay[k] || { leave: [], gp: [] };
-                const nl = new Set(e.leave.map(x => x.EMPCD)).size, ng = e.gp.length;
+                const dt = new Date(curY, curM - 1, d), k = key(dt), e = byDay[k] || { leave: [], gp: [], tr: [] };
+                const nl = new Set(e.leave.map(x => x.EMPCD)).size, ng = e.gp.length, nt = new Set((e.tr || []).map(x => x.EMPCD)).size;
                 h += `<div class="mycal-cell tcal-cell${dt.getDay() === 0 ? ' mycal-sunday' : ''}${k === today ? ' mycal-today' : ''}${k === selected ? ' tcal-sel' : ''}" data-day="${k}" role="button" tabindex="0">
-                    <span class="mycal-daynum">${d}</span><span class="tcal-badges">${nl ? `<span class="tb l">${nl}</span>` : ''}${ng ? `<span class="tb g">${ng}</span>` : ''}</span></div>`;
+                    <span class="mycal-daynum">${d}</span><span class="tcal-badges">${nl ? `<span class="tb l">${nl}</span>` : ''}${ng ? `<span class="tb g">${ng}</span>` : ''}${nt ? `<span class="tb t">${nt}</span>` : ''}</span></div>`;
             }
             grid.innerHTML = h;
             renderDay();
@@ -715,37 +718,48 @@
                 <div class="tcal-name"><span class="vni-font">${esc(x.EMP_NAME || x.EMPCD)}</span> <span class="tcal-code">${esc(x.EMPCD)}</span></div>
                 <div class="tcal-meta"><b>${esc((L.gpTypes || {})[x.GP_TYPE] || x.GP_TYPE || '')}</b> · ${[clock(x.OUT_TIME, x), clock(x.IN_TIME, x)].filter(Boolean).join(' → ')}</div></div>`;
         }
+        const hm = v => v && v.length === 4 ? v.slice(0, 2) + ':' + v.slice(2) : (v || '');
+        function trRow(x) {
+            return `<div class="tcal-row">
+                <div class="tcal-name"><span class="vni-font">${esc(x.EMP_NAME || x.EMPCD)}</span> <span class="tcal-code">${esc(x.EMPCD)}</span></div>
+                <div class="tcal-meta"><b>${esc(x.CLASS_NAME || x.COURSE_TITLE || '')}</b> · ${hm(x.START_TIME)}${x.END_TIME ? ' → ' + hm(x.END_TIME) : ''}${x.LOCATION ? ' · ' + esc(x.LOCATION) : ''}</div></div>`;
+        }
         const grpName = x => [x.LINE_NAME, x.WORK_NAME].filter(Boolean).join(' · ') || x.DEPT_NAME || '—';
 
         function renderDay() {
             if (!selected) { dayEl.innerHTML = `<div class="tcal-hint">${esc(L.pick)}</div>`; return; }
             const [y, m, d] = selected.split('-').map(Number), dt = new Date(y, m - 1, d);
-            const e = byDay[selected] || { leave: [], gp: [] };
+            const e = byDay[selected] || { leave: [], gp: [], tr: [] };
+            const trs = []; { const s2 = new Set(); (e.tr || []).forEach(x => { if (!s2.has(x.EMPCD)) { s2.add(x.EMPCD); trs.push(x); } }); }
             const head = (L.dayFmt || '{dow}, {d}/{m}').replace('{dow}', (L.dows || [])[dt.getDay()] || '').replace('{d}', pad(d)).replace('{m}', pad(m));
-            if (!e.leave.length && !e.gp.length) { dayEl.innerHTML = `<div class="tcal-day-h">${esc(head)}</div><div class="tcal-hint">✓ ${esc(L.none)}</div>`; return; }
+            if (!e.leave.length && !e.gp.length && !trs.length) { dayEl.innerHTML = `<div class="tcal-day-h">${esc(head)}</div><div class="tcal-hint">✓ ${esc(L.none)}</div>`; return; }
             const seen = new Set();
             const leaves = e.leave.filter(x => !seen.has(x.EMPCD) && seen.add(x.EMPCD));
-            const total = leaves.length + e.gp.length;
-            const sum = `<div class="tcal-sum"><span class="tb l">${leaves.length}</span> ${esc(L.leave)} &nbsp; <span class="tb g">${e.gp.length}</span> ${esc(L.gp)}</div>`;
+            const total = leaves.length + e.gp.length + trs.length;
+            const sum = `<div class="tcal-sum"><span class="tb l">${leaves.length}</span> ${esc(L.leave)} &nbsp; <span class="tb g">${e.gp.length}</span> ${esc(L.gp)}${trs.length ? ` &nbsp; <span class="tb t">${trs.length}</span> ${esc(L.tr)}` : ''}</div>`;
 
             if (total < GROUP_MIN) {
                 dayEl.innerHTML = `<div class="tcal-day-h">${esc(head)}</div>` +
                     (leaves.length ? `<div class="tcal-sec l">${esc(L.leave)} (${leaves.length})</div>${leaves.map(lvRow).join('')}` : '') +
-                    (e.gp.length ? `<div class="tcal-sec g">${esc(L.gp)} (${e.gp.length})</div>${e.gp.map(gpRow).join('')}` : '');
+                    (e.gp.length ? `<div class="tcal-sec g">${esc(L.gp)} (${e.gp.length})</div>${e.gp.map(gpRow).join('')}` : '') +
+                    (trs.length ? `<div class="tcal-sec t">${esc(L.tr)} (${trs.length})</div>${trs.map(trRow).join('')}` : '');
                 return;
             }
             // Nhiều người: ô tìm + nhóm theo tổ (đông nhất lên trước)
             const q = norm(dayQuery.trim());
             const hit = x => !q || norm(x.EMP_NAME).includes(q) || norm(x.EMPCD).includes(q);
             const groups = {};
-            leaves.filter(hit).forEach(x => (groups[grpName(x)] = groups[grpName(x)] || { l: [], g: [] }).l.push(x));
-            e.gp.filter(hit).forEach(x => (groups[grpName(x)] = groups[grpName(x)] || { l: [], g: [] }).g.push(x));
-            const names = Object.keys(groups).sort((a, b) => (groups[b].l.length + groups[b].g.length) - (groups[a].l.length + groups[a].g.length) || a.localeCompare(b));
+            const G = n => (groups[n] = groups[n] || { l: [], g: [], t: [] });
+            leaves.filter(hit).forEach(x => G(grpName(x)).l.push(x));
+            e.gp.filter(hit).forEach(x => G(grpName(x)).g.push(x));
+            trs.filter(hit).forEach(x => G(grpName(x)).t.push(x));
+            const cnt = gr => gr.l.length + gr.g.length + gr.t.length;
+            const names = Object.keys(groups).sort((a, b) => cnt(groups[b]) - cnt(groups[a]) || a.localeCompare(b));
             const body = names.length ? names.map(n => {
                 const gr = groups[n];
                 return `<details class="tcal-grp"${q ? ' open' : ''}><summary><span class="vni-font tcal-grp-n">${esc(n)}</span>
-                    <span class="tcal-grp-c">${gr.l.length ? `<span class="tb l">${gr.l.length}</span>` : ''}${gr.g.length ? `<span class="tb g">${gr.g.length}</span>` : ''}</span></summary>
-                    ${gr.l.map(lvRow).join('')}${gr.g.map(gpRow).join('')}</details>`;
+                    <span class="tcal-grp-c">${gr.l.length ? `<span class="tb l">${gr.l.length}</span>` : ''}${gr.g.length ? `<span class="tb g">${gr.g.length}</span>` : ''}${gr.t.length ? `<span class="tb t">${gr.t.length}</span>` : ''}</span></summary>
+                    ${gr.l.map(lvRow).join('')}${gr.g.map(gpRow).join('')}${gr.t.map(trRow).join('')}</details>`;
             }).join('') : `<div class="tcal-hint">${esc(L.notFound || '—')}</div>`;
             dayEl.innerHTML = `<div class="tcal-day-h">${esc(head)}</div>${sum}
                 <input type="search" class="tcal-q" data-tcal-q placeholder="${esc(L.search || '')}" value="${esc(dayQuery)}">

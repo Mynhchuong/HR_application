@@ -44,6 +44,18 @@ body:has(.home-page) { background: var(--hk-bg); }
     font-size: .86rem; font-weight: 500; color: var(--hk-sub); line-height: 1.4;
 }
 .home-greeting-emoji { display: inline; font-size: .95rem; vertical-align: -1px; white-space: nowrap; }
+/* Không có theme mùa: nền màu nhạt + mascot đang chào ở góc phải (26/12/2026) — chữ chừa chỗ bên phải cho mascot */
+.home-greeting-bar--mascot {
+    position: relative; overflow: hidden; min-height: 108px; padding-right: 118px;
+    background: linear-gradient(120deg, #e8f0ff 0%, #f1ecff 55%, #ffeef4 100%) !important;
+}
+.home-greeting-mascot { position: absolute; right: 8px; bottom: 0; height: 104px; width: auto; max-width: 104px; object-fit: contain; object-position: right bottom; pointer-events: none; }
+/* điện thoại: chừa chỗ cho mascot thì viên ca làm bị cắt "07:3…" -> bỏ chữ "Ca làm của bạn:", còn đồng hồ + "HC · 07:30 → 16:30" */
+@media (max-width: 767.98px) { .home-greeting-bar--mascot .home-shift-label { display: none; } }
+@media (min-width: 768px) {
+    .home-greeting-bar--mascot { min-height: 124px; padding-right: 180px; }
+    .home-greeting-mascot { height: 120px; max-width: 150px; right: 28px; }
+}
 @media (min-width: 768px) {
     .home-greeting-bar { padding: 16px 20px; }
     .home-greeting-hi { font-size: 1.3rem; }
@@ -212,14 +224,14 @@ body:has(.home-page) { background: var(--hk-bg); }
 .tcal-badges { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; min-height: 18px; }
 .tb { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 18px; padding: 0 4px; border-radius: 9px;
       font-size: .72rem; font-weight: 800; color: #fff; line-height: 1; }
-.tb.l { background: #dc2626; } .tb.g { background: #d97706; }
+.tb.l { background: #dc2626; } .tb.g { background: #d97706; } .tb.t { background: #2563eb; }   /* đi học (26/12/2026) */
 .tcal-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: .85rem; color: #475569; margin: 8px 2px 0; }
 .tcal-legend span { display: inline-flex; align-items: center; gap: 6px; } .tcal-legend .tb { min-width: 14px; height: 14px; }
 .tcal-day { margin-top: 12px; border-top: 1px solid #f1f5f9; padding-top: 10px; }
 .tcal-day-h { font-size: 1.05rem; font-weight: 800; color: #0f172a; margin-bottom: 6px; }
 .tcal-hint { font-size: .92rem; color: #64748b; padding: 6px 0; }
 .tcal-sec { font-size: .85rem; font-weight: 800; margin: 10px 0 4px; padding-left: 8px; border-left: 4px solid; }
-.tcal-sec.l { color: #b91c1c; border-color: #dc2626; } .tcal-sec.g { color: #b45309; border-color: #d97706; }
+.tcal-sec.l { color: #b91c1c; border-color: #dc2626; } .tcal-sec.g { color: #b45309; border-color: #d97706; } .tcal-sec.t { color: #1d4ed8; border-color: #2563eb; }
 .tcal-row { padding: 9px 4px; border-bottom: 1px solid #f1f5f9; }
 .tcal-row:last-child { border-bottom: 0; }
 .tcal-name { font-size: 1rem; font-weight: 700; color: #1e293b; }
@@ -254,3 +266,37 @@ body:has(.home-page) { background: var(--hk-bg); }
 .tcal-x { width: 44px; height: 44px; border: 0; border-radius: 50%; background: #f1f5f9; color: #0f172a; font-size: 1.15rem; display: inline-flex; align-items: center; justify-content: center; }
 .tcal-close-btn { width: 100%; min-height: 48px; border: 0; border-radius: 14px; background: #0f172a; color: #fff; font-size: 1rem; font-weight: 700; }
 #tcalDayModal .modal-footer { padding-bottom: calc(.5rem + env(safe-area-inset-bottom, 0px)); }
+
+/* ── Lịch chốt suất ăn (26/12/2026, user chê xấu): 1 thẻ trắng như các thẻ khác, không hộp lồng hộp ── */
+.home-meallock-banner {
+    background: var(--hk-card) !important; color: var(--hk-text) !important;
+    border: 1px solid #f3e1d2 !important; box-shadow: none !important; padding: 14px 16px 6px !important; gap: 4px !important;
+}
+.home-meallock-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-meallock-title { display: flex; align-items: center; gap: 8px; font-size: 1rem !important; font-weight: 800 !important; color: var(--hk-text) !important; }
+.home-meallock-icon-badge { width: 28px !important; height: 28px !important; }
+.home-meallock-btn { background: #fff1e8 !important; color: #c2410c !important; border: 0 !important; box-shadow: none !important;
+    border-radius: 999px !important; padding: 6px 12px !important; font-size: .8rem !important; font-weight: 700 !important; display: inline-flex; align-items: center; gap: 2px; }
+.home-meallock-btn:hover { background: #ffe4d2 !important; }
+.home-meallock-close { width: 30px !important; height: 30px !important; border-radius: 50% !important; background: #f2f4f6 !important; color: var(--hk-faint) !important; border: 0 !important; }
+.home-meallock-content { background: none !important; border: 0 !important; padding: 0 !important; box-shadow: none !important; }
+.ml-row { display: flex; gap: 12px; padding: 10px 0; border-top: 1px solid #f2f4f6; }
+.ml-row:first-child { border-top: 0; }
+.ml-date { flex: 0 0 50px; align-self: flex-start; text-align: center; background: #fff1e8; color: #c2410c; border-radius: 12px; padding: 6px 0; line-height: 1.15; }
+.ml-date b { display: block; font-size: 1rem; font-weight: 800; }
+.ml-date span { font-size: .72rem; font-weight: 600; }
+.ml-body { min-width: 0; flex: 1; }
+.ml-meal { font-weight: 700; color: var(--hk-text); font-size: .92rem; }
+.ml-cut { display: flex; gap: 6px; font-size: .82rem; color: var(--hk-sub); margin-top: 4px; line-height: 1.35; }
+.ml-cut > i { color: #ea580c; font-size: .75rem; margin-top: 2px; }
+.ml-cut b { color: #c2410c; font-weight: 700; }
+.ml-note { display: block; color: var(--hk-faint); font-size: .78rem; margin-top: 1px; }
+.home-meallock-more { margin: 2px 0 8px; }
+/* điện thoại: tiêu đề + nút đóng cùng hàng, nút "Đổi món ngay" kéo hết bề ngang ngay dưới (trước bị rớt dòng lửng) */
+@media (max-width: 575.98px) {
+    .home-meallock-header { flex-wrap: wrap !important; }
+    .home-meallock-header > .d-flex { display: contents !important; }
+    .home-meallock-title { flex: 1; min-width: 0; font-size: .95rem !important; }
+    .home-meallock-close { order: 2; }
+    .home-meallock-btn { order: 3; flex: 0 0 100%; justify-content: center; margin-top: 6px; padding: 9px 12px !important; }
+}

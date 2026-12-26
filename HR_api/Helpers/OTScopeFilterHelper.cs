@@ -51,7 +51,7 @@ public static class OTScopeFilterHelper
         page_size   = pageSize,
         total_pages = 0,
         data        = new System.Collections.Generic.List<object>(),
-        message     = "Chưa được phân quyền bộ phận"
+        message     = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự"
     };
 
     // ─────────────────────────────────────────────────────────────

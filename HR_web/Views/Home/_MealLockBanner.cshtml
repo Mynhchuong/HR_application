@@ -9,7 +9,7 @@
         <div class="d-flex align-items-center gap-2">
             <a href="@Url.Action("Today", "Menu")" class="home-meallock-btn">
                 <span>Đổi món ngay</span>
-                <i class="bi bi-arrow-right-short ms-1"></i>
+                <i class="bi bi-chevron-right"></i>
             </a>
             <button type="button" class="home-meallock-close" onclick="dismissHomeMealLock()" aria-label="Đóng">×</button>
         </div>
@@ -45,7 +45,9 @@
             const today0 = new Date(); today0.setHours(0, 0, 0, 0);
             const upcoming = d.data
                 .filter(r => r.isActive && (r.lockLunch || r.lockOt))
-                .filter(r => new Date(r.lockDate) >= today0)
+                // Chỉ mốc khoá CHƯA tới (26/12/2026, user: T7 rồi vẫn hiện khoá cho T7, mốc 21/12 đã qua vẫn hiện):
+                // có giờ khoá -> còn trước giờ khoá; khoá cả ngày -> ngày ăn còn ở phía trước. Hết mốc thì ẩn cả khung.
+                .filter(r => r.cutoffDt ? new Date(r.cutoffDt) > new Date() : new Date(r.lockDate) > today0)
                 .sort((a, b) => new Date(a.lockDate) - new Date(b.lockDate));
 
             if (upcoming.length === 0) return;
@@ -71,37 +73,33 @@
                 groupsByDate.get(r.lockDate).push(r);
             });
 
+            // 26/12/2026 (user chê xấu): bỏ hộp lồng hộp + ghi chú IN HOA in nghiêng. Mỗi ngày = 1 dòng: ô ngày nhỏ bên trái,
+            // bên phải loại bữa + giờ khoá đổi món + ghi chú (chữ in hoa toàn bộ đổi về dạng câu cho dễ đọc).
+            const dayShort = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+            const sentence = (t) => (t && t === t.toUpperCase() && /[A-ZÀ-Ỹ]/.test(t))
+                ? t.toLowerCase().replace(/^\s*\S/, c => c.toUpperCase()) : t;
             const itemHtmls = Array.from(groupsByDate.entries()).map(([lockDate, rows]) => {
                 const dMeal = new Date(lockDate);
-                const mealDayStr = `${dayFullNames[dMeal.getDay()]} (${fmtShortDate(lockDate)})`;
-
                 const anyLunch = rows.some(r => r.lockLunch);
                 const anyOt = rows.some(r => r.lockOt);
-                let mealType = '';
-                if (anyLunch && anyOt) mealType = 'Ăn Trưa & Tăng Ca';
-                else if (anyLunch) mealType = 'Ăn Trưa';
-                else if (anyOt) mealType = 'Suất Tăng Ca';
-                else mealType = 'Suất Ăn';
+                const mealType = anyLunch && anyOt ? 'Ăn trưa & tăng ca' : anyLunch ? 'Ăn trưa' : anyOt ? 'Suất tăng ca' : 'Suất ăn';
 
-                const subRowsHtml = rows.map(r => {
-                    let cutLine = '';
+                const cutHtml = rows.map(r => {
+                    let when;
                     if (r.cutoffDt) {
                         const dCut = new Date(r.cutoffDt);
-                        const cutDow = dayFullNames[dCut.getDay()];
-                        const hh = String(dCut.getHours()).padStart(2, '0');
-                        const mm = String(dCut.getMinutes()).padStart(2, '0');
-                        const cutDateStr = fmtShortDate(r.cutoffDt);
-                        cutLine = `Khóa lúc <strong style="color:#c2410c;">${hh}:${mm} ${cutDow} (${cutDateStr})</strong>`;
+                        const hh = String(dCut.getHours()).padStart(2, '0'), mm = String(dCut.getMinutes()).padStart(2, '0');
+                        when = `Khoá đổi món <b>${hh}:${mm} ${dayShort[dCut.getDay()]} ${fmtShortDate(r.cutoffDt)}</b>`;
                     } else {
-                        cutLine = `<strong style="color:#dc2626;">Khoá cả ngày</strong>`;
+                        when = `<b>Khoá cả ngày</b>`;
                     }
-                    const noteLine = r.note ? `<div class="home-meallock-note">${window.ic3d('survey')} ${escTxt(r.note)}</div>` : '';
-                    return `<div class="home-meallock-subitem">${cutLine}${noteLine}</div>`;
+                    const note = r.note ? `<span class="ml-note">${escTxt(sentence(r.note))}</span>` : '';
+                    return `<div class="ml-cut"><i class="bi bi-lock-fill"></i><div>${when}${note}</div></div>`;
                 }).join('');
 
-                return `<div class="home-meallock-item">
-                    <div class="home-meallock-item-head"><strong>${mealType} ${mealDayStr}</strong></div>
-                    ${subRowsHtml}
+                return `<div class="ml-row">
+                    <div class="ml-date"><b>${dayShort[dMeal.getDay()]}</b><span>${fmtShortDate(lockDate)}</span></div>
+                    <div class="ml-body"><div class="ml-meal">${mealType}</div>${cutHtml}</div>
                 </div>`;
             });
 

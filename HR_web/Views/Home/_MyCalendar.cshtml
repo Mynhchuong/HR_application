@@ -23,10 +23,11 @@
                             : new[] { T("CN", "Sun"), T("T2", "Mon"), T("T3", "Tue"), T("T4", "Wed"), T("T5", "Thu"), T("T6", "Fri"), T("T7", "Sat") },
         leave = T("Nghỉ", "On leave"),
         gp = T("Ra cổng", "Gate pass"),
-        none = T("Không ai nghỉ hay ra cổng ngày này", "No one on leave or out on this day"),
+        tr = T("Đi học", "Training"),
+        none = T("Không ai nghỉ, ra cổng hay đi học ngày này", "No one on leave, out or in training on this day"),
         pending = T("chờ duyệt", "pending"),
         days = T("ngày", "day(s)"),
-        pick = T("Chạm vào 1 ngày để xem ai nghỉ, ai ra cổng", "Tap a day to see who is on leave or out"),
+        pick = T("Chạm vào 1 ngày để xem ai nghỉ, ra cổng, đi học", "Tap a day to see who is on leave, out or in training"),
         search = T("🔍 Tìm tên hoặc mã NV trong ngày này…", "🔍 Search name or code on this day…"),
         notFound = T("Không tìm thấy ai", "No one found"),
         dayFmt = T("{dow}, ngày {d}/{m}", "{dow}, {d}/{m}"),
@@ -48,7 +49,7 @@
 @if (hasTeam)
 {
 <div id="homeTeamCalendar" class="home-mycal mc2 tcal" data-cal-panel="team" data-init-month="@monthKey"
-     data-leave-url="@Url.Action("GetTeamSchedulePage", "Leave")" data-gp-url="@gpData" data-i18n="@i18n">
+     data-leave-url="@Url.Action("GetTeamSchedulePage", "Leave")" data-tr-url="@Url.Action("GetTeamTrainingSchedule", "Leave")" data-gp-url="@gpData" data-i18n="@i18n">
     <div class="home-mycal-header">
         <button type="button" class="mycal-nav" data-nav="prev" aria-label="‹">‹</button>
         <div class="mycal-title">
@@ -58,8 +59,8 @@
         <button type="button" class="mycal-nav" data-nav="next" aria-label="›">›</button>
     </div>
     <div class="home-mycal-grid" data-tcal-grid></div>
-    <div class="tcal-legend"><span><i class="tb l"></i>@T("Số người nghỉ", "On leave")</span><span><i class="tb g"></i>@T("Số người ra cổng", "Gate pass")</span></div>
-    <div class="tcal-hint tcal-tap-hint">@T("Chạm vào 1 ngày để xem danh sách nhân viên nghỉ / ra cổng", "Tap a day to see who is on leave / out")</div>
+    <div class="tcal-legend"><span><i class="tb l"></i>@T("Số người nghỉ", "On leave")</span><span><i class="tb g"></i>@T("Số người ra cổng", "Gate pass")</span><span><i class="tb t"></i>@T("Số người đi học", "Training")</span></div>
+    <div class="tcal-hint tcal-tap-hint">@T("Chạm vào 1 ngày để xem danh sách nhân viên nghỉ / ra cổng / đi học", "Tap a day to see who is on leave, out or in training")</div>
     <div class="home-mycal-actions"><a href="@teamFull" class="mycal-cta">@T("Xem lịch team đầy đủ", "See full team calendar") ›</a></div>
 </div>
 @* 24/12/2026 quản lý xin: chạm ngày -> POPUP danh sách (trước hiện ngay dưới lịch, dễ không thấy) *@

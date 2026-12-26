@@ -14,7 +14,7 @@
 <div class="home-shift-chip @chipExtraClass">
     <span class="home-shift-clock">@Html.Icon3D(s.IsNightShift ? "shift-night" : "shift-day")</span>
     <span class="home-shift-text">
-        @label <strong>@s.ShiftCd</strong>
+        <span class="home-shift-label">@label</span> <strong>@s.ShiftCd</strong>
         @if (!string.IsNullOrEmpty(s.StartTime) && !string.IsNullOrEmpty(s.EndTime))
         {
             <text> · @s.StartTime → @s.EndTime</text>

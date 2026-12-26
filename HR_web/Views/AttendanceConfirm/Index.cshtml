@@ -693,7 +693,7 @@ function getParams(page) {
     };
 }
 
-let lastRenderedRows = null;
+let lastRenderedRows = null, lastListMsg = '';
 
 // Vẽ bảng: trang 1 chèn thêm các dòng "chờ NV tự xác nhận bổ sung tăng ca" (nếu có) lên đầu, dùng
 // chung 1 bảng/1 view với danh sách chấm công thiếu cho gọn — không lặp lại ở các trang sau.
@@ -708,7 +708,7 @@ function renderAttTable(rows, page) {
         : '';
     const normalHtml = rows.length
         ? rows.map((r, i) => buildRow(r, (page - 1) * pageSize + i + 1)).join('')
-        : (suppHtml ? '' : `<tr><td colspan="10" class="text-center text-secondary py-4">Không có dữ liệu</td></tr>`);
+        : (suppHtml ? '' : `<tr><td colspan="10" class="text-center text-secondary py-4">${escHtml(lastListMsg || 'Không có dữ liệu')}</td></tr>`);
     $('#attTableBody').html(suppHtml + normalHtml);
     MobileTableHelper.refresh('attTableBody');
     updateSelCount();
@@ -749,6 +749,7 @@ function loadData(page = 1) {
             totalPages   = res.total_pages || 0;
             canConfirmGlobal = !!res.can_confirm;
             renderSummaryBar(res.summary);
+            lastListMsg = res.message || '';   // vd "Bạn chưa được phân quyền bộ phận…" — hiện thay "Không có dữ liệu"
             renderAttTable(res.data || [], page);
             renderPagination();
         },

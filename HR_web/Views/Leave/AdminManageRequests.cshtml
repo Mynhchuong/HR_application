@@ -564,7 +564,7 @@ function renderLeaves() {
     renderChips('lv');
 
     if (filtered.length === 0) {
-        document.getElementById('lv_tbody').innerHTML = '<tr><td colspan="12" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
+        document.getElementById('lv_tbody').innerHTML = '<tr><td colspan="12" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/mascot/nodata-1.webp") : Url.Content("~/assets/img/mascot/nodata-2.webp"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
         lvUpdateCounts(0);
         document.getElementById('lv_pageInfo').textContent = '';
         return;
@@ -766,7 +766,7 @@ function renderGp() {
     renderChips('gp');
 
     if (filtered.length === 0) {
-        document.getElementById('gp_tbody').innerHTML = '<tr><td colspan="10" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
+        document.getElementById('gp_tbody').innerHTML = '<tr><td colspan="10" class="empty-msg"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/mascot/nodata-1.webp") : Url.Content("~/assets/img/mascot/nodata-2.webp"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có dữ liệu</td></tr>';
         gpUpdateCounts(0);
         document.getElementById('gp_pageInfo').textContent = '';
         return;

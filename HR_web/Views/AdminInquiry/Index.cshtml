@@ -323,7 +323,7 @@ async function loadNormalData(page = 1, silent = false) {
         const items = data.data || [];
         const tbody = document.getElementById('inqTableBody');
         if (!items.length) {
-            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-5"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có hội thoại nào</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-5"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/mascot/nodata-1.webp") : Url.Content("~/assets/img/mascot/nodata-2.webp"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Không có hội thoại nào</td></tr>';
         } else {
             tbody.innerHTML = items.map(i => {
                 const statusCls = i.status === 'OPEN' ? 'open' : 'closed';

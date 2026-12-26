@@ -174,7 +174,7 @@ function changeMonth(delta) {
     loadData(1);
 }
 
-const NO_DATA_IMGS = ['@Url.Content("~/assets/img/illustrations/Chi_nodata.png")', '@Url.Content("~/assets/img/illustrations/A_nodata.png")'];
+const NO_DATA_IMGS = ['@Url.Content("~/assets/img/mascot/nodata-2.webp")', '@Url.Content("~/assets/img/mascot/nodata-1.webp")'];
 function renderNoData(subtitle, colspan) {
     const img = NO_DATA_IMGS[Math.floor(Math.random() * NO_DATA_IMGS.length)];
     const sub = subtitle ? `<p class="text-muted mt-1 mb-0" style="font-size:0.95rem;">${subtitle}</p>` : '';

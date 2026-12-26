@@ -166,7 +166,8 @@ def main(spec_path):
             pg.wait_for_timeout(200)
             png = out / f'_{s["name"]}.png'
             if s.get("clip"):
-                el = pg.query_selector(s["clip"])
+                # chỉ lấy phần tử ĐANG HIỆN (bảng ẩn trên điện thoại / thẻ ẩn trên máy tính có cùng class)
+                el = next((e for e in pg.query_selector_all(s["clip"]) if e.bounding_box()), None)
                 if el is None:
                     missing.append(f'{s["name"]}: clip {s["clip"]}'); pg.screenshot(path=str(png))
                 else:

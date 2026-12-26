@@ -401,7 +401,7 @@ public class GatePassController : ControllerBase
                 new OracleParameter("SE", supervisor_empcd));
 
             if (hasSvScope.FirstOrDefault() == 0)
-                return Ok(new { success = false, message = "Chưa được phân quyền bộ phận" });
+                return Ok(new { success = false, message = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự" });
 
             var scopeFilter = Helpers.OTScopeFilterHelper.ForScopeByTuple(supervisor_empcd, empAlias: "EC", prefix: "SV");
 

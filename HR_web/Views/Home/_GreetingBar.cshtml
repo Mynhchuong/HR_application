@@ -7,11 +7,15 @@
     var hello = isEn ? ExpatText.T(Model.Lang, "Hello") : "Xin chào";
     // Câu chúc ngày lễ trên cảnh — cùng theme layout dùng (ForRequestAsync nhớ theo request + ngôn ngữ, không gọi API lại)
     var wishTheme = await UiTheme.ForRequestAsync(Context, Model.Lang);
+    // Không có theme mùa (26/12/2026, user): khung lời chào trắng trơn khó nhìn -> nền màu nhạt + 1 mascot đang chào,
+    // chọn ngẫu nhiên mỗi lần mở trang (ảnh nhỏ ~15KB ở assets/img/mascot, cắt từ illustrations/).
+    var noTheme = string.IsNullOrEmpty(wishTheme?.Code);
+    var mascot = noTheme ? $"~/assets/img/mascot/hi-{Random.Shared.Next(1, 5)}.webp" : null;
 }
 
 @* Khung lời chào (09/12/2026, user): dòng 1 = "Xin chào 👋" + viên ca làm hôm nay, dòng 2 = câu nhắc.
    Bỏ họ tên — tên đã có ở góc phải header. Viên ca làm nằm trong khung này (không còn partial riêng ở Home). *@
-<div class="home-greeting-bar">
+<div class="home-greeting-bar@(noTheme ? " home-greeting-bar--mascot" : "")">
     <div class="home-greeting-top">
         <div class="home-greeting-hi">@hello 👋</div>
         @if (Model.ShowShift)
@@ -27,4 +31,8 @@
         </div>
     }
     <partial name="_ThemeWish" model="wishTheme" />
+    @if (mascot != null)
+    {
+        <img src="@Url.Content(mascot)" class="home-greeting-mascot" alt="" aria-hidden="true" />
+    }
 </div>

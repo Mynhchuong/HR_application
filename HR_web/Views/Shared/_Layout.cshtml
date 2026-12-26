@@ -1033,7 +1033,7 @@
             (function() {
                 function ymd(x) { return x.getFullYear() + '-' + ('0' + (x.getMonth() + 1)).slice(-2) + '-' + ('0' + x.getDate()).slice(-2); }
                 var t = new Date(), f = new Date(t), e = new Date(t); f.setDate(t.getDate() - 30); e.setDate(t.getDate() - 1);
-                loadBadge('@Url.Action("GetList","AttendanceConfirm")?status=PENDING_MANAGER&page=1&page_size=1&date_from=' + ymd(f) + '&date_to=' + ymd(e),
+                loadBadge('@Url.Action("GetList","AttendanceConfirm")?status=PENDING_MANAGER&page=1&page_size=1&view=mgr&date_from=' + ymd(f) + '&date_to=' + ymd(e),
                     'sideMgrAttBadge', function(d) { return d.total || 0; });
             })();
                 </text>

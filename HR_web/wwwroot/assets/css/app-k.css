@@ -210,3 +210,32 @@ html[data-theme]:not([data-theme=""]) { --ak-hdr-fill: rgba(255, 255, 255, .72);
 /* Chân trang: trong app ẩn chữ "© … Powered by" (trông như web) nhưng GIỮ khoảng đệm chừa chỗ thanh nút dưới */
 html.native-ui .app-footer { font-size: 0 !important; }
 .app-footer { background: transparent !important; }
+
+/* ── Giao diện mặc định dịu mắt (26/12/2026, user: "theme trắng tươi khó nhìn") ─────────────────────────
+   CHỈ khi không bật theme mùa (data-theme vắng / rỗng) — theme mùa giữ nguyên. Trước: menu trái, header, thẻ đều #fff
+   trên nền #f2f4f6/#f8f9fa → thẻ hoà vào nền, cả màn hình một mảng trắng chói. Giờ: nền xám xanh đậm hơn, menu +
+   header trắng ngà có đường kẻ, thẻ trắng có viền mảnh + bóng nhẹ để tách khối. */
+:is(html:not([data-theme]), html[data-theme=""]) {
+    --ak-page: #e9edf3;
+    --ak-frame: #fbfcfd;
+    --ak-card-line: #dfe5ee;
+    --ak-card-shadow: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 14px rgba(15, 23, 42, .05);
+    --header-surface: var(--ak-frame);
+    --header-border: var(--ak-card-line);
+    --hk-bg: var(--ak-page);
+}
+:is(html:not([data-theme]), html[data-theme=""]) body,
+:is(html:not([data-theme]), html[data-theme=""]) body.bg-gray-100,
+:is(html:not([data-theme]), html[data-theme=""]) body:has(.home-page) { background: var(--ak-page) !important; }
+:is(html:not([data-theme]), html[data-theme=""]) #hr-sidebar { background: var(--ak-frame) !important; border-right: 1px solid var(--ak-card-line) !important; box-shadow: none !important; }
+:is(html:not([data-theme]), html[data-theme=""]) #hr-sidebar .sidenav-search-wrap { background: var(--ak-frame) !important; }
+:is(html:not([data-theme]), html[data-theme=""]) .main-body .card,
+:is(html:not([data-theme]), html[data-theme=""]) .home-greeting-bar,
+:is(html:not([data-theme]), html[data-theme=""]) .home-feature-tiles,
+:is(html:not([data-theme]), html[data-theme=""]) .home-summary-card,
+:is(html:not([data-theme]), html[data-theme=""]) .home-mycal {
+    border: 1px solid var(--ak-card-line) !important;
+    box-shadow: var(--ak-card-shadow) !important;
+}
+/* thẻ lồng trong thẻ (card trong card) không nhân đôi bóng */
+:is(html:not([data-theme]), html[data-theme=""]) .main-body .card .card { box-shadow: none !important; }

@@ -116,7 +116,7 @@
     @if (!Model.Any())
     {
         <div class="bl-empty">
-            <img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:150px;display:block;margin:0 auto 12px;opacity:.9;" />
+            <img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/mascot/nodata-1.webp") : Url.Content("~/assets/img/mascot/nodata-2.webp"))" alt="" style="max-width:150px;display:block;margin:0 auto 12px;opacity:.9;" />
             <p>@D("Chưa có bản tin nào.", "No bulletins yet.")</p>
         </div>
     }

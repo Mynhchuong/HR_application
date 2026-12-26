@@ -99,7 +99,9 @@ public class AttendanceConfirmService
         var mainRole = await GetRoleNameAsync(callerEmpCd);
         isAdminOrHr = await SeesWholeCompanyAsync(callerEmpCd, isAdminOrHr, mainRole, view);
         // Trang HR (view=hr) chỉ xem / nhắc / làm lại — không bao giờ có nút Xác nhận.
-        bool canConfirm = view != "hr" && mainRole is not ("Admin" or "HR") && await _approvalConfig.HasApprovalPermissionAsync(mainRole);
+        // Đang xem TOÀN CÔNG TY (vai phòng HR/Admin chưa gán phòng ban…) thì không có nút Xác nhận — xác nhận chỉ trong
+        // phạm vi HR_USERS_DEPT (ManagerConfirmAsync cũng chặn), trước vẫn trả can_confirm=true cho cả công ty (26/12/2026).
+        bool canConfirm = view != "hr" && !isAdminOrHr && mainRole is not ("Admin" or "HR") && await _approvalConfig.HasApprovalPermissionAsync(mainRole);
 
         OTScopeFilterHelper.FilterResult? scopeFilter = null;
         if (!isAdminOrHr)
@@ -112,7 +114,7 @@ public class AttendanceConfirmService
                 return new AttendanceMissingListResponse
                 {
                     success = true, total = 0, page = page, page_size = pageSize, total_pages = 0,
-                    message = "Chưa được phân quyền bộ phận"
+                    message = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự"
                 };
             scopeFilter = OTScopeFilterHelper.ForScopeByTuple(callerEmpCd, empAlias: "B", prefix: "SC");
         }
@@ -378,7 +380,7 @@ public class AttendanceConfirmService
                 r => Convert.ToInt32(r["CNT"]),
                 new OracleParameter("SE", callerEmpCd));
             if (hasScope.FirstOrDefault() == 0)
-                return new OtSuppPendingListResponse { success = true, message = "Chưa được phân quyền bộ phận" };
+                return new OtSuppPendingListResponse { success = true, message = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự" };
             scopeFilter = OTScopeFilterHelper.ForScopeByTuple(callerEmpCd, empAlias: "EC", prefix: "SC");
         }
 

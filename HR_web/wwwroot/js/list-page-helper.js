@@ -253,3 +253,71 @@
     });
 
 }(window, document));
+
+// ── "Không có dữ liệu" dùng chung (26/12/2026) ───────────────────────────────────────────────────────────
+// Trước: 29 view tự chép ảnh mascot, >55 chỗ chỉ in chữ trơn, chỉ tiếng Việt (Expat không hiểu). Giờ TỰ nâng cấp mọi
+// ô trống: ô bảng gộp cột (td[colspan]) / khối .empty-msg, .tc-empty, [class*=empty] chỉ có 1 dòng chữ kiểu
+// "Không có… / Chưa có… / Không tìm thấy… / No …" -> thêm mascot (ngẫu nhiên 2 nhân vật). Câu CHUNG ("Không có dữ liệu",
+// "No data"…) đổi theo ngôn ngữ người xem: vi / en / ko (window.UI_LANG + trExpat từ ExpatText). Câu riêng của trang
+// (vd "Chưa có đợt quà nào") giữ nguyên chữ, chỉ thêm mascot. Trang tự dựng: EmptyState.html(msg) / EmptyState.row(colspan, msg).
+(function (window, document) {
+    'use strict';
+    var base = (window.IC3D_BASE || '/assets/icons/3d/').replace(/assets\/icons\/3d\/?$/, 'assets/img/mascot/');
+    var lang = window.UI_LANG || document.documentElement.lang || 'vi';
+    var tr = function (s) { return (window.trExpat ? window.trExpat(s) : s); };
+    var DEF = lang === 'vi' ? 'Không có dữ liệu' : tr('No data');
+    var GENERIC = ['không có dữ liệu', 'chưa có dữ liệu', 'không tìm thấy dữ liệu', 'không có kết quả', 'không có bản ghi',
+                   'no data', 'no data found', 'no records found', 'no results', 'no result'];
+    var START = /^(✓\s*)?(không có|chưa có|không tìm thấy|no |there (is|are) no)/i;
+    // Chưa gán phạm vi (HR_USERS_DEPT) KHÔNG phải lỗi (26/12/2026): trang hay in "Lỗi: …" màu đỏ -> hiện như thông báo + mascot
+    var NOSCOPE = /chưa được phân quyền bộ phận|department permission has not been set up/i;
+    var NOSCOPE_MSG = lang === 'vi' ? 'Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự.'
+                                    : tr('Your department permission has not been set up. Please contact HR.');
+    var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+    var img = function () { return '<img class="es-img" src="' + base + 'nodata-' + (Math.random() < .5 ? 1 : 2) + '.webp" alt="" aria-hidden="true">'; };
+    function label(text) {
+        var t = (text || '').trim();
+        if (NOSCOPE.test(t)) return NOSCOPE_MSG;
+        return !t || GENERIC.indexOf(t.replace(/[.…!]+$/, '').toLowerCase()) >= 0 ? DEF : t;
+    }
+    window.EmptyState = {
+        html: function (msg) { return '<div class="es-box">' + img() + '<div class="es-text">' + esc(label(msg)) + '</div></div>'; },
+        row: function (colspan, msg) { return '<tr><td colspan="' + (colspan || 1) + '" class="es-cell">' + window.EmptyState.html(msg) + '</td></tr>'; }
+    };
+
+    function eligible(el) {
+        if (el.dataset.es || el.querySelector('img, button, a, input, select, table, .spinner-border')) return false;
+        if (el.closest('.mobile-bottom-nav, #hr-sidebar, .dropdown-menu, select, .modal-header')) return false;
+        // Ngoài ô bảng gộp cột: chỉ khối ĐỦ RỘNG, không nằm trong ô bảng thường — nhãn nhỏ kiểu "Không có ghi chú"
+        // (.rpt-note-empty trong 1 ô báo cáo) mà nhét mascot vào là vỡ bảng.
+        if (!el.matches('td[colspan]')) {
+            if (el.closest('td:not([colspan]), th')) return false;
+            if (getComputedStyle(el).display === 'inline' || el.offsetWidth < 200) return false;
+        }
+        // chỉ chữ (+ icon <i>/<span> trang trí), không có khối con khác
+        for (var i = 0; i < el.children.length; i++) {
+            var c = el.children[i];
+            if (!/^(I|SPAN|BR|B|STRONG|SMALL|EM)$/.test(c.tagName) || c.children.length > 1) return false;
+        }
+        var t = (el.textContent || '').replace(/\s+/g, ' ').trim();
+        return t.length > 0 && t.length <= 160 && (START.test(t) || NOSCOPE.test(t));
+    }
+    function upgrade(el) {
+        el.dataset.es = '1';
+        var t = (el.textContent || '').replace(/\s+/g, ' ').trim().replace(/^✓\s*/, '');
+        el.classList.add('es-cell');
+        el.classList.remove('text-danger');
+        el.innerHTML = '<div class="es-box">' + img() + '<div class="es-text">' + esc(label(t)) + '</div></div>';
+    }
+    var pending = false;
+    function scan() {
+        pending = false;
+        document.querySelectorAll('td[colspan]:not([data-es]), .empty-msg:not([data-es]), .tc-empty:not([data-es]), [class*="empty"]:not([data-es]):not(td):not(tr):not(table):not(body)')
+            .forEach(function (el) { if (eligible(el)) upgrade(el); });
+    }
+    function queue() { if (!pending) { pending = true; (window.requestAnimationFrame || setTimeout)(scan); } }
+    document.addEventListener('DOMContentLoaded', function () {
+        scan();
+        new MutationObserver(queue).observe(document.body, { childList: true, subtree: true });
+    });
+}(window, document));

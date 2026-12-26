@@ -180,7 +180,7 @@ async function load(page){
         const items = data.data || [];
         if (items.length === 0) {
             document.getElementById('anBody').innerHTML =
-                '<tr><td colspan="6" class="an-empty"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A_nodata.png") : Url.Content("~/assets/img/illustrations/Chi_nodata.png"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Chưa có thông báo nào</td></tr>';
+                '<tr><td colspan="6" class="an-empty"><img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/mascot/nodata-1.webp") : Url.Content("~/assets/img/mascot/nodata-2.webp"))" alt="" style="max-width:140px;display:block;margin:0 auto .5rem;opacity:.9;" />Chưa có thông báo nào</td></tr>';
         } else {
             document.getElementById('anBody').innerHTML = items.map(i => {
                 const cntDisplay = i.notiType === 'COMPANY' ? '<span class="text-secondary" style="font-size:.78rem">Toàn cty</span>'

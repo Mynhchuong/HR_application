@@ -1139,7 +1139,7 @@ END;";
                 new OracleParameter("SE", approver_empcd));
 
             if (hasSvScope.FirstOrDefault() == 0)
-                return Ok(new { success = false, message = "Chưa được phân quyền bộ phận" });
+                return Ok(new { success = false, message = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự" });
 
             // Công tác (CT) chỉ Manager/Expat/Admin được duyệt — lấy role của approver để filter.
             // Luôn tính ctAllowed (không chỉ khi filter leave_type=CT tường minh) — bind vào WHERE để
@@ -1994,7 +1994,7 @@ END;";
                 new OracleParameter("SE", approver_empcd));
 
             if (hasSvScope.FirstOrDefault() == 0)
-                return Ok(new { success = false, message = "Chưa được phân quyền bộ phận" });
+                return Ok(new { success = false, message = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự" });
 
             int m = month ?? DateTime.Today.Month;
             int y = year  ?? DateTime.Today.Year;
@@ -2341,7 +2341,7 @@ END;";
                 new OracleParameter("SE", approver_empcd));
 
             if (hasSvScope.FirstOrDefault() == 0)
-                return Ok(new { success = false, message = "Chưa được phân quyền bộ phận" });
+                return Ok(new { success = false, message = "Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự" });
 
             const string sql = @"
                 WITH SCOPE_EMP AS (

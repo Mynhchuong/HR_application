@@ -7,6 +7,7 @@ namespace HR_web.Helpers;
 // Kiểm ảnh chữ ký (22/12/2026). Bản đầu đòi nền sạch → quét 9.342 chữ ký thật bắt nhầm ~53%; thử nhận selfie bằng màu da
 // thì giấy kraft/gỗ bị nhầm. User chốt: BẮT BUỘC KÝ TRÊN GIẤY TRẮNG, còn lại dễ dãi ("giấy trắng thì oke"):
 //   DARK    : ảnh tối đen
+//   FACE    : ảnh có khuôn mặt người (26/12: selfie trước tường trắng lọt luật giấy trắng — Helpers/FaceDetect)
 //   NOPAPER : không thấy giấy trắng (selfie, giấy nâu/màu, ký lên tay... → kèm ảnh mẫu cho NV chụp lại)
 //   BLANK   : có giấy trắng nhưng không thấy nét chữ ký trên giấy
 //   SMALL   : chữ ký quá nhỏ (< 200 px ở ảnh gốc — ảnh được cắt sát chữ ký nên chiếm ít khung hình vẫn được)
@@ -36,6 +37,8 @@ public static class SignatureCheck
                       : "Ảnh quá tối. Chụp ở chỗ sáng hơn.",
         "SMALL" => en ? "The signature is too small. Move the phone closer so the signature is bigger in the photo."
                       : "Chữ ký quá nhỏ. Đưa điện thoại lại gần cho chữ ký to rõ trong ảnh.",
+        "FACE"  => en ? "This is a photo of a person, not a signature. Sign on WHITE paper and take a photo of the signature only (see the example)."
+                      : "Ảnh chụp người, không phải chữ ký. Ký trên GIẤY TRẮNG rồi chụp riêng chữ ký (xem ảnh mẫu).",
         "NOPAPER" => en ? "Please sign on WHITE paper and take the photo again (see the example)."
                         : "Vui lòng ký trên GIẤY TRẮNG rồi chụp lại (xem ảnh mẫu).",
         _       => en ? "This photo cannot be used as a signature." : "Ảnh này không dùng làm chữ ký được.",
@@ -163,6 +166,7 @@ public static class SignatureCheck
 
         string? reason =
               rawBg < MinRawBg          ? "DARK"
+            : FaceDetect.BestScore(img) > 0 ? "FACE"
             : paperFrac < MinPaperFrac  ? "NOPAPER"
             : inkRatio < MinStrokeRatio ? "BLANK"
             : boxPx < MinBoxPx          ? "SMALL"

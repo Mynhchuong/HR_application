@@ -17,11 +17,18 @@
     <PackageReference Include="Microsoft.AspNetCore.Mvc.NewtonsoftJson" Version="9.0.*" />
     <PackageReference Include="SixLabors.ImageSharp" Version="3.1.*" />
 
+    <!-- Nhận khuôn mặt trong ảnh chữ ký (Helpers/FaceDetect) -->
+    <PackageReference Include="Microsoft.ML.OnnxRuntime" Version="1.20.1" />
+
     <!-- Paging -->
     <PackageReference Include="X.PagedList.Mvc.Core" Version="10.*" />
 
     <!-- HTTP Client Factory -->
     <PackageReference Include="Microsoft.Extensions.Http" Version="9.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="Resources\ultraface-320.onnx" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

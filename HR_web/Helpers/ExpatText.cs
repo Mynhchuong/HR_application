@@ -1903,6 +1903,7 @@ public static class ExpatText
         ["No signature found in the photo. Sign with a pen and take the photo again."] = "사진에서 서명을 찾을 수 없습니다. 펜으로 서명한 뒤 다시 촬영하세요.",
         ["The photo is too dark. Take it in a brighter place."] = "사진이 너무 어둡습니다. 더 밝은 곳에서 촬영하세요.",
         ["The signature is too small. Move the phone closer so the signature is bigger in the photo."] = "서명이 너무 작습니다. 휴대폰을 가까이 대고 서명이 크게 보이도록 촬영하세요.",
+        ["This is a photo of a person, not a signature. Sign on WHITE paper and take a photo of the signature only (see the example)."] = "사람 사진은 서명으로 사용할 수 없습니다. 흰 종이에 서명한 뒤 서명만 촬영하세요 (예시 참고).",
         // ── Đánh giá HĐ — màn chấm: hướng dẫn + tiêu đề cột (24/12/2026) ──
         ["What to do"] = "해야 할 일",
         ["Check the HR score — calculated automatically from attendance and discipline"] = "인사 점수 확인 — 근태·징계 기록으로 자동 계산",

@@ -90,7 +90,7 @@
         img:    '@Url.Action("GetSignature", "Image")'
     };
     const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
-    const REASON = { BLANK: 'Không thấy nét chữ ký', DARK: 'Ảnh quá tối', NOPAPER: 'Không ký trên giấy trắng', SMALL: 'Chữ ký quá nhỏ' };
+    const REASON = { BLANK: 'Không thấy nét chữ ký', DARK: 'Ảnh quá tối', NOPAPER: 'Không ký trên giấy trắng', SMALL: 'Chữ ký quá nhỏ', FACE: 'Ảnh chụp người' };
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     const fmtDt = s => { if (!s) return '-'; const d = new Date(s); return isNaN(d) ? '-' : d.toLocaleDateString('vi-VN') + ' ' + d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); };
     // Số đo của Helpers/SignatureCheck (bản "bắt buộc giấy trắng"): bgStd = khung chữ ký/ảnh, colorRatio = tỉ lệ giấy trắng

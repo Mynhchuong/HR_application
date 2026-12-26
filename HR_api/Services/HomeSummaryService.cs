@@ -286,12 +286,13 @@ public class HomeSummaryService
             WHERE R.REQUEST_TYPE = 'LEAVE'
               AND L.SOURCE       = 'SELF'
               AND R.STATUS       = 'PENDING'
+              AND L.EMPCD       <> :SELF_EMP   -- đơn của chính mình do cấp trên duyệt
               AND (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
               {scope.SqlClause}";
 
         var rows = await _oracleService.ExecuteQueryAsync(sql,
             r => Convert.ToInt32(r["CNT"]),
-            scope.Params.ToArray());
+            scope.Params.Append(new OracleParameter("SELF_EMP", empcd)).ToArray());
         return rows.FirstOrDefault();
     }
 
@@ -317,6 +318,7 @@ public class HomeSummaryService
             WHERE R.REQUEST_TYPE = 'LEAVE'
               AND L.SOURCE       = 'SELF'
               AND R.STATUS       = 'PENDING'
+              AND L.EMPCD       <> :SELF_EMP   -- đơn của chính mình do cấp trên duyệt
               AND R.CREATED_DATE >= TRUNC(SYSDATE, 'MM')
               AND R.CREATED_DATE <  ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
               AND (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
@@ -324,7 +326,7 @@ public class HomeSummaryService
 
         var rows = await _oracleService.ExecuteQueryAsync(sql,
             r => Convert.ToInt32(r["CNT"]),
-            scope.Params.ToArray());
+            scope.Params.Append(new OracleParameter("SELF_EMP", empcd)).ToArray());
         return rows.FirstOrDefault();
     }
 
@@ -339,6 +341,7 @@ public class HomeSummaryService
             WHERE R.STATUS = 'PENDING'
               AND (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
               AND TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) = TRUNC(SYSDATE)
+              AND GP.EMPCD <> :SELF_EMP
               -- Không đếm Gate Pass tự tạo theo đơn Công tác (CT) — phiếu này chỉ được duyệt đúng
               -- qua đơn CT bên Nghỉ phép (GatePassController chặn duyệt trực tiếp), đếm vào đây sẽ
               -- kêu quản lý vào nhầm trang duyệt (feedback HR thật, 2026-10-10).
@@ -349,7 +352,7 @@ public class HomeSummaryService
 
         var rows = await _oracleService.ExecuteQueryAsync(sql,
             r => Convert.ToInt32(r["CNT"]),
-            scope.Params.ToArray());
+            scope.Params.Append(new OracleParameter("SELF_EMP", empcd)).ToArray());
         return rows.FirstOrDefault();
     }
 

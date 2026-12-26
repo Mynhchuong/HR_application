@@ -422,6 +422,7 @@ public class GatePassController : ControllerBase
 
             string whereSql = @"
                 WHERE (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
+                  AND GP.EMPCD <> :SELF_EMP   -- phiếu của chính mình do cấp trên duyệt (26/12/2026)
                   AND (TRUNC(NVL(GP.OUT_TIME, GP.IN_TIME)) BETWEEN :D_FROM AND :D_TO
                        -- HR mở ký lại: phiếu qua ngày vẫn hiện ở mọi ngày lọc tới khi ký xong / hết hạn
                        OR (R.STATUS = 'PENDING' AND GP.REAPPROVE_UNTIL >= TRUNC(SYSDATE))
@@ -438,6 +439,7 @@ public class GatePassController : ControllerBase
 
             var baseParams = new List<OracleParameter>
             {
+                new OracleParameter("SELF_EMP",  OracleDbType.Varchar2) { Value = supervisor_empcd },
                 new OracleParameter("D_FROM",    OracleDbType.Date)     { Value = dfrom },
                 new OracleParameter("D_TO",      OracleDbType.Date)     { Value = dto },
                 // "hôm nay" theo giờ API (đồng hồ DB đang chậm ~6-7 phút) — khớp hạn duyệt ca đêm ở Approve

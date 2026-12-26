@@ -1182,6 +1182,7 @@ END;";
             string whereSql = @"
                 WHERE R.REQUEST_TYPE = 'LEAVE'
                   AND L.SOURCE = 'SELF'
+                  AND L.EMPCD <> :SELF_EMP
                   AND (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
                   AND (
                         (R.STATUS <> 'PENDING' AND R.CREATED_DATE >= :D_FROM AND R.CREATED_DATE < :D_TO + 1)
@@ -1200,6 +1201,7 @@ END;";
             string whereSqlNoStatus = @"
                 WHERE R.REQUEST_TYPE = 'LEAVE'
                   AND L.SOURCE = 'SELF'
+                  AND L.EMPCD <> :SELF_EMP
                   AND (EC.RETDAT IS NULL OR EC.RETDAT > TO_CHAR(SYSDATE,'YYYYMMDD'))
                   AND (
                         (R.STATUS <> 'PENDING' AND R.CREATED_DATE >= :D_FROM AND R.CREATED_DATE < :D_TO + 1)
@@ -1215,6 +1217,8 @@ END;";
 
             var baseParams = new List<OracleParameter>
             {
+                // Đơn của chính mình không nằm trong trang duyệt (không tự duyệt được, cấp trên duyệt) — 26/12/2026
+                new OracleParameter("SELF_EMP",  OracleDbType.Varchar2) { Value = approver_empcd },
                 new OracleParameter("CT_ALLOWED", OracleDbType.Int32)   { Value = ctAllowed ? 1 : 0 },
                 new OracleParameter("D_FROM",    OracleDbType.Date)     { Value = dfrom },
                 new OracleParameter("D_TO",      OracleDbType.Date)     { Value = dto },

@@ -854,7 +854,10 @@ const LBL = {
     // nội bộ trình duyệt, không phải JS exception — báo lỗi thật 2026-10-28, Bulletin/Detail/23). Bỏ
     // hẳn bước blob, dùng thẳng <a href download> trỏ URL gốc — để OS/WebView tự xử lý tải file (đã
     // có sẵn WKDownloadDelegate/DownloadListener, không cần JS tự làm lại, đúng NATIVE_HELPER_RULES).
+    // 26/12/2026: <a download> KHÔNG đủ trong app — WKWebView / Android WebView bỏ qua thuộc tính download, ảnh chỉ mở ra
+    // xem. Ảnh bản tin (Image/GetBulletinImage) gọi kèm download=1 -> server trả Content-Disposition: attachment -> app tải thật.
     function downloadImg(src, filename) {
+        if (/GetBulletinImage/i.test(src) && !/[?&]download=/i.test(src)) src += (src.includes('?') ? '&' : '?') + 'download=1';
         const a = document.createElement('a');
         a.href = src;
         a.download = filename || ('bulletin-' + BULLETIN_ID + '.jpg');

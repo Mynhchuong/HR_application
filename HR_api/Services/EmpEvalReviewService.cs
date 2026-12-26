@@ -285,9 +285,19 @@ public class EmpEvalReviewService
 
             // Thử việc: cấp chấm chi tiết đầu tiên phải điền "Công việc hiện tại" (ít nhất 1 việc)
             bool firstDetailed = prevSeq == null;
-            var tasks = (req.TASKS ?? new()).Where(t => !string.IsNullOrWhiteSpace(t.TASK_NAME)).Take(3).ToList();
+            var tasks = (req.TASKS ?? new()).Where(t => !string.IsNullOrWhiteSpace(t.TASK_NAME) || !string.IsNullOrWhiteSpace(t.TASK_NAME_EN)).Take(3).ToList();
             if (!renew && firstDetailed && !req.CONFIRM_ALL && tasks.Count == 0)
                 return (false, "Điền ít nhất 1 công việc chính hiện tại của nhân viên");
+            // 26/12/2026: công việc phải có cả tiếng Anh để Expat chấm sau đọc được (như mô tả công việc Staff tái ký);
+            // cấp đầu là Expat thì chỉ bắt tiếng Anh
+            if (!renew && firstDetailed && !req.CONFIRM_ALL)
+            {
+                bool expatFirst = lv.Lv == "EXPAT";
+                if (tasks.Any(t => string.IsNullOrWhiteSpace(t.TASK_NAME_EN)))
+                    return (false, expatFirst ? "Please enter each main task in English" : "Nhập tên công việc tiếng Anh cho từng công việc (để Expat đọc được)");
+                if (!expatFirst && tasks.Any(t => string.IsNullOrWhiteSpace(t.TASK_NAME)))
+                    return (false, "Nhập tên công việc tiếng Việt cho từng công việc");
+            }
 
             // Tái ký + nhân viên Staff (IS_STAFF): cấp chấm chi tiết đầu tiên phải điền mô tả công
             // việc CẢ tiếng Việt lẫn tiếng Anh, để Expat/HR/quản lý không biết tiếng Việt vẫn đọc
@@ -320,10 +330,12 @@ public class EmpEvalReviewService
                 int i = 0;
                 foreach (var t in tasks)
                     await _db.ExecuteNonQueryAsync(tx, @"
-                        INSERT INTO HRMS.HR_EVAL_CASE_TASK (CASE_ID, SEQ, TASK_NAME, TASK_DETAIL) VALUES (:C, :S, :N, :D)",
+                        INSERT INTO HRMS.HR_EVAL_CASE_TASK (CASE_ID, SEQ, TASK_NAME, TASK_DETAIL, TASK_NAME_EN, TASK_DETAIL_EN) VALUES (:C, :S, :N, :D, :NE, :DE)",
                         new OracleParameter("C", req.CASE_ID), new OracleParameter("S", ++i),
-                        new OracleParameter("N", OracleDbType.NVarchar2) { Value = Cut(t.TASK_NAME!.Trim(), 300) },
-                        new OracleParameter("D", OracleDbType.NVarchar2) { Value = (object?)Cut(t.TASK_DETAIL?.Trim(), 1000) ?? DBNull.Value });
+                        new OracleParameter("N", OracleDbType.NVarchar2) { Value = (object?)Cut(t.TASK_NAME?.Trim(), 300) ?? DBNull.Value },
+                        new OracleParameter("D", OracleDbType.NVarchar2) { Value = (object?)Cut(t.TASK_DETAIL?.Trim(), 1000) ?? DBNull.Value },
+                        new OracleParameter("NE", OracleDbType.NVarchar2) { Value = (object?)Cut(t.TASK_NAME_EN?.Trim(), 300) ?? DBNull.Value },
+                        new OracleParameter("DE", OracleDbType.NVarchar2) { Value = (object?)Cut(t.TASK_DETAIL_EN?.Trim(), 1000) ?? DBNull.Value });
             }
 
             if (needJobDesc)

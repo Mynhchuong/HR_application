@@ -156,6 +156,9 @@ public class EvalTaskInput
     public int     SEQ         { get; set; }
     public string? TASK_NAME   { get; set; }
     public string? TASK_DETAIL { get; set; }
+    // bản tiếng Anh cho Expat chấm sau (26/12/2026, cột đã có từ 02/12)
+    public string? TASK_NAME_EN   { get; set; }
+    public string? TASK_DETAIL_EN { get; set; }
 }
 
 public class EvalSubmitRequest

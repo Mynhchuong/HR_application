@@ -141,7 +141,7 @@
                     return `<td class="c">${a == null ? '—' : lvs ? `<span class="${a.VAL >= lvs.length - 1 ? 'pass' : 'fail'}">Mức ${a.VAL}</span><div class="sub">${esc(lvs[a.VAL - 1] || '')}</div>` : ct === 'POINT' ? `<b>${a.VAL}</b> / ${c.WEIGHT}` : (a.VAL >= 1 ? '<span class="pass">Có</span>' : '<span class="fail">Không</span>')}</td>`;
                 }).join('')}</tr>`).join('')}</tbody></table>`;
         if ((x.tasks || []).length)
-            s += `<div class="sec">Công việc hiện tại</div>` + x.tasks.map(t => `<div><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');
+            s += `<div class="sec">Công việc hiện tại</div>` + x.tasks.map(t => `<div><b>${t.SEQ}. ${esc(t.TASK_NAME || t.TASK_NAME_EN || '')}</b> — ${esc(t.TASK_DETAIL || t.TASK_DETAIL_EN || '')}${t.TASK_NAME_EN && t.TASK_NAME ? ` <i style="color:#64748b">(${esc(t.TASK_NAME_EN)})</i>` : ''}</div>`).join('');
         if (renew && x.wkReady && h.WK_STATUS)
             s += `<div class="sec">Nhân viên xác nhận tái ký</div><div>${esc(WK[h.WK_STATUS] || h.WK_STATUS)}${h.WK_ANSWER_DT ? ' — lúc ' + dmy(h.WK_ANSWER_DT) + ' ' + hm(h.WK_ANSWER_DT) : ''}</div>`;
         // Kết luận HR + khối ký của người chốt: họ tên, mã NV, thời gian, ảnh chữ ký (thiếu ảnh -> "Đã xác nhận trên hệ thống lúc …")

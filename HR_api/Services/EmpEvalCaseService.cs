@@ -950,8 +950,9 @@ public class EmpEvalCaseService
             "SELECT LEVEL_SEQ, CRIT_SEQ, VAL FROM HRMS.HR_EVAL_CASE_ANSWER WHERE CASE_ID = :C ORDER BY LEVEL_SEQ, CRIT_SEQ",
             r => new { LEVEL_SEQ = Convert.ToInt32(r["LEVEL_SEQ"]), CRIT_SEQ = Convert.ToInt32(r["CRIT_SEQ"]), VAL = Convert.ToDecimal(r["VAL"]) }, p());
         var tasks = await _db.ExecuteQueryAsync(
-            "SELECT SEQ, TASK_NAME, TASK_DETAIL FROM HRMS.HR_EVAL_CASE_TASK WHERE CASE_ID = :C ORDER BY SEQ",
-            r => new { SEQ = Convert.ToInt32(r["SEQ"]), TASK_NAME = Str(r["TASK_NAME"]), TASK_DETAIL = Str(r["TASK_DETAIL"]) }, p());
+            "SELECT SEQ, TASK_NAME, TASK_DETAIL, TASK_NAME_EN, TASK_DETAIL_EN FROM HRMS.HR_EVAL_CASE_TASK WHERE CASE_ID = :C ORDER BY SEQ",
+            r => new { SEQ = Convert.ToInt32(r["SEQ"]), TASK_NAME = Str(r["TASK_NAME"]), TASK_DETAIL = Str(r["TASK_DETAIL"]),
+                       TASK_NAME_EN = Str(r["TASK_NAME_EN"]), TASK_DETAIL_EN = Str(r["TASK_DETAIL_EN"]) }, p());
         var logs = await _db.ExecuteQueryAsync(@"
             SELECT G.ACTION, G.LEVEL_SEQ, G.DETAIL, G.ACTOR_EMPCD, G.INST_DT, E.CNAME ACTOR_NAME
               FROM HRMS.HR_EVAL_CASE_LOG G LEFT JOIN HRMS.ECM100 E ON E.EMPCD = G.ACTOR_EMPCD

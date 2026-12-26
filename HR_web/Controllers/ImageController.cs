@@ -51,7 +51,9 @@ public class ImageController : BaseController
         fileName.IndexOfAny(new[] { '/', '\\', ':' }) < 0 &&
         !fileName.Contains("..");
 
-    private IActionResult ServeNetworkImage(string filePath, string fileName)
+    // download = true: trả kèm Content-Disposition: attachment — app iOS (WKDownload -> bảng chia sẻ "Lưu hình ảnh") và
+    // Android (DownloadListener -> thư mục Download) chỉ chuyển sang TẢI khi có header này; thiếu thì chỉ mở ảnh ra xem (26/12/2026)
+    private IActionResult ServeNetworkImage(string filePath, string fileName, bool download = false)
     {
         if (!IsPlainFileName(fileName))
             return NotFound();
@@ -67,7 +69,7 @@ public class ImageController : BaseController
                     ".webp" => "image/webp",
                     _       => "image/jpeg"
                 };
-                return File(bytes, mime);
+                return download ? File(bytes, mime, fileName) : File(bytes, mime);
             }
         }
         catch { return NotFound(); }
@@ -374,12 +376,12 @@ public class ImageController : BaseController
 
     [HttpGet, AllowAnonymous]
     [ResponseCache(Duration = 86400)]
-    public IActionResult GetBulletinImage(string fileName)
+    public IActionResult GetBulletinImage(string fileName, bool download = false)
     {
         if (string.IsNullOrWhiteSpace(fileName) ||
             fileName.Contains("..") || fileName.Contains('/') || fileName.Contains('\\'))
             return NotFound();
-        return ServeNetworkImage(Path.Combine(BulletinFolder, fileName), fileName);
+        return ServeNetworkImage(Path.Combine(BulletinFolder, fileName), fileName, download);
     }
 
     // ── Ảnh chèn trong nội dung Câu trả lời mẫu (CannedReplies) — lưu chung thư mục

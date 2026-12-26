@@ -76,6 +76,10 @@
         ["bulkFail"]          = L("hồ sơ không xử lý được", "could not be processed"),
         ["taskName"]          = L("Công việc chính", "Main task"),
         ["taskDetail"]        = L("Diễn giải", "Description"),
+        ["taskVi"]            = L("Tiếng Việt", "Vietnamese"),
+        ["taskEn"]            = L("Tiếng Anh (cho Expat)", "English (for Expat)"),
+        ["needTaskEn"]        = L("Nhập tên công việc tiếng Anh cho từng công việc (để Expat đọc được)", "Enter each main task in English"),
+        ["needTaskVi"]        = L("Nhập tên công việc tiếng Việt cho từng công việc", "Enter each main task in Vietnamese"),
         ["total"]             = L("Tổng điểm", "Total"),
         ["passLine"]          = L("đạt từ", "pass from"),
         ["finRenew"]          = L("Tái ký", "Renew"),
@@ -735,7 +739,11 @@
         }
 
         if (x.tasks.length && !(editable && cur.firstDetailed && !renew))
-            html += `<div class="rv-sec">${T.tasksView}</div>` + x.tasks.map(t => `<div class="text-sm"><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');
+            // Expat xem bản tiếng Anh, người Việt xem tiếng Việt; bản đó trống thì lấy bản còn lại (26/12/2026)
+            html += `<div class="rv-sec">${T.tasksView}</div>` + x.tasks.map(t => {
+                const en = LANG !== 'vi', n = en ? (t.TASK_NAME_EN || t.TASK_NAME) : (t.TASK_NAME || t.TASK_NAME_EN), d = en ? (t.TASK_DETAIL_EN || t.TASK_DETAIL) : (t.TASK_DETAIL || t.TASK_DETAIL_EN);
+                return `<div class="text-sm"><b>${t.SEQ}. ${esc(n || '')}</b>${d ? ' — ' + esc(d) : ''}</div>`;
+            }).join('');
 
         // Tái ký + Staff: hiện mô tả công việc đã nhập (song ngữ) cho mọi cấp xem sau, trừ chính cấp
         // đang nhập (input bên dưới mới là nơi họ gõ).
@@ -755,8 +763,12 @@
             else html += `<div class="mt-2">${T.total}: <span class="rv-total" id="rvTotal"></span> <span class="rv-sub">(${T.passLine} ${passLine})</span></div>`;
             if (!renew && cur.firstDetailed) html += `<div class="rv-sec">${T.tasks}</div>` + [1, 2, 3].map(i => {
                 const t = x.tasks.find(z => z.SEQ === i) || {};
-                return `<div class="row g-2 mb-1"><div class="col-md-5"><input class="form-control form-control-sm rv-tn" data-i="${i}" maxlength="300" placeholder="${T.taskName} ${i}" value="${esc(t.TASK_NAME || '')}"></div>
-                    <div class="col-md-7"><input class="form-control form-control-sm rv-td" data-i="${i}" maxlength="1000" placeholder="${T.taskDetail}" value="${esc(t.TASK_DETAIL || '')}"></div></div>`;
+                // mỗi việc 2 dòng: tiếng Việt + tiếng Anh (Expat chấm sau đọc được). Cấp đầu là Expat: tiếng Việt không bắt buộc
+                return `<div class="rv-task mb-2"><div class="rv-sub fw-bold mb-1">${T.taskName} ${i}</div>
+                    <div class="row g-2 mb-1"><div class="col-md-5"><input class="form-control form-control-sm rv-tn" data-i="${i}" maxlength="300" placeholder="${T.taskName} — ${T.taskVi}${cur.expatLv ? ' (' + T.optional + ')' : ''}" value="${esc(t.TASK_NAME || '')}"></div>
+                    <div class="col-md-7"><input class="form-control form-control-sm rv-td" data-i="${i}" maxlength="1000" placeholder="${T.taskDetail} — ${T.taskVi}" value="${esc(t.TASK_DETAIL || '')}"></div></div>
+                    <div class="row g-2"><div class="col-md-5"><input class="form-control form-control-sm rv-tne" data-i="${i}" maxlength="300" placeholder="${T.taskName} — ${T.taskEn}" value="${esc(t.TASK_NAME_EN || '')}"></div>
+                    <div class="col-md-7"><input class="form-control form-control-sm rv-tde" data-i="${i}" maxlength="1000" placeholder="${T.taskDetail} — ${T.taskEn}" value="${esc(t.TASK_DETAIL_EN || '')}"></div></div></div>`;
             }).join('');
             if (renew && cur.firstDetailed && cur.isStaff) html += `<div class="rv-sec">${T.jobDesc}</div>
                 <div class="mb-2"><textarea class="form-control form-control-sm" id="rvJobDescVi" rows="4" maxlength="1200" placeholder="${T.jobDescVi}${cur.expatLv ? ' (' + T.optional + ')' : ''}">${esc(h.JOB_DESC_VI || '')}</textarea></div>
@@ -858,9 +870,12 @@
             body.ANSWERS = crit.map(c => ({ CRIT_SEQ: c.SEQ, VAL: Number(ans[c.SEQ]) }));
             body.AGREE = cur.agree;
             if (!renew && cur.firstDetailed) {
-                body.TASKS = [1, 2, 3].map(i => ({ SEQ: i, TASK_NAME: document.querySelector(`.rv-tn[data-i="${i}"]`)?.value.trim(), TASK_DETAIL: document.querySelector(`.rv-td[data-i="${i}"]`)?.value.trim() }))
-                                      .filter(t => t.TASK_NAME);
+                const v = (c, i) => document.querySelector(`.${c}[data-i="${i}"]`)?.value.trim() || '';
+                body.TASKS = [1, 2, 3].map(i => ({ SEQ: i, TASK_NAME: v('rv-tn', i), TASK_DETAIL: v('rv-td', i), TASK_NAME_EN: v('rv-tne', i), TASK_DETAIL_EN: v('rv-tde', i) }))
+                                      .filter(t => t.TASK_NAME || t.TASK_NAME_EN);
                 if (!body.TASKS.length) { window.showToast?.(T.needTask, 'warning'); return; }
+                if (body.TASKS.some(t => !t.TASK_NAME_EN)) { window.showToast?.(T.needTaskEn, 'warning'); return; }
+                if (!cur.expatLv && body.TASKS.some(t => !t.TASK_NAME)) { window.showToast?.(T.needTaskVi, 'warning'); return; }
             }
             if (renew && cur.firstDetailed && cur.isStaff) {
                 body.JOB_DESC_VI = document.getElementById('rvJobDescVi')?.value.trim() || '';

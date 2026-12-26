@@ -740,7 +740,7 @@
                 }).join('')}</tr>`).join('') + '</tbody></table>' : '')
             : '<div class="ec-sub">Chưa gửi đánh giá / tổ không có người chấm.</div>';
 
-        if (x.tasks.length) html += `<div class="dt-sec">Công việc hiện tại</div>` + x.tasks.map(t => `<div class="text-sm"><b>${t.SEQ}. ${esc(t.TASK_NAME || '')}</b> — ${esc(t.TASK_DETAIL || '')}</div>`).join('');
+        if (x.tasks.length) html += `<div class="dt-sec">Công việc hiện tại</div>` + x.tasks.map(t => `<div class="text-sm"><b>${t.SEQ}. ${esc(t.TASK_NAME || t.TASK_NAME_EN || '')}</b> — ${esc(t.TASK_DETAIL || t.TASK_DETAIL_EN || '')}${t.TASK_NAME_EN && t.TASK_NAME ? ` <i style="color:#64748b">(${esc(t.TASK_NAME_EN)})</i>` : ''}</div>`).join('');
 
         const redoLv = x.levels.filter(l => ['DONE', 'TIMEOUT'].includes(l.STATUS));   // chỉ cấp đã qua
         if (['IN_PROGRESS', 'WAITING_HR'].includes(h.STATUS) && redoLv.length) {

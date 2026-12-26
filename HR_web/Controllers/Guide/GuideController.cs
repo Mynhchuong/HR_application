@@ -26,7 +26,27 @@ public class GuideController : BaseController
     public async Task<IActionResult> Index()
     {
         var list = await _service.GetListAsync();
+        // + bài hướng dẫn trong code (wwwroot/guides), chỉ bài đúng vai trò người xem, theo ngôn ngữ tài khoản
+        var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
+        var lang = CurrentUser?.UiLang ?? "vi";
+        list.AddRange(HR_web.Helpers.CodeGuides.ForUser(env, CurrentUser).Select(d => new GuideModel
+        {
+            DocSlug = d.Slug, TITLE = d.Pick(d.Title, lang), CATEGORY = d.Pick(d.Category, lang), DISPLAY_ORDER = d.Order, IS_ACTIVE = 1
+        }));
         return View(list);
+    }
+
+    // GET /Guide/Doc/{slug} — bài hướng dẫn trong code; dùng lại giao diện trang Detail
+    [HttpGet("/Guide/Doc/{slug}")]
+    public IActionResult Doc(string slug)
+    {
+        var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
+        var d = HR_web.Helpers.CodeGuides.Find(env, slug ?? "");
+        if (d == null || !HR_web.Helpers.CodeGuides.CanSee(d, CurrentUser)) return RedirectToAction("Index");
+        var lang = CurrentUser?.UiLang ?? "vi";
+        var html = HR_web.Helpers.CodeGuides.Html(env, d, lang, Url.Content($"~/guides/{d.Slug}/"));
+        if (html == null) return RedirectToAction("Index");
+        return View("Detail", new GuideModel { DocSlug = d.Slug, TITLE = d.Pick(d.Title, lang), CATEGORY = d.Pick(d.Category, lang), CONTENT = html, IS_ACTIVE = 1 });
     }
 
     public async Task<IActionResult> Detail(int id)

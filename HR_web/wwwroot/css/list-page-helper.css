@@ -240,3 +240,12 @@
 @media (min-width: 992px) {
     .dropdown.dropdown [data-bs-popper-config*='"fixed"'] + .dropdown-menu.show { margin-top: 0 !important; }
 }
+
+/* Nút "?" mở hướng dẫn của trang (Helpers/CodeGuides.GuideHelp) — đặt cạnh tiêu đề trang */
+.guide-help-btn { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 50%;
+    background: #e0f2fe; color: #0284c7; font-size: 1.05rem; vertical-align: middle; margin-left: 6px; text-decoration: none; }
+.guide-help-btn:hover { background: #bae6fd; color: #0369a1; }
+/* Nút "?" trên thanh trên cùng (_Layout, CodeGuides.GuideHelpForPage): cùng hàng tiêu đề, tiêu đề tự cắt "…" */
+.header-title-wrap:has(.guide-help-btn) { display: flex; align-items: center; }
+.header-title-wrap .header-title { min-width: 0; }
+.header-title-wrap .guide-help-btn { flex-shrink: 0; width: 26px; height: 26px; font-size: .95rem; margin-left: 6px; }

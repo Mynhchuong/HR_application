@@ -1,0 +1,6 @@
+{
+  "category": { "vi": "Phát quà", "en": "Gifts", "ko": "선물" },
+  "title":    { "vi": "Xác nhận đã nhận quà", "en": "Confirm you received a gift", "ko": "선물 수령 확인" },
+  "roles":    ["Worker", "Clerk", "Manager", "Expat"],
+  "order":    10
+}

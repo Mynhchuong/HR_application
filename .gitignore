@@ -200,3 +200,6 @@ HR_api/Scripts/create_org_chart.sql
 *.command
 local.conf
 publish.conf
+
+# Skill feature-guide: hình gộp tự kiểm, không deploy
+HR_web/wwwroot/guides/**/_review.png

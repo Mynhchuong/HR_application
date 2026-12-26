@@ -453,7 +453,7 @@
             <div class="guide-grid">
                 @foreach (var item in group.OrderBy(i => i.DISPLAY_ORDER).ThenBy(i => i.ID))
                 {
-                    <a href="@Url.Action("Detail", "Guide", new { id = item.ID })" class="guide-card" data-t="@item.TITLE">
+                    <a href="@(item.DocSlug != null ? Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(item.DocSlug)) : Url.Action("Detail", "Guide", new { id = item.ID }))" class="guide-card" data-t="@item.TITLE">
                         <div class="guide-card-icon @(item.IS_VIDEO == "Y" ? "vid" : "")">
                             <span class="material-symbols-rounded">@(item.IS_VIDEO == "Y" ? "play_circle" : "menu_book")</span>
                         </div>

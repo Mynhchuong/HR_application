@@ -14,6 +14,8 @@ public class GuideModel
     public string? UPDT_ID { get; set; }
     public DateTime? UPDT_DT { get; set; }
     public string? UPDT_FULL_NAME { get; set; }
+    /// <summary>Bài hướng dẫn nằm trong code (wwwroot/guides/&lt;slug&gt;, Helpers/CodeGuides) — có giá trị thì link sang /Guide/Doc/slug.</summary>
+    public string? DocSlug { get; set; }
 }
 
 public class SaveGuideRequest

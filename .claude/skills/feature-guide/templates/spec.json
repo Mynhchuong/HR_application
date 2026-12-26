@@ -1,0 +1,12 @@
+{
+  "out": "HR_web/wwwroot/guides/phat-qua-xac-nhan",
+  "base": "http://localhost:5050",
+  "login": { "empcd": "24092522", "role": "Worker", "name": "Nguyen Van A" },
+  "shots": [
+    {
+      "name": "1", "url": "/Gift/MyGifts", "width": 390, "height": 844, "wait": 1500,
+      "blur": [".ep-av"], "text": { ".vni-font.fw-bold": "Nguyễn Văn A" },
+      "clip": ".gf-item", "marks": [{ "sel": ".gf-item .btn-success", "n": 1 }]
+    }
+  ]
+}

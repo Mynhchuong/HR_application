@@ -1,0 +1,204 @@
+@{
+    ViewData["Title"] = "Nghỉ việc";
+}
+@* Nghỉ việc (26/12/2026) — trang HR (desktop, chỉ đọc ERP):
+   Tab "Đơn xin nghỉ việc" = SQL resignform (EBM311) · Tab "Đã nghỉ việc" = SQL retireform (ECM100.RETDAT) + tick nhiều người -> In Quyết định nghỉ việc
+   (mỗi người 1 trang A4, Views/Resign/Print.cshtml). Họ tên Tổng Giám Đốc in dưới chỗ ký: HR gõ 1 lần, máy nhớ (localStorage). *@
+
+@section Styles {
+<style>
+    .rs-tabs { display: flex; gap: .5rem; }
+    .rs-tabs button { border: 1px solid rgba(255,255,255,.6); background: transparent; color: #fff; border-radius: 999px; padding: .25rem .9rem; font-size: .82rem; font-weight: 700; }
+    .rs-tabs button.on { background: #fff; color: #1e40af; }
+    .rs-hd-btn { background: #fff; color: #344767; font-weight: 600; height: 34px; }
+    .filter-bar .form-control, .filter-bar .form-select { border: 1px solid #cbd5e1 !important; border-radius: 8px; padding: .32rem .6rem !important; background-color: #fff; }
+    #rsBody td { vertical-align: middle; font-size: .82rem; }
+    .rs-sub { font-size: .72rem; color: #64748b; }
+    .rs-st { display: inline-block; border-radius: 6px; padding: .05rem .45rem; font-size: .7rem; font-weight: 700; }
+    .rs-st.ok { background: #dcfce7; color: #166534; } .rs-st.no { background: #fee2e2; color: #991b1b; }
+    .rs-st.wait { background: #fef3c7; color: #92400e; } .rs-st.void { background: #e2e8f0; color: #475569; }
+    .rs-ck { width: 1.1rem; height: 1.1rem; cursor: pointer; accent-color: #2563eb; }
+    .rs-print { display: flex; align-items: center; gap: .5rem; }
+    .rs-print input { width: 210px; }
+    #rsPrint { background: #2563eb !important; color: #fff !important; box-shadow: none; }
+    #rsPrint:disabled { background: #94a3b8 !important; }
+    #rsBody td.w { white-space: normal; max-width: 230px; }
+</style>
+}
+
+<div class="container-fluid py-4">
+    <div class="card my-4">
+        <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
+            <div class="bg-gradient-info shadow-info border-radius-lg pt-3 pb-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-3 flex-wrap">
+                    <h6 class="text-white mb-0"><i class="bi bi-person-dash me-1"></i> Nghỉ việc</h6>
+                    <div class="rs-tabs">
+                        <button type="button" data-tab="retired" class="on">Đã nghỉ việc · In quyết định</button>
+                        <button type="button" data-tab="list">Đơn xin nghỉ việc</button>
+                    </div>
+                </div>
+                <button type="button" class="btn btn-sm mb-0 rs-hd-btn" id="rsExport"><i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel</button>
+            </div>
+        </div>
+
+        <div class="px-3 pt-3 pb-2 d-flex flex-wrap align-items-end gap-3 filter-bar" style="background:#f8fafc;border-bottom:1px solid #e9ecef;">
+            <div><label class="form-label small fw-bold mb-1 text-primary" id="fDateLbl">Ngày nghỉ từ</label>
+                <div class="d-flex gap-1 align-items-center"><input type="date" id="fFrom" class="form-control form-control-sm"> → <input type="date" id="fTo" class="form-control form-control-sm"></div></div>
+            <div><label class="form-label small fw-bold mb-1 text-primary">Tìm nhân viên</label>
+                <input type="text" id="fSearch" class="form-control form-control-sm" placeholder="Mã NV hoặc tên (không dấu cũng được)" style="width:240px"></div>
+            <div><label class="form-label small fw-bold mb-1 text-primary">Bộ phận</label>
+                <select id="fDept" class="form-select form-select-sm" style="max-width:220px"><option value="">Tất cả</option></select></div>
+            <div id="fPrintedW"><label class="form-label small fw-bold mb-1 text-primary">Quyết định</label>
+                <select id="fPrinted" class="form-select form-select-sm"><option value="">Tất cả</option><option value="no">Chưa in</option><option value="yes">Đã in</option></select></div>
+            <div id="fStatusW" style="display:none"><label class="form-label small fw-bold mb-1 text-primary">Trạng thái</label>
+                <select id="fStatus" class="form-select form-select-sm"><option value="">Tất cả</option><option value="wait">Chờ duyệt</option><option value="ok">Đã duyệt</option><option value="no">Không duyệt</option><option value="void">Đã huỷ</option></select></div>
+            <div class="ms-auto rs-print" id="rsPrintW">
+                <div><label class="form-label small fw-bold mb-1 text-primary">Họ tên Tổng Giám Đốc (in dưới chỗ ký)</label>
+                    <input type="text" id="fGm" class="form-control form-control-sm" maxlength="60" placeholder="Gõ 1 lần, máy tự nhớ"></div>
+                <button type="button" class="btn btn-sm btn-primary mb-0 align-self-end" id="rsPrint" disabled><i class="bi bi-printer me-1"></i> Xem &amp; in (<span id="rsSelN">0</span>)</button>
+            </div>
+        </div>
+
+        <div class="card-body px-0 pb-2 pt-0">
+            <div class="table-responsive" style="max-height:65vh">
+                <table class="table align-items-center mb-0 w-100 table-hover">
+                    <thead style="position:sticky;top:0;background:#fff;z-index:2"><tr id="rsHead"></tr></thead>
+                    <tbody id="rsBody"></tbody>
+                </table>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mt-3 px-4">
+                <span class="text-sm text-secondary" id="rsInfo"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+<script>
+(function () {
+    const URL_LIST = '@Url.Action("List", "Resign")', URL_RET = '@Url.Action("Retired", "Resign")',
+          URL_PRINT = '@Url.Action("Print", "Resign")', URL_XLS = '@Url.Action("Export", "Resign")';
+    const GM_KEY = 'hr_resign_gm';
+    const GM_DEFAULT = 'KIM SUNYOUP';   // Tổng Giám Đốc 06090118 (user 26/12/2026) — HR sửa ô thì máy nhớ tên mới
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fold = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd');
+    const dmy = s => s && s.length === 8 ? `${s.slice(6)}/${s.slice(4, 6)}/${s.slice(0, 4)}` : (s || '');
+    const iso = d => d.toISOString().slice(0, 10);
+    const fmtDt = s => s ? `${s.slice(11, 16)} ${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
+    const TH = (t, cls) => `<th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 ${cls || ''}">${t}</th>`;
+
+    let tab = 'retired', rows = [], sel = new Set();
+    $('fGm').value = GM_DEFAULT;
+    try { const v = localStorage.getItem(GM_KEY); if (v) $('fGm').value = v; } catch (e) { }
+    $('fGm').addEventListener('input', () => { try { localStorage.setItem(GM_KEY, $('fGm').value.trim()); } catch (e) { } });
+
+    // Mặc định: tháng này (đơn xin nghỉ có ngày nghỉ ở tương lai -> tới cuối tháng sau)
+    function setDefaultDates() {
+        const n = new Date(), first = new Date(n.getFullYear(), n.getMonth(), 1, 12);
+        const last = tab === 'list' ? new Date(n.getFullYear(), n.getMonth() + 2, 0, 12) : new Date(n.getFullYear(), n.getMonth() + 1, 0, 12);
+        $('fFrom').value = iso(first); $('fTo').value = iso(last);
+    }
+
+    function status(r) {
+        if (r.INVALID === 'Y') return ['void', 'Đã huỷ'];
+        if (r.APPROVAL === 'Y') return ['ok', 'Đã duyệt'];
+        if (r.APPROVAL === 'N') return ['no', 'Không duyệt'];
+        return ['wait', 'Chờ duyệt'];
+    }
+
+    // in được MỌI đơn, kể cả chưa duyệt (HR 26/12/2026: có NV xin nghỉ đúng ngày làm cuối — ERP chưa cắt tên, HR in luôn đưa NV ký mang về).
+    // Giữ hàm để sau này HR muốn giới hạn lại thì sửa 1 chỗ.
+    const canPrint = r => true;
+    const qdCell = r => r.PRINT_COUNT == null ? '<span class="rs-sub">—</span>' : r.PRINT_COUNT > 0
+        ? `<span class="rs-st ok">Đã in${r.PRINT_COUNT > 1 ? ' ' + r.PRINT_COUNT + ' lần' : ''}</span><div class="rs-sub">${esc(fmtDt(r.LAST_PRINT_DT))} · ${esc(r.LAST_PRINT_BY || '')}</div>`
+        : (canPrint(r) ? '<span class="rs-st wait">Chưa in</span>' : '<span class="rs-sub">—</span>');
+
+    function head() {
+        $('rsHead').innerHTML = tab === 'retired'
+            ? `<th class="px-3" style="width:36px"><input type="checkbox" class="rs-ck" id="ckAll" title="Chọn tất cả đang hiện"></th>` +
+              TH('Nhân viên') + TH('Bộ phận') + TH('Ngày nghỉ · thâm niên') + TH('Lý do') + TH('Nơi cư trú (theo đơn)') + TH('Quyết định')
+            : `<th class="px-3" style="width:36px"><input type="checkbox" class="rs-ck" id="ckAll" title="Chọn tất cả đơn đang hiện"></th>` +
+              TH('Nhân viên') + TH('Bộ phận') + TH('Ngày nhập') + TH('Ngày xin nghỉ') + TH('Lý do') + TH('Liên hệ') + TH('Trạng thái') + TH('Quyết định');
+        if ($('ckAll')) $('ckAll').onchange = e => { visible().filter(canPrint).forEach(r => e.target.checked ? sel.add(r.EMPCD) : sel.delete(r.EMPCD)); render(); };
+    }
+
+    function visible() {
+        const q = fold($('fSearch').value.trim()), dept = $('fDept').value, st = $('fStatus').value, pr = $('fPrinted').value;
+        return rows.filter(r => (!q || fold(r.EMPCD + ' ' + r.CNAME).includes(q)) && (!dept || r.DEPTNM === dept) && (tab !== 'list' || !st || status(r)[0] === st)
+            && (!pr || (pr === 'yes' ? r.PRINT_COUNT > 0 : canPrint(r) && !(r.PRINT_COUNT > 0))));
+    }
+
+    function render() {
+        const list = visible();
+        $('rsBody').innerHTML = list.length ? list.map(r => tab === 'retired' ? `<tr>
+                <td class="px-3"><input type="checkbox" class="rs-ck" data-e="${esc(r.EMPCD)}" ${sel.has(r.EMPCD) ? 'checked' : ''}></td>
+                <td class="px-2"><b>${esc(r.CNAME)}</b><div class="rs-sub">${esc(r.EMPCD)} · ${r.SEXGB === 'F' ? 'Nữ' : 'Nam'} · ${dmy(r.BIRTHDAT)}</div>
+                    <div class="rs-sub">BHXH ${esc(r.OLDAGE_NO || '—')}${r.JUMINNO && r.JUMINNO !== r.OLDAGE_NO ? ' · ĐD ' + esc(r.JUMINNO) : ''}</div></td>
+                <td class="px-2 w">${esc(r.DEPTNM)}<div class="rs-sub">${esc([r.TEAMNM, r.WORKNM].filter(Boolean).join(' · '))}</div></td>
+                <td class="px-2"><b>${dmy(r.RETDAT)}</b><div class="rs-sub">Vào ${dmy(r.IGENTDAT)} · ${esc(r.SENIORITY || '')}</div></td>
+                <td class="px-2 w">${esc(r.RET_NEW || '')}${r.RESG_REASON ? `<div class="rs-sub">Đơn: ${esc(r.RESG_REASON)}</div>` : ''}</td>
+                <td class="px-2 w">${esc(r.RESG_ADDR || [r.ADDRESS_ETC, r.WARD, r.PROVINCE].filter(Boolean).join(', '))}
+                    ${r.RESG_ADDR ? '' : '<div class="rs-sub">(hộ khẩu — không có đơn)</div>'}</td>
+                <td class="px-2">${qdCell(r)}</td></tr>`
+            : (() => { const [c, t] = status(r); return `<tr>
+                <td class="px-3">${canPrint(r) ? `<input type="checkbox" class="rs-ck" data-e="${esc(r.EMPCD)}" ${sel.has(r.EMPCD) ? 'checked' : ''}>` : ''}</td>
+                <td class="px-2"><b>${esc(r.CNAME)}</b><div class="rs-sub">${esc(r.EMPCD)} · Số đơn ${esc(r.STT || '')}</div></td>
+                <td class="px-2 w">${esc(r.DEPTNM)}<div class="rs-sub">${esc([r.TEAMNM, r.WORKNM].filter(Boolean).join(' · '))}</div></td>
+                <td class="px-2">${dmy(r.INPUT_DAT)}</td><td class="px-2"><b>${dmy(r.RESG_DAT)}</b></td>
+                <td class="px-2" style="max-width:240px;white-space:normal">${esc(r.REASON || '')}</td>
+                <td class="px-2">${esc(r.TELEPHONE || '')}<div class="rs-sub" style="max-width:240px;white-space:normal">${esc(r.ADDR || '')}</div></td>
+                <td class="px-2"><span class="rs-st ${c}">${t}</span>${r.TAX_COMMIT === 'Y' ? '<div class="rs-sub">Có cam kết thuế</div>' : ''}${r.RETDAT ? `<div class="rs-sub">ERP nghỉ ${dmy(r.RETDAT)}</div>` : ''}</td>
+                <td class="px-2">${qdCell(r)}</td></tr>`; })()).join('')
+            : `<tr><td colspan="9" class="text-center text-muted py-4">Không có dữ liệu</td></tr>`;
+        $('rsBody').querySelectorAll('input[data-e]').forEach(c => c.onchange = () => { c.checked ? sel.add(c.dataset.e) : sel.delete(c.dataset.e); upd(); });
+        $('rsInfo').textContent = `${list.length} / ${rows.length} ${tab === 'retired' ? 'người đã nghỉ' : 'đơn'}`;
+        upd();
+    }
+    function upd() {
+        $('rsSelN').textContent = sel.size; $('rsPrint').disabled = sel.size === 0;
+        const ck = $('ckAll'); if (ck) { const v = visible().filter(canPrint); ck.checked = v.length > 0 && v.every(r => sel.has(r.EMPCD)); }
+    }
+
+    async function load() {
+        if (!$('fFrom').value || !$('fTo').value) return;
+        $('rsBody').innerHTML = `<tr><td colspan="9" class="text-center py-5"><div class="spinner-border text-info"></div></td></tr>`;
+        try {
+            const res = await (await fetch(`${tab === 'retired' ? URL_RET : URL_LIST}?from=${$('fFrom').value}&to=${$('fTo').value}`)).json();
+            if (!res.success) { rows = []; showToast(res.message || 'Lỗi tải dữ liệu', 'error'); }
+            else rows = res.data || [];
+        } catch (e) { rows = []; showToast('Lỗi kết nối', 'error'); }
+        const keep = $('fDept').value;
+        $('fDept').innerHTML = '<option value="">Tất cả</option>' + [...new Set(rows.map(r => r.DEPTNM).filter(Boolean))].sort().map(d => `<option>${esc(d)}</option>`).join('');
+        if ([...$('fDept').options].some(o => o.value === keep)) $('fDept').value = keep;
+        render();
+    }
+
+    function setTab(t) {
+        tab = t; sel.clear();
+        document.querySelectorAll('.rs-tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
+        $('fDateLbl').textContent = t === 'retired' ? 'Ngày nghỉ từ' : 'Ngày xin nghỉ từ';
+        $('fStatusW').style.display = t === 'list' ? '' : 'none';
+        $('fPrintedW').style.display = '';
+
+        setDefaultDates(); head(); load();
+    }
+
+    document.querySelectorAll('.rs-tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+    ['fFrom', 'fTo'].forEach(id => $(id).addEventListener('change', load));
+    // in xong quay lại tab này -> tải lại để cột "Quyết định" hiện giờ in mới
+    let printedAt = 0;
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && printedAt) { printedAt = 0; setTimeout(load, 800); } });
+    ['fSearch', 'fDept', 'fStatus', 'fPrinted'].forEach(id => $(id).addEventListener(id === 'fSearch' ? 'input' : 'change', render));
+    $('rsPrint').onclick = () => {
+        const order = [...new Set(rows.filter(r => sel.has(r.EMPCD)).map(r => r.EMPCD))];   // 1 NV nhiều đơn -> in 1 lần   // in theo thứ tự đang hiện trong bảng
+        if (!$('fGm').value.trim()) showToast('Chưa nhập họ tên Tổng Giám Đốc — chỗ ký sẽ để trống', 'warning');
+        printedAt = Date.now();
+        window.open(`${URL_PRINT}?empcds=${encodeURIComponent(order.join(','))}&gm=${encodeURIComponent($('fGm').value.trim())}`, '_blank');
+    };
+    $('rsExport').onclick = () => { location.href = `${URL_XLS}?tab=${tab}&from=${$('fFrom').value}&to=${$('fTo').value}`; };
+
+    setTab('retired');
+})();
+</script>
+}

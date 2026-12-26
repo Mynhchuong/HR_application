@@ -1,0 +1,126 @@
+@model List<Newtonsoft.Json.Linq.JObject>
+@{
+    Layout = null;
+    // In Quyết định nghỉ việc (26/12/2026) — bố cục theo "QUYẾT ĐỊNH THÔI VIỆC.docx" của HR (bản Word trộn thư, font VNI),
+    // chữ Unicode, mỗi người 1 trang A4 để công nhân ký. Ô lấy từ dữ liệu: xem ResignController (HR_api) + bảng HR đã chốt.
+    string gm = ViewBag.Gm as string ?? "";
+    string V(Newtonsoft.Json.Linq.JObject r, string k) => r[k]?.Type == Newtonsoft.Json.Linq.JTokenType.Null ? "" : (r[k]?.ToString() ?? "").Trim();
+    string Dmy(string s) => s.Length == 8 ? $"{s[6..]}/{s[4..6]}/{s[..4]}" : s;
+    var now = DateTime.Now;
+    string printDate = $"Tp. Hồ Chí Minh, ngày {now:dd} tháng {now:MM} năm {now:yyyy}";
+}
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Quyết định nghỉ việc (@Model.Count)</title>
+<style>
+    @@page { size: A4; margin: 15mm 15mm 12mm 20mm; }
+    :root { color-scheme: light; }
+    body { margin: 0; background: #e5e7eb; font-family: "Times New Roman", Times, serif; color: #000; }
+    .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: 12px; align-items: center; padding: 10px 16px; background: #1e293b; color: #fff;
+           font: 600 14px/1.3 -apple-system, "Segoe UI", Roboto, sans-serif; }
+    .bar button { border: 0; border-radius: 8px; padding: 8px 16px; font: inherit; cursor: pointer; background: #22c55e; color: #fff; }
+    .bar .warn { color: #fde68a; font-weight: 500; }
+    .page { width: 210mm; min-height: 297mm; box-sizing: border-box; padding: 15mm 15mm 12mm 20mm; margin: 16px auto; background: #fff;
+            box-shadow: 0 2px 12px rgba(0,0,0,.15); font-size: 13pt; line-height: 1.38; }
+    .hdr { display: flex; justify-content: space-between; }
+    .hdr .l { width: 46%; white-space: nowrap; } .hdr .r { width: 54%; text-align: center; white-space: nowrap; }
+    .i { font-style: italic; } .u { text-decoration: underline; }
+    h1 { text-align: center; font-size: 15pt; margin: 22px 0 14px; }
+    h2 { text-align: center; font-size: 15pt; font-style: italic; margin: 18px 0 12px; }
+    .cc p { margin: 0 0 2px 18px; font-style: italic; }
+    .body p { margin: 0; font-style: italic; }
+    .dieu { margin-top: 12px !important; }
+    .sign { display: flex; justify-content: space-between; align-items: flex-start; margin-top: 4px; }
+    .sign .recv { padding-top: 1.38em; }                    /* bắt đầu ngang dòng TỔNG GIÁM ĐỐC */
+    .sign .who { width: 50%; text-align: center; }
+    .sign .gm { margin-top: 125px; font-weight: bold; min-height: 1.4em; }   /* chừa chỗ đóng mộc + ký (~3,3 cm) */
+    .empty { max-width: 600px; margin: 60px auto; padding: 24px; background: #fff; border-radius: 12px; font: 15px/1.5 -apple-system, "Segoe UI", sans-serif; text-align: center; }
+    @@media print {
+        body { background: #fff; }
+        .bar { display: none; }
+        .page { width: auto; min-height: 0; margin: 0; padding: 0; box-shadow: none; page-break-after: always; break-after: page; }
+        .page:last-child { page-break-after: auto; break-after: auto; }
+    }
+</style>
+</head>
+<body>
+@if (Model.Count == 0)
+{
+    <div class="empty">@(ViewBag.Error ?? "Không có nhân viên nào để in. Quay lại trang Nghỉ việc, tick chọn người cần in.")</div>
+}
+else
+{
+    <div class="bar">
+        <button type="button" id="btnPrint">🖨 In @Model.Count quyết định</button>
+        <span>Đang xem trước · mỗi người 1 trang A4 — bấm In mới tính là đã in</span>
+        @if (string.IsNullOrEmpty(gm)) { <span class="warn">Chưa nhập họ tên Tổng Giám Đốc — chỗ ký để trống</span> }
+    </div>
+    @foreach (var r in Model)
+    {
+        var name = V(r, "CNAME");
+        var addr = V(r, "RESG_ADDR");
+        if (addr == "") addr = string.Join(", ", new[] { V(r, "ADDRESS_ETC"), V(r, "WARD"), V(r, "PROVINCE") }.Where(x => x != ""));
+        var dept = string.Join(" - ", new[] { V(r, "DEPTNM"), V(r, "TEAMNM"), V(r, "WORKNM") }.Where(x => x != ""));
+        var stt = V(r, "STT");
+        // in từ tab Đơn xin nghỉ việc (đơn đã duyệt) lúc ERP chưa có ngày nghỉ -> ngày xin nghỉ + lý do trong đơn
+        var retDat = V(r, "RETDAT"); if (retDat == "") retDat = V(r, "RESG_DAT");
+        var reason = V(r, "RETDAT") != "" && V(r, "RET_NEW") != "" ? V(r, "RET_NEW") : (V(r, "RESG_REASON") != "" ? V(r, "RESG_REASON") : V(r, "RET_NEW"));
+        <div class="page">
+            <div class="hdr">
+                <div class="l">CÔNG TY TNHH VIỆT NAM SAMHO<br><span class="i">Ấp Thạnh An, Xã Bình Mỹ, Tp. Hồ Chí Minh</span><br><span class="i">Số: @(stt == "" ? "………" : stt)/QĐNV</span></div>
+                <div class="r">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br><span class="i">Độc lập - Tự do - Hạnh phúc</span><br><span class="i">------oOo------</span><br><span class="i">@printDate</span></div>
+            </div>
+            <h1>QUYẾT ĐỊNH NGHỈ VIỆC</h1>
+            <div class="cc">
+                <p>-&nbsp; Căn cứ vào Giấy chứng nhận đăng ký đầu tư số 2158462421 ngày 05/05/2025</p>
+                <p>-&nbsp; Căn cứ vào Nội quy Công ty TNHH Việt Nam SamHo (<b>Công ty SamYang VN cũ</b>);</p>
+                <p>-&nbsp; Căn cứ vào đơn xin nghỉ việc của người lao động (nếu có);</p>
+            </div>
+            <h2>QUYẾT ĐỊNH</h2>
+            <div class="body">
+                <p><b class="u">Điều 1:</b>&nbsp; Anh (Chị): <b>@name</b></p>
+                <p>Năm sinh: <b>@Dmy(V(r, "BIRTHDAT"))</b></p>
+                <p>Số thẻ: @V(r, "EMPCD")</p>
+                <p>Số sổ BHXH cũ: <b>@V(r, "OLDAGE_NO")</b></p>
+                <p>Số sổ BHXH theo số định danh: <b>@V(r, "JUMINNO")</b></p>
+                <p>Bộ phận làm việc: @dept</p>
+                <p>Cấp bậc, chức vụ, nghề nghiệp: Công nhân viên</p>
+                <p>Nghỉ việc hưởng BHXH từ ngày: <b>@Dmy(retDat)</b></p>
+                <p>Lý do nghỉ việc: <b>@reason</b></p>
+                <p>Nơi cư trú sau khi nghỉ việc: @addr</p>
+                <p class="dieu"><b class="u">Điều 2:</b>&nbsp; Chế độ nghỉ việc hưởng BHXH của Anh (Chị) <b>@name</b></p>
+                <p>Do BHXH cơ sở Tân An Hội giải quyết theo quy định của pháp luật bảo hiểm xã hội hiện hành</p>
+                <p class="dieu"><b class="u">Điều 3:</b>&nbsp; Quyết định này có hiệu lực thi hành kể từ ngày ký</p>
+                <p style="text-align:justify">Bộ phận Quan hệ lao động, phòng Nhân sự, Kế toán công ty và Anh (Chị) có tên tại điều 1 chịu trách nhiệm thi hành quyết định này</p>
+                <p class="dieu" style="text-align:justify">Xin cảm ơn sự đóng góp của Anh (Chị) trong thời gian qua và mong được Anh (Chị) tiếp tục hợp tác khi công ty có nhu cầu.</p>
+                <p class="dieu">Trân trọng!</p>
+            </div>
+            @* Khối ký: 1 cột bên phải canh giữa (chức danh + tên thẳng hàng); "Nơi nhận" bên trái ngang dòng TỔNG GIÁM ĐỐC như bản Word *@
+            <div class="sign">
+                <div class="recv"><b class="i u">Nơi nhận:</b><br><span class="i">-&nbsp; Phòng nhân sự;</span><br><span class="i">-&nbsp; Đương sự tại Điều 1;</span></div>
+                <div class="who"><b>THỦ TRƯỞNG CƠ QUAN ĐƠN VỊ</b><br>TỔNG GIÁM ĐỐC<div class="gm">@gm</div></div>
+            </div>
+        </div>
+    }
+    @Html.AntiForgeryToken()
+    <script>
+        // Xem trước thoải mái; CHỈ bấm nút In mới ghi log "đã in" (user 26/12/2026) — Ctrl+P không tính
+        const EMPCDS = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Select(r => r["EMPCD"]?.ToString())));
+        const GM = @Html.Raw(System.Text.Json.JsonSerializer.Serialize(gm));
+        let lastLog = 0;
+        document.getElementById('btnPrint').addEventListener('click', () => {
+            if (Date.now() - lastLog > 5000) {   // bấm liên tục 2 lần = 1 lần in
+                lastLog = Date.now();
+                fetch('@Url.Action("LogPrint", "Resign")', { method: 'POST', headers: { 'Content-Type': 'application/json',
+                    'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value },
+                    body: JSON.stringify({ Empcds: EMPCDS, Gm: GM }) }).catch(() => { });
+            }
+            window.print();
+        });
+    </script>
+}
+</body>
+</html>

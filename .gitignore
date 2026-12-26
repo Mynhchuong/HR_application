@@ -203,3 +203,4 @@ publish.conf
 
 # Skill feature-guide: hình gộp tự kiểm, không deploy
 HR_web/wwwroot/guides/**/_review.png
+HR_api/Scripts/create_resign_print_log.sql

@@ -123,6 +123,7 @@ builder.Services.AddScoped<HR_web.API.Service.ManagerLinkService>();   // nối 
 builder.Services.AddScoped<HR_web.API.Service.EvalAssignService>();
 builder.Services.AddScoped<HR_web.API.Service.EmpEvalService>();
 builder.Services.AddScoped<HR_web.API.Service.RetirementService>();   // Theo dõi nghỉ hưu (07/12/2026)
+builder.Services.AddScoped<HR_web.API.Service.ResignService>();       // Nghỉ việc + in Quyết định nghỉ việc (26/12/2026)
 builder.Services.AddScoped<HR_web.API.Service.GatePassService>();
 builder.Services.AddScoped<HR_web.API.Service.PolicyService>();
 builder.Services.AddScoped<HR_web.API.Service.BulletinService>();

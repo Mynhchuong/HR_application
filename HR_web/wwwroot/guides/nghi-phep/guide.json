@@ -14,7 +14,12 @@
     "Lean"
   ],
   "order": 2,
+  "icon": "leave",
   "pages": [
     "/Leave/LeaveMyRequests"
+  ],
+  "merge": [
+    13,
+    8
   ]
 }

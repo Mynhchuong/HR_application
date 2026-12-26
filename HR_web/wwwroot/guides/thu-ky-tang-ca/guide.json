@@ -1,0 +1,16 @@
+{
+  "category": {
+    "vi": "Thư ký"
+  },
+  "title": {
+    "vi": "Theo dõi công nhân ký tăng ca"
+  },
+  "roles": [
+    "Clerk"
+  ],
+  "order": 1,
+  "icon": "ot-list",
+  "pages": [
+    "/OT/OtListForClerk"
+  ]
+}

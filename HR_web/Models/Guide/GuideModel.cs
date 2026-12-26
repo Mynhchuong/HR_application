@@ -16,6 +16,10 @@ public class GuideModel
     public string? UPDT_FULL_NAME { get; set; }
     /// <summary>Bài hướng dẫn nằm trong code (wwwroot/guides/&lt;slug&gt;, Helpers/CodeGuides) — có giá trị thì link sang /Guide/Doc/slug.</summary>
     public string? DocSlug { get; set; }
+    /// <summary>Icon 3D của bài trong code (guide.json "icon", key ở wwwroot/assets/icons/3d) — trống thì dùng icon sách/video.</summary>
+    public string? Icon { get; set; }
+    /// <summary>Bài chỉ dành cho vai trò riêng (guide.json roles không có Worker / "*") — nhóm của nó lên đầu /Guide cho người có vai trò đó.</summary>
+    public bool ForRole { get; set; }
 }
 
 public class SaveGuideRequest

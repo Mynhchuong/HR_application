@@ -14,8 +14,12 @@
     "Lean"
   ],
   "order": 1,
+  "icon": "gatepass",
   "pages": [
     "/GatePass/GpRequestForm",
     "/GatePass/GpMyRequests"
+  ],
+  "merge": [
+    5
   ]
 }

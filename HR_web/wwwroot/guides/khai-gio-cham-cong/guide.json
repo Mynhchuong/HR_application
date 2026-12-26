@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Chấm công & Tăng ca"
+  },
+  "title": {
+    "vi": "Khai giờ khi thiếu chấm công"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 2,
+  "icon": "attendance",
+  "pages": [
+    "/AttendanceConfirm/WorkerForm"
+  ]
+}

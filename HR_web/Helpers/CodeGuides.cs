@@ -23,6 +23,11 @@ public static class CodeGuides
         /// <summary>Trang mà bài hướng dẫn (vd "/GatePass/GpRequestForm") — thanh trên cùng tự hiện nút "?" ở các trang này.</summary>
         public List<string> Pages { get; set; } = new();
         public int Order { get; set; }
+        /// <summary>Icon 3D (key ở wwwroot/assets/icons/3d) hiện ở danh sách /Guide.</summary>
+        public string? Icon { get; set; }
+        /// <summary>Gộp vào bài HR đã có (HR_GUIDE.ID, thường là video) — id đầu là bài chính. Danh sách /Guide chỉ còn 1 thẻ
+        /// (bài HR, nằm ở nhóm + icon của bài này), trang Detail của bài HR hiện thêm hình từng bước bên dưới video.</summary>
+        public List<int> Merge { get; set; } = new();
 
         public string Pick(Dictionary<string, string> d, string lang) =>
             d.TryGetValue(lang, out var v) && !string.IsNullOrWhiteSpace(v) ? v
@@ -75,6 +80,9 @@ public static class CodeGuides
     }
 
     public static List<Doc> ForUser(IWebHostEnvironment env, UserInfoModel? u) => All(env).Where(d => CanSee(d, u)).ToList();
+
+    /// <summary>Bài trong code đã gộp vào bài HR có id này (guide.json "merge").</summary>
+    public static Doc? ByMergedId(IWebHostEnvironment env, int id) => All(env).FirstOrDefault(d => d.Merge.Contains(id));
 
     public static Doc? Find(IWebHostEnvironment env, string slug) =>
         All(env).FirstOrDefault(d => string.Equals(d.Slug, slug, StringComparison.OrdinalIgnoreCase));

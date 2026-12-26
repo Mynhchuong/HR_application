@@ -20,6 +20,11 @@ Mục tiêu: chức năng mới có hướng dẫn ngay, không chờ HR viết/
     "?" cho 1 MỤC trong trang (vd mục Chữ ký trong Hồ sơ).
   - `roles`: `HR`, `CSR`, `Lean`, `Clerk`, `Manager` (= Supervisor/DeputyManager/Manager), `Expat`, `Worker`, hoặc `"*"`. Admin luôn thấy.
   - Lấy vai trò từ code: `[Authorize(Roles=…)]`, `SideMenuBuilder`, điều kiện hiện nút trong view.
+  - `icon`: key icon 3D (wwwroot/assets/icons/3d, vd `overtime`, `leave`) — hiện trên thẻ ở /Guide, mỗi bài 1 hình.
+  - `merge`: `[id HR_GUIDE]` khi HR đã có bài/video cho chức năng đó (xem /Guide trước khi viết). Danh sách chỉ còn 1 thẻ (bài HR,
+    nằm ở nhóm + icon + tên của bài này), Detail/{id} hiện video HR + "Làm từng bước" (hình của mình); id sau = video gộp chung
+    ("Video khác"); nút "?" mở thẳng bài HR. Bài HR tắt thì bài hình tự hiện lại. KHÔNG viết bài riêng trùng video HR.
+  - Nhóm (`category`) dùng đúng tên trong thứ tự ở Views/Guide/Index.cshtml (`catOrder`); nhóm mới thì thêm vào đó.
 - `vi.html` (bắt buộc), `en.html` + `ko.html` (chỉ khi Expat dùng chức năng) — xem `templates/vi.html`.
   Ảnh ghi `src="./1.webp"`. Class sẵn có: `fg-lead`, `fg-step`, `fg-t`, `fg-n`, `fg-note`.
 - `1.webp`, `2.webp`… do `guideshot` tạo.
@@ -51,7 +56,9 @@ Nút "?" ở trang chức năng: khai báo `pages` trong guide.json là đủ.
      + ô nhập đi kèm). Chỉ chọn phần tử đang nằm trong màn hình (link menu trượt ẩn bị bỏ qua).
    - Thao tác trước khi chụp: `click: ["text=Tạo đơn"]`, `fill: {"#reason": "Đi khám bệnh"}`, `select: {...}`; cần đúng thứ tự
      (điền rồi mới bấm) thì dùng `steps: [{"fill": ["#code","MC26-1"]}, {"click": "#btnFind"}]`. KHÔNG bấm Gửi/Lưu thật.
-     Thao tác lỗi chỉ báo "KHÔNG TÌM THẤY", lượt chụp vẫn chạy tiếp. Popup gợi ý che màn hình → `click: ["text=Bỏ qua"]`.
+     Thao tác lỗi chỉ báo "KHÔNG TÌM THẤY", lượt chụp vẫn chạy tiếp.
+   - **Trang vẽ phía server thiếu trạng thái** (vd phiếu tăng ca "Chờ xác nhận" khi chỉ có ngày đã duyệt): `"js": "..."`
+     chèn đúng markup của view (chép từ .cshtml) trước click/fill; dùng được cả trong `steps`. Che số thẻ thật bằng js/text. Popup gợi ý che màn hình → `click: ["text=Bỏ qua"]`.
    - Ô ở Trang chủ: đánh dấu theo chữ `{"text": "Thực đơn", "tag": "a"}`; chức năng không có ô → bấm `Menu` ở menu dưới.
    - **Nhiều bài 1 lượt:** mỗi shot có `"out"` riêng + `"review": "<scratchpad>/review.png"` → 1 hình gộp cho cả lượt.
    - **Trang thiếu dữ liệu** (tài khoản test không có quà / tăng ca…): `"mock": {"**/Gift/GetMyPending*": {...json...}}`
@@ -70,7 +77,7 @@ Nút "?" ở trang chức năng: khai báo `pages` trong guide.json là đủ.
 6. Ít chữ (≤ 8 chữ/bước) — token dồn vào hình, không vào câu chữ. Gộp mọi bài của 1 đợt vào 1 spec, 1 hình review.
 
 ## Đã làm (đừng làm trùng)
-`cap-nhat-chu-ky`, `ra-cong`, `nghi-phep`, `hop-thu-phan-anh`, `bao-may`, `dao-tao`, `thuc-don`, `nhan-qua` (công nhân, 26/12/2026).
+`cap-nhat-chu-ky`, `ra-cong`, `nghi-phep`, `hop-thu-phan-anh`, `bao-may`, `dao-tao`, `thuc-don`, `nhan-qua` (công nhân, 26/12/2026), `tang-ca`, `khai-gio-cham-cong`, `phieu-luong`, `ban-tin`, `quy-dinh`, `tra-cuu-nhan-vien`, `so-do-to-chuc`, `kaizen`, `phieu-banh` (công nhân, 26/12/2026). Thư ký: `thu-ky-tang-ca`, `thu-ky-giay-nghi`. Còn thiếu: Đánh giá nhân viên (công nhân được giao chấm — cần mock GetList/GetCase).
 Thêm bài mới thì ghi slug vào đây.
 
 ## Kết thúc

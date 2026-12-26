@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Bản tin"
+  },
+  "title": {
+    "vi": "Đọc bản tin, bình luận"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "icon": "hr-bulletin",
+  "pages": [
+    "/Bulletin/Index"
+  ]
+}

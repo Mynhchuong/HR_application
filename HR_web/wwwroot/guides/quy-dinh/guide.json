@@ -1,0 +1,24 @@
+{
+  "category": {
+    "vi": "Quy định"
+  },
+  "title": {
+    "vi": "Xem quy định công ty"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "icon": "m-policy",
+  "pages": [
+    "/Policy/Index"
+  ],
+  "merge": [
+    9
+  ]
+}

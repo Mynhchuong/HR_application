@@ -1,0 +1,24 @@
+{
+  "category": {
+    "vi": "Chấm công & Tăng ca"
+  },
+  "title": {
+    "vi": "Xác nhận tăng ca"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "icon": "overtime",
+  "pages": [
+    "/OT/OtConfirmForm"
+  ],
+  "merge": [
+    6
+  ]
+}

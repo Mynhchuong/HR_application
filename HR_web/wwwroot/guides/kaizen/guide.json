@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Kaizen"
+  },
+  "title": {
+    "vi": "Đăng ký ý tưởng Kaizen"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "icon": "kaizen",
+  "pages": [
+    "/Kaizen/Index"
+  ]
+}

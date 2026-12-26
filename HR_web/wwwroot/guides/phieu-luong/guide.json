@@ -1,0 +1,24 @@
+{
+  "category": {
+    "vi": "Lương"
+  },
+  "title": {
+    "vi": "Xem phiếu lương"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "icon": "payslip",
+  "pages": [
+    "/Payslip/Index"
+  ],
+  "merge": [
+    7
+  ]
+}

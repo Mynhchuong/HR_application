@@ -1,0 +1,16 @@
+{
+  "category": {
+    "vi": "Thư ký"
+  },
+  "title": {
+    "vi": "Nhận giấy tờ nghỉ phép"
+  },
+  "roles": [
+    "Clerk"
+  ],
+  "order": 2,
+  "icon": "doc-submitted",
+  "pages": [
+    "/Leave/LeaveListForClerk"
+  ]
+}

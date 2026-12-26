@@ -146,6 +146,10 @@ def main(spec_path):
             def act(kind, sel, fn):
                 try: fn()
                 except Exception: missing.append(f'{s["name"]}: {kind} {sel}')
+            # "js": dựng TRẠNG THÁI mà dữ liệu test không có trên trang vẽ phía server (vd phiếu tăng ca "Chờ xác nhận"),
+            # chèn đúng markup của view — chạy trước click/fill. Không gọi API ghi.
+            if s.get("js"):
+                act("js", "", lambda: pg.evaluate("() => {" + s["js"] + "}")); pg.wait_for_timeout(400)
             for c in s.get("click", []):
                 act("click", c, lambda: pg.click(c, timeout=4000)); pg.wait_for_timeout(600)
             for sel, val in (s.get("fill") or {}).items():
@@ -157,6 +161,7 @@ def main(spec_path):
                 if "click" in st: act("click", st["click"], lambda: pg.click(st["click"], timeout=4000)); pg.wait_for_timeout(700)
                 if "fill" in st: act("fill", st["fill"][0], lambda: pg.fill(st["fill"][0], st["fill"][1], timeout=4000))
                 if "select" in st: act("select", st["select"][0], lambda: pg.select_option(st["select"][0], st["select"][1], timeout=4000))
+                if "js" in st: act("js", "", lambda: pg.evaluate("() => {" + st["js"] + "}")); pg.wait_for_timeout(400)
                 if "wait" in st: pg.wait_for_timeout(st["wait"])
             if s.get("fill") or s.get("select"): pg.wait_for_timeout(400)
             pg.evaluate("() => {" + FIND_JS + "}")

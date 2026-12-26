@@ -1,0 +1,22 @@
+{
+  "category": {
+    "vi": "Căn tin"
+  },
+  "title": {
+    "vi": "Đổi sang phiếu bánh"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 2,
+  "icon": "meal-bread",
+  "pages": [],
+  "merge": [
+    12
+  ]
+}

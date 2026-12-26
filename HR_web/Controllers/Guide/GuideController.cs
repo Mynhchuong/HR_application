@@ -29,20 +29,40 @@ public class GuideController : BaseController
         // + bài hướng dẫn trong code (wwwroot/guides), chỉ bài đúng vai trò người xem, theo ngôn ngữ tài khoản
         var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
         var lang = CurrentUser?.UiLang ?? "vi";
-        list.AddRange(HR_web.Helpers.CodeGuides.ForUser(env, CurrentUser).Select(d => new GuideModel
+        foreach (var d in HR_web.Helpers.CodeGuides.ForUser(env, CurrentUser))
         {
-            DocSlug = d.Slug, TITLE = d.Pick(d.Title, lang), CATEGORY = d.Pick(d.Category, lang), DISPLAY_ORDER = d.Order, IS_ACTIVE = 1
-        }));
+            // Đã có bài HR (video) cho chức năng này -> gộp thành 1 thẻ: giữ bài HR, chuyển sang nhóm + icon + tên ngắn của bài
+            // trong code; các bài HR gộp chung còn lại ẩn khỏi danh sách (vào được từ bài chính). Bài HR tắt thì hiện bài hình như cũ.
+            var merged = d.Merge.Select(id => list.FirstOrDefault(g => g.ID == id && g.DocSlug == null)).Where(g => g != null).ToList();
+            if (merged.Count > 0)
+            {
+                var main = merged[0]!;
+                main.CATEGORY = d.Pick(d.Category, lang); main.Icon = d.Icon; main.TITLE = d.Pick(d.Title, lang); main.DISPLAY_ORDER = d.Order;
+                list.RemoveAll(g => merged.Skip(1).Contains(g));
+                continue;
+            }
+            list.Add(new GuideModel
+            {
+                DocSlug = d.Slug, TITLE = d.Pick(d.Title, lang), CATEGORY = d.Pick(d.Category, lang), DISPLAY_ORDER = d.Order, IS_ACTIVE = 1, Icon = d.Icon,
+                ForRole = d.Roles.Count > 0 && !d.Roles.Contains("*") && !d.Roles.Contains("Worker")
+            });
+        }
         return View(list);
     }
 
     // GET /Guide/Doc/{slug} — bài hướng dẫn trong code; dùng lại giao diện trang Detail
     [HttpGet("/Guide/Doc/{slug}")]
-    public IActionResult Doc(string slug)
+    public async Task<IActionResult> Doc(string slug)
     {
         var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
         var d = HR_web.Helpers.CodeGuides.Find(env, slug ?? "");
         if (d == null || !HR_web.Helpers.CodeGuides.CanSee(d, CurrentUser)) return RedirectToAction("Index");
+        // Đã gộp vào bài HR (video) còn bật -> mở bài HR (có video + hình từng bước), nút "?" ở trang chức năng đi qua đây
+        foreach (var id in d.Merge)
+        {
+            var hr = await _service.GetByIdAsync(id);
+            if (hr?.IS_ACTIVE == 1) return RedirectToAction("Detail", new { id });
+        }
         var lang = CurrentUser?.UiLang ?? "vi";
         var html = HR_web.Helpers.CodeGuides.Html(env, d, lang, Url.Content($"~/guides/{d.Slug}/"));
         if (html == null) return RedirectToAction("Index");
@@ -62,6 +82,18 @@ public class GuideController : BaseController
             .OrderBy(g => g.DISPLAY_ORDER)
             .ThenBy(g => g.ID)
             .ToList();
+
+        // Bài trong code gộp vào bài này (guide.json "merge") -> hình từng bước dưới video, kèm video HR gộp chung
+        var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
+        var doc = HR_web.Helpers.CodeGuides.ByMergedId(env, id);
+        if (doc != null && HR_web.Helpers.CodeGuides.CanSee(doc, CurrentUser))
+        {
+            var lang = CurrentUser?.UiLang ?? "vi";
+            ViewBag.StepsHtml = HR_web.Helpers.CodeGuides.Html(env, doc, lang, Url.Content($"~/guides/{doc.Slug}/"));
+            ViewBag.MoreVideos = all.Where(g => g.IS_ACTIVE == 1 && g.ID != id && doc.Merge.Contains(g.ID)).ToList();
+            model.CATEGORY = doc.Pick(doc.Category, lang);
+            siblings = new();   // nhóm cũ của bài HR không còn đúng (đã chuyển sang nhóm chức năng) -> bỏ Trước/Tiếp theo
+        }
 
         var idx = siblings.FindIndex(g => g.ID == id);
         if (idx > 0)

@@ -14,7 +14,11 @@
     "Lean"
   ],
   "order": 1,
+  "icon": "menu",
   "pages": [
     "/Menu/Today"
+  ],
+  "merge": [
+    4
   ]
 }

@@ -4,7 +4,12 @@
     {
         Layout = "~/Views/Shared/_LayoutPublic.cshtml";
     }
-    var grouped = Model.GroupBy(g => g.CATEGORY ?? "Chung").OrderBy(g => g.Key).ToList();
+    // Thứ tự nhóm theo việc hay làm (26/12/2026) — trước xếp ABC nên "Tổng quan" nằm cuối, "IOS" lọt giữa "Hộp thư" và "Lương".
+    // Nhóm HR tự đặt tên khác (HR_GUIDE.CATEGORY) xếp sau, theo ABC. So không phân biệt hoa thường.
+    var catOrder = new[] { "Tổng quan", "IOS", "Cài app", "Đơn từ", "Chấm công & Tăng ca", "Lương", "Căn tin", "Bản tin", "Hộp thư", "Quy định", "Đào tạo", "Kaizen", "Phát quà", "Sản xuất", "Tiện ích", "Hồ sơ cá nhân", "Thư ký" };
+    int CatRank(string c) { var i = Array.FindIndex(catOrder, x => string.Equals(x, c, StringComparison.OrdinalIgnoreCase)); return i < 0 ? 999 : i; }
+    // Nhóm có bài dành riêng vai trò người xem (thư ký, quản lý, HR…) lên đầu + nút lọc nổi bật — người có vai trò thấy bài của mình trước
+    var grouped = Model.GroupBy(g => g.CATEGORY ?? "Chung").OrderBy(g => g.Any(i => i.ForRole) ? -1 : CatRank(g.Key)).ThenBy(g => g.Key).ToList();
     // 24/12/2026: đã mở trong app thì khỏi hiện thẻ cài app; trên trình duyệt chỉ hiện thẻ đúng loại máy (máy tính: cả 2)
     var ua = Context.Request.Headers["User-Agent"].ToString();
     bool inApp = HR_web.Helpers.MobileHelper.IsMobileApp(Context);
@@ -86,6 +91,7 @@
     .g-chip { flex: none; border: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: .8rem; font-weight: 700; border-radius: 999px; padding: .35rem .8rem; white-space: nowrap; }
     .g-chip span { color: #94a3b8; font-weight: 600; margin-left: .15rem; }
     .g-chip.on { background: #4f46e5; border-color: #4f46e5; color: #fff; } .g-chip.on span { color: #c7d2fe; }
+    .g-chip.role:not(.on) { background: #fef3c7; border-color: #fcd34d; color: #92400e; } .g-chip.role:not(.on) span { color: #b45309; }
     .guide-card-icon.vid { background: #fee2e2 !important; color: #dc2626 !important; }
     .guide-section-label {
         font-size: 0.72rem;
@@ -146,6 +152,7 @@
         transition: transform .2s;
     }
     .guide-card:hover .guide-card-icon { transform: rotate(5deg) scale(1.1); }
+    .guide-card-icon.is-3d .ic3d { width: 30px; height: 30px; }
 
     .guide-card-title {
         font-size: 0.82rem;
@@ -439,7 +446,7 @@
                 <button type="button" class="g-chip on" data-c="">@AL("Tất cả", "All")</button>
                 @foreach (var g in grouped)
                 {
-                    <button type="button" class="g-chip" data-c="@g.Key">@g.Key <span>@g.Count()</span></button>
+                    <button type="button" class="g-chip @(g.Any(i => i.ForRole) ? "role" : "")" data-c="@g.Key">@(g.Any(i => i.ForRole) ? "⭐ " : "")@g.Key <span>@g.Count()</span></button>
                 }
             </div>
         }
@@ -448,14 +455,15 @@
         {
             <div class="g-sec" data-c="@group.Key">
             <div class="guide-section-label">
-                <i class="bi bi-folder2 me-1"></i>@group.Key
+                @if (group.Any(i => i.ForRole)) { <span class="me-1">⭐</span> } else { <i class="bi bi-folder2 me-1"></i> }@group.Key
             </div>
             <div class="guide-grid">
                 @foreach (var item in group.OrderBy(i => i.DISPLAY_ORDER).ThenBy(i => i.ID))
                 {
                     <a href="@(item.DocSlug != null ? Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(item.DocSlug)) : Url.Action("Detail", "Guide", new { id = item.ID }))" class="guide-card" data-t="@item.TITLE">
-                        <div class="guide-card-icon @(item.IS_VIDEO == "Y" ? "vid" : "")">
-                            <span class="material-symbols-rounded">@(item.IS_VIDEO == "Y" ? "play_circle" : "menu_book")</span>
+                        <div class="guide-card-icon @(item.IS_VIDEO == "Y" ? "vid" : "") @(!string.IsNullOrEmpty(item.Icon) ? "is-3d" : "")">
+                            @if (!string.IsNullOrEmpty(item.Icon)) { @Html.Icon3D(item.Icon) }
+                            else { <span class="material-symbols-rounded">@(item.IS_VIDEO == "Y" ? "play_circle" : "menu_book")</span> }
                         </div>
                         <div class="guide-card-body">
                             <div class="guide-card-title">@item.TITLE</div>

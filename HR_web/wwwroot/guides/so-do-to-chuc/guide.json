@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Tiện ích"
+  },
+  "title": {
+    "vi": "Xem sơ đồ tổ chức"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 2,
+  "icon": "m-supervisor",
+  "pages": [
+    "/OrgChart/Index"
+  ]
+}

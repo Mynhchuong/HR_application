@@ -1,0 +1,21 @@
+{
+  "category": {
+    "vi": "Tiện ích"
+  },
+  "title": {
+    "vi": "Tra cứu thông tin nhân viên"
+  },
+  "roles": [
+    "Worker",
+    "Clerk",
+    "Manager",
+    "HR",
+    "CSR",
+    "Lean"
+  ],
+  "order": 1,
+  "icon": "qr-scan",
+  "pages": [
+    "/Directory/Index"
+  ]
+}

@@ -289,8 +289,8 @@
                                                 }
                                                 <div class="dropdown">
                                                     <button type="button" class="btn blm-btn blm-btn-more" data-bs-toggle="dropdown"
-                                                            data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="Thêm thao tác">⋯</button>
-                                                    <ul class="dropdown-menu dropdown-menu-end blm-menu">
+                                                            data-bs-popper-config='{"strategy":"fixed","placement":"bottom-end","modifiers":[{"name":"computeStyles","options":{"gpuAcceleration":false}}]}' aria-expanded="false" title="Thêm thao tác">⋯</button>
+                                                    <ul class="dropdown-menu blm-menu">
                                                         <li><a class="dropdown-item" href="@Url.Action("Preview", "BulletinAdmin", new { id = item.ID })">👁 Xem trước</a></li>
                                                         <li class="d-md-none"><a class="dropdown-item" href="@Url.Action("Email", "BulletinShare", new { id = item.ID })">📧 Gửi Email</a></li>
                                                         <li>

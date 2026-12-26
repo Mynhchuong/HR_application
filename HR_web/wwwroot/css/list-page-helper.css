@@ -231,3 +231,12 @@
         width: 1px !important; height: 1px !important; padding: 0 !important; border: 0 !important;
     }
 }
+
+/* Menu "Thêm" nằm trong bảng cuộn ngang dùng Popper strategy "fixed" (để không bị bảng cắt). material-dashboard
+   (>=992px) ép transform: scale(1) !important + margin-top 2.8rem !important lên mọi .dropdown-menu -> đè mất vị trí
+   Popper tính, menu bay lên góc trên màn hình (ClassManage 26/12/2026). Nút phải kèm gpuAcceleration:false (Popper
+   đặt top/left thay vì transform) + "placement":"bottom-end" thay cho class dropdown-menu-end (theme ép right:0 !important
+   lên class đó) — ở đây chỉ bỏ margin-top của theme. */
+@media (min-width: 992px) {
+    .dropdown.dropdown [data-bs-popper-config*='"fixed"'] + .dropdown-menu.show { margin-top: 0 !important; }
+}

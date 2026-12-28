@@ -91,4 +91,18 @@ public static class UserRoleExtensions
         foreach (var r in roles) if (user.HasRole(r)) return true;
         return false;
     }
+
+    /// <summary>
+    /// Tông màu khung app theo vai trò (28/12/2026, demo): "hr" = HR + Thư ký (hồng pastel), "expat" = navy,
+    /// "mgr" = quản lý (xanh ngọc), "" = công nhân giữ xanh mặc định. Phòng HR thắng vai quản lý.
+    /// Layout gắn lên &lt;html data-tone&gt;; CSS ở cuối app-k.css, theme mùa đang bật thì theme mùa thắng.
+    /// </summary>
+    public static string UiTone(this UserInfoModel? user)
+    {
+        if (user == null) return "";
+        if (string.Equals(user.RoleName, "Expat", StringComparison.OrdinalIgnoreCase)) return "expat";
+        if (user.HasAnyRole("HR", "Clerk")) return "hr";
+        if (user.HasAnyRole("Manager", "DeputyManager", "Supervisor")) return "mgr";
+        return "";
+    }
 }

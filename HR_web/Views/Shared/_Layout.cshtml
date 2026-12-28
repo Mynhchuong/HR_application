@@ -18,7 +18,7 @@
 }
 <!DOCTYPE html>
 @* data-ep-*: ảnh NV ở trang duyệt (wwwroot/js/emp-photo.js) — bật/tắt theo Cài đặt của người xem *@
-<html lang="vi" data-theme="@(uiTheme?.Code)" data-ep-on="@(layoutUser.EmpPhotoOn() ? "1" : "0")" data-ep-thumb="@Url.Action("GetEmployeeThumb", "Image")"
+<html lang="vi" data-theme="@(uiTheme?.Code)" data-tone="@UiThemeService.ToneFor(Context)" data-ep-on="@(layoutUser.EmpPhotoOn() ? "1" : "0")" data-ep-thumb="@Url.Action("GetEmployeeThumb", "Image")"
       data-ep-none="Không có ảnh" data-ep-close="Đóng">
 <head>
     <meta charset="utf-8" />

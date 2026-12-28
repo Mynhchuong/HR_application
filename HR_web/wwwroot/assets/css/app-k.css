@@ -239,3 +239,59 @@ html.native-ui .app-footer { font-size: 0 !important; }
 }
 /* thẻ lồng trong thẻ (card trong card) không nhân đôi bóng */
 :is(html:not([data-theme]), html[data-theme=""]) .main-body .card .card { box-shadow: none !important; }
+
+/* ── Tông màu theo vai trò (28/12/2026, demo) ─────────────────────────────────────────────────────────
+   <html data-tone> do layout gắn (UiThemeService.ToneFor): hr = HR + Thư ký (hồng pastel), expat = navy chuyên nghiệp,
+   mgr = quản lý (xanh ngọc), rỗng = công nhân giữ xanh mặc định. CHỈ khi không bật theme mùa — theme mùa thắng.
+   Đổi khung chung: màu nhấn (mục menu đang mở, thanh nút dưới), nền trang, menu + header, viền thẻ, nút chính.
+   KHÔNG đổi màu trạng thái (duyệt / từ chối / chờ), giấy in, chứng chỉ. Màu nhấn đủ đậm cho chữ (≥ 4.5:1 trên nền trắng). */
+:is(html:not([data-theme]), html[data-theme=""])[data-tone="hr"] {
+    --theme-accent: #c2416f; --theme-accent-soft: rgba(236, 72, 153, .11);
+    --ak-page: #f8eef3; --ak-frame: #fffbfd; --ak-card-line: #f1dbe5;
+    --tone-btn: #d4588a; --tone-btn-hover: #c2416f; --tone-shadow: rgba(212, 88, 138, .3);
+    --tone-hello: linear-gradient(120deg, #ffe9f1 0%, #fdf0f6 55%, #fff5ee 100%);
+}
+:is(html:not([data-theme]), html[data-theme=""])[data-tone="expat"] {
+    --theme-accent: #1e3a5f; --theme-accent-soft: rgba(30, 58, 95, .09);
+    --ak-page: #eaedf1; --ak-frame: #fbfcfd; --ak-card-line: #d8dee6;
+    --tone-btn: #1e3a5f; --tone-btn-hover: #152a46; --tone-shadow: rgba(30, 58, 95, .28);
+    --tone-hello: linear-gradient(120deg, #e3e9f2 0%, #eef1f6 55%, #f5f3ee 100%);
+}
+:is(html:not([data-theme]), html[data-theme=""])[data-tone="mgr"] {
+    --theme-accent: #0d7f74; --theme-accent-soft: rgba(13, 148, 136, .1);
+    --ak-page: #e7f1ef; --ak-frame: #fbfdfd; --ak-card-line: #d2e5e1;
+    --tone-btn: #0f8a7e; --tone-btn-hover: #0d7369; --tone-shadow: rgba(15, 138, 126, .28);
+    --tone-hello: linear-gradient(120deg, #dff3ef 0%, #ebf6f3 55%, #f3f8ec 100%);
+}
+/* --ak-accent khai báo ở :root bằng var(--theme-accent) → cùng phần tử <html> nên tự nhận màu trên */
+:is(html:not([data-theme]), html[data-theme=""])[data-tone]:not([data-tone=""]) .main-header .header-title { color: var(--ak-accent) !important; }
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .btn-primary,
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .btn.bg-gradient-primary {
+    background: var(--tone-btn) !important; background-image: none !important; border-color: var(--tone-btn) !important; color: #fff !important;
+    box-shadow: 0 2px 6px var(--tone-shadow) !important;
+}
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .btn-primary:hover,
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .btn.bg-gradient-primary:hover { background: var(--tone-btn-hover) !important; border-color: var(--tone-btn-hover) !important; }
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .btn-outline-primary { color: var(--ak-accent) !important; border-color: var(--ak-accent) !important; }
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .btn-outline-primary:hover { background: var(--ak-accent) !important; color: #fff !important; }
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .form-control:focus,
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .form-select:focus { border-color: var(--ak-accent) !important; box-shadow: 0 0 0 3px var(--ak-accent-soft) !important; }
+/* mục đi thẳng (Trang chủ) đang mở + khung Xin chào (mascot) theo tông */
+:is(html:not([data-theme]), html[data-theme=""])[data-tone]:not([data-tone=""]) #hr-sidebar .menu-direct > .nav-link.active { background: var(--ak-accent-soft) !important; }
+:is(html:not([data-theme]), html[data-theme=""])[data-tone]:not([data-tone=""]) #hr-sidebar .menu-direct > .nav-link.active .nav-link-text { color: var(--ak-accent) !important; }
+:is(html:not([data-theme]), html[data-theme=""])[data-tone]:not([data-tone=""]) .home-greeting-bar--mascot { background: var(--tone-hello) !important; }
+/* Khối Material dùng :where() → độ ưu tiên chỉ bằng class: thắng màu gốc Material (nạp trước, cùng độ ưu tiên) nhưng
+   NHƯỜNG trang tự tô riêng (.tk-detail .badge.bg-primary nền nhạt, .stats-card .icon:has(ic3d) nền nhạt…) — trước đè làm chữ chìm.
+   Dải tiêu đề thẻ (div.bg-gradient-primary) + chữ text-primary của Material mặc định hồng đậm #e91e63 → theo tông (≈24 + 262 chỗ) */
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .bg-gradient-primary {
+    background-image: linear-gradient(195deg, var(--tone-btn) 0%, var(--tone-btn-hover) 100%) !important;
+}
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .shadow-primary { box-shadow: 0 4px 16px -4px var(--tone-shadow) !important; }
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .bg-primary { background-color: var(--tone-btn) !important; }
+:where(html[data-tone]:not([data-tone=""]):is(:not([data-theme]), [data-theme=""])) .text-primary { color: var(--ak-accent) !important; }
+/* icon 3D tối (👥) trên dải navy không thấy → lót nền tròn sáng mờ; icon trong nút (Xuất Excel) giữ nguyên */
+:is(html:not([data-theme]), html[data-theme=""])[data-tone="expat"] .bg-gradient-primary .ic3d-sw:not(.btn .ic3d-sw) {
+    background: rgba(255, 255, 255, .85); border-radius: 50%; padding: 2px; box-sizing: content-box;
+}
+/* ô icon 3D trong thẻ số liệu (list-page-helper.css tô hồng nhạt #fde7ef cố định) → nền nhạt cùng tông */
+:is(html:not([data-theme]), html[data-theme=""])[data-tone]:not([data-tone=""]) .stats-card .icon.bg-gradient-primary:has(img.ic3d-sw) { background: var(--ak-accent-soft) !important; }

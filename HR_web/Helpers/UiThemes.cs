@@ -171,4 +171,13 @@ public class UiThemeService
         ctx.Items[key] = cur;
         return cur;
     }
+
+    // Tông màu theo vai trò cho <html data-tone> (xem UserRoleExtensions.UiTone). Xem thử: HR / CSR / Admin thêm ?tone=hr|expat|mgr|off.
+    public static string ToneFor(HttpContext ctx)
+    {
+        var user = AuthHelper.GetCurrentUser(ctx.User);
+        var q = ctx.Request.Query["tone"].ToString().ToLowerInvariant();
+        if (q is "hr" or "expat" or "mgr" or "off" && user.HasAnyRole("HR", "CSR", "Admin")) return q == "off" ? "" : q;
+        return user.UiTone();
+    }
 }

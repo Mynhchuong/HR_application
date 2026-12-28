@@ -35,6 +35,8 @@ public class TrainingTeachController : BaseController
     {
         var empcd = CurrentUser?.EmpCd;
         if (string.IsNullOrEmpty(empcd)) return RedirectToAction("Login", "Account");
+        // Link thiếu mã lớp (id=0) -> trang trống, lỗi JS khi vẽ bài thi; đưa về danh sách lớp (28/12/2026)
+        if (id <= 0) return RedirectToAction("MyClasses");
 
         bool isHrOrAdmin = CurrentUser.HasAnyRole("HR", "Admin", "CSR", "Lean");
         if (!isHrOrAdmin && !await _training.CheckClassAccessAsync(id, empcd)) return Forbid();

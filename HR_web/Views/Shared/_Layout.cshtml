@@ -425,7 +425,7 @@
                            chữ như cũ. Để sẵn cả 2 thẻ thay vì hỏi trước xem có ảnh không, tránh
                            mỗi lần tải trang phải chạm vào ổ mạng thêm một lần. *@
                         <span class="header-user-icon">
-                            <img src="@Url.Action("GetEmployeeImage", "Image", new { empCd = layoutUser?.EmpCd })"
+                            <img src="@Url.Action("GetEmployeeThumb", "Image", new { empCd = layoutUser?.EmpCd, s = 160 })"
                                  @* ẨN chứ KHÔNG remove(): gỡ hẳn thẻ khỏi trang làm script khác
                                     (material-dashboard) còn giữ tham chiếu bị lỗi "removeChild of null". *@
                                  class="header-user-photo" alt=""

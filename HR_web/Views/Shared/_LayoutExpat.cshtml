@@ -440,7 +440,7 @@
                            No photo on the file share -> server returns 404 -> onerror drops the
                            image and brings the letter icon back. *@
                         <span class="header-user-icon">
-                            <img src="@Url.Action("GetEmployeeImage", "Image", new { empCd = layoutUser?.EmpCd })"
+                            <img src="@Url.Action("GetEmployeeThumb", "Image", new { empCd = layoutUser?.EmpCd, s = 160 })"
                                  @* ẨN chứ KHÔNG remove(): gỡ hẳn thẻ khỏi trang làm script khác
                                     (material-dashboard) còn giữ tham chiếu bị lỗi "removeChild of null". *@
                                  class="header-user-photo" alt=""

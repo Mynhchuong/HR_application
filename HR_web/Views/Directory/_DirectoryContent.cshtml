@@ -61,7 +61,7 @@
         @if (hasResult)
         {
             <div class="dir-hero">
-                <img src="@Url.Action("GetEmployeeImage", "Image", new { empCd = emp.EmpCd })" class="dir-avatar" />
+                <img src="@Url.Action("GetEmployeeThumb", "Image", new { empCd = emp.EmpCd, s = 160 })" class="dir-avatar" />
                 <div class="dir-name vni-font">@emp.CName</div>
                 <div class="dir-role vni-font">@emp.DeptName</div>
                 <div class="dept-badges">

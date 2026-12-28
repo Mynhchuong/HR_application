@@ -46,10 +46,12 @@ public class MenuController : BaseController
     }
 
 
-    public MenuController(MenuService svc, IWebHostEnvironment env)
+    private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _cache;
+    public MenuController(MenuService svc, IWebHostEnvironment env, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
     {
         _svc = svc;
         _env = env;
+        _cache = cache;
     }
 
     // ═══════════════════════════════════════════════════════════════════════════
@@ -645,6 +647,8 @@ public class MenuController : BaseController
                     using var fs = new FileStream(Path.Combine(CantinFolder, $"{foodId}.jpg"), FileMode.Create);
                     await imageFile.CopyToAsync(fs);
                 }
+                // ghi đè {mã món}.jpg -> bỏ bản đã thu nhỏ đang giữ trong RAM (ImageController.GetFoodImage)
+                ImageController.ForgetOptimized(_cache, Path.Combine(CantinFolder, $"{foodId}.jpg"));
             }
             catch (Exception ex)
             {
@@ -703,6 +707,7 @@ public class MenuController : BaseController
                     var imgPath = Path.Combine(CantinFolder, $"{id}.jpg");
                     if (System.IO.File.Exists(imgPath)) System.IO.File.Delete(imgPath);
                 }
+                ImageController.ForgetOptimized(_cache, Path.Combine(CantinFolder, $"{id}.jpg"));
             }
             catch { /* ảnh không xóa được thì bỏ qua */ }
             await _svc.SetFoodImageAsync(id, "N");
@@ -1048,6 +1053,7 @@ public class MenuController : BaseController
                 Directory.CreateDirectory(CantinFolder);
                 System.IO.File.Copy(srcPath, Path.Combine(CantinFolder, $"{toId}.jpg"), overwrite: true);
             }
+            ImageController.ForgetOptimized(_cache, Path.Combine(CantinFolder, $"{toId}.jpg"));   // chép đè ảnh món -> bỏ bản cũ trong RAM
             await _svc.SetFoodImageAsync(toId, "Y");
             return true;
         }

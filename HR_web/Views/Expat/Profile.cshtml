@@ -158,7 +158,7 @@
 <div class="profile-container">
     <div class="profile-hero">
         <div class="avatar-wrapper">
-            <img src="@Url.Action("GetEmployeeImage", "Image", new { empCd = Model.EmpCd })" class="avatar-img" />
+            <img src="@Url.Action("GetEmployeeThumb", "Image", new { empCd = Model.EmpCd, s = 640 })" class="avatar-img" />
         </div>
         <h2 class="user-name" style="text-transform: uppercase;">@Model.FullName</h2>
         <div class="user-role">@Model.DeptName</div>

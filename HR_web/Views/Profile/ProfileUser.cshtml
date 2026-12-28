@@ -139,7 +139,7 @@
         <div class="pf-top">
             <div class="pf-avwrap">
                 <div class="pf-avatar pf-initial">@initial</div>
-                <img src="@Url.Action("GetEmployeeImage", "Image", new { empCd = Model.EmpCd })" class="pf-avatar pf-photo" alt="" onerror="this.remove()" />
+                <img src="@Url.Action("GetEmployeeThumb", "Image", new { empCd = Model.EmpCd, s = 640 })" class="pf-avatar pf-photo" alt="" onerror="this.remove()" />
             </div>
             <div style="min-width:0">
                 <h2 class="pf-name vni-font">@Model.FullName</h2>

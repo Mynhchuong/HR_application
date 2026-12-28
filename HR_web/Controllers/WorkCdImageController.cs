@@ -11,9 +11,11 @@ public class WorkCdImageController : BaseController
 {
     private readonly DirectoryService _service;
 
-    public WorkCdImageController(DirectoryService service)
+    private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _cache;
+    public WorkCdImageController(DirectoryService service, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
     {
         _service = service;
+        _cache = cache;
     }
 
     // GET: /WorkCdImage/Index?search=&missingOnly=&page=
@@ -89,7 +91,7 @@ public class WorkCdImageController : BaseController
     [DisableRequestSizeLimit]
     public async Task<IActionResult> UploadBulk(List<IFormFile> files, string? search, bool missingOnly = false, int page = 1)
     {
-        var (savedCount, matched, skipped) = await ImageController.SaveWorkCdImagesAsync(files);
+        var (savedCount, matched, skipped) = await ImageController.SaveWorkCdImagesAsync(files, _cache);   // xoá bản ảnh cũ trong RAM khi ghi đè
 
         TempData["UploadSavedCount"] = savedCount;
         TempData["UploadSkipped"] = System.Text.Json.JsonSerializer.Serialize(skipped);

@@ -567,7 +567,7 @@ const LBL = {
 
     // Bình luận kiểu bong bóng (2026-11-19): ảnh NV bên trái, khung xám chứa tên + số thẻ + tổ + nội dung,
     // dòng thời gian · Trả lời · Xóa nằm ngoài khung. Chưa có ảnh thì hiện chữ cái đầu tên.
-    const EMP_IMG = '@Url.Action("GetEmployeeImage", "Image")';
+    const EMP_IMG = '@Url.Action("GetEmployeeThumb", "Image")';   // ảnh nhỏ 160px (28/12: trước tải ảnh thẻ gốc)
     const AV_COLORS = ['#6366f1','#0ea5e9','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#14b8a6'];
     function avatarHtml(c) {
         const name = (c.FULL_NAME || c.EMP_CNAME || '').trim();
@@ -575,7 +575,7 @@ const LBL = {
         const color = AV_COLORS[(parseInt(String(c.EMPCD).replace(/\D/g, '').slice(-3), 10) || 0) % AV_COLORS.length];
         return `<div class="cmt-av" style="background:${color}">
                     <span class="cmt-av-ini vni-font">${escapeHtml(last.charAt(0).toUpperCase())}</span>
-                    <img loading="lazy" alt="" src="${EMP_IMG}?empCd=${encodeURIComponent(c.EMPCD)}" onerror="this.remove()">
+                    <img loading="lazy" alt="" src="${EMP_IMG}?s=160&empCd=${encodeURIComponent(c.EMPCD)}" onerror="this.remove()">
                 </div>`;
     }
     function commentHtml(c, isReply) {

@@ -206,14 +206,92 @@ public class ImageController : BaseController
     {
         if (string.IsNullOrWhiteSpace(empCd) || !empCd.All(char.IsLetterOrDigit)) return BadRequest();
         var fileName = empCd + ".jpg";
-        return ServeNetworkImage(Path.Combine(SignatureFolder, fileName), fileName);
+        // 28/12/2026: gửi bản thu nhỏ (≤ 800px, đủ nét in A4) thay file gốc — chữ ký cũ chụp nguyên khổ ~2,4MB/ảnh,
+        // 83k lượt = 193GB và 8,3 giây/lượt (đọc ổ mạng mỗi lần). Xem ServeOptimizedImage.
+        return ServeOptimizedImage(Path.Combine(SignatureFolder, fileName), fileName, 800, 85);
+    }
+
+    // ── Ảnh tối ưu + giữ trong RAM (28/12/2026) ─────────────────────────────────────────────────────
+    // Đọc ổ mạng 1 lần, thu nhỏ về maxSide (giữ tỉ lệ), JPEG quality; PNG/WebP có nền trong suốt giữ PNG; GIF giữ nguyên (có thể động).
+    // Ảnh vốn nhỏ (≤ maxSide và ≤ 200KB) gửi nguyên. Bản đã xử lý giữ trong IMemoryCache (trượt 2 giờ, tối đa 12 giờ) —
+    // khỏi mở ổ mạng mỗi lượt xem. Có ETag + Last-Modified: trình duyệt hỏi lại mà ảnh chưa đổi -> 304, không gửi lại cả file.
+    // File gốc trên ổ mạng KHÔNG bị sửa. Ảnh được ghi đè (đổi chữ ký) -> gọi ForgetOptimized(path) để bỏ bản cũ trong RAM.
+    private sealed record OptImg(byte[] Bytes, string Mime, DateTimeOffset LastModified, string ETag);
+    private static string OptKey(string path) => "optimg:" + path.ToLowerInvariant();
+    // Bộ nhớ đệm RIÊNG cho ảnh / video đã xử lý, giới hạn 400MB (mỗi mục tính theo số byte) — đầy thì tự bỏ mục ít dùng,
+    // không để RAM server phình theo số chữ ký / ảnh khác nhau được xem. Tách khỏi IMemoryCache chung của web.
+    private static readonly MemoryCache ImgCache = new(new MemoryCacheOptions { SizeLimit = 400L * 1024 * 1024, CompactionPercentage = 0.25 });
+    internal void ForgetOptimized(string path) => ImgCache.Remove(OptKey(path));
+    // Gọi từ controller khác khi ghi đè ảnh cùng tên (vd MenuController lưu {mã món}.jpg) — tham số cache giữ cho tương thích
+    internal static void ForgetOptimized(IMemoryCache cache, string path) => ImgCache.Remove(OptKey(path));
+
+    private IActionResult ServeOptimizedImage(string filePath, string fileName, int maxSide, int quality)
+    {
+        if (!IsPlainFileName(fileName)) return NotFound();
+        string key = OptKey(filePath);
+        if (!ImgCache.TryGetValue(key, out OptImg? img) || img == null)
+        {
+            try
+            {
+                byte[] raw; DateTime mtime;
+                using (new NetworkShareHelper(ShareRoot, ShareCred))
+                {
+                    if (!System.IO.File.Exists(filePath)) return NotFound();
+                    raw = System.IO.File.ReadAllBytes(filePath);
+                    mtime = System.IO.File.GetLastWriteTimeUtc(filePath);
+                }
+                img = Optimize(raw, fileName, maxSide, quality, mtime);
+            }
+            catch { return NotFound(); }
+            ImgCache.Set(key, img, new MemoryCacheEntryOptions
+            {
+                AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(12),
+                SlidingExpiration = TimeSpan.FromHours(2),
+                Size = Math.Max(1, img.Bytes.Length)
+            });
+        }
+        return File(img.Bytes, img.Mime, img.LastModified, new Microsoft.Net.Http.Headers.EntityTagHeaderValue(img.ETag));
+    }
+
+    private static OptImg Optimize(byte[] raw, string fileName, int maxSide, int quality, DateTime mtimeUtc)
+    {
+        string ext = Path.GetExtension(fileName).ToLowerInvariant();
+        string mime = ext switch { ".png" => "image/png", ".webp" => "image/webp", ".gif" => "image/gif", _ => "image/jpeg" };
+        var lm = new DateTimeOffset(DateTime.SpecifyKind(mtimeUtc, DateTimeKind.Utc));
+        string etag = $"\"{mtimeUtc.Ticks:x}-{raw.Length:x}-{maxSide}\"";
+        if (ext == ".gif") return new OptImg(raw, mime, lm, etag);
+        try
+        {
+            using var im = SixLabors.ImageSharp.Image.Load<SixLabors.ImageSharp.PixelFormats.Rgba32>(raw);
+            bool big = Math.Max(im.Width, im.Height) > maxSide;
+            if (!big && raw.Length <= 200_000) return new OptImg(raw, mime, lm, etag);
+            im.Mutate(x =>
+            {
+                x.AutoOrient();
+                if (big) x.Resize(new ResizeOptions { Size = new SixLabors.ImageSharp.Size(maxSide, maxSide), Mode = ResizeMode.Max });
+            });
+            bool alpha = false;
+            if (ext is ".png" or ".webp")
+                im.ProcessPixelRows(acc =>
+                {
+                    for (int y = 0; y < acc.Height && !alpha; y++)
+                        foreach (var px in acc.GetRowSpan(y)) if (px.A < 250) { alpha = true; break; }
+                });
+            using var ms = new MemoryStream();
+            string outMime;
+            if (alpha) { im.SaveAsPng(ms, new SixLabors.ImageSharp.Formats.Png.PngEncoder { CompressionLevel = SixLabors.ImageSharp.Formats.Png.PngCompressionLevel.BestCompression }); outMime = "image/png"; }
+            else { im.SaveAsJpeg(ms, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = quality }); outMime = "image/jpeg"; }
+            var outBytes = ms.ToArray();
+            return outBytes.Length < raw.Length ? new OptImg(outBytes, outMime, lm, etag) : new OptImg(raw, mime, lm, etag);
+        }
+        catch { return new OptImg(raw, mime, lm, etag); }   // không đọc được ảnh -> gửi nguyên như trước
     }
 
     // ── Ảnh món ăn (cantin) ─────────────────────────────────────────────────
     [HttpGet, AllowAnonymous]
     [ResponseCache(Duration = 86400)]
     public IActionResult GetFoodImage(string fileName)
-        => ServeNetworkImage(Path.Combine(CantinFolder, fileName), fileName);
+        => ServeOptimizedImage(Path.Combine(CantinFolder, fileName), fileName, 800, 82);   // 28/12: ảnh món upload nguyên khổ -> thu nhỏ khi xem
 
     // ── Ảnh Policy ──────────────────────────────────────────────────────────
     [HttpPost]
@@ -288,7 +366,7 @@ public class ImageController : BaseController
         if (string.IsNullOrWhiteSpace(fileName) ||
             fileName.Contains("..") || fileName.Contains('/') || fileName.Contains('\\'))
             return NotFound();
-        return ServeNetworkImage(Path.Combine(PolicyFolder, fileName), fileName);
+        return ServeOptimizedImage(Path.Combine(PolicyFolder, fileName), fileName, 1600, 82);
     }
 
     // ── Ảnh câu hỏi / đáp án Survey (HR 23/12/2026) ─────────────────────────
@@ -336,7 +414,7 @@ public class ImageController : BaseController
     {
         if (string.IsNullOrWhiteSpace(fileName) || !SurveyImageExts.Contains(Path.GetExtension(fileName).ToLowerInvariant()))
             return NotFound();
-        return ServeNetworkImage(Path.Combine(SurveyImageFolder(), fileName), fileName);
+        return ServeOptimizedImage(Path.Combine(SurveyImageFolder(), fileName), fileName, 1600, 82);
     }
 
     // ── Ảnh Bulletin (cover + ảnh trong nội dung TipTap) ────────────────────
@@ -381,7 +459,10 @@ public class ImageController : BaseController
         if (string.IsNullOrWhiteSpace(fileName) ||
             fileName.Contains("..") || fileName.Contains('/') || fileName.Contains('\\'))
             return NotFound();
-        return ServeNetworkImage(Path.Combine(BulletinFolder, fileName), fileName, download);
+        // 28/12/2026: xem = bản thu nhỏ ≤ 1600px (PNG chụp màn hình lưu nguyên vài MB; 207k lượt = 240GB); tải về = file gốc
+        return download
+            ? ServeNetworkImage(Path.Combine(BulletinFolder, fileName), fileName, download)
+            : ServeOptimizedImage(Path.Combine(BulletinFolder, fileName), fileName, 1600, 82);
     }
 
     // ── Ảnh chèn trong nội dung Câu trả lời mẫu (CannedReplies) — lưu chung thư mục
@@ -435,28 +516,40 @@ public class ImageController : BaseController
         var ext = Path.GetExtension(fileName).ToLower();
         if (ext == ".mp4" || ext == ".webm")
             return ServeNetworkVideo(Path.Combine(HomeBannerFolder, fileName), fileName);
-        return ServeNetworkImage(Path.Combine(HomeBannerFolder, fileName), fileName);
+        return ServeOptimizedImage(Path.Combine(HomeBannerFolder, fileName), fileName, 1600, 82);   // 28/12: Trang chủ ai cũng mở
     }
 
+    // 28/12/2026: trình duyệt tải video theo từng đoạn (Range) — trước đây MỖI đoạn đọc lại CẢ file từ ổ mạng.
+    // Giữ cả file trong RAM (trượt 30 phút, tối đa 6 giờ); video banner upload luôn đặt tên mới nên không lo bản cũ.
+    private sealed record CachedVideo(byte[] Bytes, DateTimeOffset LastModified, string ETag);
     private IActionResult ServeNetworkVideo(string filePath, string fileName)
     {
         if (!IsPlainFileName(fileName)) return NotFound();
-        try
+        var mime = Path.GetExtension(fileName).ToLower() switch
         {
-            byte[] bytes;
-            using (new NetworkShareHelper(ShareRoot, ShareCred))
+            ".webm" => "video/webm",
+            _       => "video/mp4"
+        };
+        string key = "optvid:" + filePath.ToLowerInvariant();
+        if (!ImgCache.TryGetValue(key, out CachedVideo? v) || v == null)
+        {
+            try
             {
-                if (!System.IO.File.Exists(filePath)) return NotFound();
-                bytes = System.IO.File.ReadAllBytes(filePath);
+                byte[] bytes; DateTime mtime;
+                using (new NetworkShareHelper(ShareRoot, ShareCred))
+                {
+                    if (!System.IO.File.Exists(filePath)) return NotFound();
+                    bytes = System.IO.File.ReadAllBytes(filePath);
+                    mtime = System.IO.File.GetLastWriteTimeUtc(filePath);
+                }
+                v = new CachedVideo(bytes, new DateTimeOffset(DateTime.SpecifyKind(mtime, DateTimeKind.Utc)), $"\"{mtime.Ticks:x}-{bytes.Length:x}\"");
             }
-            var mime = Path.GetExtension(fileName).ToLower() switch
-            {
-                ".webm" => "video/webm",
-                _       => "video/mp4"
-            };
-            return File(bytes, mime, enableRangeProcessing: true);
+            catch { return NotFound(); }
+            // video lớn hơn 100MB thì không giữ RAM (vẫn phục vụ được, chỉ là mỗi lượt đọc lại ổ mạng như trước)
+            if (v.Bytes.Length <= 100L * 1024 * 1024)
+                ImgCache.Set(key, v, new MemoryCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromHours(6), SlidingExpiration = TimeSpan.FromMinutes(30), Size = v.Bytes.Length });
         }
-        catch { return NotFound(); }
+        return File(v.Bytes, mime, v.LastModified, new Microsoft.Net.Http.Headers.EntityTagHeaderValue(v.ETag), enableRangeProcessing: true);
     }
 
     // ── Upload Home banner (chỉ HR/Admin) ──────────────────────────────────
@@ -649,6 +742,7 @@ public class ImageController : BaseController
                 await using var fs = new FileStream(savePath, FileMode.Create);
                 await image.SaveAsJpegAsync(fs, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 90 });
             }
+            ForgetOptimized(savePath);   // ghi đè {mã quà}.jpg -> bỏ bản cũ trong RAM
             return Json(new { success = true, url = Url.Action("GetGiftImage", "Image", new { itemId }) });
         }
         catch (SixLabors.ImageSharp.UnknownImageFormatException)
@@ -676,6 +770,7 @@ public class ImageController : BaseController
                 if (!System.IO.File.Exists(src)) return Json(new { success = true, copied = false });
                 System.IO.File.Copy(src, Path.Combine(GiftFolder, toId + ".jpg"), true);
             }
+            ForgetOptimized(Path.Combine(GiftFolder, toId + ".jpg"));
             return Json(new { success = true, copied = true });
         }
         catch (Exception ex) { return Json(new { success = false, message = ex.Message }); }
@@ -687,7 +782,7 @@ public class ImageController : BaseController
     {
         if (itemId <= 0) return NotFound();
         var fileName = itemId + ".jpg";
-        return ServeNetworkImage(Path.Combine(GiftFolder, fileName), fileName);
+        return ServeOptimizedImage(Path.Combine(GiftFolder, fileName), fileName, 1000, 85);
     }
 
     // Đọc tối thiểu `count` byte (hoặc tới EOF) — stream có thể trả từng phần.
@@ -820,7 +915,7 @@ public class ImageController : BaseController
         if (string.IsNullOrWhiteSpace(interestCd) || !InterestCdPattern.IsMatch(interestCd))
             return BadRequest();
         var fileName = GetWorkCdKey(interestCd);
-        var res = ServeNetworkImage(Path.Combine(WorkCdFolder, fileName), fileName);
+        var res = ServeOptimizedImage(Path.Combine(WorkCdFolder, fileName), fileName, 1200, 85);
         // Máy dev không vào được ổ mạng: EmpPhoto:WorkCdFallbackUrl (chỉ appsettings.Development.json) lấy ảnh
         // từ server thật (action này AllowAnonymous nên gọi thẳng được). Production để trống -> giữ 404 như cũ.
         if (res is NotFoundResult)
@@ -843,7 +938,7 @@ public class ImageController : BaseController
     // Lưu nhiều ảnh cùng lúc. Mỗi file phải đặt tên đúng {INTEREST_CD}.<ext>
     // (phần mở rộng không quan trọng, sẽ được convert về JPEG khi lưu).
     // Helper thuần (không phải action) - dùng chung cho WorkCdImageController.
-    internal static async Task<(int savedCount, List<string> matched, List<object> skipped)> SaveWorkCdImagesAsync(List<IFormFile> files)
+    internal static async Task<(int savedCount, List<string> matched, List<object> skipped)> SaveWorkCdImagesAsync(List<IFormFile> files, IMemoryCache? cache = null)
     {
         var matched = new List<string>();
         var skipped = new List<object>();
@@ -884,6 +979,7 @@ public class ImageController : BaseController
                     using var image = await SixLabors.ImageSharp.Image.LoadAsync(stream);
                     await using var fs = new FileStream(savePath, FileMode.Create);
                     await image.SaveAsJpegAsync(fs, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 90 });
+                    if (cache != null) ForgetOptimized(cache, savePath);   // ghi đè {mã công việc}.jpg -> bỏ bản cũ trong RAM
                     matched.Add(file.FileName);
                 }
                 catch (Exception ex)
@@ -1001,6 +1097,7 @@ public class ImageController : BaseController
                     await image.SaveAsJpegAsync(fs, new SixLabors.ImageSharp.Formats.Jpeg.JpegEncoder { Quality = 90 });
                 }
             }
+            ForgetOptimized(savePath);   // bỏ bản chữ ký cũ đang giữ trong RAM (GetSignature) — ảnh mới hiện ngay
 
             if (CurrentUser != null)
             {

@@ -262,7 +262,7 @@
 // (vd "Chưa có đợt quà nào") giữ nguyên chữ, chỉ thêm mascot. Trang tự dựng: EmptyState.html(msg) / EmptyState.row(colspan, msg).
 (function (window, document) {
     'use strict';
-    var base = (window.IC3D_BASE || '/assets/icons/3d/').replace(/assets\/icons\/3d\/?$/, 'assets/img/mascot/');
+    var base = window.MASCOT_BASE || (window.IC3D_BASE || '/assets/icons/3d/').replace(/assets\/icons\/3d\/?$/, 'assets/img/mascot/');
     var lang = window.UI_LANG || document.documentElement.lang || 'vi';
     var tr = function (s) { return (window.trExpat ? window.trExpat(s) : s); };
     var DEF = lang === 'vi' ? 'Không có dữ liệu' : tr('No data');
@@ -274,7 +274,7 @@
     var NOSCOPE_MSG = lang === 'vi' ? 'Bạn chưa được phân quyền bộ phận, vui lòng liên hệ phòng Nhân sự.'
                                     : tr('Your department permission has not been set up. Please contact HR.');
     var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
-    var img = function () { return '<img class="es-img" src="' + base + 'nodata-' + (Math.random() < .5 ? 1 : 2) + '.webp" alt="" aria-hidden="true">'; };
+    var img = function () { return '<img class="es-img" src="' + base + 'empty-' + (Math.random() < .5 ? 'a' : 'chi') + '.webp" alt="" aria-hidden="true">'; };
     function label(text) {
         var t = (text || '').trim();
         if (NOSCOPE.test(t)) return NOSCOPE_MSG;

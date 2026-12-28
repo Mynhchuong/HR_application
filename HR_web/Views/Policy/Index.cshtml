@@ -10,8 +10,6 @@
     var lastUpdated = Model.Where(p => p.UPDT_DT.HasValue)
                            .OrderByDescending(p => p.UPDT_DT)
                            .FirstOrDefault();
-    var heroImgs = new[] { "Sayhii.png", "A-alo.png" };
-    var heroImg  = heroImgs[new Random().Next(heroImgs.Length)];
 }
 
 <style>
@@ -32,7 +30,7 @@
     .pp-hero {
         background: linear-gradient(135deg, #8b0000 0%, #c00000 100%);
         border-radius: 20px;
-        padding: 1.25rem 1.4rem;
+        padding: 1.25rem 115px 1.25rem 1.4rem;   /* chừa chỗ mascot bên phải (28/12/2026) */
         margin-bottom: 1.5rem;
         color: #fff;
         position: relative;
@@ -133,7 +131,7 @@
 
     /* ── Điện thoại: danh sách dọc, bấm cả dòng (công nhân khó thao tác với ô lưới 2 cột) ── */
     @@media (max-width: 539px) {
-        .pp-hero { padding: 1rem 1.1rem; margin-bottom: 1rem; border-radius: 16px; }
+        .pp-hero { padding: 1rem 86px 1rem 1.1rem; margin-bottom: 1rem; border-radius: 16px; }
         .pp-hero-img { height: 78px; }
         .pp-search input { font-size: 1rem; padding-top: .8rem; padding-bottom: .8rem; }
         .pp-search .s-clear { width: 40px; height: 40px; right: .2rem; display: none; align-items: center; justify-content: center; }
@@ -169,13 +167,13 @@
                 @if (!string.IsNullOrEmpty(updName)) { <text>— @updName</text> }
             </small>
         }
-        <img src="@Url.Content("~/assets/img/illustrations/" + heroImg)" class="pp-hero-img" alt="" />
+        <img src="@Html.Mascot("hello")" class="pp-hero-img" alt="" />
     </div>
 
     @if (!catGroups.Any())
     {
         <div class="pp-empty">
-            <img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A-hoi.png") : Url.Content("~/assets/img/illustrations/GT9.png"))" alt="" />
+            <img src="@Html.Mascot("thinking")" alt="" />
             <p>Chưa có quy định nào được công bố</p>
         </div>
     }
@@ -202,7 +200,7 @@
         }
 
         <div id="ppNoResult" class="pp-empty" style="display:none;">
-            <img src="@(new Random().Next(2)==0 ? Url.Content("~/assets/img/illustrations/A-hoi.png") : Url.Content("~/assets/img/illustrations/GT9.png"))" alt="" />
+            <img src="@Html.Mascot("thinking")" alt="" />
             <p>Không tìm thấy kết quả phù hợp</p>
         </div>
 

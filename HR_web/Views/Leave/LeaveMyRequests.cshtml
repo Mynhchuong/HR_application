@@ -343,7 +343,7 @@
 
 @section Scripts {
 <script>
-const NO_DATA_IMG = '@(new Random().Next(2)==0 ? Url.Content("~/assets/img/mascot/nodata-1.webp") : Url.Content("~/assets/img/mascot/nodata-2.webp"))';
+const NO_DATA_IMG = '@Html.Mascot("empty")';
 const PAGE_URL         = '@Url.Action("GetMyRequestsPage", "Leave")';
 const CREATE_URL       = '@Url.Action("CreateRequest",    "Leave")';
 const UPDATE_URL       = '@Url.Action("UpdateRequest",    "Leave")';
@@ -1070,7 +1070,7 @@ async function saveCreateInner() {
         const res = await $.ajax({ url: CREATE_URL, type: 'POST', contentType: 'application/json', data: JSON.stringify(payload) });
         if (res.success) {
             bootstrap.Modal.getInstance('#createModal').hide();
-            showToast('Đã gửi đơn nghỉ phép thành công', 'success');
+            showSuccess('Đơn nghỉ phép đã gửi tới người duyệt.');   // hộp có mascot (28/12/2026)
             loadData(1);
         } else {
             $('#createError').removeClass('d-none').text(res.message || 'Lỗi tạo đơn');

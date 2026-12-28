@@ -3,6 +3,7 @@
     <div class="modal-dialog modal-dialog-centered" style="max-width:420px;padding:0 16px">
         <div class="modal-content" style="border-radius:20px;border:none">
             <div class="modal-body text-center" style="padding:1.75rem 1.5rem 1.25rem">
+                <img id="pgMascot" alt="" aria-hidden="true" style="display:none;height:120px;width:auto;max-width:100%;margin:0 auto 10px">
                 <div id="pgIconWrap" style="width:64px;height:64px;border-radius:50%;margin:0 auto 12px;display:flex;align-items:center;justify-content:center">
                     <span class="material-symbols-rounded" id="pgIcon" style="font-size:34px" aria-hidden="true"></span>
                 </div>
@@ -39,6 +40,11 @@
         document.getElementById('pgIcon').textContent = cfg.icon;
         document.getElementById('pgIcon').style.color = cfg.color;
         document.getElementById('pgIconWrap').style.background = cfg.bg;
+        // Mascot thay icon tròn khi popup có cfg.mascot (28/12/2026); layout thiếu window.mascot thì giữ icon
+        var pm = document.getElementById('pgMascot'), useM = cfg.mascot && typeof window.mascot === 'function';
+        if (useM) pm.src = window.mascot(cfg.mascot);
+        pm.style.display = useM ? 'block' : 'none';
+        document.getElementById('pgIconWrap').style.display = useM ? 'none' : 'flex';
         document.getElementById('pgTitle').textContent = cfg.title;
         var body = document.getElementById('pgBody');
         body.innerHTML = '';
@@ -67,7 +73,7 @@
             if (isSnoozed('RENEW_CONFIRM')) { fetchNext('RENEW_CONFIRM'); return; }
             var d = item.DATA || {};
             show({
-                icon: 'description', color: '#1d4ed8', bg: '#dbeafe',
+                icon: 'description', color: '#1d4ed8', bg: '#dbeafe', mascot: 'info',
                 title: 'Xác nhận tái ký hợp đồng',
                 lines: [
                     { text: 'Hợp đồng lao động của bạn hết hạn ngày' },
@@ -84,7 +90,7 @@
             var d = item.DATA || {};
             var range = d.fromDate === d.toDate ? d.fromDate : (d.fromDate + ' → ' + d.toDate);
             show({
-                icon: 'event_available', color: '#15803d', bg: '#dcfce7',   // chữ trắng trên nút: #16a34a cũ chỉ ~3.3:1
+                icon: 'event_available', color: '#15803d', bg: '#dcfce7', mascot: 'payday-wait',   // chữ trắng trên nút: #16a34a cũ chỉ ~3.3:1
                 title: 'Bạn được sắp lịch nghỉ',
                 lines: [
                     { text: (d.assignerName ? 'Quản lý ' + d.assignerName : 'Quản lý') + ' đã sắp lịch nghỉ ' + (d.leaveType || '') + ' cho bạn:' },
@@ -112,7 +118,7 @@
             if (/\/EmployeeInquiry\/Chat/i.test(window.location.pathname)) return;
             var d = item.DATA || {};
             show({
-                icon: 'star', color: '#b45309', bg: '#fef3c7',   // chữ trắng trên nút: vàng #f59e0b cũ chỉ ~2.1:1
+                icon: 'star', color: '#b45309', bg: '#fef3c7', mascot: 'success',   // chữ trắng trên nút: vàng #f59e0b cũ chỉ ~2.1:1
                 title: 'Đánh giá hội thoại',
                 lines: [
                     { text: 'Phản ánh của bạn đã được xử lý xong:' },

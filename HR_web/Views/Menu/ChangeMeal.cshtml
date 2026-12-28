@@ -400,11 +400,15 @@ function applyLockUI(typeMeal, lockInfo, targetDate){
         const noteLine = lockInfo.note
             ? `<div style="font-weight:500;font-size:.72rem;color:#7f1d1d;margin-top:.2rem;font-style:italic;">${window.ic3d('survey')} ${esc(lockInfo.note)}</div>`
             : '';
+        // Mascot cầm ổ khoá bên trái khung báo chốt (28/12/2026)
         badge.innerHTML = `
-            <div style="background:#fef2f2;border:1.5px solid #fecaca;color:#b91c1c;border-radius:10px;padding:.55rem .75rem;font-size:.8rem;font-weight:700;line-height:1.5;text-align:left;">
-                ${window.ic3d('meal-locked')} Ngày <b>${dLabel}</b> đã chốt số lượng — không thể đổi sang <b>${typesText}</b>.<br>
-                <span style="font-weight:500;">Xin cảm ơn!</span>
-                ${noteLine}
+            <div style="background:#fef2f2;border:1.5px solid #fecaca;color:#b91c1c;border-radius:10px;padding:.55rem .75rem;font-size:.8rem;font-weight:700;line-height:1.5;text-align:left;display:flex;align-items:center;gap:.6rem;">
+                <img src="${window.mascot('locked')}" alt="" aria-hidden="true" style="height:64px;width:auto;flex-shrink:0;">
+                <div style="min-width:0;">
+                    Ngày <b>${dLabel}</b> đã chốt số lượng — không thể đổi sang <b>${typesText}</b>.<br>
+                    <span style="font-weight:500;">Xin cảm ơn!</span>
+                    ${noteLine}
+                </div>
             </div>`;
     } else if (lockInfo.reason && lockInfo.cutoffDt && sameWeek) {
         const cur = badge.innerHTML;

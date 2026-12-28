@@ -6,6 +6,9 @@
         Bấm Huỷ thì không gọi onOk. type number -> onOk nhận số; required / min / max sai thì báo đỏ trong hộp, không đóng.
     await askConfirm(message, opts)  -> true / false   (opts như showConfirm)
     await askPrompt(message, opts)   -> chuỗi / số, hoặc null khi bấm Huỷ
+    showSuccess(message, { title, onClose, delay })   (28/12/2026)
+        Hộp "gửi thành công" có mascot giơ ngón cái — dùng sau khi NV gửi đơn / khai báo xong thay cho toast.
+        Tự đóng sau delay ms (mặc định 2500, 0 = không tự đóng); đóng xong gọi onClose (vd tải lại trang).
 *@
 <div class="modal fade" id="globalPromptModal" tabindex="-1" aria-hidden="true" style="z-index: 1080;">
     <div class="modal-dialog modal-sm modal-dialog-centered">
@@ -23,7 +26,38 @@
         </div>
     </div>
 </div>
+<div class="modal fade" id="globalSuccessModal" tabindex="-1" aria-hidden="true" style="z-index: 1080;">
+    <div class="modal-dialog modal-sm modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg" style="border-radius: 28px;">
+            <div class="modal-body p-4 text-center">
+                <img id="globalSuccessImg" alt="" aria-hidden="true" style="height:130px;width:auto;max-width:100%;margin-bottom:.5rem;">
+                <h5 class="fw-bold mb-1" id="globalSuccessTitle"></h5>
+                <p class="text-muted small mb-3" id="globalSuccessMessage" style="white-space:pre-line"></p>
+                <button type="button" class="btn btn-success w-100 py-2 rounded-3 fw-bold mb-0" id="globalSuccessOk" data-bs-dismiss="modal"></button>
+            </div>
+        </div>
+    </div>
+</div>
 <script>
+    (function () {
+        const S = { vi: { title: 'Đã gửi thành công', ok: 'Đóng' }, en: { title: 'Sent successfully', ok: 'OK' }, ko: { title: '전송 완료', ok: '확인' } };
+        window.showSuccess = function (message, options) {
+            const o = options || {}, x = S[window.UI_LANG] || S.vi;
+            const el = document.getElementById('globalSuccessModal');
+            document.getElementById('globalSuccessImg').src = window.mascot ? window.mascot('success') : '';
+            document.getElementById('globalSuccessTitle').textContent = o.title || x.title;
+            const msg = document.getElementById('globalSuccessMessage');
+            msg.textContent = message || ''; msg.style.display = message ? '' : 'none';
+            document.getElementById('globalSuccessOk').textContent = x.ok;
+            const modal = bootstrap.Modal.getOrCreateInstance(el);
+            let timer = null;
+            el.addEventListener('hidden.bs.modal', () => { clearTimeout(timer); if (typeof o.onClose === 'function') o.onClose(); }, { once: true });
+            modal.show();
+            if (window.NativeUI && NativeUI.haptic) NativeUI.haptic('success');
+            const delay = o.delay ?? 2500;
+            if (delay > 0) timer = setTimeout(() => modal.hide(), delay);
+        };
+    })();
     (function () {
         const L = { vi: { title: 'Nhập thông tin', ok: 'Lưu', cancel: 'Hủy', req: 'Vui lòng nhập', num: 'Nhập số', int: 'Nhập số nguyên', from: ' từ ', to: ' đến ' },
                     en: { title: 'Enter', ok: 'Save', cancel: 'Cancel', req: 'Required', num: 'Enter a number', int: 'Enter a whole number', from: ' from ', to: ' to ' },

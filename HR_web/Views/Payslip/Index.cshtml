@@ -1,15 +1,10 @@
 @{
     ViewData["Title"] = "Phiếu lương";
     
-    // Logic 50:50 random hero image
-    var randomValue = Random.Shared.Next(0, 100);
-    var selectedHero = randomValue < 50 
-        ? Url.Content("~/assets/img/illustrations/a-coluong.png") 
-        : Url.Content("~/assets/img/illustrations/H-coluong.png");
-        
-    var selectedEmpty = randomValue < 50 
-        ? Url.Content("~/assets/img/illustrations/A-koluong.png") 
-        : Url.Content("~/assets/img/illustrations/H-koluong.png");
+    // Mascot Chi/A ngẫu nhiên, cùng 1 người cho hero (đã có lương) và ô trống (chưa có lương) — 28/12/2026
+    var who = Random.Shared.Next(2) == 0 ? "a" : "chi";
+    var selectedHero  = Url.Content($"~/assets/img/mascot/payday-{who}.webp");      // hero chỉ rộng 76px
+    var selectedEmpty = Url.Content($"~/assets/img/mascot/lg/payday-wait-{who}.webp");
 }
 
 <style>
@@ -181,7 +176,7 @@
     .show-zero .payslip-row.ps-zero { display: flex; }
     .ps-zero-toggle { display: block; width: 100%; border: 1.5px dashed #c7d2fe; background: #f8faff; color: #4f46e5; border-radius: 16px;
                       padding: .7rem; font-weight: 700; font-size: .88rem; margin: 0 0 1.25rem; }
-    .empty-state img { width: 220px; margin-bottom: 2rem; opacity: 0.8; }
+    .empty-state img { height: 200px; width: auto; max-width: 100%; margin-bottom: 1.5rem; }
     .empty-state h3 { font-weight: 800; color: var(--app-text); }
 
     @@media (max-width: 480px) {

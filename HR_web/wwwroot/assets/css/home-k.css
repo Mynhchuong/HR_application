@@ -49,12 +49,12 @@ body:has(.home-page) { background: var(--hk-bg); }
     position: relative; overflow: hidden; min-height: 108px; padding-right: 118px;
     background: linear-gradient(120deg, #e8f0ff 0%, #f1ecff 55%, #ffeef4 100%) !important;
 }
-.home-greeting-mascot { position: absolute; right: 8px; bottom: 0; height: 104px; width: auto; max-width: 104px; object-fit: contain; object-position: right bottom; pointer-events: none; }
+.home-greeting-mascot { position: absolute; right: 0; bottom: 0; height: 104px; width: auto; max-width: 104px; object-fit: contain; object-position: right bottom; pointer-events: none; }
 /* điện thoại: chừa chỗ cho mascot thì viên ca làm bị cắt "07:3…" -> bỏ chữ "Ca làm của bạn:", còn đồng hồ + "HC · 07:30 → 16:30" */
 @media (max-width: 767.98px) { .home-greeting-bar--mascot .home-shift-label { display: none; } }
 @media (min-width: 768px) {
     .home-greeting-bar--mascot { min-height: 124px; padding-right: 180px; }
-    .home-greeting-mascot { height: 120px; max-width: 150px; right: 28px; }
+    .home-greeting-mascot { height: 120px; max-width: 150px; }
 }
 @media (min-width: 768px) {
     .home-greeting-bar { padding: 16px 20px; }

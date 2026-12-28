@@ -123,6 +123,18 @@ window.InquiryChat = (function () {
         return senderType === cfg.mySide ? 'mine' : 'theirs';
     }
 
+    // Avatar 1 tin (28/12/2026, cùng luật Helpers/InquiryAvatarHelper.cs): HR/CSR = mascot, NV = ảnh thu nhỏ
+    // (lỗi ảnh -> chữ cái đầu tên), hội thoại ẩn danh = mascot ẩn danh. cfg.avatars thiếu (trang cũ) -> chữ cái như trước.
+    function avatarHtml(m, avCls, initial) {
+        const a = cfg.avatars;
+        const ini = esc(initial);
+        if (!a) return `<div class="msg-avatar ${avCls}">${ini}</div>`;
+        const img = (src, fb) => `<div class="msg-avatar msg-avatar-img ${avCls}"${fb ? ` data-initial="${ini}"` : ''}><img src="${src}" alt=""${fb ? ` onerror="var p=this.parentNode;p.classList.remove('msg-avatar-img');p.textContent=p.dataset.initial;"` : ''}></div>`;
+        if (m.senderType !== 'EMP') return img(a.hr, false);
+        if (a.isAnon) return img(a.anon, false);
+        return a.emp ? img(a.emp, true) : `<div class="msg-avatar ${avCls}">${ini}</div>`;
+    }
+
     function avatarClass(senderType) {
         return senderType === cfg.mySide ? 'av-mine' : 'av-theirs';
     }
@@ -331,7 +343,7 @@ window.InquiryChat = (function () {
             ? `<button type="button" class="msg-recall-btn" onclick="InquiryChat.recallMsg(${m.id})" title="${L('Thu hồi', 'Recall')}" aria-label="${L('Thu hồi tin nhắn', 'Recall message')}"><span class="material-symbols-rounded">undo</span></button>`
             : '';
 
-        const avatar = cls !== 'sys' ? `<div class="msg-avatar ${avCls}">${initial}</div>` : '';
+        const avatar = cls !== 'sys' ? avatarHtml(m, avCls, initial) : '';
 
         const bubbleHtml = `<div class="msg-bubble ${m.isDeleted ? 'deleted' : ''}">${contentHtml}<div class="msg-time">${t}</div></div>`;
         const bubbleRow = cls === 'sys'

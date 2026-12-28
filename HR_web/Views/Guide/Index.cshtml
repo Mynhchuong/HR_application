@@ -67,7 +67,7 @@
     .guide-hero {
         background: linear-gradient(135deg, #8b0000 0%, #c00000 100%);
         border-radius: 20px;
-        padding: 1.25rem 1.25rem 1.25rem 1.4rem;
+        padding: 1.25rem 110px 1.25rem 1.4rem;   /* chừa chỗ mascot bên phải — ảnh mới cắt sát người, không chừa thì đè chữ (28/12/2026) */
         margin-bottom: 1.5rem;
         color: #fff;
         position: relative;
@@ -183,7 +183,7 @@
 
     /* ── Điện thoại: danh sách dọc bấm cả dòng, nút/ô nhập to, không tràn ngang ── */
     @@media (max-width: 539px) {
-        .guide-hero { padding: 1rem 1.1rem; margin-bottom: 1rem; border-radius: 16px; }
+        .guide-hero { padding: 1rem 84px 1rem 1.1rem; margin-bottom: 1rem; border-radius: 16px; }
         .guide-hero-img { height: 72px; }
         .applink-card { padding: 1rem; border-radius: 16px; margin-bottom: 1rem; }
         .applink-head { align-items: flex-start; }
@@ -368,14 +368,10 @@
 <div class="guide-page px-2">
 
     <!-- Hero -->
-    @{
-        var guideHeroImgs = new[] { "A-alo.png", "Sayhii.png" };
-        var guideHeroImg  = guideHeroImgs[new Random().Next(guideHeroImgs.Length)];
-    }
     <div class="guide-hero">
         <h5><i class="bi bi-book-half me-2"></i>@AL("Hướng Dẫn Sử Dụng", "User Guide")</h5>
         <small>@AL("Chọn chức năng bạn muốn xem hướng dẫn", "Choose a feature to see its guide")</small>
-        <img src="@Url.Content("~/assets/img/illustrations/" + guideHeroImg)" class="guide-hero-img" alt="" />
+        <img src="@Html.Mascot("hello")" class="guide-hero-img" alt="" />
     </div>
 
     <!-- Nhận link cài đặt app iOS — 1 ngôn ngữ theo tài khoản (AL), 3 bước đánh số, nút to (11/12/2026: công nhân than khó hiểu).

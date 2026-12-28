@@ -11,12 +11,13 @@
     .kz-page { max-width: 680px; margin: 0 auto; padding-bottom: 5rem; }
     .kz-hero {
         background: linear-gradient(135deg, #065f46 0%, #10b981 100%);
-        border-radius: 18px; padding: 1rem 1.25rem; margin-bottom: .75rem;
+        border-radius: 18px; padding: 1rem 1.25rem; margin-bottom: .75rem; position: relative; overflow: hidden; min-height: 92px;
         color: #fff; display: flex; align-items: center; justify-content: space-between;
     }
     .kz-hero h5    { font-size: 1.05rem; font-weight: 800; margin: 0 0 .15rem; color: #fff !important; }
     .kz-hero small { font-size: .75rem; opacity: .85; color: #fff !important; }
-    .kz-hero-icon  { font-size: 2.2rem; line-height: 1; }
+    /* mascot cầm bóng đèn ý tưởng ở góc phải, chạm đáy khung (28/12/2026) */
+    .kz-hero-mascot { height: 84px; width: auto; align-self: flex-end; margin: 0 -.5rem -1rem 0; flex-shrink: 0; }
     .kz-back { display: inline-flex; align-items: center; gap: 4px; font-size: .82rem; font-weight: 700; color: #475569;
         text-decoration: none; margin-bottom: .6rem; }
     .kz-card { background: #fff; border: 1.5px solid #e2e8f0; border-radius: 16px; padding: 1rem; margin-bottom: .8rem; }
@@ -37,7 +38,7 @@
     .kz-submit:disabled { background: #a7f3d0; box-shadow: none; }
     .kz-error { color: #b91c1c; font-size: .8rem; margin-top: .6rem; display: none; }
     .kz-done { text-align: center; padding: 1.4rem .8rem; }
-    .kz-done .ico { font-size: 3rem; color: #10b981; }
+    .kz-done-mascot { height: 120px; width: auto; }
     .kz-done h6 { font-weight: 800; color: #065f46; margin: .3rem 0; }
     .kz-done p  { font-size: .88rem; color: #475569; margin: 0 0 .9rem; }
     .kz-again { border: 1.5px solid #10b981; color: #047857; background: #fff; border-radius: 12px; padding: .5rem 1.2rem; font-weight: 700; }
@@ -107,7 +108,7 @@
             <h5>@L("Đăng ký Kaizen", "Kaizen registration")</h5>
             <small>@L("Gửi ý tưởng cải tiến — bộ phận Lean sẽ liên lạc lại", "Share your improvement idea — the Lean team will contact you")</small>
         </div>
-        <span class="material-symbols-rounded kz-hero-icon">tips_and_updates</span>
+        @Html.MascotImg("idea", "kz-hero-mascot")
     </div>
 
     <button type="button" class="kz-reward-highlight" id="kzRewardToggle" aria-expanded="false" onclick="toggleReward()">
@@ -223,7 +224,7 @@
     </div>
 
     <div class="kz-card kz-done" id="kzDoneCard" style="display:none;">
-        <span class="material-symbols-rounded ico">check_circle</span>
+        @Html.MascotImg("success", "kz-done-mascot")
         <h6>@L("Đã đăng ký Kaizen", "Kaizen registered")</h6>
         <p>@L("Bộ phận Lean sẽ liên lạc với bạn sau.", "The Lean team will contact you later.")</p>
         <button type="button" class="kz-again" onclick="showForm()">@L("Đăng ký thêm ý tưởng", "Register another idea")</button>

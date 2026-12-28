@@ -366,6 +366,12 @@
                        không hiểu vì sao (2026-11-12). *@
                     @if (TempData["ErrorMessage"] is string loginNotice && !string.IsNullOrWhiteSpace(loginNotice))
                     {
+                        @* Hết phiên (AccountController ?expired=1 / AntiforgeryExpiredFilter, cả 2 câu đều có "session has expired"):
+                           mascot ôm đồng hồ ngáp ngủ phía trên thông báo cho NV hiểu là tự hết giờ, không phải lỗi (28/12/2026) *@
+                        if (loginNotice.Contains("session has expired"))
+                        {
+                            @Html.MascotImg("expired", null, "display:block;height:110px;width:auto;margin:0 auto .5rem;")
+                        }
                         <div class="error-message">
                             <span class="material-symbols-rounded align-middle me-1" style="font-size: 1.1rem;">info</span>
                             @loginNotice

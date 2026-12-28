@@ -70,6 +70,11 @@
         window.ic3d = function (key, cls) {
             return '<img class="ic3d' + (cls ? ' ' + cls : '') + '" src="' + window.IC3D_BASE + key + window.IC3D_EXT + '" alt="" loading="lazy" decoding="async">';
         };
+        // Mascot Chi/A ngẫu nhiên (xem Helpers/MascotHelper.cs): mascot('empty') -> .../mascot/empty-chi.webp, lg=true lấy bản 480px
+        window.MASCOT_BASE = '@Url.Content("~/assets/img/mascot/")';
+        window.mascot = function (pose, lg) {
+            return window.MASCOT_BASE + (lg ? 'lg/' : '') + pose + (Math.random() < .5 ? '-a' : '-chi') + '.webp';
+        };
     </script>
     @RenderSection("Styles", required: false)
     @if (MobileHelper.IsMobileApp(Context))
@@ -627,6 +632,7 @@
             <div class="modal-content border-0 shadow-lg" style="border-radius: 28px;">
                 <div class="modal-body p-4 text-center">
                     <div class="mb-3">
+                        <img id="globalConfirmMascot" alt="" aria-hidden="true" style="display:none;height:110px;width:auto;max-width:100%;">
                         <div id="globalConfirmIconWrap" class="rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 70px; height: 70px; background: #fee2e2;">
                             <span class="material-symbols-rounded" id="globalConfirmIcon" style="font-size: 2.5rem; color: #dc2626;">delete</span>
                         </div>
@@ -832,6 +838,13 @@
             iconEl.textContent           = opts.icon      || 'delete';
             iconEl.style.color           = opts.iconColor || '#dc2626';
             iconWrap.style.background    = opts.iconBg    || '#fee2e2';
+            // Mascot (28/12/2026): hỏi xoá / thao tác nút đỏ -> mascot cầm tam giác cảnh báo, còn lại -> mascot chỉ tay.
+            // opts.mascot === false giữ icon cũ; layout không có window.mascot (Embed) cũng giữ icon.
+            const mascotEl = document.getElementById('globalConfirmMascot');
+            const useMascot = opts.mascot !== false && typeof window.mascot === 'function';
+            if (useMascot) mascotEl.src = window.mascot(!opts.okClass || /danger/.test(opts.okClass) ? 'warning' : 'info');
+            mascotEl.style.display = useMascot ? '' : 'none';
+            iconWrap.style.setProperty('display', useMascot ? 'none' : '', useMascot ? 'important' : '');
             const modalEl = document.getElementById('globalConfirmModal');
             const modal   = new bootstrap.Modal(modalEl);
             const okBtn   = document.getElementById('globalConfirmOk');
@@ -873,9 +886,8 @@
             <div class="modal-content border-0 shadow-lg" style="border-radius: 28px;">
                 <div class="modal-body p-4 text-center">
                     <div class="mb-3">
-                        <div class="bg-soft-orange rounded-circle d-inline-flex align-items-center justify-content-center" style="width: 70px; height: 70px;">
-                            <span class="material-symbols-rounded text-warning" style="font-size: 2.5rem;">logout</span>
-                        </div>
+                        @* mascot vẫy tay tạm biệt (28/12/2026) thay icon logout *@
+                        @Html.MascotImg("hello", null, "height:110px;width:auto;max-width:100%;")
                     </div>
                     <h5 class="fw-bold mb-2">Đăng xuất?</h5>
                     <p class="text-muted small mb-4">Bạn có chắc chắn muốn thoát khỏi hệ thống không?</p>

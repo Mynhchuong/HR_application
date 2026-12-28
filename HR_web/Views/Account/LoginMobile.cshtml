@@ -232,6 +232,12 @@
                 @* Phiên hết hạn bị đá về đây (AntiforgeryExpiredFilter) — phải nói rõ lý do. *@
                 @if (TempData["ErrorMessage"] is string loginNotice && !string.IsNullOrWhiteSpace(loginNotice))
                 {
+                    @* Hết phiên (AccountController ?expired=1 / AntiforgeryExpiredFilter, cả 2 câu đều có "session has expired"):
+                       mascot ôm đồng hồ ngáp ngủ phía trên thông báo cho NV hiểu là tự hết giờ, không phải lỗi (28/12/2026) *@
+                    if (loginNotice.Contains("session has expired"))
+                    {
+                        @Html.MascotImg("expired", null, "display:block;height:110px;width:auto;margin:0 auto .5rem;")
+                    }
                     <div class="notice notice-err">
                         <span class="material-symbols-rounded align-middle" style="font-size:1.05rem;vertical-align:-3px;">info</span>
                         @loginNotice

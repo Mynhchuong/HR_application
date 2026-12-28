@@ -7,5 +7,5 @@ public class TrainingHeroBannerVM
     public string Title { get; set; } = "";
     public string? Subtitle { get; set; }
     public string Gradient { get; set; } = "primary"; // primary|success|warning|info|dark|danger
-    public string? IllustrationImg { get; set; } // vd "~/assets/img/illustrations/hocsinh.png", null = không có ảnh
+    public string? IllustrationImg { get; set; } // vd Html.Mascot("idea") (Helpers/MascotHelper), null = không có ảnh
 }

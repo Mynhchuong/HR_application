@@ -5,13 +5,9 @@ namespace HR_web.Helpers;
 
 public static class NoDataHelper
 {
-    private static readonly string[] NoDataImages = ["Chi_nodata.png", "A_nodata.png"];
-
     public static IHtmlContent RenderNoData(this IHtmlHelper html, string? subtitle = null)
     {
-        var urlHelper = new Microsoft.AspNetCore.Mvc.Routing.UrlHelper(html.ViewContext);
-        var img = NoDataImages[Random.Shared.Next(NoDataImages.Length)];
-        var imgSrc = urlHelper.Content($"~/assets/img/illustrations/{img}");
+        var imgSrc = html.Mascot("empty", large: true);   // mascot Chi/A cầm thùng rỗng (28/12/2026)
 
         var subtitleHtml = subtitle is not null
             ? $"<p class='text-muted mt-1 mb-0' style='font-size:0.95rem;'>{subtitle}</p>"

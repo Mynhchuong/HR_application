@@ -165,12 +165,17 @@
                     const bestNote = history.length > 1 && attNo
                         ? `<div class="tk-banner mb-3 text-start"><i class="bi bi-trophy"></i><span>Đang hiện <b>lượt ${attNo}</b> — lượt điểm cao nhất, dùng để xét chứng chỉ.</span></div>` : '';
 
+                    // Đạt -> mascot tốt nghiệp, không đạt -> mascot cổ vũ (28/12/2026); chờ chấm / hoàn thành giữ icon tròn
+                    const resultMascot = isGraded && passFail === 'PASS' ? window.mascot('passed')
+                                       : isGraded && passFail === 'FAIL' ? window.mascot('retry') : '';
                     wrap.innerHTML = `
                         <div class="text-center p-3 p-md-5">
                             <div class="mb-4">
-                                <div class="rounded-circle ${iconBg} d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
+                                ${resultMascot
+                                    ? `<img src="${resultMascot}" alt="" aria-hidden="true" style="height:150px;width:auto;max-width:100%;">`
+                                    : `<div class="rounded-circle ${iconBg} d-inline-flex align-items-center justify-content-center" style="width: 80px; height: 80px;">
                                     <i class="bi ${icon} ${iconColor}" style="font-size: 3.5rem;"></i>
-                                </div>
+                                </div>`}
                             </div>
 
                             <h4 class="fw-bold text-dark mb-1">Kết quả bài kiểm tra</h4>

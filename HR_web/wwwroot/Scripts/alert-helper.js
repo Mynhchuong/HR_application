@@ -22,26 +22,29 @@ const AlertHelper = (function () {
     function show(message, type = 'info') {
         const container = getContainer();
         
+        // Icon ở assets/img/mascot/icon (28/12/2026). Trước dùng '../assets/...' tương đối theo URL trang -> vỡ ở
+        // route sâu (/HR_Web/X/Y/5); giờ lấy gốc từ window.MASCOT_BASE (layout khai báo, đã gồm PathBase).
+        const ICON = (window.MASCOT_BASE || '/assets/img/mascot/') + 'icon/';
         let icon = 'info';
-        let img = '../assets/img/illustrations/inform.png';
+        let img = ICON + 'info.webp';
         let colorClass = 'text-bg-info';
 
         switch (type.toLowerCase()) {
             case 'success':
                 icon = 'check_circle';
-                img = '../assets/img/illustrations/success.png';
+                img = ICON + 'success.webp';
                 colorClass = 'text-bg-success';
                 break;
             case 'error':
             case 'danger':
                 icon = 'error';
-                img = '../assets/img/illustrations/error.png';
+                img = ICON + 'error.webp';
                 colorClass = 'text-bg-danger';
                 break;
             case 'warning':
             case 'warn':
                 icon = 'warning';
-                img = '../assets/img/illustrations/warning.png';
+                img = ICON + 'warning.webp';
                 colorClass = 'text-bg-warning';
                 break;
         }

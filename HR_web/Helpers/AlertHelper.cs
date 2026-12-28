@@ -17,10 +17,10 @@ public static class AlertHelper
 
         var alerts = new[]
         {
-            new { Key = "SuccessMessage", Type = AlertType.Success, Icon = "check_circle", ImgPath = "~/assets/img/illustrations/success.png" },
-            new { Key = "ErrorMessage",   Type = AlertType.Error,   Icon = "error",         ImgPath = "~/assets/img/illustrations/error.png" },
-            new { Key = "InfoMessage",    Type = AlertType.Info,    Icon = "info",           ImgPath = "~/assets/img/illustrations/inform.png" },
-            new { Key = "WarningMessage", Type = AlertType.Warning, Icon = "warning",        ImgPath = "~/assets/img/illustrations/warning.png" },
+            new { Key = "SuccessMessage", Type = AlertType.Success, Icon = "check_circle", ImgPath = "~/assets/img/mascot/icon/success.webp" },
+            new { Key = "ErrorMessage",   Type = AlertType.Error,   Icon = "error",         ImgPath = "~/assets/img/mascot/icon/error.webp" },
+            new { Key = "InfoMessage",    Type = AlertType.Info,    Icon = "info",           ImgPath = "~/assets/img/mascot/icon/info.webp" },
+            new { Key = "WarningMessage", Type = AlertType.Warning, Icon = "warning",        ImgPath = "~/assets/img/mascot/icon/warning.webp" },
         };
 
         var builder = new HtmlContentBuilder();
@@ -56,6 +56,11 @@ public static class AlertHelper
 
             builder.AppendHtml(toastHtml);
         }
+
+        // Gửi đơn xong (form POST rồi chuyển trang): TempData["SuccessPopup"] -> hộp showSuccess có mascot
+        // (_GlobalPrompt.cshtml) thay cho toast. Chờ load vì showSuccess khai báo ở cuối layout (28/12/2026).
+        if (tempData["SuccessPopup"] is string popup)
+            builder.AppendHtml($"<script>window.addEventListener('load',function(){{if(window.showSuccess)showSuccess('{JavaScriptEncoder.Default.Encode(popup)}');}});</script>");
 
         return builder;
     }

@@ -8,9 +8,9 @@
     // Câu chúc ngày lễ trên cảnh — cùng theme layout dùng (ForRequestAsync nhớ theo request + ngôn ngữ, không gọi API lại)
     var wishTheme = await UiTheme.ForRequestAsync(Context, Model.Lang);
     // Không có theme mùa (26/12/2026, user): khung lời chào trắng trơn khó nhìn -> nền màu nhạt + 1 mascot đang chào,
-    // chọn ngẫu nhiên mỗi lần mở trang (ảnh nhỏ ~15KB ở assets/img/mascot, cắt từ illustrations/).
+    // chọn ngẫu nhiên mỗi lần mở trang. 28/12/2026: bộ mascot mới, dáng "ló ra" (peek) cắt phẳng mép phải -> đặt sát mép thẻ.
     var noTheme = string.IsNullOrEmpty(wishTheme?.Code);
-    var mascot = noTheme ? $"~/assets/img/mascot/hi-{Random.Shared.Next(1, 5)}.webp" : null;
+    var mascot = noTheme ? Html.Mascot("peek") : null;
 }
 
 @* Khung lời chào (09/12/2026, user): dòng 1 = "Xin chào 👋" + viên ca làm hôm nay, dòng 2 = câu nhắc.
@@ -33,6 +33,6 @@
     <partial name="_ThemeWish" model="wishTheme" />
     @if (mascot != null)
     {
-        <img src="@Url.Content(mascot)" class="home-greeting-mascot" alt="" aria-hidden="true" />
+        <img src="@mascot" class="home-greeting-mascot" alt="" aria-hidden="true" />
     }
 </div>

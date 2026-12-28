@@ -20,14 +20,8 @@
         padding: 2.5rem 2rem;
         text-align: center;
     }
-    .denied-icon {
-        width: 72px; height: 72px;
-        background: #fff1f2;
-        border-radius: 50%;
-        display: flex; align-items: center; justify-content: center;
-        margin: 0 auto 1.25rem;
-    }
-    .denied-icon i { font-size: 2rem; color: #ef4444; }
+    /* mascot khoanh tay "không được" (28/12/2026) thay icon khiên đỏ */
+    .denied-mascot { display: block; height: 150px; width: auto; max-width: 100%; margin: 0 auto 1rem; }
     .denied-title { font-size: 1.2rem; font-weight: 800; color: #1e293b; margin-bottom: 0.5rem; }
     .denied-sub { font-size: 0.88rem; color: #64748b; line-height: 1.6; margin-bottom: 1.75rem; }
     .denied-btn { border-radius: 10px; font-weight: 600; padding: .55rem 1.5rem; }
@@ -35,9 +29,7 @@
 
 <div class="denied-wrap">
     <div class="denied-card">
-        <div class="denied-icon">
-            <i class="bi bi-shield-lock-fill"></i>
-        </div>
+        @Html.MascotImg("denied", "denied-mascot")
         <div class="denied-title">Không có quyền truy cập</div>
         <p class="denied-sub">
             Trang này chỉ dành cho <strong>quản trị viên</strong>.<br>

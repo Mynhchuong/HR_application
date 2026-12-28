@@ -189,7 +189,7 @@
         } catch { res = { success: false, message: L.connErr }; }
         busy = false;
         if (res && res.success) {
-            toast(res.message, 'success');
+            if (window.showSuccess) showSuccess(res.message); else toast(res.message, 'success');   // hộp có mascot (28/12/2026)
             if (res.data) render(res.data); else load();
         } else {
             btn.innerHTML = old;

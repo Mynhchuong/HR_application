@@ -168,7 +168,7 @@
                     </button>
                 </div>
                 <div id="wfNoMissingHero" class="text-center py-2" style="display:none;">
-                    <img src="~/assets/img/illustrations/finger.png" alt="" style="max-width:150px;width:100%;" />
+                    <img src="@Html.Mascot("timeclock")" alt="" style="max-width:150px;width:100%;" />
                     <div id="wfNoMissingMsg" class="fw-bold text-success mt-2"></div>
                     <div id="wfMonthHint" class="text-muted small mt-1" style="display:none;"></div>
                 </div>
@@ -389,7 +389,7 @@ async function submitDay() {
             headers: { 'RequestVerificationToken': CSRF_TOKEN },
             data: JSON.stringify({ WORK_DATE: $('#wfDate').val(), TIME_IN: timeIn, TIME_OUT: timeOut, NOTE: ($('#wfNote').val() || '').trim() })
         });
-        if (res.success) { showToast(res.message || 'Đã gửi khai báo', 'success'); loadDay(); loadPendingChips(); }
+        if (res.success) { showSuccess(res.message || 'Đã gửi khai báo'); loadDay(); loadPendingChips(); }
         else showToast(res.message || 'Lỗi', 'error');
     } catch (e) { showToast('Lỗi kết nối', 'error'); }
     finally { $btn.prop('disabled', false).html(btnHtml); }

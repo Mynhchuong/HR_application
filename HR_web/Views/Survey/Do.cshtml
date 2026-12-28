@@ -11,7 +11,10 @@
     var jsonOpt     = new Newtonsoft.Json.JsonSerializerSettings { StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml };
     var answersJson = Newtonsoft.Json.JsonConvert.SerializeObject(Model?.Response?.ANSWERS ?? new(), jsonOpt);
     var surveyId    = Model?.Survey?.ID ?? 0;
-    var mascotName  = Random.Shared.Next(2) == 0 ? "survey_boy.webp" : "survey_girl.webp";
+    // Mascot Chi/A (28/12/2026): mở đầu + dưới câu hỏi = đang nghĩ, màn cảm ơn (survey.js đọc data-mascot) = khen; cùng 1 người
+    var mascotWho   = Random.Shared.Next(2) == 0 ? "a" : "chi";
+    var mascotThink = Url.Content($"~/assets/img/mascot/thinking-{mascotWho}.webp");
+    var mascotDone  = Url.Content($"~/assets/img/mascot/success-{mascotWho}.webp");
 }
 
 @section Styles {
@@ -48,7 +51,7 @@ else
     <div class="survey-landing" id="surveyLanding">
         <div class="sv-landing-card">
             <div class="sv-landing-mascot">
-                <img src="@Url.Content("~/assets/img/icons/" + mascotName)" alt="mascot" onerror="this.style.display='none'" />
+                <img src="@mascotThink" alt="" onerror="this.style.display='none'" />
             </div>
             <div class="sv-landing-title" title="@Model.Survey.TITLE">@Model.Survey.TITLE</div>
             @if (!string.IsNullOrWhiteSpace(Model.Survey.DESCRIPTION))
@@ -75,7 +78,7 @@ else
          data-survey-type="@Model.Survey.SURVEY_TYPE"
          data-lang="@Model.Survey.LANG"
          data-total="@questions.Count"
-         data-mascot="@Url.Content("~/assets/img/icons/" + mascotName)">
+         data-mascot="@mascotDone">
 
         <!-- ── Header ── -->
         <header class="survey-header">
@@ -93,7 +96,7 @@ else
         <main class="survey-body">
             <div id="questionWrapper"></div>
             <div class="sv-question-mascot">
-                <img src="@Url.Content("~/assets/img/icons/" + mascotName)" alt="mascot" onerror="this.parentElement.style.display='none'" />
+                <img src="@mascotThink" alt="" onerror="this.parentElement.style.display='none'" />
             </div>
         </main>
 

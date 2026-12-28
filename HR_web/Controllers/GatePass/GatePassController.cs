@@ -51,7 +51,7 @@ public class GatePassController : BaseController
             var result = await _gpService.SubmitAsync(request);
 
             if (result.success)
-                TempData["SuccessMessage"] = result.message ?? "Đăng ký Gate Pass thành công";
+                TempData["SuccessPopup"] = result.message ?? "Đăng ký Gate Pass thành công";   // hộp có mascot (AlertHelper)
             else
                 TempData["ErrorMessage"] = result.message ?? "Có lỗi xảy ra";
 

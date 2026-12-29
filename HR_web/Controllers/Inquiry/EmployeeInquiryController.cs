@@ -1,3 +1,4 @@
+using HR_web.Helpers;
 using HR_web.API.Service;
 using HR_web.Models.Account;
 using HR_web.Models.Inquiry;
@@ -155,7 +156,9 @@ public class EmployeeInquiryController : InquiryBaseController
         // thoại không phải của mình thì chuyển sang màn xử lý (báo lỗi 2026-11-19), Admin sang màn Admin.
         if (!isOwner)
         {
-            if (CurrentUser!.HasAnyRole("HR", "CSR", "GA", "Công đoàn")) return RedirectToAction("Chat", "HrInquiry", new { id });
+            // 29/12/2026: mọi phòng được trả lời (An ninh, phòng thêm sau...) — trước ghi cứng HR/CSR/GA/Công đoàn, An ninh bấm thông báo không mở được
+            await InquiryReplyDepts.GetAsync(_inquiry);
+            if (InquiryReplyDepts.IsHandler(CurrentUser)) return RedirectToAction("Chat", "HrInquiry", new { id });
             if (CurrentUser.HasRole("Admin")) return RedirectToAction("Chat", "AdminInquiry", new { id });
         }
 

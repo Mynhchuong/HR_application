@@ -470,6 +470,17 @@ public class InquiryService
 
     // ── Nhiều phòng cùng trả lời + cài đặt duyệt theo phòng (API: InquiryCoopController, 2026-11-25) ──
     public Task<string> GetReplyCfgRawAsync()               => GetRawOrFailAsync("Inquiry/reply-cfg");
+    // Bản có hạn chờ ngắn — dùng trên đường render MỌI trang (_Layout / menu qua InquiryReplyDepts): API treo thì không kéo cả web chờ 300 giây
+    public async Task<string> GetReplyCfgRawAsync(TimeSpan timeout)
+    {
+        try
+        {
+            var res = await _api.GetAsync_Raw("Inquiry/reply-cfg", "", timeout);
+            if (res?.IsSuccessStatusCode == true) return await res.Content.ReadAsStringAsync();
+        }
+        catch { }
+        return "{\"success\":false,\"message\":\"Lỗi kết nối server\"}";
+    }
     public Task<string> GetCoopRawAsync(long inquiryId)     => GetRawOrFailAsync($"Inquiry/{inquiryId}/coop");
     public Task<string> GetPendingCoopRawAsync()            => GetRawOrFailAsync("Inquiry/coop/pending");
     public Task<string> AddCoopRawAsync(long inquiryId, object payload) => DraftPostRawAsync($"Inquiry/{inquiryId}/coop", payload);

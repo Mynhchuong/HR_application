@@ -315,8 +315,10 @@ html.native-ui .app-footer { font-size: 0 !important; }
     }
     .card-header.mt-n4 > [class*="bg-gradient-"] h6 { flex: 1 1 0; min-width: 0; line-height: 1.35; text-align: left !important; }
     /* khối gói nút (không phải ô ngày / ô tháng) -> tan ra */
-    .card-header.mt-n4 > [class*="bg-gradient-"]:has(> h6) > :is(div, form):not(.bg-white):not(.month-nav):not(.input-group),
-    .card-header.mt-n4 > [class*="bg-gradient-"] > :is(div, .gp-header-row):has(> h6) > :is(div, form):not(.bg-white):not(.month-nav):not(.input-group) {
+    /* 29/12/2026: KHÔNG tan khối đang bị ẩn (d-none / style display:none) — trước đây display:contents !important đè lên,
+       khối ẩn hiện lại trên điện thoại (vd công tắc "Hỏi AI" của Quản lý hội thoại hiện cho phòng không có quyền) */
+    .card-header.mt-n4 > [class*="bg-gradient-"]:has(> h6) > :is(div, form):not(.bg-white):not(.month-nav):not(.input-group):not(.d-none):not([style*="display:none"]):not([style*="display: none"]),
+    .card-header.mt-n4 > [class*="bg-gradient-"] > :is(div, .gp-header-row):has(> h6) > :is(div, form):not(.bg-white):not(.month-nav):not(.input-group):not(.d-none):not([style*="display:none"]):not([style*="display: none"]) {
         display: contents !important;
     }
     /* nhiều nút: tiêu đề 1 dòng riêng, nút chia đều dòng dưới */

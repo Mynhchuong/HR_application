@@ -1,6 +1,9 @@
 @using HR_web.Helpers
 @inject HR_web.Helpers.UiThemeService UiTheme
+@inject HR_web.API.Service.InquiryService InquirySvcLayout
 @{
+    // làm mới danh sách phòng trả lời Hộp thư trước khi tính mobIsHr / menu (cache 60 giây)
+    if (User.Identity?.IsAuthenticated == true) await InquiryReplyDepts.GetAsync(InquirySvcLayout);
     var uiTheme = await UiTheme.ForRequestAsync(Context, "vi");   // giao diện theo mùa (null = thường)
     // Layout của NV thường — thuần tiếng Việt. NV nước ngoài (role Expat) dùng _LayoutExpat.cshtml
     // riêng (Anh/Hàn), xem Views/Expat/_ViewStart.cshtml — KHÔNG thêm nhánh ngôn ngữ vào file này.
@@ -480,7 +483,8 @@
         var mobileRole  = layoutUser?.RoleName ?? "";
         // Hộp thư xử lý (HrInquiry) dành cho người có role HR/CSR/GA (chính HOẶC role phòng ban) — giống
         // HrInquiryController. Trước đây chỉ HR → CSR/GA bấm "Hộp thư" ở thanh dưới lại vào hộp thư cá nhân.
-        bool mobIsHr    = layoutUser.HasAnyRole("HR", "CSR", "GA", "Công đoàn");
+        // HR / CSR / phòng trả lời Hộp thư (GA, Công đoàn, An ninh, phòng thêm sau...) — không ghi cứng tên phòng (InquiryReplyDepts, 29/12/2026)
+        bool mobIsHr    = InquiryReplyDepts.IsHandler(layoutUser);
         bool isMobExpat = mobileRole == "Expat";
 
         string notiUrl  = isMobExpat ? "~/Notification/IndexForExpat" : "~/Notification/Index";

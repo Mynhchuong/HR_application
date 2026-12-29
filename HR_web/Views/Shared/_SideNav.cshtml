@@ -3,7 +3,10 @@
 @inject HR_web.API.Service.TrainingService TrainingService
 @inject HR_web.API.Service.EmpEvalService EmpEvalService
 
+@inject HR_web.API.Service.InquiryService InquirySvcNav
 @{
+    // Phòng trả lời Hộp thư (menu "<phòng> > Hội thoại của phòng") — cache 60 giây, xem Helpers/InquiryReplyDepts.cs
+    if (User.Identity?.IsAuthenticated == true) await HR_web.Helpers.InquiryReplyDepts.GetAsync(InquirySvcNav);
     var user = AuthHelper.GetCurrentUser(User);
     var currentPath = Context.Request.Path.Value?.ToLower().TrimEnd('/') ?? "";
     var isMobileApp = MobileHelper.IsMobileApp(Context);

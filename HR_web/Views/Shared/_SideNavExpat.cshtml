@@ -2,7 +2,10 @@
 @using HR_web.Models.Account
 @inject HR_web.API.Service.TrainingService TrainingService
 
+@inject HR_web.API.Service.InquiryService InquirySvcNav
 @{
+    // Phòng trả lời Hộp thư (menu "<phòng> > Hội thoại của phòng") — cache 60 giây, xem Helpers/InquiryReplyDepts.cs
+    if (User.Identity?.IsAuthenticated == true) await HR_web.Helpers.InquiryReplyDepts.GetAsync(InquirySvcNav);
     var user = AuthHelper.GetCurrentUser(User);
     // Sidebar riêng cho NV nước ngoài — xem _LayoutExpat.cshtml. Ngôn ngữ "en" | "ko".
     var navLang = user?.UiLang == "ko" ? "ko" : "en";   // chuẩn hoá ở UserInfoModel.UiLang

@@ -1,3 +1,4 @@
+using HR_web.Helpers;
 using HR_web.Models.Account;
 using HR_web.API.Service;
 using HR_web.Models.Inquiry;
@@ -22,34 +23,12 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     private readonly AppLinkService _appLink;
     public HrInquiryController(InquiryService inquiry, AiCsrService aiCsr, AppLinkService appLink) : base(inquiry) { _aiCsr = aiCsr; _appLink = appLink; }
 
-    // ── Cài đặt trả lời theo phòng (API Inquiry/reply-cfg), cache 60 giây ──────────────────────────
-    public sealed record ReplyCfg(int Id, string Name, bool CanReply, bool SendDirect, string Color);
-    private static readonly List<ReplyCfg> DefaultCfg = new()
-    {   // dùng khi chưa chạy script / API lỗi — đúng như trước khi có trang cài đặt
-        new(1, "HR", true, true, "#2563eb"), new(2, "CSR", true, true, "#7c3aed"), new(4, "GA", true, false, "#0d9488")
-    };
-    private static List<ReplyCfg>? _cfgCache;
-    private static DateTime _cfgAt = DateTime.MinValue;
-    private List<ReplyCfg> _cfg = DefaultCfg;
+    // ── Cài đặt trả lời theo phòng — nguồn chung Helpers/InquiryReplyDepts (API Inquiry/reply-cfg, cache 60 giây) ──
+    // 29/12/2026: bỏ bộ cache riêng ở đây; thêm phòng mới chỉ cần chạy SQL (xem đầu InquiryReplyDepts.cs).
+    private IReadOnlyList<InquiryReplyDepts.Dept> _cfg = InquiryReplyDepts.Current;
 
-    private async Task<List<ReplyCfg>> LoadCfgAsync(bool force = false)
-    {
-        if (!force && _cfgCache != null && DateTime.UtcNow - _cfgAt < TimeSpan.FromSeconds(60)) return _cfgCache;
-        try
-        {
-            var o = JObject.Parse(await _inquiry.GetReplyCfgRawAsync());
-            if (o["success"]?.Value<bool>() == true && o["data"] is JArray arr && arr.Count > 0)
-            {
-                _cfgCache = arr.Select(x => new ReplyCfg(x["id"]!.Value<int>(), x["name"]?.Value<string>() ?? "",
-                    x["canReply"]?.Value<bool>() == true, x["sendDirect"]?.Value<bool>() == true,
-                    x["color"]?.Value<string>() ?? "#64748b")).ToList();
-                _cfgAt = DateTime.UtcNow;
-                return _cfgCache;
-            }
-        }
-        catch { }
-        return _cfgCache ?? DefaultCfg;
-    }
+    private async Task<IReadOnlyList<InquiryReplyDepts.Dept>> LoadCfgAsync(bool force = false)
+        => await InquiryReplyDepts.GetAsync(_inquiry, force);
 
     public override async Task OnActionExecutionAsync(Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext context,
                                                       Microsoft.AspNetCore.Mvc.Filters.ActionExecutionDelegate next)
@@ -115,7 +94,10 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     private bool SendDirectFor(string? dept) => IsCsr || _cfg.Any(c => c.Name == dept && c.SendDirect);
 
     // Thiết lập dùng chung toàn công ty (Hỏi AI, câu trả lời mẫu): giữ như trước — HR/CSR/GA; phòng mới (vd Căn tin) chỉ trả lời.
-    private bool CanManageShared => CurrentUser.HasAnyRole("HR", "CSR", "GA", "Công đoàn");
+    // Quản lý câu trả lời mẫu dùng chung: HR, CSR + mọi phòng được trả lời (trừ Căn tin) — phòng mới tự có, không ghi cứng tên
+    private bool CanManageShared => InquiryReplyDepts.IsHandler(CurrentUser);
+    // Bật / tắt Hỏi AI toàn công ty: quyền riêng (InquiryReplyDepts.AiToggleDepts), phòng mới KHÔNG tự có
+    private bool CanToggleAi => InquiryReplyDepts.CanToggleAi(CurrentUser);
 
     // Vai trò xử lý hộp thư ("HR" | "CSR") — role chính HOẶC role dept. KHÔNG dùng RoleName thô: sau khi
     // đổi role chính của HR về Worker, RoleName = "Worker" sẽ làm sai câu trả lời mẫu và vi phạm
@@ -132,7 +114,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
         if (!IsHr) return Forbid();
         ViewBag.IsCsr = IsCsr;
         // Căn tin không bật/tắt "Hỏi AI" của toàn công ty
-        ViewBag.HideAiToggle = !IsCsr && !CurrentUser.HasAnyRole("HR", "GA", "Công đoàn");
+        ViewBag.HideAiToggle = !CanToggleAi;
         return View();
     }
 
@@ -244,7 +226,7 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> SetAiConfig([FromBody] SetAiConfigRequest req)
     {
-        if (!CanManageShared) return Json(new { success = false, message = "Không có quyền" });
+        if (!CanToggleAi) return Json(new { success = false, message = "Không có quyền" });
         var payload = new { enabled = req?.Enabled ?? true, actorEmpCd = CurrentUser!.EmpCd };
         return Content(await _aiCsr.SetConfigRawAsync(payload), "application/json");
     }

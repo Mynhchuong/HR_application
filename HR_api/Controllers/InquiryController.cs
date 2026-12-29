@@ -984,7 +984,7 @@ public class InquiryController : ControllerBase
                     new OracleParameter("CONTENT", req.Content),
                     new OracleParameter("ORD",     req.DisplayOrder),
                     new OracleParameter("ACTIVE",  req.IsActive ? 1 : 0),
-                    new OracleParameter("TROLES",  (object?)NormalizeTargetRoles(req.TargetRoles) ?? DBNull.Value),
+                    new OracleParameter("TROLES",  (object?)(await NormalizeTargetRolesAsync(req.TargetRoles)) ?? DBNull.Value),
                     new OracleParameter("UPDBY",   (object?)req.ActorEmpCd ?? DBNull.Value),
                     new OracleParameter("ID",      req.Id));
             }
@@ -999,7 +999,7 @@ public class InquiryController : ControllerBase
                     new OracleParameter("CONTENT", req.Content),
                     new OracleParameter("ORD",     req.DisplayOrder),
                     new OracleParameter("ACTIVE",  req.IsActive ? 1 : 0),
-                    new OracleParameter("TROLES",  (object?)NormalizeTargetRoles(req.TargetRoles) ?? DBNull.Value),
+                    new OracleParameter("TROLES",  (object?)(await NormalizeTargetRolesAsync(req.TargetRoles)) ?? DBNull.Value),
                     new OracleParameter("UPDBY",   (object?)req.ActorEmpCd ?? DBNull.Value));
             }
 
@@ -1038,16 +1038,19 @@ public class InquiryController : ControllerBase
     private async Task<bool> IsAdminOrHrAsync(string? empCd)
     {
         if (string.IsNullOrEmpty(empCd)) return false;
-        return await DeptRoleHelper.HasAnyRoleAsync(_db, empCd, "Admin", "HR", "CSR", "GA", "Công đoàn");
+        // Admin / HR / CSR + mọi phòng được trả lời ở Cài đặt trả lời (GA, Công đoàn, An ninh...) — không ghi cứng tên phòng (29/12/2026)
+        var roles = new[] { "Admin", "HR", "CSR" }.Concat(await InquiryReplyDeptHelper.GetNamesAsync(_db)).Distinct().ToArray();
+        return await DeptRoleHelper.HasAnyRoleAsync(_db, empCd, roles);
     }
 
     // CSV role dùng chung mẫu (yêu cầu 2026-09-21) — rỗng/trống = dùng chung cho cả Admin/HR/CSR,
     // giữ theo đúng convention TARGET_ROLES của HR_BULLETIN (HomeAdminService.NormalizeRoles).
-    private static string? NormalizeTargetRoles(string? csv)
+    private async Task<string?> NormalizeTargetRolesAsync(string? csv)
     {
         if (string.IsNullOrWhiteSpace(csv)) return null;
+        var allowed = new HashSet<string>(new[] { "Admin", "HR", "CSR" }.Concat(await InquiryReplyDeptHelper.GetNamesAsync(_db)));
         var roles = csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                        .Where(r => r is "Admin" or "HR" or "CSR" or "GA" or "Công đoàn")
+                        .Where(allowed.Contains)
                         .Distinct()
                         .ToArray();
         return roles.Length == 0 ? null : string.Join(",", roles);

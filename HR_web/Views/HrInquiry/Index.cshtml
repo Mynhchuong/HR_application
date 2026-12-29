@@ -9,6 +9,24 @@
     /* Thanh công cụ danh sách */
     .lf-top{display:flex;flex-wrap:wrap;gap:.75rem;align-items:center;justify-content:space-between;padding:1rem 1.5rem .6rem}
     .lf-tabs{display:inline-flex;gap:2px;padding:3px;background:#f1f5f9;border-radius:10px}
+    /* 29/12/2026: phòng An ninh trả lời bằng app — trên điện thoại hàng tab rộng ~690px kéo cả trang tràn ngang -> cho riêng hàng tab vuốt ngang */
+    @@media (max-width: 767px) {
+        .lf-tabs{display:flex;max-width:100%;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+        .lf-tabs::-webkit-scrollbar{display:none}
+        .lf-tabs > *{flex:none;white-space:nowrap}
+        /* Bảng -> thẻ: mỗi hội thoại 1 thẻ, hiện đủ tên + số thẻ + bộ phận (quy ước trang quản lý trên điện thoại), trạng thái + nút Mở cùng hàng */
+        .table-responsive:has(.inq-table){padding-left:.75rem !important;padding-right:.75rem !important}
+        .inq-table thead{display:none}
+        .inq-table, .inq-table tbody{display:block;width:100%}
+        .inq-table tbody tr{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .5rem;border:1px solid #e2e8f0;border-radius:14px;padding:.7rem .8rem;margin-bottom:.6rem;background:#fff !important}
+        .inq-table tbody tr.unread{border-color:#bfdbfe;background:#f8fbff !important}
+        .inq-table tbody td{display:block;border:0 !important;padding:0 !important;background:transparent !important;box-shadow:none !important}
+        .inq-table tbody td:first-child, .inq-table tbody td:nth-child(2){flex:0 0 100%;white-space:normal}
+        .inq-table tbody td:nth-child(2) .emp-name-row, .inq-table tbody td:nth-child(2) .emp-meta{white-space:normal;overflow:visible;text-overflow:clip}
+        .inq-table tbody td:nth-child(4){margin-right:auto}
+        .inq-table tbody td[colspan]{flex:0 0 100%}
+        .inq-table tbody tr:has(td[colspan]){border:0;background:transparent !important}
+    }
     .vpill{display:inline-flex;align-items:center;gap:.3rem;border:0;background:transparent;color:#64748b;border-radius:8px;padding:.35rem .8rem;font-size:.8rem;font-weight:600;cursor:pointer;transition:all .15s;white-space:nowrap}
     .vpill .material-symbols-rounded{font-size:1rem}
     .vpill:hover{color:#1e293b}
@@ -160,7 +178,7 @@
 
         <div class="card-body px-0 pt-0 pb-2">
             <div class="table-responsive p-0 px-4">
-                <table class="table align-items-center mb-0 w-100 table-hover table-striped">
+                <table class="table align-items-center mb-0 w-100 table-hover table-striped inq-table">
                     <thead class="bg-light">
                         <tr>
                             <th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2">Hội thoại</th>
@@ -404,8 +422,9 @@ async function loadNormalData(page = 1, silent = false) {
                     const name = i.empName || '—';
                     const meta = [i.deptName, i.lineName, i.workName].filter(Boolean).join(' · ');
                     empDisplay = `<div class="emp-name-row vni-font">${esc(name)}</div>`
-                               + `<div class="emp-meta">${i.empCd ? `<span class="empcd">${esc(i.empCd)}</span>${meta ? ' · ' : ''}` : ''}${meta ? `<span class="vni-font">${esc(meta)}</span>` : ''}</div>`;
+                               + `<div class="emp-meta">${i.empCd ? `<span class="empcd">${esc(i.empCd)}</span>${meta ? ' · ' : ''}` : ''}${meta ? `<span>${esc(meta)}</span>` : ''}</div>`;
                 }
+                // Tên bộ phận/line/tổ (EAM410) không phải font VNI — bọc vni-font làm dấu "·" thành "Ṅ" (sửa 29/12/2026)
                 // Chưa ai nhận nhưng CSR/Admin đã trả lời giùm -> coi như đã xử lý (03/12/2026)
                 const assigned = i.assignedName
                     ? `<span class="assigned-chip vni-font">${esc(i.assignedName)}</span>`
@@ -490,7 +509,7 @@ async function loadAiData(page = 1, silent = false) {
                 const statusTxt = i.status === 'OPEN' ? 'Mở' : 'Đóng';
                 const meta = [i.deptName, i.lineName, i.workName].filter(Boolean).join(' · ');
                 const empDisplay = `<div class="emp-name-row vni-font">${esc(i.empName||'—')}</div>`
-                           + `<div class="emp-meta">${i.empcd ? `<span class="empcd">${esc(i.empcd)}</span>${meta ? ' · ' : ''}` : ''}${meta ? `<span class="vni-font">${esc(meta)}</span>` : ''}</div>`;
+                           + `<div class="emp-meta">${i.empcd ? `<span class="empcd">${esc(i.empcd)}</span>${meta ? ' · ' : ''}` : ''}${meta ? `<span>${esc(meta)}</span>` : ''}</div>`;
                 return `<tr class="${i.unreadCsr > 0 ? 'unread' : ''}" onclick="window.location.href='${CHAT_URL}?id=${i.id}&source=AI'">
                     <td class="px-2">
                         ${i.unreadCsr > 0 ? `<div class="inq-no"><span class="unread-badge">${i.unreadCsr} chưa đọc</span></div>` : ''}

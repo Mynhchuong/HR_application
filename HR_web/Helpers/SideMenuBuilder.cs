@@ -24,8 +24,9 @@ public static class SideMenuBuilder
         bool isExpat         = user.RoleName == "Expat";
         bool isCanteen       = !isMobileApp && user.RoleName == "Canteen";
         bool isCSR           = user.HasRole("CSR");                       // role chính HOẶC role dept
-        bool isGA            = user.HasRole("GA");                        // role phòng ban GA (hội thoại được CSR giao)
-        bool isCongDoan      = user.HasRole("Công đoàn");                 // role phòng ban Công đoàn — như GA (2026-12-01)
+        // Phòng trả lời Hộp thư "kiểu GA" của người này (GA, Công đoàn, An ninh, phòng thêm sau...) — đọc từ Cài đặt trả lời,
+        // KHÔNG ghi cứng tên phòng (29/12/2026). Xem Helpers/InquiryReplyDepts.cs: thêm phòng chỉ cần chạy SQL.
+        string? replyDept    = InquiryReplyDepts.ReplyDeptOf(user);
         bool isLean          = user.HasRole("Lean");                      // role phòng ban Lean (Bản tin + khóa học)
 
         var all = new List<SideMenuItem>
@@ -350,28 +351,15 @@ public static class SideMenuBuilder
                 }
             },
 
-            // GA (role phòng ban, 2026-11-06): chỉ thấy hội thoại CSR đã giao cho phòng GA (xem HrInquiryController.ScopePicRoles).
+            // Phòng trả lời Hộp thư (GA, Công đoàn, An ninh... — mọi role phòng ban được bật "Được trả lời" ở Cài đặt trả lời, trừ
+            // HR / CSR / Căn tin có giao diện riêng): chỉ thấy hội thoại CSR giao cho phòng mình (HrInquiryController.ScopePicRoles),
+            // gửi / duyệt theo Cài đặt trả lời. Tên nhóm menu = tên phòng. Hiện cả web lẫn app (trang danh sách đã có bố cục điện thoại).
             new SideMenuItem
             {
-                Id = "GA",
-                Title = "GA",
-                Icon = "business_center",
-                VisibleWhen = () => isGA && !isMobileApp,
-                Children = new List<SideMenuItem>
-                {
-                    new SideMenuItem { Title = "Hội thoại của phòng",  Url = "~/HrInquiry/Index",         Icon = "forum",      BadgeId = "sideHrInqBadge" },
-                    new SideMenuItem { Title = "Câu trả lời mẫu",      Url = "~/HrInquiry/CannedReplies", Icon = "quickreply" },
-                }
-            },
-
-            // Công đoàn (role phòng ban, 2026-12-01): giống GA — chỉ trả lời hội thoại CSR giao cho Công đoàn,
-            // gửi / duyệt theo Cài đặt trả lời (mặc định soạn nháp, CSR duyệt).
-            new SideMenuItem
-            {
-                Id = "CongDoan",
-                Title = "Công đoàn",
-                Icon = "groups",
-                VisibleWhen = () => isCongDoan && !isMobileApp,
+                Id = "InqDept",
+                Title = replyDept ?? "",
+                Icon = "support_agent",
+                VisibleWhen = () => replyDept != null,
                 Children = new List<SideMenuItem>
                 {
                     new SideMenuItem { Title = "Hội thoại của phòng",  Url = "~/HrInquiry/Index",         Icon = "forum",      BadgeId = "sideHrInqBadge" },

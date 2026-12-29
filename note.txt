@@ -4525,3 +4525,14 @@ CREATE INDEX HRMS.IDX_EVCL_STATUS_DUE ON HRMS.HR_EVAL_CASE_LEVEL (STATUS, DUE_DT
 
 -- 25/12/2026 ĐÃ CHẠY: mẫu thông báo EVAL_ASSIGNED (HR phân công người chấm đánh giá)
 -- INSERT INTO HRMS.HR_NOTI_TEMPLATES (TEMPLATE_KEY, TITLE_VI, BODY_VI, TITLE_EN, BODY_EN, IS_ACTIVE) VALUES ('EVAL_ASSIGNED', ...{count} tổ: {teams}..., 1);
+
+-- 29/12/2026 — Hộp thư: thêm phòng "An ninh" trả lời câu hỏi an ninh (CSR yêu cầu: a Lực 25021200, a Phồn 12113010)
+-- Mã 7 (< 100) = role phòng ban thật: hiện ở Cài đặt trả lời + chọn được ở Quản lý tài khoản > Role phòng ban.
+INSERT INTO HRMS.HR_DEPT_ROLES (ID, ROLE_NAME) VALUES (7, 'An ninh');
+-- Bỏ phòng "Security" 104 cũ (loại chỉ-để-chọn-PIC, chưa dùng: 0 hội thoại, 0 người) cho CSR khỏi thấy 2 phòng trùng
+DELETE FROM HRMS.HR_DEPT_ROLES WHERE ID = 104;
+-- Cho An ninh trả lời; SEND_DIRECT = 'N' -> soạn nháp chờ CSR duyệt (giống GA). Muốn gửi thẳng thì đổi 'Y' (hoặc CSR tự gạt ở Cài đặt trả lời)
+INSERT INTO HRMS.HR_INQUIRY_REPLY_CFG (DEPT_ROLE_ID, CAN_REPLY, SEND_DIRECT, COLOR, UPDT_ID, UPDT_DT) VALUES (7, 'Y', 'N', '#475569', 'SYSTEM', SYSDATE);
+-- Gán 2 người vào An ninh (a Lực trước là GA — GA còn 4 người khác; a Lực mới trả lời Hộp thư 1 tin)
+UPDATE HRMS.HR_USERS SET DEPT_ROLE_ID = 7, UPDT_ID = 'SYSTEM', UPDT_DT = SYSDATE WHERE EMPCD IN ('25021200', '12113010');
+COMMIT;

@@ -503,7 +503,11 @@ async function onOtDateChange() {
     applyLockUI('OT', await checkLock(inp.value, 'OT'), inp.value);
 }
 
+// _mealBusy: chặn gửi 2 lần khi mạng chậm; xong thì hộp "đã gửi" có mascot rồi về trang Hôm nay (28/12/2026)
+let _mealBusy = false;
 function _doFetch(body) {
+    if (_mealBusy) return;
+    _mealBusy = true;
     fetch('@Url.Action("ChangeMealSubmit")', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
@@ -511,10 +515,12 @@ function _doFetch(body) {
     })
     .then(r => r.json())
     .then(d => {
-        window.showToast(d.message, d.success ? 'success' : 'error');
-        if (d.success) setTimeout(() => location.href = '@Url.Action("Today")', 1500);
+        if (!d.success) { _mealBusy = false; window.showToast(d.message, 'error'); return; }
+        const goToday = () => location.href = '@Url.Action("Today")';
+        if (window.showSuccess) window.showSuccess(d.message, { title: 'Đã đổi món', onClose: goToday });
+        else { window.showToast(d.message, 'success'); setTimeout(goToday, 1500); }
     })
-    .catch(() => window.showToast('Lỗi kết nối, vui lòng thử lại', 'error'));
+    .catch(() => { _mealBusy = false; window.showToast('Lỗi kết nối, vui lòng thử lại', 'error'); });
 }
 
 function submitMeal(type, label, typeMeal) {

@@ -295,3 +295,87 @@ html.native-ui .app-footer { font-size: 0 !important; }
 }
 /* ô icon 3D trong thẻ số liệu (list-page-helper.css tô hồng nhạt #fde7ef cố định) → nền nhạt cùng tông */
 :is(html:not([data-theme]), html[data-theme=""])[data-tone]:not([data-tone=""]) .stats-card .icon.bg-gradient-primary:has(img.ic3d-sw) { background: var(--ak-accent-soft) !important; }
+
+/* ═══ Khung tiêu đề màu của trang danh sách — gọn trên điện thoại (28/12/2026, user chọn "kiểu A") ═══
+   Khung .card-header.mt-n4 > .bg-gradient-* dùng ở ~70 trang, mỗi trang xếp nút một kiểu; list-page-helper.css lại
+   xếp tất cả thành 1 cột dọc -> nút + ô tháng dồn trái, nửa phải trống, có trang nút chồng 3–4 dòng. Gom về 1 kiểu:
+     dòng 1 = tiêu đề (trái) + nút (phải; nhiều nút thì tiêu đề 1 dòng riêng, nút chia đều dòng dưới)
+     dòng cuối = ô chọn tháng / ngày kéo hết bề ngang.
+   Khối <div>/<form> chỉ để gói nút được "tan" (display: contents) để từng nút tự xếp. Dùng :has — trình duyệt cũ
+   không hiểu thì giữ bố cục cũ. Chỉ ≤ 576px; máy tính không đổi. */
+@media (max-width: 576px) {
+    .card-header.mt-n4 { margin-left: .75rem !important; margin-right: .75rem !important; }
+    .card-header.mt-n4 > [class*="bg-gradient-"] { padding: 14px 14px 12px !important; border-radius: 16px !important; }
+
+    /* hàng chứa tiêu đề: chính khung màu, hoặc khối con trực tiếp chứa h6 */
+    .card-header.mt-n4 > [class*="bg-gradient-"]:has(> h6),
+    .card-header.mt-n4 > [class*="bg-gradient-"] > :is(div, .gp-header-row):has(> h6) {
+        display: flex !important; flex-direction: row !important; flex-wrap: wrap !important;
+        align-items: center !important; justify-content: flex-start !important; gap: 10px !important; width: 100%;
+    }
+    .card-header.mt-n4 > [class*="bg-gradient-"] h6 { flex: 1 1 0; min-width: 0; line-height: 1.35; text-align: left !important; }
+    /* khối gói nút (không phải ô ngày / ô tháng) -> tan ra */
+    .card-header.mt-n4 > [class*="bg-gradient-"]:has(> h6) > :is(div, form):not(.bg-white):not(.month-nav):not(.input-group),
+    .card-header.mt-n4 > [class*="bg-gradient-"] > :is(div, .gp-header-row):has(> h6) > :is(div, form):not(.bg-white):not(.month-nav):not(.input-group) {
+        display: contents !important;
+    }
+    /* nhiều nút: tiêu đề 1 dòng riêng, nút chia đều dòng dưới */
+    .card-header.mt-n4 > [class*="bg-gradient-"]:has(.btn ~ .btn) h6 { flex: 1 1 100%; }
+    .card-header.mt-n4 > [class*="bg-gradient-"]:has(.btn ~ .btn) .btn { flex: 1 1 auto !important; justify-content: center; }
+
+    /* nút trong khung: cao đều, bo góc, không margin lệch; btn-light xám -> trắng */
+    .card-header.mt-n4 > [class*="bg-gradient-"] .btn { height: 34px !important; margin: 0 !important; border-radius: 10px !important;
+        padding: 0 12px !important; display: inline-flex !important; align-items: center; white-space: nowrap; flex: 0 0 auto; }
+    .card-header.mt-n4 > [class*="bg-gradient-"] .btn-light { background: #fff !important; box-shadow: 0 2px 6px rgba(0,0,0,.12) !important; }
+
+    /* ô chọn tháng (‹ Tháng 12/2026 ›): dòng cuối, kéo hết ngang, nền mờ */
+    .card-header.mt-n4 > [class*="bg-gradient-"] .month-nav {
+        order: 10; flex: 1 1 100% !important; width: 100%; display: flex !important; justify-content: space-between !important;
+        align-items: center; background: rgba(255,255,255,.16); border-radius: 12px; padding: 3px;
+    }
+    .card-header.mt-n4 > [class*="bg-gradient-"] .month-nav > button { min-width: 36px; min-height: 34px; }
+    /* ô ngày / tháng nền trắng (duyệt ra cổng, tăng ca, chấm công…): dòng cuối, kéo hết ngang, chữ đủ to */
+    .card-header.mt-n4 > [class*="bg-gradient-"] :is(.bg-white.border-radius-md, .input-group):has(input[type="date"], input[type="month"]) {
+        order: 10; flex: 1 1 100% !important; width: 100% !important; min-height: 38px; border-radius: 10px !important;
+        display: flex !important; align-items: center; flex-wrap: nowrap !important; gap: 6px;
+    }
+    .card-header.mt-n4 > [class*="bg-gradient-"] :is(.bg-white.border-radius-md, .input-group) :is(input[type="date"], input[type="month"]) {
+        flex: 1 1 0 !important; width: auto !important; min-width: 0; font-size: .9rem !important;
+    }
+    /* khoảng ngày "từ → đến" (ô ngày + span mũi tên + ô ngày cùng 1 khối cha): cả 3 cùng dòng cuối, 2 ô chia đôi */
+    .card-header.mt-n4 > [class*="bg-gradient-"] .bg-white.border-radius-md:has(input[type="date"]):has(+ span.text-white),
+    .card-header.mt-n4 > [class*="bg-gradient-"] span.text-white + .bg-white.border-radius-md:has(input[type="date"]) {
+        flex: 1 1 0 !important; width: auto !important; min-width: 0;
+    }
+    .card-header.mt-n4 > [class*="bg-gradient-"] .bg-white.border-radius-md:has(input[type="date"]) + span.text-white { order: 10; flex: 0 0 auto; }
+    /* 2 ô ngày chia đôi thì chật: bỏ icon lịch trang trí, chữ nhỏ lại một chút */
+    .card-header.mt-n4 > [class*="bg-gradient-"] .bg-white.border-radius-md:has(input[type="date"]):has(+ span.text-white) > :is(i, img),
+    .card-header.mt-n4 > [class*="bg-gradient-"] span.text-white + .bg-white.border-radius-md:has(input[type="date"]) > :is(i, img) { display: none !important; }
+    .card-header.mt-n4 > [class*="bg-gradient-"] .bg-white.border-radius-md:has(+ span.text-white) input[type="date"],
+    .card-header.mt-n4 > [class*="bg-gradient-"] span.text-white + .bg-white.border-radius-md input[type="date"] { font-size: .85rem !important; }
+    /* ngắt dòng trước khoảng ngày (phần tử ảo chiếm trọn 1 dòng, đứng ngay trước order 10) */
+    .card-header.mt-n4 > [class*="bg-gradient-"]:has(> h6):has(span.text-white + .bg-white.border-radius-md)::after,
+    .card-header.mt-n4 > [class*="bg-gradient-"] > :is(div, .gp-header-row):has(> h6):has(span.text-white + .bg-white.border-radius-md)::after {
+        content: ""; order: 9; flex: 0 0 100%; height: 0; margin-top: -10px;
+    }
+}
+
+/* Toast thông báo trên điện thoại (28/12/2026): toast Bootstrap rộng cố định 350px + khung p-3 -> màn 360px tràn mép trái
+   ~20px, iPhone tai thỏ còn bị che dưới thanh trạng thái. Trải hết bề ngang, chừa vùng an toàn phía trên. */
+@media (max-width: 576px) {
+    #toast-container { left: 0 !important; right: 0 !important; padding: max(10px, env(safe-area-inset-top)) 10px 0 !important; }
+    #toast-container .toast { width: 100% !important; max-width: none !important; }
+}
+
+/* Vùng bấm tối thiểu trên điện thoại (rà mobile 28/12/2026) — giữ nguyên cỡ nhìn, chỉ nới vùng chạm */
+@media (max-width: 576px) {
+    /* nút "?" hướng dẫn trên thanh đầu trang (26px) */
+    .guide-help-btn { position: relative; }
+    .guide-help-btn::after { content: ""; position: absolute; inset: -7px; }
+    /* phân trang Bootstrap (pagination-sm ~26px) */
+    .pagination .page-link { min-width: 34px; min-height: 34px; display: flex !important; align-items: center; justify-content: center; }
+    /* ô ngày trong khung tiêu đề: cả ô cao 36px nhưng input chỉ 24px -> bấm hụt */
+    .card-header.mt-n4 > [class*="bg-gradient-"] :is(.bg-white.border-radius-md, .input-group) :is(input[type="date"], input[type="month"]) { min-height: 34px; }
+    /* số điện thoại bấm gọi */
+    a[href^="tel:"] { display: inline-block; padding: 6px 0; }
+}

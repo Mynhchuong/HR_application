@@ -558,7 +558,7 @@ function docDetailBtnHtml(item) {
     // gì để xem (chưa tới bước nộp giấy tờ), tránh gây hiểu lầm cho NV.
     if (!DOC_REQUIRED_TYPES.includes(item.LEAVE_TYPE)) return '';
     if (item.STATUS !== 'APPROVED' && item.STATUS !== 'ASSIGNED') return '';
-    return `<button class="btn btn-outline-secondary btn-sm py-0 px-1 mt-1" style="font-size:.68rem;" onclick="viewDocDetail('${item.REQUEST_ID}')"><i class="bi bi-eye"></i> Xem đã nộp giấy gì</button>`;
+    return `<button class="btn btn-outline-secondary btn-sm py-1 px-2 mt-1 mb-0" style="font-size:.75rem;min-height:32px;" onclick="viewDocDetail('${item.REQUEST_ID}')"><i class="bi bi-eye"></i> Xem đã nộp giấy gì</button>`;
 }
 
 const docDetailModal = new bootstrap.Modal(document.getElementById('docDetailModal'));

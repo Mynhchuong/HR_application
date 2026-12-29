@@ -459,9 +459,10 @@ async function renderAiCard() {
 
 // ─── Close conversation (Employee) ───────────────────────────────
 async function closeConv(inqId, isAnon) {
+    // onCancel trả false — trước đây bấm Huỷ thì Promise treo mãi (28/12/2026)
     const confirmed = window.showConfirm
         ? await new Promise(r => showConfirm(@TJ("End the conversation? You will not be able to send messages anymore."),
-            () => r(true), { title: @TJ("End conversation"), okText: @TJ("End"), okClass: 'btn-warning', icon: 'close', iconColor: '#d97706', iconBg: '#fef3c7' }))
+            () => r(true), { title: @TJ("End conversation"), okText: @TJ("End"), okClass: 'btn-warning', icon: 'close', iconColor: '#d97706', iconBg: '#fef3c7', onCancel: () => r(false) }))
         : confirm(@TJ("End this conversation?"));
     if (!confirmed) return;
     try {

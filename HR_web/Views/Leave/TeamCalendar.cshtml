@@ -78,7 +78,7 @@
         .cal-cell { min-height:48px; padding:3px 1px 2px; border-radius:4px; }
         .cal-daynum { font-size:.6rem; }
         .cal-count,.cal-gp-count,.cal-tr-count { font-size:.5rem; padding:1px 3px; border-radius:5px; }
-        .cal-hdr    { font-size:.54rem; padding:1px 0; }
+        .cal-hdr    { font-size:.68rem; padding:1px 0; }   /* .54rem ~8.6px đọc không nổi (28/12/2026) */
         #calLegend  { font-size:.7rem !important; gap:8px !important; }
         .table-responsive { padding-left:.35rem !important; padding-right:.35rem !important; }
         .pagination-sm .page-link { padding:.2rem .38rem; font-size:.72rem; }
@@ -113,7 +113,7 @@
                     <span class="text-xs text-uppercase text-secondary fw-bold" style="letter-spacing:.05em;">
                         <i class="bi bi-calendar3 me-1"></i>Số người nghỉ / ra cổng theo ngày
                     </span>
-                    <button class="btn btn-link btn-sm p-0 text-secondary text-xs" id="calToggleBtn" onclick="toggleCalendar()">
+                    <button class="btn btn-link btn-sm px-2 py-2 mb-0 text-secondary text-xs" id="calToggleBtn" onclick="toggleCalendar()">
                         <i class="bi bi-chevron-up"></i> Thu gọn
                     </button>
                 </div>

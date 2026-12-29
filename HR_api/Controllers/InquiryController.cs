@@ -1202,7 +1202,7 @@ public class InquiryController : ControllerBase
             // Lấy refs cho các msg đang trả về
             var refsByMsg = new Dictionary<long, List<InquiryRefDto>>();
             var refRows = await _db.ExecuteQueryAsync(@"
-                SELECT ID, MSG_ID, REF_TYPE, REF_ID, REF_TITLE
+                SELECT ID, MSG_ID, REF_TYPE, REF_ID, REF_TITLE, VIEWED_DT
                 FROM HRMS.HR_INQUIRY_MSG_REF
                 WHERE INQUIRY_ID = :INQ_ID
                   AND (:AFTER = 0 OR MSG_ID > :AFTER2)
@@ -1215,7 +1215,8 @@ public class InquiryController : ControllerBase
                         Id       = Convert.ToInt64(r["ID"]),
                         RefType  = r["REF_TYPE"]?.ToString() ?? "",
                         RefId    = Convert.ToInt64(r["REF_ID"]),
-                        RefTitle = r["REF_TITLE"]?.ToString()
+                        RefTitle = r["REF_TITLE"]?.ToString(),
+                        ViewedDt = r["VIEWED_DT"] != DBNull.Value ? Convert.ToDateTime(r["VIEWED_DT"]) : null
                     }
                 },
                 new OracleParameter("INQ_ID", id),
@@ -1662,6 +1663,32 @@ public class InquiryController : ControllerBase
         {
             return Ok(new { success = false, message = ex.Message });
         }
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // POST /apiHR/Inquiry/ref-viewed — người hỏi bấm mở trích dẫn (29/12/2026): ghi giờ xem LẦN ĐẦU, HR thấy "✓ Đã xem".
+    // Chỉ ghi khi đúng chủ hội thoại (EMPCD hoặc ANON_TOKEN) — HR/CSR bấm xem trích dẫn không tính.
+    // ─────────────────────────────────────────────────────────────────────────
+    public class RefViewedRequest { public long RefRowId { get; set; } public long InquiryId { get; set; } public string? EmpCd { get; set; } public string? AnonToken { get; set; } }
+
+    [HttpPost("ref-viewed")]
+    public async Task<IActionResult> RefViewed([FromBody] RefViewedRequest req)
+    {
+        try
+        {
+            if (req.RefRowId <= 0 || req.InquiryId <= 0) return Ok(new { success = false, message = "Thiếu ID" });
+            if (string.IsNullOrWhiteSpace(req.EmpCd) && string.IsNullOrWhiteSpace(req.AnonToken)) return Ok(new { success = false, message = "Thiếu người xem" });
+            int n = await _db.ExecuteNonQueryAsync(@"
+                UPDATE HRMS.HR_INQUIRY_MSG_REF R SET R.VIEWED_DT = SYSDATE
+                 WHERE R.ID = :RID AND R.INQUIRY_ID = :INQ AND R.VIEWED_DT IS NULL
+                   AND EXISTS (SELECT 1 FROM HRMS.HR_INQUIRY I WHERE I.ID = R.INQUIRY_ID
+                                 AND ((:E1 IS NOT NULL AND I.EMPCD = :E2) OR (:T1 IS NOT NULL AND I.ANON_TOKEN = :T2)))",
+                new OracleParameter("RID", req.RefRowId), new OracleParameter("INQ", req.InquiryId),
+                new OracleParameter("E1", (object?)req.EmpCd ?? DBNull.Value), new OracleParameter("E2", (object?)req.EmpCd ?? DBNull.Value),
+                new OracleParameter("T1", (object?)req.AnonToken ?? DBNull.Value), new OracleParameter("T2", (object?)req.AnonToken ?? DBNull.Value));
+            return Ok(new { success = true, updated = n });
+        }
+        catch (Exception ex) { return Ok(new { success = false, message = ex.Message }); }
     }
 
     // ─────────────────────────────────────────────────────────────────────────

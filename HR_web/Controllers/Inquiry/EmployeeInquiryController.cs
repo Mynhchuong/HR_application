@@ -384,6 +384,17 @@ public class EmployeeInquiryController : InquiryBaseController
         public List<InquiryFileInfo>? Files      { get; set; }
     }
 
+    // POST /EmployeeInquiry/RefViewed — bấm mở trích dẫn HR gửi -> HR thấy "✓ Đã xem" (29/12/2026)
+    public class RefViewedReq { public long RefRowId { get; set; } public long InquiryId { get; set; } public string? AnonToken { get; set; } }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> RefViewed([FromBody] RefViewedReq req)
+    {
+        bool anon = !string.IsNullOrEmpty(req.AnonToken);
+        if (!anon && string.IsNullOrEmpty(CurrentUser?.EmpCd)) return Json(new { success = false });
+        return Content(await _inquiry.RefViewedRawAsync(req.RefRowId, req.InquiryId, anon ? null : CurrentUser!.EmpCd, anon ? req.AnonToken : null), "application/json");
+    }
+
     public class EmpAnonRequest
     {
         public long    InquiryId  { get; set; }

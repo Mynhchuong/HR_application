@@ -378,3 +378,57 @@ html, body { height: 100%; }
 /* Người hỏi là vai trò gì (tab Hướng dẫn, 29/12/2026) — bài ⭐ dành riêng vai trò đó nằm trên */
 .refp-asker { display: flex; align-items: center; gap: .35rem; margin: 0 0 .5rem; padding: .5rem .7rem; border-radius: 10px; background: #eff6ff; color: #1e3a8a; font-size: .8rem; }
 .refp-asker .material-symbols-rounded { font-size: 1.05rem; }
+
+/* ═══ Nâng cấp ô soạn + trích dẫn (29/12/2026) ═══════════════════════════════════════════════════════════ */
+/* Thanh công cụ: nhóm "Chèn" có chữ + nút "Aa" mở dòng định dạng */
+.editor-toolbar.ed-v2 { justify-content: space-between; align-items: center; flex-wrap: nowrap; gap: .25rem; }
+.ed-ins { display: flex; flex-wrap: wrap; gap: .2rem; min-width: 0; }
+.ed-ins-btn { display: inline-flex; align-items: center; gap: .3rem; border: 0; background: transparent; border-radius: 8px;
+              padding: .3rem .6rem; font-size: .8rem; font-weight: 700; color: #334155; cursor: pointer; white-space: nowrap; }
+.ed-ins-btn .material-symbols-rounded { font-size: 1.1rem; color: var(--chat-accent); }
+.ed-ins-btn:hover { background: #eef2ff; }
+.ed-fmt-toggle .material-symbols-rounded { font-size: 1.15rem; }
+.editor-toolbar.ed-fmt { display: none; }
+.editor-toolbar.ed-fmt.open { display: flex; }
+@media (max-width: 767.98px) { .ed-ins-btn .lbl { display: none; } .ed-ins-btn { padding: .35rem .5rem; } }
+.editor-footer .ed-hint { margin-right: auto; }
+.editor-footer .ed-hint b { color: #64748b; }
+@media (max-width: 767.98px) { .editor-footer .ed-hint { display: none; } }
+/* kéo thả file vào ô soạn */
+.chat-input-wrap.is-drop .editor-wrap { outline: 2px dashed var(--chat-accent); outline-offset: 2px; background: #eef2ff; }
+
+/* Lệnh "/" — danh sách nổi phía trên ô soạn */
+.chat-input-wrap { position: relative; }
+.slash-pop { display: none; position: absolute; left: 1rem; right: 1rem; bottom: calc(100% - .5rem); z-index: 30; max-height: 300px; overflow-y: auto;
+             background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; box-shadow: 0 12px 32px rgba(15,23,42,.18); padding: .3rem; }
+.slash-pop .sp-head { font-size: .72rem; color: #94a3b8; padding: .3rem .5rem; }
+.slash-pop .sp-item { display: flex; align-items: center; gap: .55rem; padding: .45rem .5rem; border-radius: 8px; cursor: pointer; }
+.slash-pop .sp-item.on, .slash-pop .sp-item:hover { background: #eef2ff; }
+.slash-pop .sp-item img { width: 40px; height: 30px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }
+.slash-pop .sp-item .material-symbols-rounded { width: 40px; text-align: center; color: var(--chat-accent); flex-shrink: 0; }
+.slash-pop .sp-t { flex: 1; min-width: 0; font-size: .85rem; font-weight: 700; color: #1e293b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slash-pop .sp-c { font-size: .7rem; color: #64748b; flex-shrink: 0; }
+
+/* Hộp chọn trích dẫn: gợi ý + chọn nhiều + xem trước + ảnh bài hình */
+.refp-overlay { --chat-accent: #4f46e5; }
+.refp-body { flex: 1; min-height: 0; overflow-y: auto; }
+.refp-body .refp-list { overflow: visible; }
+#refpSuggest:not(:empty) { padding: .5rem .5rem .35rem; background: #fffbeb; border-bottom: 1px solid #fde68a; }
+.refp-sec { font-size: .75rem; font-weight: 800; color: #92400e; padding: 0 .4rem .3rem; }
+.refp-item .ri-check .material-symbols-rounded { font-size: 1.25rem; color: #cbd5e1; }
+.refp-item.is-picked { background: #eef2ff; }
+.refp-item.is-picked .ri-check .material-symbols-rounded { color: var(--chat-accent); }
+.refp-item .ri-thumb { width: 52px; height: 38px; object-fit: cover; border-radius: 8px; flex-shrink: 0; border: 1px solid #e2e8f0; }
+.refp-item .ri-view { border: 0; background: transparent; color: #64748b; border-radius: 8px; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.refp-item .ri-view:hover { background: #e2e8f0; color: var(--chat-accent); }
+.refp-foot { display: flex; align-items: center; gap: .75rem; padding: .7rem 1.1rem; border-top: 1px solid #f1f5f9; }
+.refp-foot-hint { flex: 1; font-size: .75rem; color: #94a3b8; }
+.refp-insert { border: 0; border-radius: 10px; padding: .5rem 1.1rem; font-size: .85rem; font-weight: 800; background: var(--chat-accent); color: #fff; }
+.refp-insert:disabled { background: #cbd5e1; }
+
+/* Thẻ trích dẫn trong tin: ảnh bước 1 của bài hình + "Đã xem" */
+.msg-ref-card .mrc-thumb { width: 64px; height: 48px; object-fit: cover; border-radius: 8px; flex-shrink: 0; background: #fff; }
+.msg-ref-card .mrc-seen { font-size: .7rem; font-weight: 700; color: #bbf7d0; margin-top: 1px; }
+.msg-ref-card .mrc-seen.no { color: rgba(255,255,255,.7); font-weight: 600; }
+.msg-row.theirs .msg-ref-card .mrc-seen { color: #16a34a; }
+.msg-row.theirs .msg-ref-card .mrc-seen.no { color: #94a3b8; }

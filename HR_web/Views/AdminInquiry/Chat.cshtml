@@ -140,16 +140,7 @@
                                         <div class="msg-refs">
                                             @foreach (var r in msg.Refs)
                                             {
-                                                var refUrl = ChatHtmlHelper.RefTypeUrl(Url, r.RefType, r.RefId);
-                                                var (refIcon, refLabel) = ChatHtmlHelper.RefTypeMeta(r.RefType);
-                                                <a class="msg-ref-card" href="@refUrl">
-                                                    <div class="mrc-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">@refIcon</span></div>
-                                                    <div class="mrc-info">
-                                                        <div class="mrc-label">@refLabel</div>
-                                                        <div class="mrc-title">@(r.RefTitle ?? $"#{r.RefId}")</div>
-                                                    </div>
-                                                    <span class="material-symbols-rounded mrc-arrow">chevron_right</span>
-                                                </a>
+                                                <partial name="_InquiryRefCard" model="r" view-data='@(new ViewDataDictionary(ViewData) { ["RefShowSeen"] = msg.SenderType != "EMP" })' />
                                             }
                                         </div>
                                     }
@@ -185,17 +176,24 @@
     }
     else
     {
-        <div class="chat-input-wrap">
+        <div class="chat-input-wrap no-ic3d">
             <div class="file-preview-strip" id="filePreviewStrip"></div>
             <div class="chat-input-row">
-                @if (!isAiSource)
-                {
-                    <button class="btn-attach" onclick="document.getElementById('fileInput').click()">
-                        <span class="material-symbols-rounded" style="font-size:1.2rem">attach_file</span>
-                    </button>
-                }
                 <div class="editor-wrap">
-                    <div class="editor-toolbar">
+                    @* Thanh công cụ làm lại 29/12/2026: nhóm "Chèn" có chữ cho dễ thấy (trích dẫn trước chỉ là 1 icon lẫn giữa 12 nút định dạng),
+                       định dạng chữ thu vào nút "Aa" (mở/đóng, máy nhớ). Đính kèm chuyển vào đây; dán ảnh Ctrl+V / kéo thả vào ô soạn cũng được. *@
+                    <div class="editor-toolbar ed-v2">
+                        <div class="ed-ins">
+                        @if (!isAiSource)
+                        {
+                            <button type="button" class="ed-ins-btn" onclick="document.getElementById('fileInput').click()" title="Đính kèm ảnh / file — dán Ctrl+V hoặc kéo thả vào ô soạn cũng được"><span class="material-symbols-rounded">attach_file</span><span class="lbl">Đính kèm</span></button>
+                            <button type="button" class="ed-ins-btn" onclick="InquiryChat.openRefPicker()" title="Trích dẫn Quy định / Hướng dẫn / Bản tin — gõ / trong ô soạn để tìm nhanh"><span class="material-symbols-rounded">menu_book</span><span class="lbl">Trích dẫn</span></button>
+                        }
+                            <button type="button" class="ed-ins-btn" onclick="InquiryChat.openCannedPicker()" title="Chèn câu trả lời mẫu"><span class="material-symbols-rounded">quickreply</span><span class="lbl">Câu mẫu</span></button>
+                        </div>
+                        <button type="button" class="ed-btn ed-fmt-toggle" id="edFmtToggle" title="Định dạng chữ: đậm, màu, danh sách, link…" aria-expanded="false"><span class="material-symbols-rounded">text_format</span></button>
+                    </div>
+                    <div class="editor-toolbar ed-fmt" id="edFmt">
                         <button type="button" id="ed-bold"      class="ed-btn" title="Đậm (Ctrl+B)"><strong>B</strong></button>
                         <button type="button" id="ed-italic"    class="ed-btn" title="Nghiêng (Ctrl+I)"><em>I</em></button>
                         <button type="button" id="ed-underline" class="ed-btn" title="Gạch chân (Ctrl+U)"><u>U</u></button>
@@ -210,16 +208,11 @@
                         <button type="button" id="ed-link"   class="ed-btn" title="Chèn link"><span class="material-symbols-rounded">link</span></button>
                         <button type="button" id="ed-unlink" class="ed-btn" title="Bỏ link"><span class="material-symbols-rounded">link_off</span></button>
                         <button type="button" id="ed-clear-fmt" class="ed-btn" title="Xóa định dạng"><span class="material-symbols-rounded">format_clear</span></button>
-                        <div class="ed-sep"></div>
-                        @if (!isAiSource)
-                        {
-                            <button type="button" class="ed-btn" title="Trích dẫn Quy định / Hướng dẫn / Bản tin" onclick="InquiryChat.openRefPicker()"><span class="material-symbols-rounded">menu_book</span></button>
-                        }
-                        <button type="button" class="ed-btn" title="Chèn câu trả lời mẫu" onclick="InquiryChat.openCannedPicker()"><span class="material-symbols-rounded">quickreply</span></button>
                     </div>
                     <div id="refChipsStrip" class="ref-chips-strip"></div>
                     <div id="msgEditor"></div>
                     <div class="editor-footer">
+                        @if (!isAiSource) { <span class="ed-hint">Gõ <b>/</b> để chèn trích dẫn · Dán ảnh <b>Ctrl+V</b></span> }
                         <span id="charCounter" class="char-counter">0/2000</span>
                     </div>
                 </div>
@@ -253,6 +246,9 @@ InquiryChat.init({
     reloadOnLock: true,
     recallableIfUnreadBy: 'EMP',
     defaultTheirsName: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(inq.EmpName ?? "Nhân viên")),
+    // bài hướng dẫn hình: ảnh bước 1 + số bước cho thẻ trích dẫn; chủ đề để gợi ý trích dẫn (29/12/2026)
+    codeGuides: @Html.Raw(HR_web.Helpers.CodeGuides.RefMapJson(Context.RequestServices.GetRequiredService<IWebHostEnvironment>(), Context.Request.PathBase)),
+    subject: @Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(inq.Subject ?? inq.TopicName ?? "")),
     urls: {
         getMessages: '@(isAiSource ? Url.Action("AiGetMessages","AdminInquiry") : Url.Action("GetMessages","AdminInquiry"))',
         send:        '@(isAiSource ? Url.Action("AiSend","AdminInquiry") : Url.Action("Send","AdminInquiry"))',
@@ -262,6 +258,7 @@ InquiryChat.init({
         getFile:     '@Url.Action("GetFile","AdminInquiry")',
         uploadFile:  '@Url.Action("UploadFile","AdminInquiry")',
         searchRefs:  '@Url.Action("SearchRefs","AdminInquiry")',
+        refsAll:     '@(isAiSource ? "" : Url.Action("RefsAll","AdminInquiry"))',   // hội thoại bot AI không có trích dẫn -> tắt lệnh "/" 
         policyDetail:'@Url.Action("Detail","Policy")',
         guideDetail: '@Url.Action("Detail","Guide")',
         bulletinDetail: '@Url.Action("Detail","Bulletin")',

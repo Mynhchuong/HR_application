@@ -156,6 +156,14 @@ public static class ChatHtmlHelper
         _          => ("link", refType ?? "")
     };
 
+    // Bài hướng dẫn hình trong code (GUIDE ≥ 2 tỷ): ảnh bước 1 + số bước cho thẻ trích dẫn (Views/Shared/_InquiryRefCard.cshtml)
+    public static (string? Thumb, int Steps) RefCodeMeta(IWebHostEnvironment env, string pathBase, string? refType, long refId)
+    {
+        if (refType != "GUIDE" || refId < CodeGuides.DocIdBase) return (null, 0);
+        var d = CodeGuides.FindById(env, refId);
+        return d == null ? (null, 0) : (CodeGuides.Thumb(env, d, pathBase), d.Steps);
+    }
+
     public static string RefTypeUrl(IUrlHelper url, string? refType, long refId) => refType switch
     {
         "POLICY"   => url.Action("Detail", "Policy",   new { ids = refId }) ?? "#",

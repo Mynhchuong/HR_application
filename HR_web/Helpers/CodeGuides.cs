@@ -99,6 +99,13 @@ public static class CodeGuides
     }
     public static Doc? FindById(IWebHostEnvironment env, long id) => All(env).FirstOrDefault(d => IdOf(d.Slug) == id);
 
+    // Thẻ trích dẫn ở Hộp thư hiện ảnh bước 1 + "N bước" của bài hình (29/12/2026). pathBase = Request.PathBase.
+    public static string? Thumb(IWebHostEnvironment env, Doc d, string pathBase) =>
+        File.Exists(Path.Combine(Root(env), d.Slug, "1.webp")) ? $"{pathBase}/guides/{d.Slug}/1.webp" : null;
+    // { id: { thumb, steps } } cho JS (inquiry-chat.js vẽ thẻ trích dẫn tin mới)
+    public static string RefMapJson(IWebHostEnvironment env, string pathBase) =>
+        JsonConvert.SerializeObject(All(env).ToDictionary(d => IdOf(d.Slug).ToString(), d => new { thumb = Thumb(env, d, pathBase), steps = d.Steps }));
+
     // Hộp thư (HR trả lời): gộp bài hướng dẫn hình ĐÚNG VAI TRÒ NGƯỜI HỎI vào kết quả tìm trích dẫn tab Hướng dẫn (29/12/2026).
     // json = kết quả HR_api search-refs (có "asker": vai trò người hỏi). Bài riêng vai trò lên đầu (forRole), rồi bài chung, rồi video HR.
     public static string MergeInquiryRefs(IWebHostEnvironment env, string json, string? type, string? q)

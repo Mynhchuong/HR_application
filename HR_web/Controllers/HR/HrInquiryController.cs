@@ -524,6 +524,15 @@ public class HrInquiryController : HR_web.Controllers.Inquiry.InquiryBaseControl
     // GET /HrInquiry/SearchRefs?type=POLICY|GUIDE&q=...
     // ─────────────────────────────────────────────────────────────────────────
     [HttpGet]
+    // GET RefsAll?id=&q=&suggest= — tìm chung Quy định + Hướng dẫn + Bản tin: gợi ý theo nội dung câu hỏi / lệnh "/" trong ô soạn (29/12/2026)
+    [HttpGet]
+    public async Task<IActionResult> RefsAll(long id = 0, string? q = null, string? suggest = null)
+    {
+        if (!IsHr) return Json(new { success = false, message = "Không có quyền" });
+        var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
+        return Content(await HR_web.Helpers.InquiryRefSearch.AllAsync(_inquiry, env, Request.PathBase, id, q, suggest), "application/json");
+    }
+
     // id = hội thoại: tab Hướng dẫn thêm bài hình đúng vai trò người hỏi (CodeGuides.MergeInquiryRefs, 29/12/2026)
     public async Task<IActionResult> SearchRefs(string type = "POLICY", string? q = null, long id = 0)
     {

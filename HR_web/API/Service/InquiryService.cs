@@ -221,6 +221,17 @@ public class InquiryService
         catch (Exception ex) { return new InquiryActionResponse { success = false, message = ex.Message }; }
     }
 
+    // POST /apiHR/Inquiry/ref-viewed — người hỏi mở trích dẫn (API tự kiểm đúng chủ hội thoại)
+    public async Task<string> RefViewedRawAsync(long refRowId, long inquiryId, string? empCd, string? anonToken)
+    {
+        try
+        {
+            var res = await _api.PostAsync("Inquiry/ref-viewed", new { refRowId, inquiryId, empCd, anonToken });
+            return res?.IsSuccessStatusCode == true ? await res.Content.ReadAsStringAsync() : "{\"success\":false}";
+        }
+        catch { return "{\"success\":false}"; }
+    }
+
     // POST /apiHR/Inquiry/recall
     public async Task<InquiryActionResponse> RecallAsync(long msgId, string senderType, string? empCd, string? anonToken)
     {

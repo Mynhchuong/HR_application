@@ -1,0 +1,30 @@
+@model HR_web.Models.Inquiry.InquiryRefDto
+@using HR_web.Helpers
+@inject IWebHostEnvironment Env
+@{
+    // Thẻ trích dẫn trong tin nhắn Hộp thư — dùng chung HrInquiry / AdminInquiry / EmployeeInquiry (29/12/2026).
+    // Bài hướng dẫn hình: ảnh bước 1 + "N bước" (công nhân quen xem hình). ViewData["RefShowSeen"] = true (phía HR/Admin,
+    // tin của mình) -> dòng "✓ Đã xem HH:mm dd/MM" / "Chưa xem". JS vẽ tin mới: refCardHtml() trong inquiry-chat.js — sửa 2 nơi.
+    var r = Model;
+    var refUrl = ChatHtmlHelper.RefTypeUrl(Url, r.RefType, r.RefId);
+    var (refIcon, refLabel) = ChatHtmlHelper.RefTypeMeta(r.RefType);
+    var (thumb, steps) = ChatHtmlHelper.RefCodeMeta(Env, Context.Request.PathBase, r.RefType, r.RefId);
+    bool showSeen = ViewData["RefShowSeen"] as bool? == true;
+    // Expat (Anh/Hàn): nhãn theo ngôn ngữ như JS L() — trước tin tải sẵn hiện "Bản tin", tin mới hiện "Bulletin"
+    var lang = AuthHelper.GetCurrentUser(User)?.UiLang ?? "vi";
+    string T(string vi, string en) => lang == "vi" ? vi : ExpatText.T(lang, en);
+    refLabel = r.RefType switch { "POLICY" => T("Quy định", "Policy"), "GUIDE" => T("Hướng dẫn", "Guide"), "BULLETIN" => T("Bản tin", "Bulletin"), _ => refLabel };
+}
+<a class="msg-ref-card@(thumb != null ? " has-thumb" : "")" href="@refUrl" data-ref-row="@r.Id">
+    @if (thumb != null) { <img class="mrc-thumb" src="@thumb" alt="" loading="lazy" /> }
+    else { <div class="mrc-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">@refIcon</span></div> }
+    <div class="mrc-info">
+        <div class="mrc-label">@refLabel@(steps > 0 ? $" · {steps} {T("bước", "steps")}" : "")</div>
+        <div class="mrc-title">@(r.RefTitle ?? $"#{r.RefId}")</div>
+        @if (showSeen)
+        {
+            <div class="mrc-seen@(r.ViewedDt == null ? " no" : "")">@(r.ViewedDt is DateTime v ? $"✓ Đã xem {v:HH:mm dd/MM}" : "Chưa xem")</div>
+        }
+    </div>
+    <span class="material-symbols-rounded mrc-arrow">chevron_right</span>
+</a>

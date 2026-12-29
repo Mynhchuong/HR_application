@@ -84,7 +84,7 @@ public class GuideController : BaseController
         if (id >= HR_web.Helpers.CodeGuides.DocIdBase)
         {
             var codeDoc = HR_web.Helpers.CodeGuides.FindById(HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>(), id);
-            return codeDoc == null ? RedirectToAction("Index") : Redirect(Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(codeDoc.Slug)));
+            return codeDoc == null ? RedirectToAction("Index") : Redirect(Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(codeDoc.Slug)) + (Request.Query["embed"] == "1" ? "?embed=1" : ""));   // khung xem trích dẫn Hộp thư mở embed=1
         }
         var model = await _service.GetByIdAsync(id);
         if (model == null || model.IS_ACTIVE != 1)

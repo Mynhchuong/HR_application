@@ -165,16 +165,7 @@
                                         <div class="msg-refs">
                                             @foreach (var r in msg.Refs)
                                             {
-                                                var refUrl = ChatHtmlHelper.RefTypeUrl(Url, r.RefType, r.RefId);
-                                                var (refIcon, refLabel) = ChatHtmlHelper.RefTypeMeta(r.RefType);
-                                                <a class="msg-ref-card" href="@refUrl">
-                                                    <div class="mrc-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">@refIcon</span></div>
-                                                    <div class="mrc-info">
-                                                        <div class="mrc-label">@refLabel</div>
-                                                        <div class="mrc-title">@(r.RefTitle ?? $"#{r.RefId}")</div>
-                                                    </div>
-                                                    <span class="material-symbols-rounded mrc-arrow">chevron_right</span>
-                                                </a>
+                                                <partial name="_InquiryRefCard" model="r" view-data='@(new ViewDataDictionary(ViewData) { ["RefShowSeen"] = false })' />
                                             }
                                         </div>
                                     }
@@ -334,6 +325,7 @@ InquiryChat.init({
     pollIntervalMs: 5000,
     recallableIfUnreadBy: 'HR',
     defaultTheirsName: 'HR',
+    codeGuides: @Html.Raw(HR_web.Helpers.CodeGuides.RefMapJson(Context.RequestServices.GetRequiredService<IWebHostEnvironment>(), Context.Request.PathBase)),
     urls: {
         getMessages: '@Url.Action("GetMessages","EmployeeInquiry")',
         send:        '@Url.Action("Send","EmployeeInquiry")',
@@ -343,7 +335,9 @@ InquiryChat.init({
         uploadFile:  '@Url.Action("UploadFile","EmployeeInquiry")',
         rate:        '@Url.Action("Rate","EmployeeInquiry")',
         policyDetail:'@Url.Action("Detail","Policy")',
-        guideDetail: '@Url.Action("Detail","Guide")'
+        guideDetail: '@Url.Action("Detail","Guide")',
+        bulletinDetail: '@Url.Action("Detail","Bulletin")',   // thiếu -> trích dẫn Bản tin ở tin mới không mở được (29/12/2026)
+        refViewed:   '@Url.Action("RefViewed","EmployeeInquiry")'
     }
 });
 

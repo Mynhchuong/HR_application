@@ -212,6 +212,7 @@ public class InquiryRefDto
     public string  RefType  { get; set; } = "";   // POLICY | GUIDE
     public long    RefId    { get; set; }
     public string? RefTitle { get; set; }
+    public DateTime? ViewedDt { get; set; }   // người hỏi mở trích dẫn lần đầu (29/12/2026)
 }
 
 public class InquiryAttachDto

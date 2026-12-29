@@ -216,6 +216,36 @@ window.InquiryChat = (function () {
 
         // initial char counter sync (in case editor restored content)
         updateCharCounter(getInputLength());
+
+        // Dán ảnh (Ctrl+V) / kéo thả file vào ô soạn = đính kèm (29/12/2026). Bắt ở pha capture để Tiptap không tự chèn ảnh.
+        const wrap = document.querySelector('.chat-input-wrap');
+        const canAttach = !!document.querySelector('.btn-attach, .ed-ins-btn[onclick*="fileInput"]');
+        if (wrap && canAttach && document.getElementById('fileInput') && cfg.urls.uploadFile) {
+            wrap.addEventListener('paste', e => {
+                const files = [...(e.clipboardData?.files || [])];
+                if (files.length) { e.preventDefault(); e.stopPropagation(); handleFiles(files); }
+            }, true);
+            ['dragenter', 'dragover'].forEach(ev => wrap.addEventListener(ev, e => {
+                if ([...(e.dataTransfer?.types || [])].includes('Files')) { e.preventDefault(); wrap.classList.add('is-drop'); }
+            }));
+            wrap.addEventListener('dragleave', e => { if (!wrap.contains(e.relatedTarget)) wrap.classList.remove('is-drop'); });
+            wrap.addEventListener('drop', e => {
+                wrap.classList.remove('is-drop');
+                const files = [...(e.dataTransfer?.files || [])];
+                if (files.length) { e.preventDefault(); e.stopPropagation(); handleFiles(files); }
+            }, true);
+        }
+
+        // Nút "Aa": mở/đóng dòng định dạng chữ — máy nhớ lựa chọn
+        const fmtBtn = document.getElementById('edFmtToggle'), fmtRow = document.getElementById('edFmt');
+        if (fmtBtn && fmtRow) {
+            const setFmt = on => { fmtRow.classList.toggle('open', on); fmtBtn.classList.toggle('is-active', on); fmtBtn.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+            let on = false; try { on = localStorage.getItem('inq_fmt_open') === '1'; } catch { }
+            setFmt(on);
+            fmtBtn.addEventListener('click', () => { on = !on; setFmt(on); try { localStorage.setItem('inq_fmt_open', on ? '1' : '0'); } catch { } });
+        }
+
+        document.addEventListener('click', e => { if (slash.open && !e.target.closest('#slashPop')) slashClose(); });
     }
 
     // ─── Image lightbox — dùng chung MediaViewer (media-viewer.js): pinch-zoom, vuốt chuyển ảnh, vuốt
@@ -302,19 +332,9 @@ window.InquiryChat = (function () {
 
         let refsHtml = '';
         if (m.refs?.length > 0) {
-            refsHtml = '<div class="msg-refs">' + m.refs.map(r => {
-                const icon  = REF_ICONS[r.refType] || 'link';
-                const label = REF_LABELS[r.refType] || r.refType;
-                const url   = refUrlFor(r.refType, r.refId);
-                return `<a class="msg-ref-card" href="${url}">
-                    <div class="mrc-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">${icon}</span></div>
-                    <div class="mrc-info">
-                        <div class="mrc-label">${label}</div>
-                        <div class="mrc-title">${esc(r.refTitle || `#${r.refId}`)}</div>
-                    </div>
-                    <span class="material-symbols-rounded mrc-arrow">chevron_right</span>
-                </a>`;
-            }).join('') + '</div>';
+            // "Đã xem / Chưa xem" chỉ hiện ở phía HR/Admin cho tin của bên HR
+            const showSeen = cfg.mySide !== 'EMP' && m.senderType !== 'EMP';
+            refsHtml = '<div class="msg-refs">' + m.refs.map(r => refCardHtml(r, showSeen)).join('') + '</div>';
         }
 
         const contentHtml = m.isDeleted
@@ -458,6 +478,33 @@ window.InquiryChat = (function () {
     }
 
     // ─── Input helpers (editor or textarea fallback) ─────────
+    // Thẻ trích dẫn — cùng markup Views/Shared/_InquiryRefCard.cshtml (sửa 2 nơi). Bài hướng dẫn hình: ảnh bước 1 + "N bước".
+    function refCardHtml(r, showSeen) {
+        const icon  = REF_ICONS[r.refType] || 'link';
+        const label = REF_LABELS[r.refType] || r.refType;
+        const url   = refUrlFor(r.refType, r.refId);
+        const cg    = r.refType === 'GUIDE' ? cfg.codeGuides?.[String(r.refId)] : null;
+        const thumb = cg?.thumb;
+        const seen  = !showSeen ? '' : r.viewedDt
+            ? `<div class="mrc-seen">✓ ${L('Đã xem', 'Seen')} ${fmtSeen(r.viewedDt)}</div>`
+            : `<div class="mrc-seen no">${L('Chưa xem', 'Not seen')}</div>`;
+        return `<a class="msg-ref-card${thumb ? ' has-thumb' : ''}" href="${url}" data-ref-row="${r.id || 0}">
+            ${thumb ? `<img class="mrc-thumb" src="${esc(thumb)}" alt="" loading="lazy">`
+                    : `<div class="mrc-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">${icon}</span></div>`}
+            <div class="mrc-info">
+                <div class="mrc-label">${label}${cg?.steps ? ` · ${cg.steps} ${L('bước', 'steps')}` : ''}</div>
+                <div class="mrc-title">${esc(r.refTitle || `#${r.refId}`)}</div>
+                ${seen}
+            </div>
+            <span class="material-symbols-rounded mrc-arrow">chevron_right</span>
+        </a>`;
+    }
+    function fmtSeen(d) {
+        const x = new Date(d); if (isNaN(x)) return '';
+        const p = n => String(n).padStart(2, '0');
+        return `${p(x.getHours())}:${p(x.getMinutes())} ${p(x.getDate())}/${p(x.getMonth() + 1)}`;
+    }
+
     function installPlainInputIfNeeded() {
         const host = document.getElementById('msgEditor');
         if (window.InquiryEditor || !host || document.getElementById('msgInput')) return;
@@ -469,10 +516,16 @@ window.InquiryChat = (function () {
         ta.maxLength = MAX_CHARS;
         ta.placeholder = L('Nhập tin nhắn…', 'Type a message…');
         ta.setAttribute('aria-label', L('Nội dung tin nhắn', 'Message'));
-        ta.addEventListener('input', () => updateCharCounter(ta.value.length));
+        ta.addEventListener('input', () => {
+            updateCharCounter(ta.value.length);
+            const pos = ta.selectionStart, m = ta.value.slice(Math.max(0, pos - 40), pos).match(/(?:^|\s)\/([^\s\/]{0,30})$/);
+            if (m) onSlash(m[1], pos - m[1].length - 1, pos); else onSlash(null);
+        });
+        ta.addEventListener('keydown', e => { if (slashKey(e)) e.preventDefault(); });
         host.innerHTML = '';
         host.appendChild(ta);
-        document.querySelector('.editor-toolbar')?.classList.add('d-none');   // nút định dạng cần editor
+        // nút định dạng cần editor — chỉ ẩn dòng định dạng + nút "Aa"; nhóm Chèn (đính kèm, trích dẫn) vẫn dùng được
+        document.querySelectorAll('#edFmt, #edFmtToggle, .editor-toolbar:not(.ed-v2):not(.ed-fmt)').forEach(el => el.classList.add('d-none'));
     }
     function getInputHTML() {
         if (window.InquiryEditor) return window.InquiryEditor.getHTML();
@@ -707,7 +760,72 @@ window.InquiryChat = (function () {
 
     // seq: chỉ nhận kết quả của lần tải MỚI NHẤT — đổi tab / gõ nhanh thì phản hồi cũ về sau không đè (11/12/2026:
     // trước đây bấm tab Hướng dẫn có lúc vẫn hiện danh sách Quy định của lần gọi trước, chọn nhầm loại)
+    // 29/12/2026: "💡 Gợi ý cho câu hỏi này" (3 bài khớp nội dung NV hỏi), CHỌN NHIỀU (tick rồi bấm Chèn), nút "Xem" xem trước bài.
     let pickerState = { type: 'POLICY', q: '', searchTimer: null, seq: 0 };
+    const picked = new Map();   // key "TYPE:id" -> { refType, refId, refTitle, category }
+    const pKey = (t, id) => `${t}:${id}`;
+
+    function itemHtml(it, withType) {
+        const type = it.refType, k = pKey(type, it.id), on = picked.has(k) || selectedRefs.some(r => r.refType === type && r.refId === it.id);
+        const icon = REF_ICONS[type] || 'link';
+        const meta = [withType ? REF_LABELS[type] : '', it.forRole ? '⭐' : '', it.category || '', it.steps ? `${it.steps} bước` : ''].filter(Boolean).join(' · ');
+        return `<div class="refp-item${on ? ' is-picked' : ''}" data-ref-type="${esc(type)}" data-ref-id="${it.id}" data-ref-title="${esc(it.title || '')}" data-ref-cat="${esc(it.category || '')}">
+                <div class="ri-check"><span class="material-symbols-rounded">${on ? 'check_box' : 'check_box_outline_blank'}</span></div>
+                ${it.thumb ? `<img class="ri-thumb" src="${esc(it.thumb)}" alt="" loading="lazy">`
+                           : `<div class="ri-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">${icon}</span></div>`}
+                <div class="ri-info">
+                    <div class="ri-cat">${esc(meta)}</div>
+                    <div class="ri-title">${esc(it.title || '')}</div>
+                </div>
+                <button type="button" class="ri-view" data-action="view" title="Xem trước"><span class="material-symbols-rounded">visibility</span></button>
+            </div>`;
+    }
+
+    function onPickerClick(e) {
+        const item = e.target.closest('.refp-item'); if (!item) return;
+        const type = item.dataset.refType, id = parseInt(item.dataset.refId, 10), title = item.dataset.refTitle;
+        if (e.target.closest('[data-action="view"]')) { openRefViewer(refUrlFor(type, id), title, REF_ICONS[type]); return; }
+        if (selectedRefs.some(r => r.refType === type && r.refId === id)) { showToast('Đã chèn nội dung này rồi', 'warning'); return; }
+        const k = pKey(type, id);
+        if (picked.has(k)) picked.delete(k);
+        else {
+            if (picked.size + selectedRefs.length >= 5) { showToast('Tối đa 5 trích dẫn mỗi tin nhắn', 'warning'); return; }
+            picked.set(k, { refType: type, refId: id, refTitle: title, category: item.dataset.refCat });
+        }
+        // cùng 1 bài có thể nằm ở cả "Gợi ý" và danh sách -> cập nhật mọi chỗ
+        document.querySelectorAll(`#refPickerModal .refp-item[data-ref-type="${type}"][data-ref-id="${id}"]`).forEach(el => {
+            el.classList.toggle('is-picked', picked.has(k));
+            el.querySelector('.ri-check .material-symbols-rounded').textContent = picked.has(k) ? 'check_box' : 'check_box_outline_blank';
+        });
+        updatePickFoot();
+    }
+    function updatePickFoot() {
+        const n = picked.size, btn = document.getElementById('refpInsert');
+        if (btn) { btn.disabled = n === 0; btn.textContent = n ? `Chèn ${n} trích dẫn` : 'Chèn'; }
+    }
+    function insertPicked() {
+        picked.forEach(r => { if (selectedRefs.length < 5 && !selectedRefs.some(x => x.refType === r.refType && x.refId === r.refId)) selectedRefs.push(r); });
+        picked.clear();
+        renderRefChips();
+        closeRefPicker();
+    }
+
+    // nội dung NV hỏi (chủ đề + 3 tin gần nhất của NV) để gợi ý trích dẫn
+    function questionText() {
+        const msgs = [...document.querySelectorAll('#chatMsgs .msg-row.theirs .msg-content')].slice(-3).map(el => el.textContent || '');
+        return [cfg.subject || '', ...msgs].join(' ').replace(/\s+/g, ' ').trim().slice(0, 600);
+    }
+    async function loadSuggest() {
+        const box = document.getElementById('refpSuggest'); if (!box) return;
+        box.innerHTML = '';
+        const text = questionText();
+        if (!cfg.urls.refsAll || !text) return;
+        try {
+            const d = await (await fetch(`${cfg.urls.refsAll}?id=${encodeURIComponent(cfg.inquiryId || 0)}&suggest=${encodeURIComponent(text)}`)).json();
+            const items = d.success ? (d.data || []) : [];
+            if (items.length) box.innerHTML = `<div class="refp-sec">💡 Gợi ý cho câu hỏi này</div>` + items.map(it => itemHtml(it, true)).join('');
+        } catch { }
+    }
 
     function openRefPicker() {
         if (!cfg.urls.searchRefs) return;
@@ -715,37 +833,48 @@ window.InquiryChat = (function () {
         if (!modal) {
             modal = document.createElement('div');
             modal.id = 'refPickerModal';
-            modal.className = 'refp-overlay';
+            modal.className = 'refp-overlay no-ic3d';
             modal.innerHTML = `
                 <div class="refp-modal" onclick="event.stopPropagation()">
                     <div class="refp-header">
                         <div class="refp-title">Chọn nội dung trích dẫn</div>
                         <button class="refp-close" onclick="InquiryChat.closeRefPicker()">✕</button>
                     </div>
-                    <div class="refp-tabs">
-                        ${REF_TYPES.map((t, i) => `<button class="refp-tab${i === 0 ? ' is-active' : ''}" data-type="${t.type}" onclick="InquiryChat.switchRefTab('${t.type}')">${t.label}</button>`).join('')}
-                    </div>
                     <div class="refp-search">
-                        <input type="text" id="refPickerSearch" placeholder="Tìm theo tiêu đề / danh mục..." oninput="InquiryChat.onRefSearch(this.value)">
+                        <input type="text" id="refPickerSearch" placeholder="Tìm theo tiêu đề / danh mục... (không dấu cũng được)" oninput="InquiryChat.onRefSearch(this.value)">
                     </div>
-                    <div class="refp-list" id="refPickerList">
-                        <div class="refp-empty">Đang tải...</div>
+                    <div class="refp-body">
+                        <div id="refpSuggest"></div>
+                        <div class="refp-tabs">
+                            ${REF_TYPES.map((t, i) => `<button class="refp-tab${i === 0 ? ' is-active' : ''}" data-type="${t.type}" onclick="InquiryChat.switchRefTab('${t.type}')">${t.label}</button>`).join('')}
+                        </div>
+                        <div class="refp-list" id="refPickerList">
+                            <div class="refp-empty">Đang tải...</div>
+                        </div>
+                    </div>
+                    <div class="refp-foot">
+                        <span class="refp-foot-hint">Bấm để chọn nhiều bài · <span class="material-symbols-rounded" style="font-size:1rem;vertical-align:-3px">visibility</span> xem trước</span>
+                        <button type="button" class="refp-insert" id="refpInsert" disabled onclick="InquiryChat.insertPicked()">Chèn</button>
                     </div>
                 </div>`;
             document.body.appendChild(modal);
             modal.addEventListener('click', e => {
                 if (e.target === modal) closeRefPicker();
             });
+            modal.querySelector('.refp-body').addEventListener('click', onPickerClick);
         }
         modal.style.display = 'flex';
         document.body.style.overflow = 'hidden';
+        picked.clear(); updatePickFoot();
         pickerState.type = 'POLICY';
         pickerState.q = '';
         const input = document.getElementById('refPickerSearch');
         if (input) input.value = '';
+        const sg = document.getElementById('refpSuggest'); if (sg) sg.style.display = '';
         document.querySelectorAll('#refPickerModal .refp-tab').forEach(t => {
             t.classList.toggle('is-active', t.dataset.type === 'POLICY');
         });
+        loadSuggest();
         loadRefList();
     }
 
@@ -765,6 +894,8 @@ window.InquiryChat = (function () {
 
     function onRefSearch(val) {
         pickerState.q = val;
+        const sg = document.getElementById('refpSuggest');
+        if (sg) sg.style.display = val.trim() ? 'none' : '';   // đang tìm thì ẩn gợi ý cho gọn
         clearTimeout(pickerState.searchTimer);
         pickerState.searchTimer = setTimeout(loadRefList, 300);
     }
@@ -791,27 +922,9 @@ window.InquiryChat = (function () {
                 list.innerHTML = askerBar + '<div class="refp-empty">Không tìm thấy kết quả</div>';
                 return;
             }
-            const icon = REF_ICONS[type] || 'link';
-            list.innerHTML = askerBar + items.map(it => `
-                <div class="refp-item" data-ref-type="${esc(it.refType)}" data-ref-id="${it.id}" data-ref-title="${esc(it.title || '')}" data-ref-cat="${esc(it.category || '')}">
-                    <div class="ri-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">${it.id >= 2000000000 ? 'menu_book' : icon}</span></div>
-                    <div class="ri-info">
-                        <div class="ri-cat">${it.forRole ? '⭐ ' : ''}${esc(it.category || '')}</div>
-                        <div class="ri-title">${esc(it.title || '')}</div>
-                    </div>
-                    <button class="ri-pick" data-action="pick">Chọn</button>
-                </div>`).join('');
-            // bind clicks via delegation (idempotent: re-binding fine since old handler is reattached on every render)
-            list.onclick = (e) => {
-                const item = e.target.closest('.refp-item');
-                if (!item) return;
-                pickRef(
-                    item.dataset.refType,
-                    parseInt(item.dataset.refId, 10),
-                    item.dataset.refTitle,
-                    item.dataset.refCat
-                );
-            };
+            const cg = cfg.codeGuides || {};
+            items.forEach(it => { const c = it.refType === 'GUIDE' ? cg[String(it.id)] : null; if (c) { it.thumb = c.thumb; it.steps = c.steps; } });
+            list.innerHTML = askerBar + items.map(it => itemHtml(it, false)).join('');
         } catch (e) {
             if (my === pickerState.seq) list.innerHTML = `<div class="refp-empty">Lỗi kết nối</div>`;
         }
@@ -821,15 +934,82 @@ window.InquiryChat = (function () {
         // tránh trùng
         if (selectedRefs.some(r => r.refType === refType && r.refId === refId)) {
             showToast('Đã chọn nội dung này rồi', 'warning');
-            return;
+            return false;
         }
         if (selectedRefs.length >= 5) {
             showToast('Tối đa 5 trích dẫn mỗi tin nhắn', 'warning');
-            return;
+            return false;
         }
         selectedRefs.push({ refType, refId, refTitle, category });
         renderRefChips();
-        closeRefPicker();
+        return true;
+    }
+
+    // ─── Lệnh "/" trong ô soạn (29/12/2026): gõ /nghi phep -> danh sách trích dẫn (cả 3 loại, bài vai trò người hỏi lên đầu),
+    // ↑↓ chọn, Enter/Tab chèn, Esc đóng. inquiry-chat-editor.js gọi onSlash(chữ sau "/", vị trí đầu, vị trí cuối) mỗi lần gõ.
+    const slash = { open: false, q: null, from: 0, to: 0, items: [], idx: 0, timer: null, seq: 0 };
+    function slashBox() {
+        let b = document.getElementById('slashPop');
+        if (!b) {
+            // gắn vào .chat-input-wrap: .editor-wrap có overflow:hidden (bo góc) sẽ cắt mất danh sách nổi phía trên
+            const host = document.querySelector('.chat-input-wrap'); if (!host) return null;
+            b = document.createElement('div'); b.id = 'slashPop'; b.className = 'slash-pop no-ic3d';
+            host.appendChild(b);
+            b.addEventListener('mousedown', e => {   // mousedown: không làm ô soạn mất con trỏ trước khi chèn
+                const it = e.target.closest('.sp-item'); if (!it) return;
+                e.preventDefault(); slashPick(parseInt(it.dataset.i, 10));
+            });
+        }
+        return b;
+    }
+    function onSlash(q, from, to) {
+        if (!cfg?.urls?.refsAll) return;
+        if (q === null || q === undefined) { if (slash.open || slash.q !== null) slashClose(); return; }
+        Object.assign(slash, { q, from, to });
+        clearTimeout(slash.timer);
+        slash.timer = setTimeout(async () => {
+            const my = ++slash.seq;
+            try {
+                const d = await (await fetch(`${cfg.urls.refsAll}?id=${encodeURIComponent(cfg.inquiryId || 0)}&q=${encodeURIComponent(q)}`)).json();
+                if (my !== slash.seq || slash.q === null) return;
+                slash.items = d.success ? (d.data || []) : []; slash.idx = 0; slash.open = true;
+                slashRender();
+            } catch { if (my === slash.seq) slashClose(); }   // lỗi mạng: đóng, không kẹt trạng thái "đang tải" (Enter không gửi được)
+        }, 200);
+    }
+    function slashRender() {
+        const b = slashBox(); if (!b) return;
+        b.innerHTML = slash.items.length
+            ? `<div class="sp-head">Chèn trích dẫn · ↑↓ chọn · Enter chèn · Esc đóng</div>` + slash.items.map((it, i) => `
+                <div class="sp-item${i === slash.idx ? ' on' : ''}" data-i="${i}">
+                    ${it.thumb ? `<img src="${esc(it.thumb)}" alt="">` : `<span class="material-symbols-rounded">${REF_ICONS[it.refType] || 'link'}</span>`}
+                    <span class="sp-t">${it.forRole ? '⭐ ' : ''}${esc(it.title || '')}</span><span class="sp-c">${esc(REF_LABELS[it.refType] || '')}</span>
+                </div>`).join('')
+            : `<div class="sp-head">Không có trích dẫn khớp "${esc(slash.q)}"</div>`;
+        b.style.display = 'block';
+    }
+    function slashClose() {
+        slash.open = false; slash.q = null; slash.seq++; clearTimeout(slash.timer);
+        const b = document.getElementById('slashPop'); if (b) b.style.display = 'none';
+    }
+    function slashPick(i) {
+        const it = slash.items[i]; if (!it) return;
+        const { from, to } = slash;
+        slashClose();
+        if (window.InquiryEditor?.deleteRange) window.InquiryEditor.deleteRange(from, to);
+        else { const ta = document.getElementById('msgInput'); if (ta) { ta.value = ta.value.slice(0, from) + ta.value.slice(to); ta.selectionStart = ta.selectionEnd = from; } }
+        pickRef(it.refType, it.id, it.title, it.category);
+    }
+    // phím khi danh sách "/" đang mở — trả true = đã xử lý (editor không gửi tin khi Enter)
+    function slashKey(e) {
+        // vừa gõ "/abc", danh sách chưa kịp hiện (đang tải 200ms) -> nuốt Enter, tránh gửi luôn chữ "/abc"
+        if (!slash.open) return slash.q !== null && e.key === 'Enter' && !e.shiftKey;
+        if (e.key === 'Escape') { slashClose(); return true; }
+        if (!slash.items.length) return false;
+        if (e.key === 'ArrowDown') { slash.idx = (slash.idx + 1) % slash.items.length; slashRender(); return true; }
+        if (e.key === 'ArrowUp')   { slash.idx = (slash.idx - 1 + slash.items.length) % slash.items.length; slashRender(); return true; }
+        if (e.key === 'Enter' || e.key === 'Tab') { slashPick(slash.idx); return true; }
+        return false;
     }
 
     // ─── Câu trả lời mẫu (yêu cầu HR 2026-09-12) ───────────────────────────
@@ -843,7 +1023,7 @@ window.InquiryChat = (function () {
         if (!modal) {
             modal = document.createElement('div');
             modal.id = 'cannedPickerModal';
-            modal.className = 'refp-overlay';
+            modal.className = 'refp-overlay no-ic3d';
             modal.innerHTML = `
                 <div class="refp-modal" onclick="event.stopPropagation()">
                     <div class="refp-header">
@@ -1016,6 +1196,7 @@ window.InquiryChat = (function () {
             const href = a.getAttribute('href');
             if (!href || href === '#') return;
             e.preventDefault();
+            markRefViewed(a);
             const titleEl = a.querySelector('.mrc-title');
             const iconEl  = a.querySelector('.mrc-icon .material-symbols-rounded');
             openRefViewer(
@@ -1024,6 +1205,18 @@ window.InquiryChat = (function () {
                 iconEl  ? iconEl.textContent.trim()  : 'link'
             );
         });
+    }
+
+    // Người hỏi mở trích dẫn -> HR thấy "✓ Đã xem" (29/12/2026). Chỉ trang NV có urls.refViewed; mỗi thẻ gửi 1 lần.
+    function markRefViewed(card) {
+        const id = parseInt(card?.dataset?.refRow || '0', 10);
+        if (!cfg?.urls?.refViewed || !id || card.dataset.viewSent) return;
+        card.dataset.viewSent = '1';
+        fetch(cfg.urls.refViewed, {
+            method: 'POST', keepalive: true,
+            headers: { 'Content-Type': 'application/json', 'RequestVerificationToken': token },
+            body: JSON.stringify({ refRowId: id, inquiryId: cfg.inquiryId, anonToken: cfg.isAnon ? cfg.anonToken : null })
+        }).catch(() => { });
     }
 
     function openRefViewer(url, title, icon) {
@@ -1055,7 +1248,8 @@ window.InquiryChat = (function () {
         sendMessage, recallMsg, confirmClose, confirmUnlock,
         handleFiles, removeFile, autoResize, handleKeyDown,
         onEditorUpdate, safeHtml, MAX_CHARS,
-        openRefPicker, closeRefPicker, switchRefTab, onRefSearch, pickRef, removeRef,
+        openRefPicker, closeRefPicker, switchRefTab, onRefSearch, pickRef, removeRef, insertPicked,
+        onSlash, slashKey,
         openCannedPicker, closeCannedPicker, onCannedSearch
     };
 })();

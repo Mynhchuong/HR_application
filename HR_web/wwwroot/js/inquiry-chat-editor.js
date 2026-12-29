@@ -45,6 +45,8 @@ if (target && !window.__inqEditorFallback) {
         editorProps: {
             attributes: { class: 'editor-content' },
             handleKeyDown(view, event) {
+                // danh sách lệnh "/" đang mở: ↑↓ Enter Tab Esc dành cho danh sách, không gửi tin (29/12/2026)
+                if (window.InquiryChat?.slashKey?.(event)) { event.preventDefault(); return true; }
                 if (event.key === 'Enter' && !event.shiftKey) {
                     event.preventDefault();
                     if (window.InquiryChat?.sendMessage) window.InquiryChat.sendMessage();
@@ -56,8 +58,19 @@ if (target && !window.__inqEditorFallback) {
         onUpdate({ editor }) {
             const len = editor.getText().length;
             if (window.InquiryChat?.onEditorUpdate) window.InquiryChat.onEditorUpdate(len);
+            checkSlash();
         }
     });
+
+    // Lệnh "/": chữ ngay trước con trỏ dạng "/abc" (đầu dòng hoặc sau khoảng trắng — "12/12" không tính) -> InquiryChat.onSlash
+    function checkSlash() {
+        const ic = window.InquiryChat; if (!ic?.onSlash) return;
+        const { from, empty } = editor.state.selection;
+        if (!empty) { ic.onSlash(null); return; }
+        const before = editor.state.doc.textBetween(Math.max(0, from - 40), from, '\n', '\ufffc');
+        const m = before.match(/(?:^|[\s\u00a0])\/([^\s\/]{0,30})$/);
+        if (m) ic.onSlash(m[1], from - m[1].length - 1, from); else ic.onSlash(null);
+    }
 
     // ─── Toolbar wiring ──────────────────────────────────────
     const cmd = (action, args) => editor.chain().focus()[action](args).run();
@@ -100,6 +113,7 @@ if (target && !window.__inqEditorFallback) {
         }
     }
     editor.on('selectionUpdate', syncActive);
+    editor.on('selectionUpdate', checkSlash);   // đưa con trỏ ra khỏi "/abc" thì đóng danh sách
     editor.on('transaction',     syncActive);
 
     window.InquiryEditor = {
@@ -110,6 +124,8 @@ if (target && !window.__inqEditorFallback) {
         // Chèn HTML tại vị trí con trỏ (không xoá nội dung đang gõ) — dùng cho "Chèn câu trả lời mẫu".
         insertContent: (html) => editor.chain().focus().insertContent(html || '').run(),
         clear:     () => editor.commands.clearContent(true),
+        // xoá đoạn "/chữ" khi chèn trích dẫn từ lệnh "/"
+        deleteRange: (from, to) => editor.chain().focus().deleteRange({ from, to }).run(),
         focus:     () => editor.commands.focus()
     };
 

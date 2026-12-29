@@ -1,0 +1,16 @@
+{
+  "category": {
+    "vi": "Quản lý"
+  },
+  "title": {
+    "vi": "Theo dõi nhân viên ký tăng ca"
+  },
+  "roles": [
+    "Manager"
+  ],
+  "order": 3,
+  "icon": "ot-list",
+  "pages": [
+    "/OT/OtListForSupervisor"
+  ]
+}

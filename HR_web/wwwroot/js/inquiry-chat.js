@@ -580,7 +580,7 @@ window.InquiryChat = (function () {
                 content: content || null,
                 files: uploadedFiles.length > 0 ? uploadedFiles : null,
                 refs:  selectedRefs.length > 0
-                    ? selectedRefs.map(r => ({ refType: r.refType, refId: r.refId }))
+                    ? selectedRefs.map(r => ({ refType: r.refType, refId: r.refId, refTitle: r.refTitle }))   // refTitle: bài hình trong code (HR_api không có bảng tra)
                     : null
             };
             if (cfg.isAnon) body.anonToken = cfg.anonToken;
@@ -775,7 +775,8 @@ window.InquiryChat = (function () {
         const my = ++pickerState.seq, type = pickerState.type;
         list.innerHTML = '<div class="refp-empty">Đang tải...</div>';
         try {
-            const url = `${cfg.urls.searchRefs}?type=${type}&q=${encodeURIComponent(pickerState.q || '')}`;
+            // id hội thoại: tab Hướng dẫn thêm bài hình đúng vai trò người hỏi (29/12/2026)
+            const url = `${cfg.urls.searchRefs}?type=${type}&q=${encodeURIComponent(pickerState.q || '')}&id=${encodeURIComponent(cfg.inquiryId || 0)}`;
             const res = await fetch(url);
             const data = await res.json();
             if (my !== pickerState.seq) return;   // đã có lần tải mới hơn (đổi tab / gõ tiếp)
@@ -784,16 +785,18 @@ window.InquiryChat = (function () {
                 return;
             }
             const items = data.data || [];
+            const askerBar = data.askerRole
+                ? `<div class="refp-asker"><span class="material-symbols-rounded">person</span>Người hỏi: <b>${esc(data.askerRole)}</b> — ⭐ là bài dành riêng vai trò này</div>` : '';
             if (items.length === 0) {
-                list.innerHTML = '<div class="refp-empty">Không tìm thấy kết quả</div>';
+                list.innerHTML = askerBar + '<div class="refp-empty">Không tìm thấy kết quả</div>';
                 return;
             }
             const icon = REF_ICONS[type] || 'link';
-            list.innerHTML = items.map(it => `
+            list.innerHTML = askerBar + items.map(it => `
                 <div class="refp-item" data-ref-type="${esc(it.refType)}" data-ref-id="${it.id}" data-ref-title="${esc(it.title || '')}" data-ref-cat="${esc(it.category || '')}">
-                    <div class="ri-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">${icon}</span></div>
+                    <div class="ri-icon"><span class="material-symbols-rounded" style="font-size:1.1rem">${it.id >= 2000000000 ? 'menu_book' : icon}</span></div>
                     <div class="ri-info">
-                        <div class="ri-cat">${esc(it.category || '')}</div>
+                        <div class="ri-cat">${it.forRole ? '⭐ ' : ''}${esc(it.category || '')}</div>
                         <div class="ri-title">${esc(it.title || '')}</div>
                     </div>
                     <button class="ri-pick" data-action="pick">Chọn</button>

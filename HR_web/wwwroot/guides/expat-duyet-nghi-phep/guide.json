@@ -1,0 +1,20 @@
+{
+  "category": {
+    "vi": "Quản lý",
+    "en": "Approvals",
+    "ko": "승인"
+  },
+  "title": {
+    "vi": "Duyệt đơn nghỉ phép",
+    "en": "Approve leave requests",
+    "ko": "휴가 신청 승인"
+  },
+  "roles": [
+    "Expat"
+  ],
+  "order": 1,
+  "icon": "approve-leave",
+  "pages": [
+    "/Leave/LeaveApprovalForExpat"
+  ]
+}

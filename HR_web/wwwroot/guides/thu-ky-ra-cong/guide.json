@@ -1,0 +1,16 @@
+{
+  "category": {
+    "vi": "Thư ký"
+  },
+  "title": {
+    "vi": "Theo dõi phiếu ra vào cổng"
+  },
+  "roles": [
+    "Clerk"
+  ],
+  "order": 3,
+  "icon": "gatepass",
+  "pages": [
+    "/GatePass/GpListForClerk"
+  ]
+}

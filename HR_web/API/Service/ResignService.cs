@@ -12,12 +12,17 @@ public class ResignService
     public Task<string> ListRawAsync(string from, string to) => GetRawAsync("Resign/list", $"from={E(from)}&to={E(to)}");
     public Task<string> RetiredRawAsync(string from, string to) => GetRawAsync("Resign/retired", $"from={E(from)}&to={E(to)}");
     public Task<string> RetiredByEmpAsync(string empcds) => GetRawAsync("Resign/retired", $"empcds={E(empcds)}");
+    public Task<string> RetiredByBhxhMonthAsync(string yyyymm) => GetRawAsync("Resign/retired", $"bhxh={E(yyyymm)}");
+    public Task<string> BhxhMonthsRawAsync() => GetRawAsync("Resign/bhxh/months", "");
+    public Task<string> BhxhImportRawAsync(object body) => PostRawAsync("Resign/bhxh/import", body);
 
-    public async Task<string> PrintLogRawAsync(object body)
+    public Task<string> PrintLogRawAsync(object body) => PostRawAsync("Resign/print-log", body);
+
+    private async Task<string> PostRawAsync(string path, object body)
     {
         try
         {
-            var r = await _api.PostAsync("Resign/print-log", body);
+            var r = await _api.PostAsync(path, body);
             return r == null || !r.IsSuccessStatusCode ? Fail : await r.Content.ReadAsStringAsync();
         }
         catch { return Fail; }

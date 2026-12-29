@@ -39,6 +39,8 @@ public class InquiryRefInfo
 {
     public string RefType { get; set; } = "POLICY";  // POLICY | GUIDE
     public long   RefId   { get; set; }
+    /// <summary>Chỉ dùng cho bài hướng dẫn hình trong code (GUIDE, RefId ≥ 2 tỷ) — các loại khác lấy tiêu đề từ bảng.</summary>
+    public string? RefTitle { get; set; }
 }
 
 public class InquiryFileInfo

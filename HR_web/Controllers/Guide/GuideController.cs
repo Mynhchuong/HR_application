@@ -1,4 +1,5 @@
 using HR_web.API.Service;
+using HR_web.Models.Account;
 using HR_web.Models.Guide;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -23,13 +24,21 @@ public class GuideController : BaseController
 
     // 2026-11-16: bỏ [AllowAnonymous] — sếp yêu cầu phải đăng nhập mới xem được hướng dẫn
     // (lối vào ở trang Đăng nhập cũng đã bỏ).
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? @as)
     {
         var list = await _service.GetListAsync();
         // + bài hướng dẫn trong code (wwwroot/guides), chỉ bài đúng vai trò người xem, theo ngôn ngữ tài khoản
         var env = HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>();
         var lang = CurrentUser?.UiLang ?? "vi";
-        foreach (var d in HR_web.Helpers.CodeGuides.ForUser(env, CurrentUser))
+        // HR / CSR / Admin xem trang như vai trò khác (?as=Manager|Clerk|Expat|Worker) để kiểm bài từng vai trò (29/12/2026)
+        var viewer = CurrentUser;
+        string[] asRoles = { "Manager", "Clerk", "Expat", "Worker" };
+        if (CurrentUser.HasAnyRole("HR", "CSR", "Admin") && asRoles.Contains(@as))
+            viewer = new UserInfoModel { EmpCd = CurrentUser!.EmpCd, FullName = CurrentUser.FullName, RoleName = @as, Lang = CurrentUser.Lang };
+        ViewBag.As = viewer == CurrentUser ? null : @as;
+        ViewBag.CanPreview = CurrentUser.HasAnyRole("HR", "CSR", "Admin");
+        ViewBag.ViewerRole = viewer?.RoleName;
+        foreach (var d in HR_web.Helpers.CodeGuides.ForUser(env, viewer))
         {
             // Đã có bài HR (video) cho chức năng này -> gộp thành 1 thẻ: giữ bài HR, chuyển sang nhóm + icon + tên ngắn của bài
             // trong code; các bài HR gộp chung còn lại ẩn khỏi danh sách (vào được từ bài chính). Bài HR tắt thì hiện bài hình như cũ.
@@ -37,13 +46,13 @@ public class GuideController : BaseController
             if (merged.Count > 0)
             {
                 var main = merged[0]!;
-                main.CATEGORY = d.Pick(d.Category, lang); main.Icon = d.Icon; main.TITLE = d.Pick(d.Title, lang); main.DISPLAY_ORDER = d.Order;
+                main.CATEGORY = d.Pick(d.Category, lang); main.Icon = d.Icon; main.TITLE = d.Pick(d.Title, lang); main.DISPLAY_ORDER = d.Order; main.Steps = d.Steps;
                 list.RemoveAll(g => merged.Skip(1).Contains(g));
                 continue;
             }
             list.Add(new GuideModel
             {
-                DocSlug = d.Slug, TITLE = d.Pick(d.Title, lang), CATEGORY = d.Pick(d.Category, lang), DISPLAY_ORDER = d.Order, IS_ACTIVE = 1, Icon = d.Icon,
+                DocSlug = d.Slug, TITLE = d.Pick(d.Title, lang), CATEGORY = d.Pick(d.Category, lang), DISPLAY_ORDER = d.Order, IS_ACTIVE = 1, Icon = d.Icon, Steps = d.Steps,
                 ForRole = d.Roles.Count > 0 && !d.Roles.Contains("*") && !d.Roles.Contains("Worker")
             });
         }
@@ -71,6 +80,12 @@ public class GuideController : BaseController
 
     public async Task<IActionResult> Detail(int id)
     {
+        // mã ≥ 2 tỷ = bài hướng dẫn hình trong code (trích dẫn từ Hộp thư) -> mở trang bài đó
+        if (id >= HR_web.Helpers.CodeGuides.DocIdBase)
+        {
+            var codeDoc = HR_web.Helpers.CodeGuides.FindById(HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>(), id);
+            return codeDoc == null ? RedirectToAction("Index") : Redirect(Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(codeDoc.Slug)));
+        }
         var model = await _service.GetByIdAsync(id);
         if (model == null || model.IS_ACTIVE != 1)
             return RedirectToAction("Index");

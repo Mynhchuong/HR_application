@@ -8,6 +8,9 @@
     string Dmy(string s) => s.Length == 8 ? $"{s[6..]}/{s[4..6]}/{s[..4]}" : s;
     var now = DateTime.Now;
     string printDate = $"Tp. Hồ Chí Minh, ngày {now:dd} tháng {now:MM} năm {now:yyyy}";
+    // Số quyết định (29/12/2026): HR nhập Excel báo giảm BHXH -> DECISION_NO (vd 125/QĐNV). Chưa chạy script bảng đó thì giữ số đơn EBM311 như cũ.
+    bool bhxh = ViewBag.Bhxh == true;
+    var skipped = ViewBag.Skipped as List<string> ?? new List<string>();
 }
 <!DOCTYPE html>
 <html lang="vi">
@@ -49,7 +52,8 @@
 <body>
 @if (Model.Count == 0)
 {
-    <div class="empty">@(ViewBag.Error ?? "Không có nhân viên nào để in. Quay lại trang Nghỉ việc, tick chọn người cần in.")</div>
+    <div class="empty">@(ViewBag.Error ?? (skipped.Count > 0 ? $"Không in được: {skipped.Count} người chưa có số quyết định (chưa nhập Excel báo giảm BHXH) — {string.Join(", ", skipped)}."
+                                                               : "Không có nhân viên nào để in. Quay lại trang Nghỉ việc, tick chọn người cần in."))</div>
 }
 else
 {
@@ -57,6 +61,7 @@ else
         <button type="button" id="btnPrint">🖨 In @Model.Count quyết định</button>
         <span>Đang xem trước · mỗi người 1 trang A4 — bấm In mới tính là đã in</span>
         @if (string.IsNullOrEmpty(gm)) { <span class="warn">Chưa nhập họ tên Tổng Giám Đốc — chỗ ký để trống</span> }
+        @if (skipped.Count > 0) { <span class="warn" title="@string.Join(", ", skipped)">Bỏ qua @skipped.Count người chưa có số quyết định (chưa nhập Excel báo giảm)</span> }
     </div>
     @foreach (var r in Model)
     {
@@ -65,12 +70,13 @@ else
         if (addr == "") addr = string.Join(", ", new[] { V(r, "ADDRESS_ETC"), V(r, "WARD"), V(r, "PROVINCE") }.Where(x => x != ""));
         var dept = string.Join(" - ", new[] { V(r, "DEPTNM"), V(r, "TEAMNM"), V(r, "WORKNM") }.Where(x => x != ""));
         var stt = V(r, "STT");
+        var decNo = bhxh ? V(r, "DECISION_NO") : (stt == "" ? "" : stt + "/QĐNV");
         // in từ tab Đơn xin nghỉ việc (đơn đã duyệt) lúc ERP chưa có ngày nghỉ -> ngày xin nghỉ + lý do trong đơn
         var retDat = V(r, "RETDAT"); if (retDat == "") retDat = V(r, "RESG_DAT");
         var reason = V(r, "RETDAT") != "" && V(r, "RET_NEW") != "" ? V(r, "RET_NEW") : (V(r, "RESG_REASON") != "" ? V(r, "RESG_REASON") : V(r, "RET_NEW"));
         <div class="page">
             <div class="hdr">
-                <div class="l">CÔNG TY TNHH VIỆT NAM SAMHO<br><span class="i">Ấp Thạnh An, Xã Bình Mỹ, Tp. Hồ Chí Minh</span><br><span class="i">Số: @(stt == "" ? "………" : stt)/QĐNV</span></div>
+                <div class="l">CÔNG TY TNHH VIỆT NAM SAMHO<br><span class="i">Ấp Thạnh An, Xã Bình Mỹ, Tp. Hồ Chí Minh</span><br><span class="i">Số: @(decNo == "" ? "………/QĐNV" : decNo)</span></div>
                 <div class="r">CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM<br><span class="i">Độc lập - Tự do - Hạnh phúc</span><br><span class="i">------oOo------</span><br><span class="i">@printDate</span></div>
             </div>
             <h1>QUYẾT ĐỊNH NGHỈ VIỆC</h1>

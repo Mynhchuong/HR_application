@@ -95,6 +95,7 @@ public class InquiryRefInfo
 {
     public string RefType { get; set; } = "POLICY";
     public long   RefId   { get; set; }
+    public string? RefTitle { get; set; }   // bài hướng dẫn hình trong code (GUIDE ≥ 2 tỷ) — HR_api không có bảng để tra tiêu đề
 }
 
 [JsonObject(NamingStrategyType = typeof(CamelCaseNamingStrategy))]

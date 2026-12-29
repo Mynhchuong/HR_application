@@ -4,12 +4,15 @@
     {
         Layout = "~/Views/Shared/_LayoutPublic.cshtml";
     }
-    // Thứ tự nhóm theo việc hay làm (26/12/2026) — trước xếp ABC nên "Tổng quan" nằm cuối, "IOS" lọt giữa "Hộp thư" và "Lương".
-    // Nhóm HR tự đặt tên khác (HR_GUIDE.CATEGORY) xếp sau, theo ABC. So không phân biệt hoa thường.
-    var catOrder = new[] { "Tổng quan", "IOS", "Cài app", "Đơn từ", "Chấm công & Tăng ca", "Lương", "Căn tin", "Bản tin", "Hộp thư", "Quy định", "Đào tạo", "Kaizen", "Phát quà", "Sản xuất", "Tiện ích", "Hồ sơ cá nhân", "Thư ký" };
+    // Trang làm lại 29/12/2026 (user: "thiết kế chưa oke, tối ưu mobile + web"): ô tìm trên cùng, bài RIÊNG vai trò người xem lên đầu
+    // ("Dành cho bạn"), bài dùng chung theo nhóm bên dưới; máy tính = cột nhóm bên trái + lưới thẻ, điện thoại = chip nhóm + danh sách.
+    // Gộp nhóm nhỏ: Tổng quan + IOS + Cài app -> "Bắt đầu". Thẻ cài app thu gọn 1 dòng (chưa đăng nhập thì mở sẵn ở đầu trang).
+    var catOrder = new[] { "Bắt đầu", "Đơn từ", "Chấm công & Tăng ca", "Lương", "Căn tin", "Bản tin", "Hộp thư", "Quy định", "Đào tạo", "Kaizen", "Phát quà", "Sản xuất", "Tiện ích", "Hồ sơ cá nhân", "Thư ký", "Quản lý" };
     int CatRank(string c) { var i = Array.FindIndex(catOrder, x => string.Equals(x, c, StringComparison.OrdinalIgnoreCase)); return i < 0 ? 999 : i; }
-    // Nhóm có bài dành riêng vai trò người xem (thư ký, quản lý, HR…) lên đầu + nút lọc nổi bật — người có vai trò thấy bài của mình trước
-    var grouped = Model.GroupBy(g => g.CATEGORY ?? "Chung").OrderBy(g => g.Any(i => i.ForRole) ? -1 : CatRank(g.Key)).ThenBy(g => g.Key).ToList();
+    var startCats = new[] { "Tổng quan", "IOS", "Cài app" };
+    string Cat(HR_web.Models.Guide.GuideModel g) => startCats.Contains(g.CATEGORY ?? "", StringComparer.OrdinalIgnoreCase) ? "Bắt đầu" : (g.CATEGORY ?? "Chung");
+    var roleItems = Model.Where(g => g.ForRole).OrderBy(g => g.DISPLAY_ORDER).ThenBy(g => g.ID).ToList();
+    var grouped = Model.Where(g => !g.ForRole).GroupBy(Cat).OrderBy(g => CatRank(g.Key)).ThenBy(g => g.Key).ToList();
     // 24/12/2026: đã mở trong app thì khỏi hiện thẻ cài app; trên trình duyệt chỉ hiện thẻ đúng loại máy (máy tính: cả 2)
     var ua = Context.Request.Headers["User-Agent"].ToString();
     bool inApp = HR_web.Helpers.MobileHelper.IsMobileApp(Context);
@@ -21,6 +24,16 @@
     string AL(string vi, string en) => alLang == "vi" ? vi : HR_web.Helpers.ExpatText.T(alLang, en);   // tiếng Hàn: HR_web/Helpers/ExpatText.cs (Ko)
     // Tiêu đề + câu dẫn theo ngôn ngữ tài khoản — trước viết cứng tiếng Việt, Expat Anh/Hàn thấy tiếng Việt (rà UI 21/12/2026)
     ViewData["Title"] = AL("Hướng dẫn sử dụng", "User Guide");
+    string? viewerRole = ViewBag.ViewerRole as string ?? alUser?.RoleName;
+    string roleName = viewerRole switch { "Manager" or "Supervisor" or "DeputyManager" => AL("Quản lý", "Manager"), "Clerk" => AL("Thư ký", "Clerk"),
+                                          "Expat" => "Expat", "HR" => AL("Nhân sự", "HR"), _ => "" };
+    string CatLabel(string c) => c == "Bắt đầu" ? AL("Bắt đầu", "Getting started") : c;
+    string? asRole = ViewBag.As as string;
+    bool canPreview = ViewBag.CanPreview == true;
+    // Expat chỉ thấy bài của Expat (29/12/2026, user) — bài dùng chung là video/hình tiếng Việt của công nhân, không dùng tới
+    if (viewerRole == "Expat") grouped = new();
+    int total = roleItems.Count + grouped.Sum(g => g.Count());
+    bool showNav = grouped.Count > 0;
     var alTx = new Dictionary<string, string>
     {
         ["checking"] = AL("Đang lấy link...", "Getting your link..."),
@@ -57,158 +70,93 @@
         --guide-border:  #e0f2fe;
     }
 
-    .guide-page {
-        max-width: 680px;
-        margin: 0 auto;
-        padding-bottom: 5rem;
-    }
+    .guide-page { max-width: 1180px; margin: 0 auto; padding: 0 .5rem 5rem; }
+    .g-acc { color: var(--ak-accent, #2563eb); }
 
-    /* ── Hero ─────────────────────────────────── */
-    .guide-hero {
-        background: linear-gradient(135deg, #8b0000 0%, #c00000 100%);
-        border-radius: 20px;
-        padding: 1.25rem 110px 1.25rem 1.4rem;   /* chừa chỗ mascot bên phải — ảnh mới cắt sát người, không chừa thì đè chữ (28/12/2026) */
-        margin-bottom: 1.5rem;
-        color: #fff;
-        position: relative;
-        overflow: hidden;
-    }
-    .guide-hero h5   { font-size: 1.1rem; font-weight: 800; margin: 0 0 0.2rem; color: #fff !important; }
-    .guide-hero small{ font-size: 0.78rem; opacity: 0.85; color: #fff !important; }
-    .guide-hero-img  {
-        position: absolute; right: 0; bottom: -4px;
-        height: 90px; pointer-events: none; user-select: none;
-    }
+    /* ── Đầu trang: dải đỏ + mascot (user giữ lại 29/12/2026, làm gọn) + ô tìm (trung tâm) ── */
+    .guide-hero { background: linear-gradient(135deg, #8b0000 0%, #c00000 100%); border-radius: 18px; padding: 1rem 110px 1rem 1.3rem;
+                  margin: .25rem 0 .9rem; color: #fff; position: relative; overflow: hidden; }
+    .guide-hero h1 { font-size: 1.15rem; font-weight: 800; margin: 0 0 .15rem; color: #fff !important; }
+    .guide-hero p { margin: 0; font-size: .82rem; opacity: .88; color: #fff !important; }
+    .guide-hero-img { position: absolute; right: 6px; bottom: -4px; height: 80px; pointer-events: none; user-select: none; }
+    .g-as { display: flex; align-items: center; justify-content: flex-end; gap: .4rem; font-size: .8rem; color: #6b7684; margin: -.35rem 0 .7rem; }
+    .g-as select { border: 1px solid #d5dbe3; border-radius: 10px; padding: .3rem .6rem; font-size: .82rem; background: #fff; }
+    .g-search { position: relative; margin-bottom: 1rem; }
+    .g-search .material-symbols-rounded { position: absolute; left: 1rem; top: 50%; transform: translateY(-50%); color: #8b95a1; font-size: 22px; }
+    .g-search input { width: 100%; border: 1.5px solid #dfe5ee; border-radius: 16px; padding: .85rem 1rem .85rem 3rem; font-size: 1rem; background: #fff; outline: none;
+                      box-shadow: 0 1px 2px rgba(15,23,42,.04); }
+    .g-search input:focus { border-color: var(--ak-accent, #2563eb); box-shadow: 0 0 0 3px var(--ak-accent-soft, rgba(37,99,235,.12)); }
 
-    /* ── Section label ────────────────────────── */
-    /* ── Tìm + chip nhóm (24/12/2026) ── */
-    .g-search { position: relative; margin: 1rem 0 .6rem; }
-    .g-search .material-symbols-rounded { position: absolute; left: .9rem; top: 50%; transform: translateY(-50%); color: #94a3b8; font-size: 22px; }
-    .g-search input { width: 100%; border: 1.5px solid #e2e8f0; border-radius: 14px; padding: .75rem 1rem .75rem 2.8rem; font-size: 1rem; background: #fff; outline: none; }
-    .g-search input:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.1); }
-    .g-chips { display: flex; gap: .4rem; overflow-x: auto; padding-bottom: .15rem; scrollbar-width: none; }
+    /* ── Bố cục: máy tính 2 cột (nhóm | thẻ), điện thoại 1 cột + chip ── */
+    .g-layout { display: block; }
+    .g-nav { display: none; }
+    .g-chips { display: flex; gap: .4rem; overflow-x: auto; padding: .1rem 0 .4rem; margin-bottom: .2rem; scrollbar-width: none;
+               position: sticky; top: var(--g-sticky, 60px); z-index: 5; background: var(--ak-page, #f2f4f6); }
     .g-chips::-webkit-scrollbar { display: none; }
-    .g-chip { flex: none; border: 1px solid #e2e8f0; background: #fff; color: #475569; font-size: .8rem; font-weight: 700; border-radius: 999px; padding: .35rem .8rem; white-space: nowrap; }
-    .g-chip span { color: #94a3b8; font-weight: 600; margin-left: .15rem; }
-    .g-chip.on { background: #4f46e5; border-color: #4f46e5; color: #fff; } .g-chip.on span { color: #c7d2fe; }
-    .g-chip.role:not(.on) { background: #fef3c7; border-color: #fcd34d; color: #92400e; } .g-chip.role:not(.on) span { color: #b45309; }
-    .guide-card-icon.vid { background: #fee2e2 !important; color: #dc2626 !important; }
-    .guide-section-label {
-        font-size: 0.72rem;
-        font-weight: 700;
-        letter-spacing: .07em;
-        text-transform: uppercase;
-        color: #64748b;
-        padding: 0 4px;
-        margin: 1.25rem 0 0.6rem;
+    .g-chip { flex: none; border: 1px solid #dfe5ee; background: #fff; color: #4e5968; font-size: .82rem; font-weight: 700; border-radius: 999px; padding: .4rem .85rem; white-space: nowrap; }
+    .g-chip span { color: #8b95a1; font-weight: 600; margin-left: .2rem; }
+    .g-chip.on { background: var(--ak-accent, #2563eb); border-color: var(--ak-accent, #2563eb); color: #fff; } .g-chip.on span { color: rgba(255,255,255,.75); }
+    @@media (min-width: 992px) {
+        .g-layout { display: grid; grid-template-columns: 220px 1fr; gap: 1.5rem; align-items: start; }
+        .g-chips { display: none; }
+        .g-nav { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 84px; background: #fff; border: 1px solid #e5e9f0; border-radius: 16px; padding: .5rem; }
+        .g-nav button { display: flex; align-items: center; justify-content: space-between; gap: .5rem; border: 0; background: transparent; text-align: left;
+                        padding: .55rem .7rem; border-radius: 10px; font-size: .88rem; font-weight: 600; color: #4e5968; }
+        .g-nav button span { font-size: .75rem; color: #8b95a1; font-weight: 600; }
+        .g-nav button:hover { background: #f2f4f6; }
+        .g-nav button.on { background: var(--ak-accent-soft, rgba(37,99,235,.1)); color: var(--ak-accent, #2563eb); font-weight: 800; }
+        .g-nav hr { margin: .35rem .4rem; border-color: #eef0f3; opacity: 1; }
     }
 
-    /* ── Feature card ─────────────────────────── */
-    .guide-grid {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 0.75rem;
-    }
-    @@media (min-width: 540px) {
-        .guide-grid { grid-template-columns: repeat(3, 1fr); }
-    }
-
-    .guide-card {
-        background: #fff;
-        border: 1.5px solid var(--guide-border);
-        border-radius: 18px;
-        padding: 1.1rem 0.9rem 1rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        text-decoration: none !important;
-        color: inherit !important;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.04);
-        transition: transform .2s, box-shadow .2s, border-color .2s;
-        -webkit-tap-highlight-color: transparent;
-        cursor: pointer;
-    }
-    .guide-card:active {
-        transform: scale(0.95);
-        background: var(--guide-bg);
-    }
-    @@media (hover: hover) {
-        .guide-card:hover {
-            transform: translateY(-4px);
-            box-shadow: 0 8px 20px rgba(14,165,233,.15);
-            border-color: var(--guide-primary);
-        }
-    }
-
-    .guide-card-icon {
-        width: 52px; height: 52px;
-        border-radius: 14px;
-        background: var(--guide-bg);
-        display: flex; align-items: center; justify-content: center;
-        margin-bottom: 0.65rem;
-        font-size: 1.5rem;
-        color: var(--guide-dark);
-        transition: transform .2s;
-    }
-    .guide-card:hover .guide-card-icon { transform: rotate(5deg) scale(1.1); }
+    /* ── Nhóm + thẻ ── */
+    .g-sec { margin-bottom: 1.25rem; }
+    .g-sec-h { display: flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 800; color: #6b7684; letter-spacing: .02em; margin: 0 .2rem .55rem; }
+    .g-sec.role { background: var(--ak-accent-soft, rgba(37,99,235,.08)); border-radius: 18px; padding: .85rem .85rem .9rem; }
+    .g-sec.role .g-sec-h { color: var(--ak-accent, #2563eb); font-size: .92rem; }
+    .guide-grid { display: grid; grid-template-columns: 1fr; gap: .5rem; }
+    @@media (min-width: 576px) { .guide-grid { grid-template-columns: repeat(2, 1fr); } }
+    @@media (min-width: 1200px) { .guide-grid { grid-template-columns: repeat(3, 1fr); } }
+    .guide-card { display: flex; align-items: center; gap: .8rem; min-height: 68px; padding: .75rem .85rem; background: #fff; border: 1px solid #e5e9f0;
+                  border-radius: 14px; text-decoration: none !important; color: inherit !important; -webkit-tap-highlight-color: transparent;
+                  transition: border-color .15s, box-shadow .15s, transform .1s; }
+    .guide-card:active { transform: scale(.98); }
+    @@media (hover: hover) { .guide-card:hover { border-color: var(--ak-accent, #2563eb); box-shadow: 0 4px 14px rgba(15,23,42,.08); } }
+    .guide-card-icon { width: 44px; height: 44px; flex-shrink: 0; border-radius: 12px; background: #f2f4f6; display: flex; align-items: center; justify-content: center; color: #4e5968; }
+    .guide-card-icon.vid { background: #fee2e2; color: #dc2626; }
+    .guide-card-icon .material-symbols-rounded { font-size: 24px; }
     .guide-card-icon.is-3d .ic3d { width: 30px; height: 30px; }
+    .guide-card-body { flex: 1; min-width: 0; }
+    .guide-card-title { font-size: .93rem; font-weight: 700; color: #191f28; line-height: 1.35; }
+    .g-meta { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+    .g-meta span { display: inline-flex; align-items: center; gap: 3px; font-size: .7rem; font-weight: 700; border-radius: 999px; padding: 1px 8px; background: #f2f4f6; color: #4e5968; }
+    .g-meta .vid { background: #fee2e2; color: #b91c1c; }
+    .g-meta .new { background: #dcfce7; color: #166534; }
+    .guide-card-arrow { color: #b0b8c1; font-size: 22px; flex-shrink: 0; }
 
-    .guide-card-title {
-        font-size: 0.82rem;
-        font-weight: 700;
-        color: #1e293b;
-        line-height: 1.3;
-    }
-    .guide-card-cat {
-        font-size: 0.7rem;
-        color: #64748b;
-        margin-top: 3px;
-    }
-    .guide-card-video {
-        margin-top: 5px;
-        font-size: 0.65rem;
-        font-weight: 700;
-        color: var(--guide-dark);
-        background: var(--guide-bg);
-        border-radius: 20px;
-        padding: 1px 8px;
-        display: inline-flex;
-        align-items: center;
-        gap: 3px;
-    }
+    /* ── Cài app: 1 dòng thu gọn, bấm mở ra ── */
+    .g-install { background: #fff; border: 1px solid #e5e9f0; border-radius: 16px; margin-bottom: 1rem; }
+    .g-install > summary { list-style: none; display: flex; align-items: center; gap: .75rem; padding: .8rem .9rem; cursor: pointer; font-weight: 700; color: #191f28; }
+    .g-install > summary::-webkit-details-marker { display: none; }
+    .g-install > summary .gi-ic { width: 40px; height: 40px; border-radius: 12px; background: #1e293b; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; flex-shrink: 0; }
+    .g-install > summary small { display: block; font-weight: 500; font-size: .78rem; color: #6b7684; }
+    .g-install > summary .material-symbols-rounded { margin-left: auto; color: #b0b8c1; transition: transform .2s; }
+    .g-install[open] > summary .material-symbols-rounded { transform: rotate(180deg); }
+    .g-install-body { padding: 0 .75rem .75rem; display: grid; gap: .75rem; }
+    @@media (min-width: 992px) { .g-install-body { grid-template-columns: 1fr 1fr; align-items: start; } }
+    .g-install-body .applink-card { margin-bottom: 0; box-shadow: none; }
 
-    .guide-card-arrow { display: none; }
-    .guide-card-body { display: contents; }
-
-    /* ── Điện thoại: danh sách dọc bấm cả dòng, nút/ô nhập to, không tràn ngang ── */
+    /* ── Điện thoại: chữ, nút, ô nhập to; không tràn ngang ── */
     @@media (max-width: 539px) {
-        .guide-hero { padding: 1rem 84px 1rem 1.1rem; margin-bottom: 1rem; border-radius: 16px; }
-        .guide-hero-img { height: 72px; }
-        .applink-card { padding: 1rem; border-radius: 16px; margin-bottom: 1rem; }
+        .guide-hero { padding: .9rem 84px .9rem 1.1rem; border-radius: 16px; }
+        .guide-hero-img { height: 66px; }
+        .applink-card { padding: 1rem; border-radius: 16px; }
         .applink-head { align-items: flex-start; }
         .applink-head-text h6 { font-size: .95rem; }
         .applink-head-text small { font-size: .8rem; line-height: 1.45; display: block; margin-top: 2px; }
-        .applink-note { font-size: .8rem; }
         .applink-input-row { flex-direction: column; }
-        .applink-input-row input { font-size: 1rem; }
-        .applink-input-row button { min-height: 48px; font-size: .95rem; }
         .applink-btn-row .applink-btn-primary, .applink-btn-row .applink-btn-ghost { min-height: 46px; font-size: .88rem; }
         .applink-choice-btns a, .applink-choice-btns button { min-height: 64px; font-size: .85rem; }
         .applink-link-url { font-size: .82rem; }
-
-        .guide-section-label { font-size: .78rem; margin: 1.1rem 0 .5rem; }
-        .guide-grid { grid-template-columns: 1fr; gap: .5rem; }
-        .guide-card {
-            flex-direction: row; align-items: center; text-align: left;
-            padding: .8rem .9rem; border-radius: 14px; gap: .8rem; min-height: 64px;
-        }
-        .guide-card:active { transform: scale(.98); }
-        .guide-card-icon { width: 42px; height: 42px; margin: 0; flex-shrink: 0; border-radius: 12px; }
-        .guide-card-body { display: flex; flex-direction: column; align-items: flex-start; flex: 1; min-width: 0; }
-        .guide-card-title { font-size: .95rem; line-height: 1.35; }
-        .guide-card-video { font-size: .72rem; }
-        .guide-card-arrow { display: block; color: #94a3b8; font-size: 22px; flex-shrink: 0; }
     }
 
     /* ── Empty ────────────────────────────────── */
@@ -365,69 +313,83 @@
     .btn-back-login:active { background: #0f172a; }
 </style>
 
-<div class="guide-page px-2">
-
-    <!-- Hero -->
+<div class="guide-page">
     <div class="guide-hero">
-        <h5><i class="bi bi-book-half me-2"></i>@AL("Hướng Dẫn Sử Dụng", "User Guide")</h5>
-        <small>@AL("Chọn chức năng bạn muốn xem hướng dẫn", "Choose a feature to see its guide")</small>
+        <h1><i class="bi bi-book-half me-2"></i>@AL("Hướng dẫn sử dụng", "User Guide")</h1>
+        <p>@AL("Tìm hoặc chọn chức năng cần xem", "Search or pick a feature")</p>
         <img src="@Html.Mascot("hello")" class="guide-hero-img" alt="" />
     </div>
+        @if (canPreview)
+        {
+            @* HR / CSR / Admin xem trang như vai trò khác để kiểm bài *@
+            <label class="g-as">@AL("Xem như", "View as")
+                <select onchange="location.search = this.value ? '?as=' + this.value : ''">
+                    <option value="">@AL("Tôi", "Me")</option>
+                    @foreach (var (v, t) in new[] { ("Manager", "Quản lý"), ("Clerk", "Thư ký"), ("Expat", "Expat"), ("Worker", "Công nhân") })
+                    {
+                        <option value="@v" selected="@(asRole == v)">@t</option>
+                    }
+                </select>
+            </label>
+        }
 
-    <!-- Nhận link cài đặt app iOS — 1 ngôn ngữ theo tài khoản (AL), 3 bước đánh số, nút to (11/12/2026: công nhân than khó hiểu).
-         Chỉ lấy link cho CHÍNH MÌNH (bảo mật 2026-11-21) — server ép mã thẻ đang đăng nhập; HR lấy giùm ở AppLinkAdmin. -->
-    @if (showIos)
+    @* Cài app ngay dưới dải đỏ (HR 29/12/2026: "để trên đầu") — thu gọn 1 dòng, chưa đăng nhập thì mở sẵn *@
+    @{
+        @if (showIos || showAndroid)
     {
-    <div class="applink-card">
-        <div class="applink-head">
-            <div class="applink-icon"><i class="bi bi-apple"></i></div>
-            <div class="applink-head-text">
-                <h6>@AL("Cài app My Samho cho iPhone", "Install My Samho on iPhone")</h6>
-            </div>
-        </div>
-        <ol class="applink-steps">
-            <li><span class="n">1</span><span>@Html.Raw(AL("Dùng <b>4G hoặc Wi-Fi nhà</b>. Wi-Fi công ty <b>không cài được</b>.", "Use <b>mobile data or home Wi-Fi</b>. Company Wi-Fi <b>will not work</b>."))</span></li>
-            <li><span class="n">2</span><span>@Html.Raw(AL("Bấm nút <b>Lấy link cài app</b> bên dưới.", "Tap <b>Get install link</b> below."))</span></li>
-            <li><span class="n">3</span><span>@Html.Raw(AL("Bấm <b>Mở link cài đặt</b> → App Store mở ra → bấm <b>Đổi</b> (Redeem) → chờ app cài xong.", "Tap <b>Open install link</b> → App Store opens → tap <b>Redeem</b> → wait for the app to install."))</span></li>
-        </ol>
-        @Html.AntiForgeryToken()
-        <input type="hidden" id="applinkEmpcd" value="@(alUser?.EmpCd)" />
-        <div class="applink-result" id="applinkResult" style="margin-top:0;">
-            <button type="button" class="applink-big" id="applinkBtn" onclick="requestAppLink()">
-                <span class="material-symbols-rounded">download</span>@AL("Lấy link cài app", "Get install link")
-            </button>
-            @if (!string.IsNullOrEmpty(alUser?.EmpCd))
+        <details class="g-install" @(User.Identity!.IsAuthenticated ? "" : "open")>
+            <summary><span class="gi-ic"><i class="bi bi-phone"></i></span>
+                <span>@AL("Cài app My Samho", "Install My Samho")<small>@(showIos && showAndroid ? AL("iPhone lấy link cài · Android tải trên CH Play", "iPhone: get install link · Android: Google Play") : showIos ? AL("Lấy link cài cho iPhone", "Get the iPhone install link") : AL("Tải trên CH Play", "Download on Google Play"))</small></span>
+                <span class="material-symbols-rounded">expand_more</span></summary>
+            <div class="g-install-body">
+            @if (showIos)
             {
-                <p class="applink-who">@AL("Mã thẻ", "Employee code"): <b>@alUser!.EmpCd</b></p>
+            <div class="applink-card">
+                <div class="applink-head">
+                    <div class="applink-icon"><i class="bi bi-apple"></i></div>
+                    <div class="applink-head-text"><h6>@AL("Cài app My Samho cho iPhone", "Install My Samho on iPhone")</h6></div>
+                </div>
+                <ol class="applink-steps">
+                    <li><span class="n">1</span><span>@Html.Raw(AL("Dùng <b>4G hoặc Wi-Fi nhà</b>. Wi-Fi công ty <b>không cài được</b>.", "Use <b>mobile data or home Wi-Fi</b>. Company Wi-Fi <b>will not work</b>."))</span></li>
+                    <li><span class="n">2</span><span>@Html.Raw(AL("Bấm nút <b>Lấy link cài app</b> bên dưới.", "Tap <b>Get install link</b> below."))</span></li>
+                    <li><span class="n">3</span><span>@Html.Raw(AL("Bấm <b>Mở link cài đặt</b> → App Store mở ra → bấm <b>Đổi</b> (Redeem) → chờ app cài xong.", "Tap <b>Open install link</b> → App Store opens → tap <b>Redeem</b> → wait for the app to install."))</span></li>
+                </ol>
+                @Html.AntiForgeryToken()
+                <input type="hidden" id="applinkEmpcd" value="@(alUser?.EmpCd)" />
+                <div class="applink-result" id="applinkResult" style="margin-top:0;">
+                    <button type="button" class="applink-big" id="applinkBtn" onclick="requestAppLink()">
+                        <span class="material-symbols-rounded">download</span>@AL("Lấy link cài app", "Get install link")
+                    </button>
+                    @if (!string.IsNullOrEmpty(alUser?.EmpCd))
+                    {
+                        <p class="applink-who">@AL("Mã thẻ", "Employee code"): <b>@alUser!.EmpCd</b></p>
+                    }
+                </div>
+            </div>
             }
-        </div>
-    </div>
-
+            @if (showAndroid)
+            {
+            <a href="https://play.google.com/store/apps/details?id=com.samho.mysamho" target="_blank" rel="noopener" class="applink-card" style="display:block; text-decoration:none;">
+                <div class="applink-head" style="margin-bottom:0;">
+                    <div class="applink-icon" style="background: linear-gradient(135deg, #3ddc84 0%, #0f9d58 100%);"><i class="bi bi-android2"></i></div>
+                    <div class="applink-head-text">
+                        <h6>@AL("Điện thoại Android: tải trên CH Play", "Android phone: download on Google Play")</h6>
+                        <small>@AL("Bấm vào đây để tải, không cần mã thẻ", "Tap here to download — no employee code needed")</small>
+                    </div>
+                    <i class="bi bi-box-arrow-up-right ms-auto text-secondary"></i>
+                </div>
+            </a>
+            }
+            </div>
+        </details>
     }
-
-    <!-- Tải app Android — link cố định Google Play, không cần mã thẻ như iOS -->
-    @if (showAndroid)
-    {
-    <a href="https://play.google.com/store/apps/details?id=com.samho.mysamho" target="_blank"
-       rel="noopener" class="applink-card" style="display:block; text-decoration:none;">
-        <div class="applink-head" style="margin-bottom:0;">
-            <div class="applink-icon" style="background: linear-gradient(135deg, #3ddc84 0%, #0f9d58 100%);">
-                <i class="bi bi-android2"></i>
-            </div>
-            <div class="applink-head-text">
-                <h6>@AL("Điện thoại Android: tải trên CH Play", "Android phone: download on Google Play")</h6>
-                <small>@AL("Bấm vào đây để tải, không cần mã thẻ", "Tap here to download — no employee code needed")</small>
-            </div>
-            <i class="bi bi-box-arrow-up-right ms-auto text-secondary"></i>
-        </div>
-    </a>
     }
 
     @if (!Model.Any())
     {
         <div class="guide-empty">
             <i class="bi bi-book"></i>
-            <p>Chưa có hướng dẫn nào.<br>Vui lòng liên hệ Admin để được hỗ trợ.</p>
+            <p>@AL("Chưa có hướng dẫn nào.", "No guides yet.")</p>
         </div>
     }
     else
@@ -436,60 +398,95 @@
             <span class="material-symbols-rounded">search</span>
             <input type="search" id="gSearch" placeholder="@AL("Tìm hướng dẫn… (gõ không dấu cũng được)", "Search guides…")" autocomplete="off" />
         </div>
-        @if (grouped.Count > 1)
+        @if (showNav)
         {
-            <div class="g-chips" id="gChips">
-                <button type="button" class="g-chip on" data-c="">@AL("Tất cả", "All")</button>
-                @foreach (var g in grouped)
-                {
-                    <button type="button" class="g-chip @(g.Any(i => i.ForRole) ? "role" : "")" data-c="@g.Key">@(g.Any(i => i.ForRole) ? "⭐ " : "")@g.Key <span>@g.Count()</span></button>
-                }
-            </div>
+        <div class="g-chips" id="gChips">
+            <button type="button" class="g-chip on" data-c="">@AL("Tất cả", "All")</button>
+            @if (roleItems.Count > 0) { <button type="button" class="g-chip" data-c="__role">⭐ @AL("Của tôi", "Mine") <span>@roleItems.Count</span></button> }
+            @foreach (var g in grouped) { <button type="button" class="g-chip" data-c="@g.Key">@CatLabel(g.Key) <span>@g.Count()</span></button> }
+        </div>
         }
-        <div class="guide-empty" id="gNone" style="display:none"><i class="bi bi-search"></i><p>@AL("Không tìm thấy hướng dẫn phù hợp", "No matching guide")</p></div>
-        @foreach (var group in grouped)
-        {
-            <div class="g-sec" data-c="@group.Key">
-            <div class="guide-section-label">
-                @if (group.Any(i => i.ForRole)) { <span class="me-1">⭐</span> } else { <i class="bi bi-folder2 me-1"></i> }@group.Key
-            </div>
-            <div class="guide-grid">
-                @foreach (var item in group.OrderBy(i => i.DISPLAY_ORDER).ThenBy(i => i.ID))
+        <div class="@(showNav ? "g-layout" : "")">
+            @if (showNav)
+            {
+            <nav class="g-nav" id="gNav" aria-label="@AL("Nhóm hướng dẫn", "Guide groups")">
+                <button type="button" class="on" data-c="">@AL("Tất cả", "All") <span>@total</span></button>
+                @if (roleItems.Count > 0) { <button type="button" data-c="__role">⭐ @AL("Của tôi", "Mine") <span>@roleItems.Count</span></button> }
+                <hr />
+                @foreach (var g in grouped) { <button type="button" data-c="@g.Key">@CatLabel(g.Key) <span>@g.Count()</span></button> }
+            </nav>
+            }
+            <div>
+                <div class="guide-empty" id="gNone" style="display:none"><i class="bi bi-search"></i><p>@AL("Không tìm thấy hướng dẫn phù hợp", "No matching guide")</p></div>
+                @if (roleItems.Count > 0)
                 {
-                    <a href="@(item.DocSlug != null ? Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(item.DocSlug)) : Url.Action("Detail", "Guide", new { id = item.ID }))" class="guide-card" data-t="@item.TITLE">
-                        <div class="guide-card-icon @(item.IS_VIDEO == "Y" ? "vid" : "") @(!string.IsNullOrEmpty(item.Icon) ? "is-3d" : "")">
-                            @if (!string.IsNullOrEmpty(item.Icon)) { @Html.Icon3D(item.Icon) }
-                            else { <span class="material-symbols-rounded">@(item.IS_VIDEO == "Y" ? "play_circle" : "menu_book")</span> }
-                        </div>
-                        <div class="guide-card-body">
-                            <div class="guide-card-title">@item.TITLE</div>
-                            @if (item.IS_VIDEO == "Y")
+                    <section class="g-sec role" data-c="__role">
+                        <div class="g-sec-h">⭐ @AL("Dành cho bạn", "For you")@(roleName != "" ? " · " + roleName : "")</div>
+                        <div class="guide-grid">
+                            @foreach (var item in roleItems)
                             {
-                                <div class="guide-card-video">
-                                    <i class="bi bi-play-circle-fill"></i> Video
-                                </div>
+                <a href="@(item.DocSlug != null ? Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(item.DocSlug)) : Url.Action("Detail", "Guide", new { id = item.ID }))" class="guide-card" data-t="@item.TITLE">
+                    <div class="guide-card-icon @(item.IS_VIDEO == "Y" ? "vid" : "") @(!string.IsNullOrEmpty(item.Icon) ? "is-3d" : "")">
+                        @if (!string.IsNullOrEmpty(item.Icon)) { @Html.Icon3D(item.Icon) }
+                        else { <span class="material-symbols-rounded">@(item.IS_VIDEO == "Y" ? "play_circle" : "menu_book")</span> }
+                    </div>
+                    <div class="guide-card-body">
+                        <div class="guide-card-title">@item.TITLE</div>
+                        <div class="g-meta">
+                            @if (item.IS_VIDEO == "Y") { <span class="vid"><i class="bi bi-play-fill"></i>Video</span> }
+                            @if (item.Steps > 0) { <span><i class="bi bi-images"></i>@item.Steps @AL("bước", "steps")</span> }
+                            @if (item.DocSlug == null && item.INST_DT > DateTime.Now.AddDays(-14)) { <span class="new">@AL("Mới", "New")</span> }
+                        </div>
+                    </div>
+                    <span class="material-symbols-rounded guide-card-arrow">chevron_right</span>
+                </a>
                             }
                         </div>
-                        <span class="material-symbols-rounded guide-card-arrow">chevron_right</span>
-                    </a>
+                    </section>
                 }
+                @foreach (var group in grouped)
+                {
+                    <section class="g-sec" data-c="@group.Key">
+                        <div class="g-sec-h"><i class="bi bi-folder2"></i>@CatLabel(group.Key)</div>
+                        <div class="guide-grid">
+                            @foreach (var item in group.OrderBy(i => i.DISPLAY_ORDER).ThenBy(i => i.ID))
+                            {
+                <a href="@(item.DocSlug != null ? Url.Content("~/Guide/Doc/" + Uri.EscapeDataString(item.DocSlug)) : Url.Action("Detail", "Guide", new { id = item.ID }))" class="guide-card" data-t="@item.TITLE">
+                    <div class="guide-card-icon @(item.IS_VIDEO == "Y" ? "vid" : "") @(!string.IsNullOrEmpty(item.Icon) ? "is-3d" : "")">
+                        @if (!string.IsNullOrEmpty(item.Icon)) { @Html.Icon3D(item.Icon) }
+                        else { <span class="material-symbols-rounded">@(item.IS_VIDEO == "Y" ? "play_circle" : "menu_book")</span> }
+                    </div>
+                    <div class="guide-card-body">
+                        <div class="guide-card-title">@item.TITLE</div>
+                        <div class="g-meta">
+                            @if (item.IS_VIDEO == "Y") { <span class="vid"><i class="bi bi-play-fill"></i>Video</span> }
+                            @if (item.Steps > 0) { <span><i class="bi bi-images"></i>@item.Steps @AL("bước", "steps")</span> }
+                            @if (item.DocSlug == null && item.INST_DT > DateTime.Now.AddDays(-14)) { <span class="new">@AL("Mới", "New")</span> }
+                        </div>
+                    </div>
+                    <span class="material-symbols-rounded guide-card-arrow">chevron_right</span>
+                </a>
+                            }
+                        </div>
+                    </section>
+                }
+
             </div>
-            </div>
-        }
+        </div>
     }
 
     @if (!User.Identity!.IsAuthenticated)
     {
         <a href="@Url.Action("Login", "Account")" class="btn-back-login">
             <span class="material-symbols-rounded">login</span>
-            Quay lại đăng nhập
+            @AL("Quay lại đăng nhập", "Back to sign in")
         </a>
     }
 </div>
 
 @section Scripts {
 <script>
-    // Tìm không dấu + lọc nhóm (24/12/2026)
+    // Tìm không dấu + lọc nhóm — chip (điện thoại) và cột nhóm (máy tính) dùng chung 1 trạng thái
     (function () {
         const norm = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
         const inp = document.getElementById('gSearch'); if (!inp) return;
@@ -507,11 +504,15 @@
             document.getElementById('gNone').style.display = total ? 'none' : '';
         }
         inp.addEventListener('input', apply);
-        document.querySelectorAll('#gChips .g-chip').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('#gChips .g-chip, #gNav button').forEach(b => b.addEventListener('click', () => {
             cat = b.dataset.c;
-            document.querySelectorAll('#gChips .g-chip').forEach(x => x.classList.toggle('on', x === b));
+            document.querySelectorAll('#gChips .g-chip, #gNav button').forEach(x => x.classList.toggle('on', x.dataset.c === cat));
             apply();
+            if (window.innerWidth >= 992) window.scrollTo({ top: 0, behavior: 'smooth' });
         }));
+        // chip dính dưới thanh tiêu đề (điện thoại): lấy đúng chiều cao header
+        const hd = document.querySelector('.main-header');
+        if (hd) document.documentElement.style.setProperty('--g-sticky', hd.offsetHeight + 'px');
     })();
 </script>
 <script>

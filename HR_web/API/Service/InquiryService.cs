@@ -156,11 +156,11 @@ public class InquiryService
     }
 
     // GET /apiHR/Inquiry/search-refs
-    public async Task<string> SearchRefsRawAsync(string type, string? q)
+    public async Task<string> SearchRefsRawAsync(string type, string? q, long inquiryId = 0)
     {
         try
         {
-            var qs  = $"Inquiry/search-refs?type={Uri.EscapeDataString(type)}&q={Uri.EscapeDataString(q ?? "")}";
+            var qs  = $"Inquiry/search-refs?type={Uri.EscapeDataString(type)}&q={Uri.EscapeDataString(q ?? "")}&inquiryId={inquiryId}";
             var res = await _api.GetRawAsync(qs);
             if (res?.IsSuccessStatusCode == true)
                 return await res.Content.ReadAsStringAsync();

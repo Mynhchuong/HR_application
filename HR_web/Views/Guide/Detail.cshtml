@@ -2,7 +2,11 @@
 @{
     ViewData["Title"] = Model.TITLE;
     bool isEmbed = Context.Request.Query["embed"] == "1";
-    Layout = isEmbed ? "~/Views/Shared/_LayoutEmbed.cshtml" : "~/Views/Shared/_Layout.cshtml";
+    // Expat: khung + chữ Anh/Hàn (29/12/2026 — trước gán cứng _Layout, Expat mở hướng dẫn thấy menu/nút tiếng Việt)
+    var gdUser = HR_web.Helpers.AuthHelper.GetCurrentUser(User);
+    var gdLang = gdUser?.UiLang ?? "vi";
+    string L(string vi, string en) => gdLang == "vi" ? vi : HR_web.Helpers.ExpatText.T(gdLang, en);
+    Layout = isEmbed ? "~/Views/Shared/_LayoutEmbed.cshtml" : (gdUser?.IsExpatUi == true ? "~/Views/Shared/_LayoutExpat.cshtml" : "~/Views/Shared/_Layout.cshtml");
 
     // Trình soạn thảo hay lưu "<p><br></p>" khi để trống → trước đây hiện 1 khung trắng rỗng dưới video.
     // Có chữ thật hoặc ảnh/bảng/video mới coi là có nội dung.
@@ -191,7 +195,7 @@
     {
         <a href="@Url.Action("Index", "Guide")" class="detail-back">
             <i class="bi bi-arrow-left-circle-fill"></i>
-            Danh sách hướng dẫn
+            @L("Danh sách hướng dẫn", "Guide list")
         </a>
     }
 
@@ -210,12 +214,12 @@
     @if (Model.IS_VIDEO == "Y")
     {
         <div class="video-section-label">
-            <i class="bi bi-play-circle-fill"></i> Video hướng dẫn
+            <i class="bi bi-play-circle-fill"></i> @L("Video hướng dẫn", "Video guide")
         </div>
         <div class="detail-video-card">
             <video controls preload="metadata" playsinline controlsList="nodownload" data-fullscreen="auto">
                 <source src="@Url.Action("Stream", "Video", new { folder = "GUIDE_VIDEO", id = Model.ID })" />
-                Trình duyệt không hỗ trợ phát video.
+                @L("Trình duyệt không hỗ trợ phát video.", "Your browser does not support video.")
             </video>
         </div>
     }
@@ -223,7 +227,7 @@
     <!-- Nội dung text -->
     @if (hasContent)
     {
-        <div class="detail-tools"><span>Cỡ chữ</span><div data-doc-font></div></div>
+        <div class="detail-tools"><span>@L("Cỡ chữ", "Text size")</span><div data-doc-font></div></div>
         <div class="detail-content-card">
             <div class="guide-content" id="guideContent" data-doc-body>
                 @Html.Raw(Model.CONTENT)
@@ -234,7 +238,7 @@
     {
         <div class="no-content">
             <i class="bi bi-inbox" style="font-size:2rem;display:block;margin-bottom:.5rem;opacity:.3;"></i>
-            Chưa có nội dung cho mục này.
+            @L("Chưa có nội dung cho mục này.", "No content yet.")
         </div>
     }
 
@@ -242,7 +246,7 @@
     @if (ViewBag.StepsHtml is string stepsHtml && !string.IsNullOrEmpty(stepsHtml))
     {
         <div class="video-section-label mt-3">
-            <i class="bi bi-images"></i> Làm từng bước
+            <i class="bi bi-images"></i> @L("Làm từng bước", "Step by step")
         </div>
         <div class="detail-content-card">
             <div class="guide-content">@Html.Raw(stepsHtml)</div>
@@ -250,7 +254,7 @@
     }
     @if (ViewBag.MoreVideos is List<HR_web.Models.Guide.GuideModel> moreVideos && moreVideos.Count > 0)
     {
-        <div class="video-section-label mt-3"><i class="bi bi-play-circle-fill"></i> Video khác</div>
+        <div class="video-section-label mt-3"><i class="bi bi-play-circle-fill"></i> @L("Video khác", "More videos")</div>
         @foreach (var v in moreVideos)
         {
             <a href="@Url.Action("Detail", "Guide", new { id = v.ID })" class="nav-btn mb-2" style="text-decoration:none;">
@@ -268,7 +272,7 @@
                 <a href="@Url.Action("Detail", "Guide", new { id = (int)ViewBag.PrevId })" class="nav-btn nav-prev">
                     <i class="bi bi-chevron-left"></i>
                     <div class="nav-btn-text">
-                        <span class="nav-label">Trước</span>
+                        <span class="nav-label">@L("Trước", "Previous")</span>
                         <span class="nav-title">@ViewBag.PrevTitle</span>
                     </div>
                 </a>
@@ -278,7 +282,7 @@
             {
                 <a href="@Url.Action("Detail", "Guide", new { id = (int)ViewBag.NextId })" class="nav-btn nav-next">
                     <div class="nav-btn-text">
-                        <span class="nav-label">Tiếp theo</span>
+                        <span class="nav-label">@L("Tiếp theo", "Next")</span>
                         <span class="nav-title">@ViewBag.NextTitle</span>
                     </div>
                     <i class="bi bi-chevron-right"></i>
@@ -290,7 +294,7 @@
     <!-- Back bottom -->
     <div class="text-center mt-2">
         <a href="@Url.Action("Index", "Guide")" class="btn btn-outline-secondary btn-sm mb-0 detail-all-btn">
-            <i class="bi bi-grid me-1"></i>Xem tất cả hướng dẫn
+            <i class="bi bi-grid me-1"></i>@L("Xem tất cả hướng dẫn", "View all guides")
         </a>
     </div>
 </div>

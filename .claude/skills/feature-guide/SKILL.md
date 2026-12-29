@@ -51,7 +51,11 @@ Nút "?" ở trang chức năng: khai báo `pages` trong guide.json là đủ.
    `python3 .claude/skills/feature-guide/tools/guideshot.py <spec.json>`
    - Đăng nhập: cookie do `tools/mintcookie` tạo. **Chỉ dùng mã thẻ 24092522 của user**; đổi `role` chỉ để CHỤP màn hình
      theo vai trò — không bấm nút ghi dữ liệu. Tài khoản khác phải hỏi user.
-   - Khổ: `390` điện thoại (Worker/Clerk/Manager/Expat), `1366` máy tính (HR/CSR). `clip` cắt sát vùng.
+   - Khổ: `390` điện thoại; Quản lý / Thư ký / Expat làm cả máy tính → thêm bộ `1366` (tên `d1`, `d2`…, user 29/12/2026); HR/CSR chỉ `1366`. `clip` cắt sát vùng.
+   - Theme mùa đang bật (chỉ HR tắt được bằng ?theme=OFF) → bước đầu `{"js": "document.documentElement.removeAttribute('data-theme');document.querySelectorAll('canvas,.theme-wish').forEach(c=>c.remove())"}`.
+   - Bảng máy tính rộng, nút ở cột cuối bị khuất → `js` cuộn `.table-responsive` sang phải trước khi đánh dấu. `marks.sel` là CSS thuần (không `:visible`).
+   - Ô trong Menu điện thoại: `.hr-tiles a.hr-tile[href$='/Url']`; menu trái máy tính: mở nhóm bằng js `#hr-sidebar .collapse` thêm `show`.
+   - `mintcookie` nhận thêm `[filterType] [mã,mã]` (phạm vi quản lý) — nhưng duyệt nghỉ/ra cổng lấy phạm vi từ DB, vẫn phải `mock`.
    - `marks`: `{"sel": "#id", "n": 1}` hoặc theo chữ `{"text": "Gửi đơn", "n": 2}` (thêm `"tag": "label"` để khoanh nhãn
      + ô nhập đi kèm). Chỉ chọn phần tử đang nằm trong màn hình (link menu trượt ẩn bị bỏ qua).
    - Thao tác trước khi chụp: `click: ["text=Tạo đơn"]`, `fill: {"#reason": "Đi khám bệnh"}`, `select: {...}`; cần đúng thứ tự
@@ -77,7 +81,7 @@ Nút "?" ở trang chức năng: khai báo `pages` trong guide.json là đủ.
 6. Ít chữ (≤ 8 chữ/bước) — token dồn vào hình, không vào câu chữ. Gộp mọi bài của 1 đợt vào 1 spec, 1 hình review.
 
 ## Đã làm (đừng làm trùng)
-`cap-nhat-chu-ky`, `ra-cong`, `nghi-phep`, `hop-thu-phan-anh`, `bao-may`, `dao-tao`, `thuc-don`, `nhan-qua` (công nhân, 26/12/2026), `tang-ca`, `khai-gio-cham-cong`, `phieu-luong`, `ban-tin`, `quy-dinh`, `tra-cuu-nhan-vien`, `so-do-to-chuc`, `kaizen`, `phieu-banh` (công nhân, 26/12/2026). Thư ký: `thu-ky-tang-ca`, `thu-ky-giay-nghi`. Còn thiếu: Đánh giá nhân viên (công nhân được giao chấm — cần mock GetList/GetCase).
+`cap-nhat-chu-ky`, `ra-cong`, `nghi-phep`, `hop-thu-phan-anh`, `bao-may`, `dao-tao`, `thuc-don`, `nhan-qua` (công nhân, 26/12/2026), `tang-ca`, `khai-gio-cham-cong`, `phieu-luong`, `ban-tin`, `quy-dinh`, `tra-cuu-nhan-vien`, `so-do-to-chuc`, `kaizen`, `phieu-banh` (công nhân, 26/12/2026). Thư ký: `thu-ky-tang-ca`, `thu-ky-giay-nghi`, `thu-ky-ra-cong`. Quản lý (nhóm "Quản lý"): `quan-ly-duyet-nghi-phep`, `quan-ly-duyet-ra-cong`, `quan-ly-tang-ca`, `quan-ly-xac-nhan-cham-cong`. Expat (en/ko/vi): `expat-duyet-nghi-phep`, `expat-duyet-ra-cong`, `expat-tang-ca`, `expat-xac-nhan-cham-cong` (29/12/2026 — mỗi bài có phần điện thoại + máy tính, hình máy tính tên `d1…`). Còn thiếu: quản lý Đánh giá nhân viên / Sắp lịch nghỉ. Còn thiếu: Đánh giá nhân viên (công nhân được giao chấm — cần mock GetList/GetCase).
 Thêm bài mới thì ghi slug vào đây.
 
 ## Kết thúc

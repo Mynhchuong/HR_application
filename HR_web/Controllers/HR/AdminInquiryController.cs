@@ -569,10 +569,12 @@ public class AdminInquiryController : HR_web.Controllers.Inquiry.InquiryBaseCont
     // GET /AdminInquiry/SearchRefs?type=POLICY|GUIDE&q=...
     // ─────────────────────────────────────────────────────────────────────────
     [HttpGet]
-    public async Task<IActionResult> SearchRefs(string type = "POLICY", string? q = null)
+    // id = hội thoại: tab Hướng dẫn thêm bài hình đúng vai trò người hỏi (CodeGuides.MergeInquiryRefs, 29/12/2026)
+    public async Task<IActionResult> SearchRefs(string type = "POLICY", string? q = null, long id = 0)
     {
         if (!IsAdmin) return Json(new { success = false, message = "Không có quyền" });
-        var json = await _inquiry.SearchRefsRawAsync(type, q);
+        var json = await _inquiry.SearchRefsRawAsync(type, q, id);
+        json = HR_web.Helpers.CodeGuides.MergeInquiryRefs(HttpContext.RequestServices.GetRequiredService<IWebHostEnvironment>(), json, type, q);
         return Content(json, "application/json");
     }
 

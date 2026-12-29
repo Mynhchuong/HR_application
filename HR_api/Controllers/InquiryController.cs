@@ -832,7 +832,8 @@ public class InquiryController : ControllerBase
     // Tìm Policy/Guide/Bulletin để HR/Admin chèn trích dẫn vào tin nhắn
     // ─────────────────────────────────────────────────────────────────────────
     [HttpGet("search-refs")]
-    public async Task<IActionResult> SearchRefs(string type = "POLICY", string? q = null)
+    // inquiryId (29/12/2026): kèm vai trò người hỏi (HR_USERS ROLE + DEPT_ROLE) để HR_web thêm bài hướng dẫn hình đúng vai trò đó
+    public async Task<IActionResult> SearchRefs(string type = "POLICY", string? q = null, long inquiryId = 0)
     {
         try
         {
@@ -878,7 +879,18 @@ public class InquiryController : ControllerBase
                 new OracleParameter("Q",    string.IsNullOrEmpty(trimmed) ? (object)DBNull.Value : trimmed),
                 new OracleParameter("TERM", term));
 
-            return Ok(new { success = true, data = rows });
+            object? asker = null;
+            if (type == "GUIDE" && inquiryId > 0)
+                asker = (await _db.ExecuteQueryAsync(@"
+                    SELECT I.EMPCD, R.ROLE_NAME, D.ROLE_NAME DEPT_ROLE_NAME, U.LANG_PREF
+                      FROM HRMS.HR_INQUIRY I
+                      LEFT JOIN HRMS.HR_USERS U ON U.EMPCD = I.EMPCD
+                      LEFT JOIN HRMS.HR_ROLES R ON R.ID = U.ROLE_ID
+                      LEFT JOIN HRMS.HR_DEPT_ROLES D ON D.ID = U.DEPT_ROLE_ID
+                     WHERE I.ID = :ID AND ROWNUM = 1",
+                    r => new { empcd = r["EMPCD"]?.ToString(), role = r["ROLE_NAME"]?.ToString(), deptRole = r["DEPT_ROLE_NAME"]?.ToString(), lang = r["LANG_PREF"]?.ToString() },
+                    new OracleParameter("ID", inquiryId))).FirstOrDefault();
+            return Ok(new { success = true, data = rows, asker });
         }
         catch (Exception ex)
         {
@@ -1467,8 +1479,16 @@ public class InquiryController : ControllerBase
                     if (rf.RefId <= 0) continue;
                     if (rf.RefType != "POLICY" && rf.RefType != "GUIDE" && rf.RefType != "BULLETIN") continue;
 
-                    // lookup title từ source table tương ứng
+                    // Bài hướng dẫn hình trong code HR_web (wwwroot/guides) — không có bảng: mã từ 2 tỷ (CodeGuides.IdOf), tiêu đề do HR_web gửi
                     string? refTitle = null;
+                    if (rf.RefType == "GUIDE" && rf.RefId >= 2_000_000_000)
+                    {
+                        refTitle = (rf.RefTitle ?? "").Trim();
+                        if (refTitle.Length == 0) continue;
+                        if (refTitle.Length > 200) refTitle = refTitle[..200];
+                    }
+                    else
+                    {
                     string lookupSql = rf.RefType switch
                     {
                         "POLICY"   => "SELECT TITLE FROM HRMS.HR_COMPANY_POLICY WHERE ID = :ID AND IS_ACTIVE = 1",
@@ -1481,6 +1501,7 @@ public class InquiryController : ControllerBase
                         new OracleParameter("ID", rf.RefId));
                     if (titleRows.Count == 0) continue;  // ref không tồn tại / inactive → skip
                     refTitle = titleRows[0];
+                    }
 
                     await _db.ExecuteNonQueryAsync(@"
                         INSERT INTO HRMS.HR_INQUIRY_MSG_REF

@@ -1964,6 +1964,30 @@ public static class ExpatText
         // Bản tin: nút cỡ chữ + bấm ảnh xem lớn (25/12/2026)
         ["Text size"] = "글자 크기",
         ["View full image"] = "이미지 크게 보기",
+        // ── Trang đọc hướng dẫn (Guide/Detail) 29/12/2026 ──
+        ["Guide list"] = "가이드 목록",
+        ["Video guide"] = "동영상 가이드",
+        ["Your browser does not support video."] = "브라우저가 동영상을 지원하지 않습니다.",
+        ["No content yet."] = "아직 내용이 없습니다.",
+        ["Step by step"] = "단계별 안내",
+        ["More videos"] = "다른 동영상",
+        ["View all guides"] = "모든 가이드 보기",
+        // ── Trang danh sách hướng dẫn (Guide/Index làm lại 29/12/2026) ──
+        ["Search or pick a feature"] = "기능을 검색하거나 선택하세요",
+        ["Mine"] = "내 안내",
+        ["For you"] = "나를 위한 안내",
+        ["Getting started"] = "시작하기",
+        ["steps"] = "단계",
+        ["New"] = "새 글",
+        ["View as"] = "보기 기준",
+        ["Me"] = "나",
+        ["Guide groups"] = "안내 그룹",
+        ["Install My Samho"] = "My Samho 앱 설치",
+        ["Get the iPhone install link"] = "iPhone 설치 링크 받기",
+        ["Download on Google Play"] = "Google Play에서 다운로드",
+        ["iPhone: get install link · Android: Google Play"] = "iPhone 설치 링크 · Android Google Play",
+        ["No guides yet."] = "아직 안내가 없습니다.",
+        ["Back to sign in"] = "로그인으로 돌아가기",
 };
 
     /// <summary>

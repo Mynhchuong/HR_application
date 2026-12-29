@@ -3,7 +3,9 @@
 }
 @* Nghỉ việc (26/12/2026) — trang HR (desktop, chỉ đọc ERP):
    Tab "Đơn xin nghỉ việc" = SQL resignform (EBM311) · Tab "Đã nghỉ việc" = SQL retireform (ECM100.RETDAT) + tick nhiều người -> In Quyết định nghỉ việc
-   (mỗi người 1 trang A4, Views/Resign/Print.cshtml). Họ tên Tổng Giám Đốc in dưới chỗ ký: HR gõ 1 lần, máy nhớ (localStorage). *@
+   (mỗi người 1 trang A4, Views/Resign/Print.cshtml). Họ tên Tổng Giám Đốc in dưới chỗ ký: HR gõ 1 lần, máy nhớ (localStorage).
+   29/12/2026: HR nhập Excel báo giảm BHXH (Số thẻ + Ngày báo giảm + Số quyết định) -> số QĐ in trên giấy; lọc "Tháng báo giảm" để in theo đợt
+   (bỏ qua ngày nghỉ); người không có trong Excel không tick / không in được. *@
 
 @section Styles {
 <style>
@@ -23,6 +25,11 @@
     #rsPrint { background: #2563eb !important; color: #fff !important; box-shadow: none; }
     #rsPrint:disabled { background: #94a3b8 !important; }
     #rsBody td.w { white-space: normal; max-width: 230px; }
+    .rs-no { font-weight: 700; color: #1e293b; }
+    .filter-bar input:disabled { background-color: #eef1f5 !important; color: #94a3b8; cursor: not-allowed; }   /* lọc theo tháng báo giảm -> ô ngày nghỉ khoá */
+    #bxBody td { font-size: .8rem; vertical-align: middle; }
+    .bx-sum { display: flex; flex-wrap: wrap; gap: .4rem; }
+    .bx-sum span { border-radius: 999px; padding: .15rem .65rem; font-size: .75rem; font-weight: 700; }
 </style>
 }
 
@@ -37,11 +44,16 @@
                         <button type="button" data-tab="list">Đơn xin nghỉ việc</button>
                     </div>
                 </div>
-                <button type="button" class="btn btn-sm mb-0 rs-hd-btn" id="rsExport"><i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-sm mb-0 rs-hd-btn" id="rsImport"><i class="bi bi-upload me-1"></i> Nhập Excel báo giảm</button>
+                    <button type="button" class="btn btn-sm mb-0 rs-hd-btn" id="rsExport"><i class="bi bi-file-earmark-excel me-1"></i> Xuất Excel</button>
+                </div>
             </div>
         </div>
 
         <div class="px-3 pt-3 pb-2 d-flex flex-wrap align-items-end gap-3 filter-bar" style="background:#f8fafc;border-bottom:1px solid #e9ecef;">
+            <div id="fBhxhW"><label class="form-label small fw-bold mb-1 text-primary">Tháng báo giảm</label>
+                <select id="fBhxh" class="form-select form-select-sm" style="min-width:170px"><option value="">Tất cả (theo ngày nghỉ)</option></select></div>
             <div><label class="form-label small fw-bold mb-1 text-primary" id="fDateLbl">Ngày nghỉ từ</label>
                 <div class="d-flex gap-1 align-items-center"><input type="date" id="fFrom" class="form-control form-control-sm"> → <input type="date" id="fTo" class="form-control form-control-sm"></div></div>
             <div><label class="form-label small fw-bold mb-1 text-primary">Tìm nhân viên</label>
@@ -73,11 +85,40 @@
     </div>
 </div>
 
+@Html.AntiForgeryToken()
+<div class="modal fade" id="bxModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable"><div class="modal-content">
+        <div class="modal-header"><h6 class="modal-title mb-0"><i class="bi bi-upload me-1"></i> Nhập Excel báo giảm BHXH</h6>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Đóng"></button></div>
+        <div class="modal-body">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <input type="file" id="bxFile" accept=".xlsx" class="form-control form-control-sm" style="max-width:340px">
+                <a href="@Url.Action("BhxhTemplate", "Resign")" class="btn btn-sm btn-outline-primary mb-0"><i class="bi bi-download me-1"></i> Tải file mẫu</a>
+                <span class="text-sm text-secondary">3 cột: <b>Số thẻ</b> · <b>Ngày báo giảm BHXH</b> (dd/mm/yyyy) · <b>Số quyết định</b> (125 hoặc 125/QĐNV)</span>
+            </div>
+            <div class="bx-sum mb-2" id="bxSum"></div>
+            <div class="table-responsive" style="max-height:52vh">
+                <table class="table table-sm mb-0"><thead style="position:sticky;top:0;background:#fff">
+                    <tr><th class="text-xxs text-secondary">Dòng</th><th class="text-xxs text-secondary">Số thẻ</th><th class="text-xxs text-secondary">Họ tên</th>
+                        <th class="text-xxs text-secondary">Ngày nghỉ (ERP)</th><th class="text-xxs text-secondary">Ngày báo giảm</th><th class="text-xxs text-secondary">Số quyết định</th>
+                        <th class="text-xxs text-secondary">Kết quả</th></tr></thead>
+                    <tbody id="bxBody"><tr><td colspan="7" class="text-center text-muted py-4">Chọn file Excel để xem trước — chưa lưu gì cho tới khi bấm Lưu</td></tr></tbody></table>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <span class="text-sm text-secondary me-auto">Người đã có số mà nhập lại sẽ được ghi đè bằng số mới.</span>
+            <button type="button" class="btn btn-sm btn-light mb-0" data-bs-dismiss="modal">Đóng</button>
+            <button type="button" class="btn btn-sm btn-primary mb-0" id="bxSave" disabled><i class="bi bi-check2 me-1"></i> Lưu <span id="bxN">0</span> người</button>
+        </div>
+    </div></div>
+</div>
+
 @section Scripts {
 <script>
 (function () {
     const URL_LIST = '@Url.Action("List", "Resign")', URL_RET = '@Url.Action("Retired", "Resign")',
-          URL_PRINT = '@Url.Action("Print", "Resign")', URL_XLS = '@Url.Action("Export", "Resign")';
+          URL_PRINT = '@Url.Action("Print", "Resign")', URL_XLS = '@Url.Action("Export", "Resign")',
+          URL_MONTHS = '@Url.Action("BhxhMonths", "Resign")', URL_IMPORT = '@Url.Action("ImportBhxh", "Resign")';
     const GM_KEY = 'hr_resign_gm';
     const GM_DEFAULT = 'KIM SUNYOUP';   // Tổng Giám Đốc 06090118 (user 26/12/2026) — HR sửa ô thì máy nhớ tên mới
     const $ = id => document.getElementById(id);
@@ -88,7 +129,9 @@
     const fmtDt = s => s ? `${s.slice(11, 16)} ${s.slice(8, 10)}/${s.slice(5, 7)}/${s.slice(0, 4)}` : '';
     const TH = (t, cls) => `<th class="text-uppercase text-secondary text-xxs font-weight-bolder opacity-9 px-2 ${cls || ''}">${t}</th>`;
 
-    let tab = 'retired', rows = [], sel = new Set();
+    let tab = 'retired', rows = [], sel = new Set(), bhxhOn = false;
+    const month = () => { const v = $('fBhxh').value; return /^\d{6}$/.test(v) ? v : ''; };
+    const mLabel = m => `${m.slice(4)}/${m.slice(0, 4)}`;
     $('fGm').value = GM_DEFAULT;
     try { const v = localStorage.getItem(GM_KEY); if (v) $('fGm').value = v; } catch (e) { }
     $('fGm').addEventListener('input', () => { try { localStorage.setItem(GM_KEY, $('fGm').value.trim()); } catch (e) { } });
@@ -107,12 +150,15 @@
         return ['wait', 'Chờ duyệt'];
     }
 
-    // in được MỌI đơn, kể cả chưa duyệt (HR 26/12/2026: có NV xin nghỉ đúng ngày làm cuối — ERP chưa cắt tên, HR in luôn đưa NV ký mang về).
-    // Giữ hàm để sau này HR muốn giới hạn lại thì sửa 1 chỗ.
-    const canPrint = r => true;
-    const qdCell = r => r.PRINT_COUNT == null ? '<span class="rs-sub">—</span>' : r.PRINT_COUNT > 0
+    // Đơn chưa duyệt vẫn in được (HR 26/12/2026: NV xin nghỉ đúng ngày làm cuối — ERP chưa cắt tên, HR in luôn đưa NV ký mang về).
+    // 29/12/2026: phải có số quyết định HR nhập Excel báo giảm BHXH (rút hồ sơ / nghỉ không báo đơn thì không in). Chưa có bảng -> in như cũ.
+    const canPrint = r => !bhxhOn || !!r.DECISION_NO;
+    const noLine = r => !bhxhOn ? '' : r.DECISION_NO
+        ? `<div class="rs-no">Số ${esc(r.DECISION_NO)}</div><div class="rs-sub">Báo giảm ${dmy(r.BHXH_DAT)}</div>`
+        : '<div class="rs-sub">Chưa báo giảm — chưa có số QĐ</div>';
+    const qdCell = r => noLine(r) + (r.PRINT_COUNT == null ? '' : r.PRINT_COUNT > 0
         ? `<span class="rs-st ok">Đã in${r.PRINT_COUNT > 1 ? ' ' + r.PRINT_COUNT + ' lần' : ''}</span><div class="rs-sub">${esc(fmtDt(r.LAST_PRINT_DT))} · ${esc(r.LAST_PRINT_BY || '')}</div>`
-        : (canPrint(r) ? '<span class="rs-st wait">Chưa in</span>' : '<span class="rs-sub">—</span>');
+        : (canPrint(r) ? '<span class="rs-st wait">Chưa in</span>' : ''));
 
     function head() {
         $('rsHead').innerHTML = tab === 'retired'
@@ -125,18 +171,20 @@
 
     function visible() {
         const q = fold($('fSearch').value.trim()), dept = $('fDept').value, st = $('fStatus').value, pr = $('fPrinted').value;
+        const bx = $('fBhxh').value;
         return rows.filter(r => (!q || fold(r.EMPCD + ' ' + r.CNAME).includes(q)) && (!dept || r.DEPTNM === dept) && (tab !== 'list' || !st || status(r)[0] === st)
+            && (bx !== 'none' || !r.DECISION_NO) && (bx !== 'has' || !!r.DECISION_NO)
             && (!pr || (pr === 'yes' ? r.PRINT_COUNT > 0 : canPrint(r) && !(r.PRINT_COUNT > 0))));
     }
 
     function render() {
         const list = visible();
         $('rsBody').innerHTML = list.length ? list.map(r => tab === 'retired' ? `<tr>
-                <td class="px-3"><input type="checkbox" class="rs-ck" data-e="${esc(r.EMPCD)}" ${sel.has(r.EMPCD) ? 'checked' : ''}></td>
+                <td class="px-3">${canPrint(r) ? `<input type="checkbox" class="rs-ck" data-e="${esc(r.EMPCD)}" ${sel.has(r.EMPCD) ? 'checked' : ''}>` : ''}</td>
                 <td class="px-2"><b>${esc(r.CNAME)}</b><div class="rs-sub">${esc(r.EMPCD)} · ${r.SEXGB === 'F' ? 'Nữ' : 'Nam'} · ${dmy(r.BIRTHDAT)}</div>
                     <div class="rs-sub">BHXH ${esc(r.OLDAGE_NO || '—')}${r.JUMINNO && r.JUMINNO !== r.OLDAGE_NO ? ' · ĐD ' + esc(r.JUMINNO) : ''}</div></td>
                 <td class="px-2 w">${esc(r.DEPTNM)}<div class="rs-sub">${esc([r.TEAMNM, r.WORKNM].filter(Boolean).join(' · '))}</div></td>
-                <td class="px-2"><b>${dmy(r.RETDAT)}</b><div class="rs-sub">Vào ${dmy(r.IGENTDAT)} · ${esc(r.SENIORITY || '')}</div></td>
+                <td class="px-2">${r.RETDAT ? `<b>${dmy(r.RETDAT)}</b>` : '<span class="rs-st void">ERP chưa có ngày nghỉ</span>'}<div class="rs-sub">Vào ${dmy(r.IGENTDAT)}${r.SENIORITY ? ' · ' + esc(r.SENIORITY) : ''}</div></td>
                 <td class="px-2 w">${esc(r.RET_NEW || '')}${r.RESG_REASON ? `<div class="rs-sub">Đơn: ${esc(r.RESG_REASON)}</div>` : ''}</td>
                 <td class="px-2 w">${esc(r.RESG_ADDR || [r.ADDRESS_ETC, r.WARD, r.PROVINCE].filter(Boolean).join(', '))}
                     ${r.RESG_ADDR ? '' : '<div class="rs-sub">(hộ khẩu — không có đơn)</div>'}</td>
@@ -161,13 +209,15 @@
     }
 
     async function load() {
-        if (!$('fFrom').value || !$('fTo').value) return;
+        const m = tab === 'retired' ? month() : '';
+        if (!m && (!$('fFrom').value || !$('fTo').value)) return;
         $('rsBody').innerHTML = `<tr><td colspan="9" class="text-center py-5"><div class="spinner-border text-info"></div></td></tr>`;
         try {
-            const res = await (await fetch(`${tab === 'retired' ? URL_RET : URL_LIST}?from=${$('fFrom').value}&to=${$('fTo').value}`)).json();
+            const res = await (await fetch(`${tab === 'retired' ? URL_RET : URL_LIST}?from=${$('fFrom').value}&to=${$('fTo').value}${m ? '&bhxh=' + m : ''}`)).json();
             if (!res.success) { rows = []; showToast(res.message || 'Lỗi tải dữ liệu', 'error'); }
-            else rows = res.data || [];
+            else { rows = res.data || []; bhxhOn = !!res.bhxh; }
         } catch (e) { rows = []; showToast('Lỗi kết nối', 'error'); }
+        [...sel].forEach(e => { if (!rows.some(r => r.EMPCD === e && canPrint(r))) sel.delete(e); });
         const keep = $('fDept').value;
         $('fDept').innerHTML = '<option value="">Tất cả</option>' + [...new Set(rows.map(r => r.DEPTNM).filter(Boolean))].sort().map(d => `<option>${esc(d)}</option>`).join('');
         if ([...$('fDept').options].some(o => o.value === keep)) $('fDept').value = keep;
@@ -180,9 +230,74 @@
         $('fDateLbl').textContent = t === 'retired' ? 'Ngày nghỉ từ' : 'Ngày xin nghỉ từ';
         $('fStatusW').style.display = t === 'list' ? '' : 'none';
         $('fPrintedW').style.display = '';
+        syncBhxh();
 
         setDefaultDates(); head(); load();
     }
+
+    // Ô "Tháng báo giảm": tháng cụ thể = tải theo tháng (khoá ô ngày nghỉ); "Đã có / Chưa có số QĐ" = lọc trên danh sách theo ngày nghỉ
+    function syncBhxh() {
+        $('fBhxhW').style.display = bhxhOn || $('fBhxh').options.length > 3 ? '' : 'none';
+        const m = tab === 'retired' ? month() : '';
+        ['fFrom', 'fTo'].forEach(id => { $(id).disabled = !!m; $(id).title = m ? 'Đang lọc theo tháng báo giảm — chọn "Tất cả" để lọc theo ngày' : ''; });
+        // tab Đơn xin nghỉ việc không lọc theo tháng (chỉ Đã có / Chưa có số)
+        [...$('fBhxh').options].forEach(o => o.hidden = tab === 'list' && /^\d{6}$/.test(o.value));
+        if (tab === 'list' && month()) $('fBhxh').value = '';
+    }
+    async function loadMonths(pick) {
+        try {
+            const res = await (await fetch(URL_MONTHS)).json();
+            if (!res.success) return;
+            bhxhOn = bhxhOn || !!res.bhxh;
+            const keep = pick || $('fBhxh').value;
+            $('fBhxh').innerHTML = '<option value="">Tất cả (theo ngày nghỉ)</option><option value="has">Đã có số QĐ (theo ngày nghỉ)</option><option value="none">Chưa có trong Excel (theo ngày nghỉ)</option>'
+                + (res.data || []).map(x => `<option value="${esc(x.M)}">Tháng ${mLabel(x.M)} · ${x.N} người</option>`).join('');
+            if ([...$('fBhxh').options].some(o => o.value === keep)) $('fBhxh').value = keep;
+            syncBhxh();
+        } catch (e) { }
+    }
+    $('fBhxh').addEventListener('change', () => {
+        const was = $('fBhxh').dataset.m || '', now = tab === 'retired' ? month() : '';
+        $('fBhxh').dataset.m = now; syncBhxh();
+        if (was !== now) { sel.clear(); load(); } else render();
+    });
+
+    // ── Nhập Excel báo giảm: chọn file -> xem trước (không ghi) -> Lưu ──
+    const bxModal = () => bootstrap.Modal.getOrCreateInstance($('bxModal'));
+    const BX = { ok: ['#dcfce7', '#166534', 'Hợp lệ'], overwrite: ['#dbeafe', '#1e40af', 'Ghi đè'], notfound: ['#fee2e2', '#991b1b', 'Không có NV'],
+                 error: ['#fee2e2', '#991b1b', 'Lỗi'], dup: ['#e2e8f0', '#475569', 'Trùng, bỏ'] };
+    async function bxSend(save) {
+        const f = $('bxFile').files[0]; if (!f) return;
+        const fd = new FormData(); fd.append('file', f); fd.append('save', save ? 'true' : 'false');
+        $('bxSave').disabled = true;
+        if (!save) $('bxBody').innerHTML = '<tr><td colspan="7" class="text-center py-4"><div class="spinner-border spinner-border-sm text-info"></div> Đang đọc file…</td></tr>';
+        try {
+            const res = await (await fetch(URL_IMPORT, { method: 'POST', body: fd,
+                headers: { 'RequestVerificationToken': document.querySelector('input[name="__RequestVerificationToken"]').value } })).json();
+            if (!res.success) { showToast(res.message || 'Lỗi nhập file', 'error'); if (!save) $('bxBody').innerHTML = `<tr><td colspan="7" class="text-center text-danger py-4">${esc(res.message || 'Lỗi')}</td></tr>`; return; }
+            if (save) {
+                showToast(`Đã lưu số quyết định cho ${res.saved} người`, 'success');
+                bxModal().hide(); $('bxFile').value = '';
+                const top = (res.items || []).map(i => i.BHXH_DAT).filter(Boolean).sort().pop();   // mở luôn tháng vừa nhập
+                await loadMonths(top ? top.slice(0, 6) : ''); $('fBhxh').dataset.m = month(); sel.clear(); load();
+                return;
+            }
+            const items = res.items || [], cnt = {};
+            items.forEach(i => cnt[i.STATUS] = (cnt[i.STATUS] || 0) + 1);
+            const n = (cnt.ok || 0) + (cnt.overwrite || 0);
+            $('bxSum').innerHTML = Object.keys(BX).filter(k => cnt[k]).map(k => `<span style="background:${BX[k][0]};color:${BX[k][1]}">${BX[k][2]}: ${cnt[k]}</span>`).join('');
+            $('bxBody').innerHTML = items.map(i => { const b = BX[i.STATUS] || BX.error; return `<tr>
+                <td>${i.ROW}</td><td>${esc(i.EMPCD)}</td><td>${esc(i.CNAME || '')}</td><td>${i.RETDAT ? dmy(i.RETDAT) : '<span class="rs-sub">—</span>'}</td>
+                <td>${dmy(i.BHXH_DAT || '')}</td><td><b>${esc(i.DECISION_NO || '')}</b></td>
+                <td><span class="rs-st" style="background:${b[0]};color:${b[1]}">${b[2]}</span>
+                    ${i.NOTE ? `<div class="rs-sub">${esc(i.NOTE)}</div>` : ''}${i.WARN ? `<div class="rs-sub" style="color:#b45309">⚠ ${esc(i.WARN)}</div>` : ''}</td></tr>`; }).join('');
+            $('bxN').textContent = n; $('bxSave').disabled = n === 0;
+        } catch (e) { showToast('Lỗi kết nối', 'error'); }
+    }
+    $('rsImport').onclick = () => { $('bxFile').value = ''; $('bxSum').innerHTML = ''; $('bxN').textContent = 0; $('bxSave').disabled = true;
+        $('bxBody').innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">Chọn file Excel để xem trước — chưa lưu gì cho tới khi bấm Lưu</td></tr>'; bxModal().show(); };
+    $('bxFile').addEventListener('change', () => bxSend(false));
+    $('bxSave').onclick = () => bxSend(true);
 
     document.querySelectorAll('.rs-tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
     ['fFrom', 'fTo'].forEach(id => $(id).addEventListener('change', load));
@@ -196,8 +311,9 @@
         printedAt = Date.now();
         window.open(`${URL_PRINT}?empcds=${encodeURIComponent(order.join(','))}&gm=${encodeURIComponent($('fGm').value.trim())}`, '_blank');
     };
-    $('rsExport').onclick = () => { location.href = `${URL_XLS}?tab=${tab}&from=${$('fFrom').value}&to=${$('fTo').value}`; };
+    $('rsExport').onclick = () => { const m = tab === 'retired' ? month() : ''; location.href = `${URL_XLS}?tab=${tab}&from=${$('fFrom').value}&to=${$('fTo').value}${m ? '&bhxh=' + m : ''}`; };
 
+    loadMonths();
     setTab('retired');
 })();
 </script>

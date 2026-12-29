@@ -20,6 +20,8 @@ public class GuideModel
     public string? Icon { get; set; }
     /// <summary>Bài chỉ dành cho vai trò riêng (guide.json roles không có Worker / "*") — nhóm của nó lên đầu /Guide cho người có vai trò đó.</summary>
     public bool ForRole { get; set; }
+    /// <summary>Số bước hình của bài trong code (0 = không có) — hiện ở danh sách /Guide.</summary>
+    public int Steps { get; set; }
 }
 
 public class SaveGuideRequest

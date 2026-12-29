@@ -1,0 +1,20 @@
+{
+  "category": {
+    "vi": "Quản lý",
+    "en": "Approvals",
+    "ko": "승인"
+  },
+  "title": {
+    "vi": "Theo dõi ký tăng ca",
+    "en": "Check overtime confirmations",
+    "ko": "연장근무 확인 현황"
+  },
+  "roles": [
+    "Expat"
+  ],
+  "order": 3,
+  "icon": "ot-list",
+  "pages": [
+    "/OT/OtListForExpat"
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "category": {
+    "vi": "Quản lý"
+  },
+  "title": {
+    "vi": "Xác nhận giờ chấm công thiếu"
+  },
+  "roles": [
+    "Manager"
+  ],
+  "order": 4,
+  "icon": "att-missing",
+  "pages": [
+    "/AttendanceConfirm/Index"
+  ]
+}

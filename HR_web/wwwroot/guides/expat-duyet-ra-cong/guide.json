@@ -1,0 +1,20 @@
+{
+  "category": {
+    "vi": "Quản lý",
+    "en": "Approvals",
+    "ko": "승인"
+  },
+  "title": {
+    "vi": "Duyệt phiếu ra vào cổng",
+    "en": "Approve gate passes",
+    "ko": "출입증 승인"
+  },
+  "roles": [
+    "Expat"
+  ],
+  "order": 2,
+  "icon": "approve-gp",
+  "pages": [
+    "/GatePass/GpListForExpat"
+  ]
+}

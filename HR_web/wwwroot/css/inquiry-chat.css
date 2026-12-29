@@ -347,6 +347,13 @@ html, body { height: 100%; }
 .refp-list {
     flex: 1; overflow-y: auto; padding: .35rem .5rem;
 }
+/* Hộp chọn trích dẫn / câu mẫu gắn vào <body> (ngoài .chat-wrap) -> không nhận biến màu của khung chat: icon + nút "Chọn"
+   nền trong suốt chữ trắng, không thấy (29/12/2026). Khai báo lại biến cho chính hộp chọn. */
+.refp-overlay {
+    --chat-accent: #4f46e5;
+    --chat-accent-2: #7c3aed;
+    --chat-mine-grad: linear-gradient(135deg, var(--chat-accent), var(--chat-accent-2));
+}
 .refp-item {
     display: flex; align-items: center; gap: .6rem;
     padding: .6rem .65rem; border-radius: 10px; cursor: pointer;
@@ -368,3 +375,6 @@ html, body { height: 100%; }
 }
 .refp-item .ri-pick:hover { opacity: .9; }
 .refp-empty { padding: 2rem 1rem; text-align: center; color: #94a3b8; font-size: .85rem; }
+/* Người hỏi là vai trò gì (tab Hướng dẫn, 29/12/2026) — bài ⭐ dành riêng vai trò đó nằm trên */
+.refp-asker { display: flex; align-items: center; gap: .35rem; margin: 0 0 .5rem; padding: .5rem .7rem; border-radius: 10px; background: #eff6ff; color: #1e3a8a; font-size: .8rem; }
+.refp-asker .material-symbols-rounded { font-size: 1.05rem; }

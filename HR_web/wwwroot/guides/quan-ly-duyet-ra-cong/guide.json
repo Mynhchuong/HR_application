@@ -1,0 +1,16 @@
+{
+  "category": {
+    "vi": "Quản lý"
+  },
+  "title": {
+    "vi": "Duyệt phiếu ra vào cổng"
+  },
+  "roles": [
+    "Manager"
+  ],
+  "order": 2,
+  "icon": "approve-gp",
+  "pages": [
+    "/GatePass/GpListForSupervisor"
+  ]
+}

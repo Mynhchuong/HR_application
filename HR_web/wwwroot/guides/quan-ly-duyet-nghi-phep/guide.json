@@ -1,0 +1,16 @@
+{
+  "category": {
+    "vi": "Quản lý"
+  },
+  "title": {
+    "vi": "Duyệt đơn nghỉ phép"
+  },
+  "roles": [
+    "Manager"
+  ],
+  "order": 1,
+  "icon": "approve-leave",
+  "pages": [
+    "/Leave/LeaveApprovalList"
+  ]
+}

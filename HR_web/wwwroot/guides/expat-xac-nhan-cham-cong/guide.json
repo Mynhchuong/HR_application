@@ -1,0 +1,20 @@
+{
+  "category": {
+    "vi": "Quản lý",
+    "en": "Approvals",
+    "ko": "승인"
+  },
+  "title": {
+    "vi": "Xác nhận giờ chấm công thiếu",
+    "en": "Confirm missing attendance",
+    "ko": "누락 근태 확인"
+  },
+  "roles": [
+    "Expat"
+  ],
+  "order": 4,
+  "icon": "att-missing",
+  "pages": [
+    "/AttendanceConfirm/IndexForExpat"
+  ]
+}

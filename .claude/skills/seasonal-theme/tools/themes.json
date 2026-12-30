@@ -1,0 +1,203 @@
+{
+ "_note": "Dữ liệu 11 theme lễ cho prompt.py. code = mã trong HR_web/Helpers/UiThemes.cs (Preset.All) và html[data-theme] ở themes.css. solemn = trang nghiêm (không hạt rơi vui, mascot trang trọng hoặc không có). mascot=false = không vẽ mascot.",
+ "themes": [
+  {
+   "code": "WINTER",
+   "vi": "Mùa đông",
+   "when": "tháng 12 (trước Giáng sinh)",
+   "solemn": false,
+   "mascot": true,
+   "palette": "xanh băng + trắng",
+   "decor": "tuyết, thông phủ tuyết, khăn len",
+   "chi": "khăn len, áo khoác ấm, cầm ly cacao",
+   "a": "mũ len, áo khoác, xoa tay cho ấm"
+  },
+  {
+   "code": "XMAS",
+   "vi": "Giáng sinh",
+   "when": "24–25/12",
+   "solemn": false,
+   "mascot": true,
+   "palette": "đỏ + xanh lá + vàng",
+   "decor": "cây thông, sao, hộp quà, pháo hoa nhẹ",
+   "chi": "mũ Noel, cầm hộp quà",
+   "a": "mũ Noel, cầm cây kẹo gậy"
+  },
+  {
+   "code": "NEWYEAR",
+   "vi": "Năm mới dương lịch",
+   "when": "31/12–2/1",
+   "solemn": false,
+   "mascot": true,
+   "palette": "xanh đêm + vàng kim",
+   "decor": "pháo hoa, thành phố đêm",
+   "chi": "cầm que pháo bông",
+   "a": "cầm chùm bóng bay (KHÔNG ghi số năm)"
+  },
+  {
+   "code": "TET",
+   "vi": "Tết Nguyên đán",
+   "when": "theo âm lịch (tự dời)",
+   "solemn": false,
+   "mascot": true,
+   "palette": "đỏ son + vàng kim",
+   "decor": "hoa mai, hoa đào, mây cát tường, bao lì xì, câu đối (không chữ)",
+   "chi": "áo dài đỏ, cầm cành mai vàng",
+   "a": "áo dài + khăn đóng, cầm bao lì xì không chữ"
+  },
+  {
+   "code": "WOMEN",
+   "vi": "Quốc tế Phụ nữ 8/3",
+   "when": "8/3",
+   "solemn": false,
+   "mascot": true,
+   "palette": "hồng pastel + trắng (theme sáng duy nhất)",
+   "decor": "vườn hoa, bó hoa",
+   "chi": "cầm bó hoa",
+   "a": "cầm 1 bông hoa đưa tặng"
+  },
+  {
+   "code": "HUNGVUONG",
+   "vi": "Giỗ Tổ Hùng Vương",
+   "when": "10/3 âm lịch",
+   "solemn": true,
+   "mascot": true,
+   "palette": "nâu đồng + vàng đất",
+   "decor": "trống đồng, đền Hùng, bánh chưng",
+   "chi": "áo dài truyền thống, chắp tay trang trọng",
+   "a": "áo truyền thống, nâng mâm bánh chưng"
+  },
+  {
+   "code": "REUNIFY",
+   "vi": "30/4 Thống nhất – 1/5 Lao động",
+   "when": "30/4–1/5",
+   "solemn": false,
+   "mascot": true,
+   "palette": "đỏ + vàng sao",
+   "decor": "chim bồ câu, cờ, hoa",
+   "chi": "cầm lá cờ đỏ sao vàng nhỏ",
+   "a": "đội mũ bảo hộ (ngày Lao động), cầm cờ nhỏ"
+  },
+  {
+   "code": "MARTYRS",
+   "vi": "27/7 Thương binh – Liệt sĩ",
+   "when": "27/7",
+   "solemn": true,
+   "mascot": false,
+   "palette": "xám trầm + đỏ trầm",
+   "decor": "nến, hoa cúc trắng, đài tưởng niệm",
+   "chi": "",
+   "a": ""
+  },
+  {
+   "code": "MIDAUTUMN",
+   "vi": "Trung thu",
+   "when": "15/8 âm lịch (tự dời)",
+   "solemn": false,
+   "mascot": true,
+   "palette": "xanh đêm + cam đèn lồng",
+   "decor": "trăng, đèn lồng bay, thỏ",
+   "chi": "cầm lồng đèn ông sao",
+   "a": "cầm lồng đèn cá chép"
+  },
+  {
+   "code": "NATIONAL",
+   "vi": "Quốc khánh 2/9",
+   "when": "2/9",
+   "solemn": false,
+   "mascot": true,
+   "palette": "đỏ + vàng",
+   "decor": "ruộng lúa, cờ, chim bay",
+   "chi": "áo trắng, cầm lá cờ đỏ sao vàng nhỏ",
+   "a": "áo trắng, cầm lá cờ nhỏ"
+  },
+  {
+   "code": "CULTURE",
+   "vi": "Ngày Văn hoá Việt Nam 24/11",
+   "when": "24/11",
+   "solemn": false,
+   "mascot": true,
+   "palette": "xanh ngọc + hồng sen",
+   "decor": "hoa sen, nón lá, mái đình",
+   "chi": "áo dài + nón lá",
+   "a": "khăn rằn, cầm sáo trúc"
+  },
+  {
+   "code": "VALENTINE",
+   "vi": "Valentine (Lễ tình nhân)",
+   "when": "14/2",
+   "solemn": false,
+   "mascot": true,
+   "palette": "hồng đào + đỏ rượu nhạt + trắng",
+   "decor": "trái tim nhỏ, hoa hồng, bóng bay tim (tinh tế, không sến)",
+   "chi": "cầm bó hoa hồng nhỏ",
+   "a": "cầm hộp sô-cô-la hình trái tim"
+  },
+  {
+   "code": "APPDAY",
+   "vi": "Sinh nhật app My Samho",
+   "when": "16/4 (ngày app ra đời)",
+   "solemn": false,
+   "mascot": true,
+   "palette": "đỏ Samho + xanh navy + vàng",
+   "decor": "bánh kem có hình điện thoại (màn hình trống, không chữ), bóng bay, pháo giấy, nhà máy Samho",
+   "chi": "đội mũ sinh nhật, cầm bánh kem nhỏ",
+   "a": "đội mũ sinh nhật, cầm điện thoại giơ lên vui vẻ"
+  },
+  {
+   "code": "UNION",
+   "vi": "Ngày thành lập Công đoàn Việt Nam",
+   "when": "28/7",
+   "solemn": false,
+   "mascot": true,
+   "palette": "xanh dương + đỏ",
+   "decor": "bàn tay nắm nhau, công nhân đoàn kết, nhà máy",
+   "chi": "mặc áo đồng phục công ty, giơ tay chào vui",
+   "a": "mặc áo đồng phục, đội mũ bảo hộ, giơ ngón cái"
+  },
+  {
+   "code": "VNWOMEN",
+   "vi": "Ngày Phụ nữ Việt Nam",
+   "when": "20/10",
+   "solemn": false,
+   "mascot": true,
+   "palette": "hồng cánh sen + vàng ấm (khác 8/3: ấm áp truyền thống hơn)",
+   "decor": "hoa sen, hoa hồng, áo dài, khăn lụa",
+   "chi": "áo dài hồng, cầm bó hoa sen",
+   "a": "cầm bó hoa tặng"
+  },
+  {
+   "code": "MEN",
+   "vi": "Ngày Quốc tế Đàn ông",
+   "when": "19/11",
+   "solemn": false,
+   "mascot": true,
+   "palette": "xanh navy + xanh trời + bạc",
+   "decor": "cà vạt, ly cà phê, dụng cụ, huy hiệu ngôi sao",
+   "chi": "cầm hộp quà nhỏ tặng",
+   "a": "thắt cà vạt, giơ ngón cái tự tin"
+  },
+  {
+   "code": "TEACHER",
+   "vi": "Ngày Nhà giáo Việt Nam",
+   "when": "20/11",
+   "solemn": false,
+   "mascot": true,
+   "palette": "xanh lá đậm + vàng nắng + trắng",
+   "decor": "sách, bảng phấn (không chữ), hoa, bút",
+   "chi": "ôm chồng sách, cầm hoa tặng",
+   "a": "đeo kính, cầm cuốn sách mở"
+  },
+  {
+   "code": "CHILDREN",
+   "vi": "Quốc tế Thiếu nhi",
+   "when": "1/6",
+   "solemn": false,
+   "mascot": true,
+   "palette": "vàng nắng + xanh trời + cam tươi (vui, trong trẻo)",
+   "decor": "bóng bay, diều, cầu vồng, đồ chơi gỗ, hộp quà, các bé nắm tay (con công nhân)",
+   "chi": "dắt tay một bé gái nhỏ, cầm bóng bay",
+   "a": "cõng / bế một bé trai, cầm con diều"
+  }
+ ]
+}

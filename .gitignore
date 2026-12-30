@@ -209,3 +209,6 @@ HR_api/Scripts/create_resign_print_log.sql
 design-brief/
 Kaizen_dot2_tinh_tien.xlsx
 HR_api/Scripts/create_resign_bhxh.sql
+
+# Bản nháp theme Claude Design giao (skill seasonal-theme) — duyệt xong install_theme.py chép vào app
+theme-drafts/

@@ -33,160 +33,342 @@ html[data-theme] {
     --ring: #dbeafe; --ring-soft: rgba(219, 234, 254, .5);
 }
 html[data-theme="WINTER"] {
-    --sky: radial-gradient(55% 160% at 88% -30%, rgba(94,234,212,.20), transparent 62%), radial-gradient(45% 150% at 35% -45%, rgba(129,140,248,.24), transparent 62%), linear-gradient(180deg, #0b1838 0%, #132b5e 100%);
-    --side: linear-gradient(180deg, #0b1838 0%, #10265a 45%, #1a3a78 100%);
-    --card-bg: radial-gradient(60% 120% at 80% -20%, rgba(94,234,212,.18), transparent 60%), radial-gradient(50% 120% at 20% -30%, rgba(129,140,248,.22), transparent 60%), linear-gradient(180deg, #0b1838 0%, #16306a 100%);
-    --edge: url("../assets/img/themes/winter-edge.svg?v=2");
-    --scene: url("../assets/img/themes/winter-scene.svg");
-    --card-scene: url("../assets/img/themes/winter-card.svg");
-    --frame: url("../assets/img/themes/winter-frame.svg?v=2");
-    --logo: url("../assets/img/themes/logo-winter.svg");
-    --ring: #dbeafe; --ring-soft: rgba(219, 234, 254, .5);
-    --theme-accent: #2563eb; --theme-accent-soft: rgba(37, 99, 235, .12);
+    --sky-pattern: url("../assets/img/themes/winter-sky.svg?v=2");
+    --sky: linear-gradient(100deg, #FFF8E6 0%, #E1F4FD 45%, #BCE5F8 100%);
+    --side: linear-gradient(180deg, #FFF8E6 0%, #E6F5FC 40%, #C4E8F8 100%);
+    --card-bg: linear-gradient(105deg, #FFF8E6 0%, #E1F4FD 42%, #A9DCF5 100%);
+    --edge: url("../assets/img/themes/winter-edge.svg?v=3");
+    --scene: url("../assets/img/themes/winter-scene.svg?v=2");
+    --card-scene: url("../assets/img/themes/winter-card.svg?v=2");
+    --frame: url("../assets/img/themes/winter-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-winter.svg?v=2");
+    --ring: #3B82E0; --ring-soft: rgba(59, 130, 224, .4);
+    --theme-accent: #1D5FBF; --theme-accent-soft: rgba(29, 95, 191, .1);
+    --on: #0F3B66;
+    --on-sub: #2B5478;
+    --on-faint: #34597A;
+    --nav-idle: #2B5478;
+    --p1: rgba(95, 179, 221, .8);
+    --p2: rgba(242, 96, 106, .5);
 }
 html[data-theme="XMAS"] {
-    --sky: radial-gradient(70% 140% at 50% 160%, rgba(248,113,113,.28), transparent 65%), radial-gradient(40% 120% at 85% -30%, rgba(253,230,138,.14), transparent 60%), linear-gradient(180deg, #0c1530 0%, #1c1834 100%);
-    --side: radial-gradient(120% 40% at 50% 100%, rgba(248,113,113,.22), transparent 70%), linear-gradient(180deg, #0c1530 0%, #171a3a 55%, #241a3a 100%);
-    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(248,113,113,.25), transparent 65%), linear-gradient(180deg, #0c1530 0%, #1f1a3c 100%);
-    --edge: url("../assets/img/themes/xmas-edge.svg?v=2");
-    --scene: url("../assets/img/themes/xmas-scene.svg?v=6");
-    --card-scene: url("../assets/img/themes/xmas-card.svg?v=6");
-    --frame: url("../assets/img/themes/xmas-frame.svg?v=2");
-    --logo: url("../assets/img/themes/logo-xmas.svg");
-    --p1: rgba(255, 255, 255, .9); --p2: rgba(253, 230, 138, .7);
-    --ring: #fde68a; --ring-soft: rgba(253, 230, 138, .5);
-    --theme-accent: #b91c1c; --theme-accent-soft: rgba(185, 28, 28, .1);
+    --sky-pattern: url("../assets/img/themes/xmas-sky.svg?v=2");
+    --sky: linear-gradient(100deg, #FFF9EE 0%, #F0F5EA 60%, #DDEDE2 100%);
+    --side: linear-gradient(180deg, #FFF9EE 0%, #F4F4E8 50%, #E8F0EA 100%);
+    --card-bg: linear-gradient(105deg, #FFF9EE 0%, #F6F3E6 45%, #E6EEE8 100%);
+    --edge: url("../assets/img/themes/xmas-edge.svg?v=3");
+    --scene: url("../assets/img/themes/xmas-scene.svg?v=7");
+    --card-scene: url("../assets/img/themes/xmas-card.svg?v=7");
+    --frame: url("../assets/img/themes/xmas-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-xmas.svg?v=2");
+    --p1: rgba(143, 192, 174, .8); --p2: rgba(214, 43, 52, .5);
+    --ring: #D62B34; --ring-soft: rgba(214, 43, 52, .4);
+    --theme-accent: #B5202A; --theme-accent-soft: rgba(181, 32, 42, .1);
+    --on: #16402F;
+    --on-sub: #335C4A;
+    --on-faint: #3F6655;
+    --nav-idle: #335C4A;
 }
 html[data-theme="NEWYEAR"] {
-    --sky: radial-gradient(45% 160% at 80% -40%, rgba(251,191,36,.14), transparent 62%), radial-gradient(40% 150% at 25% -40%, rgba(168,85,247,.16), transparent 62%), linear-gradient(180deg, #0a0d26 0%, #191546 100%);
-    --side: linear-gradient(180deg, #0a0d26 0%, #141238 55%, #1d1650 100%);
-    --card-bg: radial-gradient(50% 140% at 80% -20%, rgba(251,191,36,.14), transparent 60%), radial-gradient(45% 130% at 20% -30%, rgba(168,85,247,.16), transparent 60%), linear-gradient(180deg, #0a0d26 0%, #1b1648 100%);
-    --edge: url("../assets/img/themes/newyear-edge.svg?v=2");
-    --scene: url("../assets/img/themes/newyear-scene.svg?v=6");
-    --card-scene: url("../assets/img/themes/newyear-card.svg?v=6");
-    --frame: url("../assets/img/themes/newyear-frame.svg?v=2");
-    --logo: url("../assets/img/themes/logo-newyear.svg");
-    --p1: rgba(253, 230, 138, .6); --p2: rgba(226, 232, 240, .5);
-    --ring: #fde68a; --ring-soft: rgba(253, 230, 138, .5);
-    --theme-accent: #b45309; --theme-accent-soft: rgba(180, 83, 9, .1);
+    --sky: radial-gradient(46% 150% at 88% 150%, rgba(242,160,123,.34), transparent 66%), radial-gradient(40% 150% at 22% -45%, rgba(156,196,232,.16), transparent 62%), linear-gradient(180deg, #081A36 0%, #143861 100%);
+    --side: linear-gradient(180deg, #081A36 0%, #0F2F56 55%, #1C4A78 100%);
+    --card-bg: radial-gradient(46% 120% at 78% 112%, rgba(255,140,110,.42), transparent 70%), radial-gradient(45% 130% at 18% -30%, rgba(156,196,232,.16), transparent 60%), linear-gradient(180deg, #081A36 0%, #17406B 100%);
+    --edge: url("../assets/img/themes/newyear-edge.svg?v=4");
+    --scene: url("../assets/img/themes/newyear-scene.svg?v=8");
+    --card-scene: url("../assets/img/themes/newyear-card.svg?v=8");
+    --frame: url("../assets/img/themes/newyear-frame.svg?v=4");
+    --logo: url("../assets/img/themes/logo-newyear.svg?v=4");
+    --sky-pattern: url("../assets/img/themes/newyear-sky.svg?v=2");
+    --p1: rgba(246, 199, 106, .75); --p2: rgba(255, 231, 188, .55);
+    --ring: #F6C76A; --ring-soft: rgba(246, 199, 106, .5);
+    --theme-accent: #A35A0A; --theme-accent-soft: rgba(163, 90, 10, .1);
+    --on: #FFF8E7;
+    --on-sub: #CFE0F0;
+    --on-faint: rgba(207, 224, 240, .82);
+    --nav-idle: rgba(255, 248, 231, .84);
 }
 html[data-theme="TET"] {
-    --sky-pattern: url("../assets/img/themes/tet-sky.svg?v=2");
-    --sky: radial-gradient(60% 180% at 85% -40%, rgba(251,191,36,.22), transparent 62%), linear-gradient(180deg, #8f0c1c 0%, #b3111f 100%);
-    --side: radial-gradient(120% 45% at 50% 100%, rgba(251,191,36,.3), transparent 70%), linear-gradient(180deg, #8f0c1c 0%, #a8121f 50%, #b91c1c 100%);
-    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(251,191,36,.26), transparent 65%), linear-gradient(180deg, #8f0c1c 0%, #b3111f 100%);
-    --edge: url("../assets/img/themes/tet-edge.svg?v=2");
-    --scene: url("../assets/img/themes/tet-scene.svg?v=7");
-    --card-scene: url("../assets/img/themes/tet-card.svg?v=7");
-    --frame: url("../assets/img/themes/tet-frame.svg?v=2");
-    --logo: url("../assets/img/themes/logo-tet.svg");
-    --on-sub: #fde7c4; --on-faint: rgba(253, 231, 196, .9); --nav-idle: rgba(253, 231, 196, .9);   /* nền đỏ: .6 chỉ đạt 2.75:1 */
-    --p1: rgba(253, 224, 71, .85); --p2: rgba(249, 168, 212, .7);
-    --ring: #f3c96b; --ring-soft: rgba(243, 201, 107, .55);
-    --theme-accent: #c8102e; --theme-accent-soft: rgba(200, 16, 46, .1);
+    --sky-pattern: url("../assets/img/themes/tet-sky.svg?v=3");
+    --sky: linear-gradient(100deg, #A2363D 0%, #B5464A 100%);
+    --side: linear-gradient(180deg, #A2363D 0%, #B5464A 100%);
+    --card-bg: radial-gradient(60% 130% at 88% 112%, rgba(255,190,140,.55), transparent 72%), linear-gradient(105deg, #A2363D 0%, #B4454A 48%, #CF6A5A 100%);
+    --edge: url("../assets/img/themes/tet-edge.svg?v=3");
+    --scene: url("../assets/img/themes/tet-scene.svg?v=8");
+    --card-scene: url("../assets/img/themes/tet-card.svg?v=8");
+    --frame: url("../assets/img/themes/tet-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-tet.svg?v=2");
+    --on-sub: #FFF0DD; --on-faint: rgba(255, 240, 221, .95); --nav-idle: rgba(255, 245, 230, .96);   /* nền đỏ: .6 chỉ đạt 2.75:1 */
+    --p1: rgba(255, 208, 46, .85); --p2: rgba(255, 157, 181, .7);
+    --ring: #F3C04B; --ring-soft: rgba(243, 192, 75, .55);
+    --theme-accent: #B03A42; --theme-accent-soft: rgba(176, 58, 66, .1);
+    --on: #FFFAF0;
 }
 html[data-theme="WOMEN"] {
+    --sky-pattern: url("../assets/img/themes/women-sky.svg?v=3");
     /* Theme SÁNG: chữ tối, kính trắng. Không dùng tím (#c084fc/#c4b5fd) — chỉ hồng */
-    --sky: radial-gradient(50% 160% at 85% -40%, rgba(244,114,182,.18), transparent 62%), linear-gradient(180deg, #fff6fa 0%, #f8eafa 100%);
-    --side: linear-gradient(180deg, #fff6fa 0%, #fbeefa 60%, #f5e6fb 100%);
-    --card-bg: radial-gradient(60% 140% at 85% 120%, rgba(244,114,182,.16), transparent 62%), linear-gradient(180deg, #ffffff 0%, #fdf0f7 100%);
-    --edge: url("../assets/img/themes/women-edge.svg?v=2");
-    --scene: url("../assets/img/themes/women-scene.svg?v=8");
-    --card-scene: url("../assets/img/themes/women-card.svg?v=8");
-    --frame: url("../assets/img/themes/women-frame.svg?v=2");
-    --logo: url("../assets/img/themes/logo-women.svg");
-    --on: #5b1235; --on-sub: #8a3d62; --on-faint: #9d4a72; --nav-idle: #8a3d62;
+    --sky: linear-gradient(100deg, #FFE3EC 0%, #FFEDE3 60%, #FFF0CF 100%);
+    --side: linear-gradient(180deg, #FFE3EC 0%, #FFEDE6 50%, #FFF2D0 100%);
+    --card-bg: linear-gradient(105deg, #FFE6EE 0%, #FFF3EC 45%, #FFF1CC 100%);
+    --edge: url("../assets/img/themes/women-edge.svg?v=5");
+    --scene: url("../assets/img/themes/women-scene.svg?v=11");
+    --card-scene: url("../assets/img/themes/women-card.svg?v=11");
+    --frame: url("../assets/img/themes/women-frame.svg?v=5");
+    --logo: url("../assets/img/themes/logo-women.svg?v=3");
+    --on: #6B1838; --on-sub: #8A2F50; --on-faint: #93405E; --nav-idle: #8A2F50;
     --glass: rgba(255, 255, 255, .7); --glass-hover: #ffffff;
-    --p1: rgba(244, 114, 182, .5); --p2: rgba(249, 168, 212, .5);
-    --ring: #f472b6; --ring-soft: rgba(244, 114, 182, .45);
-    --theme-accent: #db2777; --theme-accent-soft: rgba(219, 39, 119, .1);
+    --p1: rgba(245, 138, 60, .75); --p2: rgba(242, 127, 168, .65);
+    --ring: #EE6F9E; --ring-soft: rgba(238, 111, 158, .45);
+    --theme-accent: #C2185B; --theme-accent-soft: rgba(194, 24, 91, .1);
 }
 html[data-theme="REUNIFY"] {
+    --sky-pattern: url("../assets/img/themes/reunify-sky.svg?v=2");
     /* 30/4: đỏ cờ + vàng cờ; 1 ngôi sao lớn chìm, đẩy ra mép phải để không nằm sau tên / chuông */
-    --sky: url("../assets/img/themes/reunify-sky.svg?v=2") no-repeat right -90px center / auto 220%, radial-gradient(60% 180% at 85% -40%, rgba(255,222,0,.16), transparent 62%), linear-gradient(180deg, #a10f18 0%, #c8181f 100%);
-    --side: radial-gradient(120% 45% at 50% 100%, rgba(255,222,0,.16), transparent 70%), linear-gradient(180deg, #8c0d15 0%, #a8111a 55%, #b3141c 100%);
-    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(251,191,36,.3), transparent 65%), linear-gradient(180deg, #a10f18 0%, #c8181f 100%);
-    --edge: url("../assets/img/themes/reunify-edge.svg?v=2");
-    --scene: url("../assets/img/themes/reunify-scene.svg?v=6");
-    --card-scene: url("../assets/img/themes/reunify-card.svg?v=6");
-    --frame: url("../assets/img/themes/reunify-frame.svg?v=2");
-    --logo: url("../assets/img/themes/logo-reunify.svg");
-    --on-sub: #ffe9b0; --on-faint: rgba(255, 233, 176, .9); --nav-idle: rgba(255, 233, 176, .9);
-    --p1: rgba(255, 222, 0, .9); --p2: rgba(255, 240, 180, .7);
-    --ring: #ffde00; --ring-soft: rgba(255, 222, 0, .5);
-    --theme-accent: #da251d; --theme-accent-soft: rgba(218, 37, 29, .1);
+    --sky: linear-gradient(100deg, #E2F3FF 0%, #D3ECFD 60%, #C2E4FB 100%);
+    --side: linear-gradient(180deg, #E4F4FF 0%, #D6EDFD 50%, #C8E7FC 100%);
+    --card-bg: linear-gradient(105deg, #E6F5FF 0%, #D6EDFD 50%, #C4E5FB 100%);
+    --edge: url("../assets/img/themes/reunify-edge.svg?v=4");
+    --scene: url("../assets/img/themes/reunify-scene.svg?v=8");
+    --card-scene: url("../assets/img/themes/reunify-card.svg?v=8");
+    --frame: url("../assets/img/themes/reunify-frame.svg?v=4");
+    --logo: url("../assets/img/themes/logo-reunify.svg?v=3");
+    --on-sub: #2A5578; --on-faint: #3A6286; --nav-idle: #2A5578;
+    --p1: rgba(240, 86, 92, .7); --p2: rgba(255, 201, 58, .75);
+    --ring: #E0484F; --ring-soft: rgba(224, 72, 79, .4);
+    --theme-accent: #C4202B; --theme-accent-soft: rgba(196, 32, 43, .1);
+    --on: #123B5E;
 }
 html[data-theme="NATIONAL"] {
+    --sky-pattern: url("../assets/img/themes/national-sky.svg?v=2");
     /* 2/9: đỏ sâu + vàng kim, logo vòng bông lúa — tách hẳn khỏi 30/4 (không dùng chung selector nữa) */
-    --sky: radial-gradient(55% 170% at 86% -40%, rgba(245,197,66,.16), transparent 62%), linear-gradient(180deg, #7a0a10 0%, #9b0d14 100%);
-    --side: radial-gradient(120% 45% at 50% 100%, rgba(245,197,66,.14), transparent 70%), linear-gradient(180deg, #6f0a0f 0%, #8a0c12 55%, #9b0d14 100%);
-    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(245,197,66,.22), transparent 65%), linear-gradient(180deg, #7a0a10 0%, #9b0d14 100%);
-    --edge: url("../assets/img/themes/national-edge.svg");
-    --scene: url("../assets/img/themes/national-scene.svg?v=6");
-    --card-scene: url("../assets/img/themes/national-card.svg?v=6");
-    --frame: url("../assets/img/themes/national-frame.svg");
-    --logo: url("../assets/img/themes/logo-national.svg");
-    --on-sub: #fde9b0; --on-faint: rgba(253, 233, 176, .85); --nav-idle: rgba(253, 233, 176, .85);
-    --p1: rgba(245, 197, 66, .85); --p2: rgba(253, 233, 176, .6);
-    --ring: #f5c542; --ring-soft: rgba(245, 197, 66, .5);
-    --theme-accent: #b91c1c; --theme-accent-soft: rgba(185, 28, 28, .1);
+    --sky: linear-gradient(100deg, #EAF6EE 0%, #D8EFE2 60%, #C5E6D8 100%);
+    --side: linear-gradient(180deg, #EDF7EF 0%, #DBF0E4 50%, #CBE9DC 100%);
+    --card-bg: linear-gradient(105deg, #EEF8F0 0%, #DCF0E4 50%, #FBEFCB 100%);
+    --edge: url("../assets/img/themes/national-edge.svg?v=3");
+    --scene: url("../assets/img/themes/national-scene.svg?v=8");
+    --card-scene: url("../assets/img/themes/national-card.svg?v=8");
+    --frame: url("../assets/img/themes/national-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-national.svg?v=3");
+    --on-sub: #2A5A50; --on-faint: #3A675D; --nav-idle: #2A5A50;
+    --p1: rgba(239, 165, 46, .7); --p2: rgba(224, 127, 46, .7);
+    --ring: #D8434A; --ring-soft: rgba(216, 67, 74, .4);
+    --theme-accent: #C4202B; --theme-accent-soft: rgba(196, 32, 43, .1);
+    --on: #123F38;
 }
 html[data-theme="MIDAUTUMN"] {
-    --sky: radial-gradient(40% 170% at 88% -30%, rgba(253,230,138,.24), transparent 60%), linear-gradient(180deg, #1a1040 0%, #2e1a5c 100%);
-    --side: linear-gradient(180deg, #1a1040 0%, #251552 55%, #2e1a5c 100%);
-    --card-bg: radial-gradient(45% 140% at 90% 30%, rgba(253,230,138,.2), transparent 60%), linear-gradient(180deg, #1a1040 0%, #2e1a5c 100%);
-    --edge: url("../assets/img/themes/midautumn-edge.svg?v=2");
-    --scene: url("../assets/img/themes/midautumn-scene.svg?v=7");
-    --card-scene: url("../assets/img/themes/midautumn-card.svg?v=7");
-    --frame: url("../assets/img/themes/midautumn-frame.svg?v=2");
-    --logo: url("../assets/img/themes/logo-midautumn.svg");
-    --on-sub: #e9ddff; --p1: rgba(253, 230, 138, .6); --p2: rgba(255, 255, 255, .4);
-    --ring: #fdba74; --ring-soft: rgba(253, 186, 116, .5);
-    --theme-accent: #ea580c; --theme-accent-soft: rgba(234, 88, 12, .1);
+    --sky-pattern: url("../assets/img/themes/midautumn-sky.svg?v=2");
+    --sky: radial-gradient(40% 150% at 86% -40%, rgba(255,226,154,.24), transparent 64%), linear-gradient(180deg, #071F33 0%, #12465A 100%);
+    --side: linear-gradient(180deg, #071F33 0%, #0E3A50 55%, #1A5A6B 100%);
+    --card-bg: linear-gradient(180deg, #071F33 0%, #0E3C52 60%, #1B5A6B 100%);
+    --edge: url("../assets/img/themes/midautumn-edge.svg?v=4");
+    --scene: url("../assets/img/themes/midautumn-scene.svg?v=9");
+    --card-scene: url("../assets/img/themes/midautumn-card.svg?v=9");
+    --frame: url("../assets/img/themes/midautumn-frame.svg?v=4");
+    --logo: url("../assets/img/themes/logo-midautumn.svg?v=3");
+    --on-sub: #CFE6EC; --p1: rgba(255, 224, 138, .75); --p2: rgba(255, 178, 110, .5);
+    --ring: #FBC56D; --ring-soft: rgba(251, 197, 109, .5);
+    --theme-accent: #B4430B; --theme-accent-soft: rgba(180, 67, 11, .1);
+    --on: #FFF8E7;
+    --on-faint: rgba(207, 230, 236, .84);
+    --nav-idle: rgba(255, 248, 231, .86);
 }
 /* 3 lễ nhỏ (14/12/2026) — mỗi lễ 7 ngày (3 ngày trước, ngày lễ, 3 ngày sau). Hình ở assets/img/themes/{hungvuong,martyrs,culture}-* */
 html[data-theme="HUNGVUONG"] {
+    --sky-pattern: url("../assets/img/themes/hungvuong-sky.svg?v=2");
     /* Giỗ Tổ Hùng Vương 10/3 âm: đỏ đồng + vàng đồng, trống đồng Đông Sơn, chim Lạc, núi Nghĩa Lĩnh, cổng đền */
-    --sky: radial-gradient(55% 170% at 86% -40%, rgba(240,195,106,.22), transparent 62%), linear-gradient(180deg, #5c1a0b 0%, #7c2d12 100%);
-    --side: radial-gradient(120% 45% at 50% 100%, rgba(240,195,106,.18), transparent 70%), linear-gradient(180deg, #4a1407 0%, #6b230e 55%, #7c2d12 100%);
-    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(240,195,106,.25), transparent 65%), linear-gradient(180deg, #5c1a0b 0%, #7c2d12 100%);
-    --edge: url("../assets/img/themes/hungvuong-edge.svg");
-    --scene: url("../assets/img/themes/hungvuong-scene.svg");
-    --card-scene: url("../assets/img/themes/hungvuong-card.svg");
-    --frame: url("../assets/img/themes/hungvuong-frame.svg");
-    --logo: url("../assets/img/themes/logo-hungvuong.svg?v=2");
-    --on-sub: #fde9c4; --on-faint: rgba(253, 233, 196, .85); --nav-idle: rgba(253, 233, 196, .88);
-    --p1: rgba(240, 195, 106, .85); --p2: rgba(253, 233, 196, .6);
-    --ring: #f0c36a; --ring-soft: rgba(240, 195, 106, .5);
-    --theme-accent: #b45309; --theme-accent-soft: rgba(180, 83, 9, .1);
+    --sky: linear-gradient(100deg, #4A1407 0%, #6B230E 60%, #7C2D12 100%);
+    --side: linear-gradient(180deg, #4A1407 0%, #64200C 55%, #7A2C12 100%);
+    --card-bg: linear-gradient(105deg, #4A1407 0%, #6B230E 50%, #7F3315 100%);
+    --edge: url("../assets/img/themes/hungvuong-edge.svg?v=3");
+    --scene: url("../assets/img/themes/hungvuong-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/hungvuong-card.svg?v=3");
+    --frame: url("../assets/img/themes/hungvuong-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-hungvuong.svg?v=4");
+    --on-sub: #FDE9C4; --on-faint: rgba(253, 233, 196, .85); --nav-idle: rgba(253, 233, 196, .9);
+    --p1: rgba(246, 207, 131, .7); --p2: rgba(242, 169, 184, .5);
+    --ring: #E9B75E; --ring-soft: rgba(233, 183, 94, .45);
+    --theme-accent: #9A4A12; --theme-accent-soft: rgba(154, 74, 18, .1);
+    --on: #FFF8EA;
 }
 html[data-theme="MARTYRS"] {
+    --sky-pattern: url("../assets/img/themes/martyrs-sky.svg?v=2");
     /* 27/7 Thương binh – Liệt sĩ: TRANG NGHIÊM — xanh thẫm, đài tưởng niệm, nến, sen trắng; KHÔNG hạt rơi (--fine none, theme-fx không có kiểu) */
-    --sky: radial-gradient(50% 160% at 86% -30%, rgba(253,230,138,.12), transparent 60%), linear-gradient(180deg, #0b1220 0%, #1e293b 100%);
-    --side: linear-gradient(180deg, #0b1220 0%, #111a2e 55%, #1e293b 100%);
-    --card-bg: radial-gradient(60% 140% at 85% 120%, rgba(253,230,138,.14), transparent 62%), linear-gradient(180deg, #0b1220 0%, #1e293b 100%);
-    --edge: url("../assets/img/themes/martyrs-edge.svg");
-    --scene: url("../assets/img/themes/martyrs-scene.svg");
-    --card-scene: url("../assets/img/themes/martyrs-card.svg");
-    --frame: url("../assets/img/themes/martyrs-frame.svg");
-    --logo: url("../assets/img/themes/logo-martyrs.svg");
-    --on-sub: #e2e8f0; --p1: rgba(226, 232, 240, .5); --p2: rgba(253, 230, 138, .4);
-    --ring: #e5c07b; --ring-soft: rgba(229, 192, 123, .45);
-    --theme-accent: #b91c1c; --theme-accent-soft: rgba(185, 28, 28, .1);
+    --sky: linear-gradient(100deg, #0A1A2B 0%, #10293F 60%, #173A54 100%);
+    --side: linear-gradient(180deg, #0A1A2B 0%, #0F273C 55%, #153750 100%);
+    --card-bg: linear-gradient(105deg, #0A1A2B 0%, #11304A 50%, #1A405A 100%);
+    --edge: url("../assets/img/themes/martyrs-edge.svg?v=3");
+    --scene: url("../assets/img/themes/martyrs-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/martyrs-card.svg?v=3");
+    --frame: url("../assets/img/themes/martyrs-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-martyrs.svg?v=3");
+    --on-sub: #D8E4EC; --p1: rgba(255, 220, 147, .5); --p2: rgba(216, 228, 236, .4);
+    --ring: #CFA35A; --ring-soft: rgba(207, 163, 90, .4);
+    --theme-accent: #1F5673; --theme-accent-soft: rgba(31, 86, 115, .1);
+    --on: #F7FAFC;
+    --on-faint: rgba(216, 228, 236, .85);
+    --nav-idle: rgba(216, 228, 236, .9);
 }
 html[data-theme="CULTURE"] {
+    --sky-pattern: url("../assets/img/themes/culture-sky.svg?v=2");
     /* 24/11 Ngày Văn hoá Việt Nam: xanh ngọc + hồng sen, Chùa Một Cột, hồ sen, nón lá */
-    --sky: radial-gradient(55% 170% at 86% -40%, rgba(251,207,232,.2), transparent 62%), linear-gradient(180deg, #0b3b38 0%, #0f5f59 100%);
-    --side: radial-gradient(120% 45% at 50% 100%, rgba(244,114,182,.16), transparent 70%), linear-gradient(180deg, #082f2c 0%, #0b4743 55%, #0f5f59 100%);
-    --card-bg: radial-gradient(70% 140% at 85% 130%, rgba(244,114,182,.2), transparent 65%), linear-gradient(180deg, #0b3b38 0%, #0f5f59 100%);
-    --edge: url("../assets/img/themes/culture-edge.svg");
-    --scene: url("../assets/img/themes/culture-scene.svg");
-    --card-scene: url("../assets/img/themes/culture-card.svg");
-    --frame: url("../assets/img/themes/culture-frame.svg");
-    --logo: url("../assets/img/themes/logo-culture.svg");
-    --on-sub: #ccfbf1; --on-faint: rgba(204, 251, 241, .8); --p1: rgba(249, 168, 212, .8); --p2: rgba(253, 230, 138, .6);
-    --ring: #f9a8d4; --ring-soft: rgba(249, 168, 212, .5);
-    --theme-accent: #0f766e; --theme-accent-soft: rgba(15, 118, 110, .1);
+    --sky: linear-gradient(100deg, #EFFAF1 0%, #DFF3E6 60%, #FBE3EA 100%);
+    --side: linear-gradient(180deg, #EFFAF1 0%, #DFF3E6 50%, #CFEBDC 100%);
+    --card-bg: linear-gradient(105deg, #F1FAEF 0%, #DDF2E4 55%, #FCEFC9 100%);
+    --edge: url("../assets/img/themes/culture-edge.svg?v=3");
+    --scene: url("../assets/img/themes/culture-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/culture-card.svg?v=3");
+    --frame: url("../assets/img/themes/culture-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-culture.svg?v=3");
+    --on-sub: #2C5A4E; --on-faint: #3A675B; --p1: rgba(245, 141, 178, .7); --p2: rgba(242, 181, 58, .7);
+    --ring: #E0527F; --ring-soft: rgba(224, 82, 127, .4);
+    --theme-accent: #B4235F; --theme-accent-soft: rgba(180, 35, 95, .1);
+    --on: #143F36;
+    --nav-idle: #2C5A4E;
+}
+html[data-theme="VALENTINE"] {
+    --sky-pattern: url("../assets/img/themes/valentine-sky.svg?v=2");
+    --sky: linear-gradient(100deg, #FFF6F2 0%, #FDE8E6 55%, #FAD3D8 100%);
+    --side: linear-gradient(180deg, #FFF6F2 0%, #FDEAE8 50%, #FBD9DB 100%);
+    --card-bg: linear-gradient(105deg, #FFF6F2 0%, #FDE6E4 50%, #FBD8DA 100%);
+    --on: #6A1F33;
+    --on-sub: #7C3A4E;
+    --on-faint: #85465A;
+    --nav-idle: #7C3A4E;
+    --p1: rgba(238, 90, 120, .6);
+    --p2: rgba(247, 161, 181, .8);
+    --ring: #E0506E;
+    --ring-soft: rgba(224, 80, 110, .4);
+    --theme-accent: #B3324E;
+    --theme-accent-soft: rgba(179, 50, 78, .1);
+    --edge: url("../assets/img/themes/valentine-edge.svg?v=3");
+    --scene: url("../assets/img/themes/valentine-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/valentine-card.svg?v=3");
+    --frame: url("../assets/img/themes/valentine-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-valentine.svg?v=3");
+}
+html[data-theme="APPDAY"] {
+    --sky-pattern: url("../assets/img/themes/appday-sky.svg?v=2");
+    --sky: linear-gradient(100deg, #F7FAFF 0%, #E6F0FC 55%, #D3E4F8 100%);
+    --side: linear-gradient(180deg, #F7FAFF 0%, #EAF2FC 50%, #DCE9F9 100%);
+    --card-bg: linear-gradient(105deg, #F7FAFF 0%, #E9F1FC 50%, #DAE8F9 100%);
+    --on: #1B2C5E;
+    --on-sub: #3B4A78;
+    --on-faint: #47557F;
+    --nav-idle: #3B4A78;
+    --p1: rgba(200, 26, 56, .5);
+    --p2: rgba(43, 87, 196, .5);
+    --ring: #C81A38;
+    --ring-soft: rgba(200, 26, 56, .35);
+    --theme-accent: #980019;
+    --theme-accent-soft: rgba(152, 0, 25, .08);
+    --edge: url("../assets/img/themes/appday-edge.svg?v=3");
+    --scene: url("../assets/img/themes/appday-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/appday-card.svg?v=3");
+    --frame: url("../assets/img/themes/appday-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-appday.svg?v=3");
+}
+html[data-theme="UNION"] {
+    --sky-pattern: url("../assets/img/themes/union-sky.svg?v=2");
+    --sky: linear-gradient(100deg, #12387F 0%, #1A4FA3 55%, #2162BC 100%);
+    --side: linear-gradient(180deg, #12387F 0%, #184A9C 55%, #2162BC 100%);
+    --card-bg: linear-gradient(105deg, #12387F 0%, #1A4FA3 50%, #2162BC 100%);
+    --on: #FFFFFF;
+    --on-sub: #DCEBFF;
+    --on-faint: #CFE2FB;
+    --nav-idle: #DCEBFF;
+    --p1: rgba(255, 201, 60, .7);
+    --p2: rgba(169, 212, 250, .7);
+    --ring: #FFC93C;
+    --ring-soft: rgba(255, 201, 60, .45);
+    --theme-accent: #1B56B0;
+    --theme-accent-soft: rgba(27, 86, 176, .1);
+    --edge: url("../assets/img/themes/union-edge.svg?v=3");
+    --scene: url("../assets/img/themes/union-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/union-card.svg?v=3");
+    --frame: url("../assets/img/themes/union-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-union.svg?v=3");
+}
+html[data-theme="VNWOMEN"] {
+    --sky-pattern: url("../assets/img/themes/vnwomen-sky.svg?v=3");
+    --sky: linear-gradient(100deg, #7E1A4B 0%, #96255B 55%, #B0366D 100%);
+    --side: linear-gradient(180deg, #7E1A4B 0%, #932459 55%, #AE356C 100%);
+    --card-bg: linear-gradient(105deg, #7E1A4B 0%, #97265C 50%, #B0366D 100%);
+    --on: #FFF8EC;
+    --on-sub: #FFE6EA;
+    --on-faint: #FFE0E6;
+    --nav-idle: #FFE6EA;
+    --p1: rgba(249, 169, 198, .75);
+    --p2: rgba(255, 215, 154, .7);
+    --ring: #FFC76E;
+    --ring-soft: rgba(255, 199, 110, .45);
+    --theme-accent: #A62B63;
+    --theme-accent-soft: rgba(166, 43, 99, .1);
+    --edge: url("../assets/img/themes/vnwomen-edge.svg?v=4");
+    --scene: url("../assets/img/themes/vnwomen-scene.svg?v=4");
+    --card-scene: url("../assets/img/themes/vnwomen-card.svg?v=4");
+    --frame: url("../assets/img/themes/vnwomen-frame.svg?v=4");
+    --logo: url("../assets/img/themes/logo-vnwomen.svg?v=3");
+}
+html[data-theme="MEN"] {
+    --sky: linear-gradient(100deg, #FFF8E8 0%, #FFE9BE 55%, #FFD68E 100%);
+    --side: linear-gradient(180deg, #FFF8E8 0%, #FFEBC4 50%, #FFDB9C 100%);
+    --card-bg: linear-gradient(105deg, #FFF8E8 0%, #FFE8BB 50%, #FFD488 100%);
+    --on: #17305E;
+    --on-sub: #3A4A6E;
+    --on-faint: #465474;
+    --nav-idle: #3A4A6E;
+    --p1: rgba(255, 154, 60, .7);
+    --p2: rgba(47, 111, 208, .45);
+    --ring: #2F6FD0;
+    --ring-soft: rgba(47, 111, 208, .4);
+    --theme-accent: #1F56A8;
+    --theme-accent-soft: rgba(31, 86, 168, .1);
+    --edge: url("../assets/img/themes/men-edge.svg?v=3");
+    --scene: url("../assets/img/themes/men-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/men-card.svg?v=3");
+    --frame: url("../assets/img/themes/men-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-men.svg?v=3");
+}
+html[data-theme="TEACHER"] {
+    --sky-pattern: url("../assets/img/themes/teacher-sky.svg?v=2");
+    --sky: linear-gradient(100deg, #124A39 0%, #175A46 55%, #1C6B52 100%);
+    --side: linear-gradient(180deg, #124A39 0%, #165743 55%, #1C6B52 100%);
+    --card-bg: linear-gradient(105deg, #124A39 0%, #185E49 45%, #1C6B52 100%);
+    --on: #FFFFFF;
+    --on-sub: #DDF2E7;
+    --on-faint: #CFE9DC;
+    --nav-idle: #DDF2E7;
+    --p1: rgba(255, 224, 138, .7);
+    --p2: rgba(255, 179, 166, .65);
+    --ring: #FFC93C;
+    --ring-soft: rgba(255, 201, 60, .45);
+    --theme-accent: #1A6A50;
+    --theme-accent-soft: rgba(26, 106, 80, .1);
+    --edge: url("../assets/img/themes/teacher-edge.svg?v=3");
+    --scene: url("../assets/img/themes/teacher-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/teacher-card.svg?v=3");
+    --frame: url("../assets/img/themes/teacher-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-teacher.svg?v=3");
+}
+html[data-theme="CHILDREN"] {
+    --sky-pattern: url("../assets/img/themes/children-sky.svg?v=2");
+    --sky: linear-gradient(100deg, #FFF8DC 0%, #DDF3FD 50%, #B4E1F8 100%);
+    --side: linear-gradient(180deg, #FFF8DC 0%, #E3F5FD 45%, #BDE5F9 100%);
+    --card-bg: linear-gradient(105deg, #FFF9E2 0%, #DDF2FC 45%, #A8DDF7 100%);
+    --on: #0F3F66;
+    --on-sub: #2B587A;
+    --on-faint: #34597A;
+    --nav-idle: #2B587A;
+    --p1: rgba(255, 154, 60, .6);
+    --p2: rgba(74, 179, 232, .6);
+    --ring: #F0801E;
+    --ring-soft: rgba(240, 128, 30, .4);
+    --theme-accent: #B9480A;
+    --theme-accent-soft: rgba(240, 128, 30, .14);
+    --edge: url("../assets/img/themes/children-edge.svg?v=3");
+    --scene: url("../assets/img/themes/children-scene.svg?v=3");
+    --card-scene: url("../assets/img/themes/children-card.svg?v=3");
+    --frame: url("../assets/img/themes/children-frame.svg?v=3");
+    --logo: url("../assets/img/themes/logo-children.svg?v=3");
 }
 /* Biến dùng chung với layout (--header-title) */
 html[data-theme] { --theme-grad: var(--sky); --header-title: var(--on); }
@@ -195,19 +377,25 @@ html[data-theme] { --theme-grad: var(--sky); --header-title: var(--on); }
    Ô cao 173×402 (6 hàng × 67) và 263×679 (7 hàng × 97), mỗi hàng 1 vị trí x khác nhau: mật độ như ô 173×67 / 263×97
    nhưng không lặp thành cột dọc (lưới chữ nhật luôn lặp đúng 1 cột theo chiều cao ô -> ô phải cao). */
 html[data-theme] {
-    --fine: url("../assets/img/themes/winter-fall-1.svg"), url("../assets/img/themes/winter-fall-2.svg");
+    --fine: url("../assets/img/themes/winter-fall-1.svg?v=2"), url("../assets/img/themes/winter-fall-2.svg?v=2");
     --fine-size: 173px 402px, 263px 679px;
 }
-html[data-theme="XMAS"]      { --fine: url("../assets/img/themes/xmas-fall-1.svg"), url("../assets/img/themes/xmas-fall-2.svg"); }
-html[data-theme="TET"]       { --fine: url("../assets/img/themes/tet-fall-1.svg?v=2"), url("../assets/img/themes/tet-fall-2.svg?v=2"); }
-html[data-theme="WOMEN"]     { --fine: url("../assets/img/themes/women-fall-1.svg?v=2"), url("../assets/img/themes/women-fall-2.svg?v=2"); }
-html[data-theme="NEWYEAR"]   { --fine: url("../assets/img/themes/newyear-fall-1.svg?v=2"), url("../assets/img/themes/newyear-fall-2.svg?v=2"); }
-html[data-theme="REUNIFY"]   { --fine: url("../assets/img/themes/reunify-fall-1.svg?v=2"), url("../assets/img/themes/reunify-fall-2.svg?v=2"); }
-html[data-theme="NATIONAL"]  { --fine: url("../assets/img/themes/national-fall-1.svg"), url("../assets/img/themes/national-fall-2.svg"); }
-html[data-theme="MIDAUTUMN"] { --fine: url("../assets/img/themes/midautumn-fall-1.svg?v=2"), url("../assets/img/themes/midautumn-fall-2.svg?v=2"); }
-html[data-theme="HUNGVUONG"] { --fine: url("../assets/img/themes/hungvuong-fall-1.svg"), url("../assets/img/themes/hungvuong-fall-2.svg"); }
-html[data-theme="CULTURE"]   { --fine: url("../assets/img/themes/culture-fall-1.svg"), url("../assets/img/themes/culture-fall-2.svg"); }
+html[data-theme="XMAS"]      { --fine: url("../assets/img/themes/xmas-fall-1.svg?v=2"), url("../assets/img/themes/xmas-fall-2.svg?v=2"); }
+html[data-theme="TET"]       { --fine: url("../assets/img/themes/tet-fall-1.svg?v=3"), url("../assets/img/themes/tet-fall-2.svg?v=3"); }
+html[data-theme="WOMEN"]     { --fine: url("../assets/img/themes/women-fall-1.svg?v=5"), url("../assets/img/themes/women-fall-2.svg?v=5"); }
+html[data-theme="NEWYEAR"]   { --fine: url("../assets/img/themes/newyear-fall-1.svg?v=4"), url("../assets/img/themes/newyear-fall-2.svg?v=4"); }
+html[data-theme="REUNIFY"]   { --fine: url("../assets/img/themes/reunify-fall-1.svg?v=4"), url("../assets/img/themes/reunify-fall-2.svg?v=4"); }
+html[data-theme="NATIONAL"]  { --fine: url("../assets/img/themes/national-fall-1.svg?v=3"), url("../assets/img/themes/national-fall-2.svg?v=3"); }
+html[data-theme="MIDAUTUMN"] { --fine: url("../assets/img/themes/midautumn-fall-1.svg?v=4"), url("../assets/img/themes/midautumn-fall-2.svg?v=4"); }
+html[data-theme="HUNGVUONG"] { --fine: url("../assets/img/themes/hungvuong-fall-1.svg?v=3"), url("../assets/img/themes/hungvuong-fall-2.svg?v=3"); }
+html[data-theme="CULTURE"]   { --fine: url("../assets/img/themes/culture-fall-1.svg?v=3"), url("../assets/img/themes/culture-fall-2.svg?v=3"); }
 html[data-theme="MARTYRS"]   { --fine: none; }   /* trang nghiêm: không hạt rơi */
+html[data-theme="VALENTINE"] { --fine: url("../assets/img/themes/valentine-fall-1.svg?v=2"), url("../assets/img/themes/valentine-fall-2.svg?v=3"); }
+html[data-theme="APPDAY"] { --fine: url("../assets/img/themes/appday-fall-1.svg?v=2"), url("../assets/img/themes/appday-fall-2.svg?v=3"); }
+html[data-theme="UNION"] { --fine: url("../assets/img/themes/union-fall-1.svg?v=2"), url("../assets/img/themes/union-fall-2.svg?v=3"); }
+html[data-theme="VNWOMEN"] { --fine: url("../assets/img/themes/vnwomen-fall-1.svg?v=3"), url("../assets/img/themes/vnwomen-fall-2.svg?v=4"); }
+html[data-theme="TEACHER"] { --fine: url("../assets/img/themes/teacher-fall-1.svg?v=2"), url("../assets/img/themes/teacher-fall-2.svg?v=3"); }
+html[data-theme="CHILDREN"] { --fine: url("../assets/img/themes/children-fall-1.svg?v=2"), url("../assets/img/themes/children-fall-2.svg?v=3"); }
 /* Đích = đúng 1 ô (173×402, 263×679) -> vòng lặp không giật; có gió nhẹ (~22°) */
 @keyframes thFine {
     from { background-position: 0 0, 0 0; }
@@ -433,17 +621,26 @@ html[data-theme]:not([data-theme="WOMEN"]) .mobile-bottom-nav .nav-item-mobile:n
    theo hình — chỉ thêm 1 điểm nhấn giống mũ trên khung avatar header). Góc trên-trái của ô icon (số thông báo ở góc phải).
    Theme nào chưa có hình thì --nav-deco: none -> không hiện. Đủ 8 theme từ 14/12/2026. */
 html[data-theme] { --nav-deco: none; }
-html[data-theme="WINTER"] { --nav-deco: url("../assets/img/themes/nav-winter.svg"); }
-html[data-theme="XMAS"]   { --nav-deco: url("../assets/img/themes/nav-xmas.svg"); }
+html[data-theme="WINTER"] { --nav-deco: url("../assets/img/themes/nav-winter.svg?v=2"); }
+html[data-theme="XMAS"]   { --nav-deco: url("../assets/img/themes/nav-xmas.svg?v=2"); }
 /* Không phải mũ thì nghiêng ít hơn (mũ đội lệch -32°, hoa / sao / đèn lồng -12°) */
-html[data-theme="NEWYEAR"]   { --nav-deco: url("../assets/img/themes/nav-newyear.svg");   --nav-deco-rot: -12deg; }
-html[data-theme="TET"]       { --nav-deco: url("../assets/img/themes/nav-tet.svg");       --nav-deco-rot: -12deg; }
-html[data-theme="WOMEN"]     { --nav-deco: url("../assets/img/themes/nav-women.svg");     --nav-deco-rot: -12deg; }
+html[data-theme="NEWYEAR"]   { --nav-deco: url("../assets/img/themes/nav-newyear.svg?v=3");   --nav-deco-rot: -12deg; }
+html[data-theme="TET"]       { --nav-deco: url("../assets/img/themes/nav-tet.svg?v=2");       --nav-deco-rot: -12deg; }
+html[data-theme="WOMEN"]     { --nav-deco: url("../assets/img/themes/nav-women.svg?v=3");     --nav-deco-rot: -12deg; }
 html:is([data-theme="REUNIFY"], [data-theme="NATIONAL"]) { --nav-deco: url("../assets/img/themes/nav-star.svg"); --nav-deco-rot: -12deg; }
-html[data-theme="MIDAUTUMN"] { --nav-deco: url("../assets/img/themes/nav-midautumn.svg"); --nav-deco-rot: -12deg; }
-html[data-theme="HUNGVUONG"] { --nav-deco: url("../assets/img/themes/nav-hungvuong.svg"); --nav-deco-rot: -12deg; }
-html[data-theme="MARTYRS"]   { --nav-deco: url("../assets/img/themes/nav-martyrs.svg");   --nav-deco-rot: -8deg; }
-html[data-theme="CULTURE"]   { --nav-deco: url("../assets/img/themes/nav-culture.svg");   --nav-deco-rot: -18deg; }
+html[data-theme="MIDAUTUMN"] { --nav-deco: url("../assets/img/themes/nav-midautumn.svg?v=3"); --nav-deco-rot: -12deg; }
+html[data-theme="HUNGVUONG"] { --nav-deco: url("../assets/img/themes/nav-hungvuong.svg?v=3"); --nav-deco-rot: -12deg; }
+html[data-theme="MARTYRS"]   { --nav-deco: url("../assets/img/themes/nav-martyrs.svg?v=3");   --nav-deco-rot: -8deg; }
+html[data-theme="CULTURE"]   { --nav-deco: url("../assets/img/themes/nav-culture.svg?v=3");   --nav-deco-rot: -18deg; }
+html[data-theme="REUNIFY"] { --nav-deco: url("../assets/img/themes/nav-reunify.svg?v=2"); }
+html[data-theme="NATIONAL"] { --nav-deco: url("../assets/img/themes/nav-national.svg?v=2"); }
+html[data-theme="VALENTINE"] { --nav-deco: url("../assets/img/themes/nav-valentine.svg?v=2"); }
+html[data-theme="APPDAY"] { --nav-deco: url("../assets/img/themes/nav-appday.svg?v=2"); }
+html[data-theme="UNION"] { --nav-deco: url("../assets/img/themes/nav-union.svg?v=2"); }
+html[data-theme="VNWOMEN"] { --nav-deco: url("../assets/img/themes/nav-vnwomen.svg?v=2"); }
+html[data-theme="MEN"] { --nav-deco: url("../assets/img/themes/nav-men.svg?v=2"); }
+html[data-theme="TEACHER"] { --nav-deco: url("../assets/img/themes/nav-teacher.svg?v=2"); }
+html[data-theme="CHILDREN"] { --nav-deco: url("../assets/img/themes/nav-children.svg?v=2"); }
 html[data-theme] .mobile-bottom-nav .nav-item-mobile.active .icon-wrap { position: relative; overflow: visible; }
 html[data-theme] .mobile-bottom-nav .nav-item-mobile.active .icon-wrap::after {
     content: ""; position: absolute; z-index: 3; pointer-events: none;
@@ -545,6 +742,16 @@ html.theme-fx-done[data-theme] .hr-ag-panel::before { opacity: 0 !important; tra
 
 html[data-theme] { --wish-grad: linear-gradient(180deg, #fffbea 0%, #fde68a 45%, #f59e0b 100%); --wish-sub: #fde68a; --wish-glow: rgba(253, 230, 138, .35); --wish-shadow: rgba(0, 0, 0, .55); }
 html[data-theme="WOMEN"] { --wish-grad: linear-gradient(180deg, #f472b6 0%, #db2777 55%, #9d174d 100%); --wish-sub: #9d174d; --wish-glow: rgba(255, 255, 255, .8); --wish-shadow: rgba(255, 255, 255, .9); }
+/* Theme nền SÁNG (30/12/2026): câu chúc vàng kim mặc định chìm trên nền kem/trắng + đè hình cảnh (24/11 trên điện thoại gần như không đọc được)
+   -> chữ màu nhấn đậm của theme + quầng sáng trắng tách khỏi hình. */
+html[data-theme="REUNIFY"], html[data-theme="NATIONAL"] { --wish-grad: linear-gradient(180deg, #e0464f 0%, #c4202b 55%, #8f141d 100%); --wish-sub: #8f141d; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }
+html[data-theme="CULTURE"] { --wish-grad: linear-gradient(180deg, #d6457f 0%, #b4235f 55%, #7d1342 100%); --wish-sub: #7d1342; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }
+html[data-theme="WINTER"] { --wish-grad: linear-gradient(180deg, #1D5FBF 0%, #1D5FBF 55%, #134081 100%); --wish-sub: #134081; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }   /* nền sáng: tự thêm (install_theme) */
+html[data-theme="XMAS"] { --wish-grad: linear-gradient(180deg, #B5202A 0%, #B5202A 55%, #7b151c 100%); --wish-sub: #7b151c; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }   /* nền sáng: tự thêm (install_theme) */
+html[data-theme="VALENTINE"] { --wish-grad: linear-gradient(180deg, #B3324E 0%, #B3324E 55%, #792235 100%); --wish-sub: #792235; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }   /* nền sáng: tự thêm (install_theme) */
+html[data-theme="APPDAY"] { --wish-grad: linear-gradient(180deg, #980019 0%, #980019 55%, #670011 100%); --wish-sub: #670011; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }   /* nền sáng: tự thêm (install_theme) */
+html[data-theme="MEN"] { --wish-grad: linear-gradient(180deg, #1F56A8 0%, #1F56A8 55%, #153a72 100%); --wish-sub: #153a72; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }   /* nền sáng: tự thêm (install_theme) */
+html[data-theme="CHILDREN"] { --wish-grad: linear-gradient(180deg, #E8590C 0%, #C2410C 55%, #9A3412 100%); --wish-sub: #9A3412; --wish-glow: rgba(255, 255, 255, .95); --wish-shadow: rgba(255, 255, 255, .9); }
 
 .theme-wish { pointer-events: none; text-align: center; line-height: 1; z-index: 3; }
 .theme-wish b {
@@ -581,4 +788,42 @@ html[data-theme] .home-greeting-bar > .theme-wish i { font-size: 10px; }
     }
     html[data-theme] .home-greeting-bar > .theme-wish b { font-size: 21px; white-space: nowrap; }
     html[data-theme] .home-greeting-bar > .theme-wish i { display: none; }
+}
+
+/* ── 8. Mascot mặc đồ lễ (29/12/2026) — assets/img/themes/mascot/<ma>-chi|a.webp, MascotHelper.ThemeMascot ──
+   Theme chưa có hình thì HTML không in ra -> giao diện như cũ. Mascot nhỏ, nép góc phải dưới, không che cảnh (user 29/12). */
+/* Đáy menu trái (bản nhỏ đứng trên cảnh) + bảng Menu điện thoại (hr-nav.js chép lại) */
+html[data-theme] #hr-sidebar > .theme-mascot { position: absolute; right: 4px; bottom: 0; height: 56px; width: auto; z-index: 2; pointer-events: none; }
+html[data-theme] .hr-ag-panel > .theme-mascot { position: absolute; right: 14px; bottom: env(safe-area-inset-bottom); height: 62px; width: auto; z-index: 2; pointer-events: none; }
+@media (max-height: 700px) { html[data-theme] #hr-sidebar > .theme-mascot { display: none; } }   /* màn thấp: cảnh đã ẩn */
+@media (min-width: 992px) and (max-width: 1299.98px) { html[data-theme] body.hr-menu-rail #hr-sidebar > .theme-mascot { display: none; } }   /* menu thu còn hàng biểu tượng 72px */
+/* Thẻ Xin chào */
+html[data-theme] .home-greeting-bar--theme-mascot { min-height: 124px; }
+html[data-theme] .home-greeting-bar--theme-mascot > .home-greeting-mascot { height: 92px; max-width: 150px; z-index: 1; }
+html[data-theme] .home-greeting-bar--theme-mascot > .theme-wish { right: 144px; top: 15px; }   /* 122 -> 144: Trung thu chữ chạm đèn lồng mascot (30/12/2026) */
+html[data-theme] .home-greeting-bar--theme-mascot > .theme-wish b { font-size: 31px; }
+html[data-theme][lang="en"] .home-greeting-bar--theme-mascot > .theme-wish b, html[data-theme][lang="ko"] .home-greeting-bar--theme-mascot > .theme-wish b { font-size: 26px; }
+html[data-theme][lang="en"] .home-greeting-bar--theme-mascot > .theme-wish, html[data-theme][lang="ko"] .home-greeting-bar--theme-mascot > .theme-wish { right: 168px; }   /* câu chúc Anh/Hàn dài hơn ("Happy Mid-Autumn") chạm mascot — 30/12/2026 */
+html[data-theme] .home-greeting-bar--theme-mascot > .home-greeting-message { padding-right: 500px; }   /* câu dài không chạy vào cảnh (rộng ~620px) */
+@media (max-width: 1199.98px) {   /* thẻ hẹp: bỏ chữ "Ca làm của bạn:" (như thẻ không theme) cho viên ca làm khỏi chạm câu chúc / mascot */
+    html[data-theme] .home-greeting-bar--theme-mascot .home-shift-label { display: none; }
+    html[data-theme] .home-greeting-bar--theme-mascot > .home-greeting-message { padding-right: 46%; }
+}
+@media (min-width: 640px) and (max-width: 767.98px) {   /* điện thoại xoay ngang: câu chúc nhỏ lại, nằm trên đầu mascot */
+    html[data-theme] .home-greeting-bar--theme-mascot > .theme-wish { right: 18px; top: 10px; }
+    html[data-theme] .home-greeting-bar--theme-mascot > .theme-wish b { font-size: 21px; white-space: nowrap; }
+    html[data-theme] .home-greeting-bar--theme-mascot > .theme-wish i { display: none; }
+}
+@media (max-width: 639.98px) {
+    html[data-theme] .home-greeting-bar--theme-mascot { min-height: 126px; }
+    html[data-theme] .home-greeting-bar--theme-mascot > .home-greeting-mascot { height: 78px; max-width: 90px; }
+    html[data-theme] .home-greeting-bar--theme-mascot > .home-greeting-message { padding-right: 30%; }
+    html[data-theme] .home-greeting-bar--theme-mascot > .theme-wish { right: auto; top: auto; }
+    html[data-theme] .home-greeting-bar--theme-mascot > .theme-wish b { font-size: 21px; }
+}
+/* NEWYEAR: cảnh nhà máy (6 xưởng + cổng) cao CỐ ĐỊNH, không theo % chiều cao thẻ -> lời nhắn dài thì cảnh không phình ra sau chữ. */
+html[data-theme="NEWYEAR"] .home-greeting-bar { background-size: auto 124px, 100% 100%, 100% 100%, 100% 100% !important; }
+@media (max-width: 1199.98px) { html[data-theme="NEWYEAR"] .home-greeting-bar { background-size: auto 78px, 100% 100%, 100% 100%, 100% 100% !important; } }
+@media (max-width: 639.98px) {   /* điện thoại: cả nhà máy trải ngang đáy thẻ, câu chúc nằm trên cảnh */
+    html[data-theme="NEWYEAR"] .home-greeting-bar { padding-bottom: 58px; background-size: auto 92px, 100% 100%, 100% 100%, 100% 100% !important; background-position: right -33px bottom 0, 0 0, 0 0, 0 0 !important; }
 }

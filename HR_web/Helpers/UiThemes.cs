@@ -20,6 +20,11 @@ public static class UiThemes
             "WOMEN" => "linear-gradient(135deg,#ec4899,#9333ea)", "MIDAUTUMN" => "linear-gradient(135deg,#1e1b4b,#ea580c)",
             "HUNGVUONG" => "linear-gradient(135deg,#7c2d12,#d4a24c)", "MARTYRS" => "linear-gradient(135deg,#0b1220,#b91c1c)",
             "CULTURE" => "linear-gradient(135deg,#0f5f59,#f472b6)",
+            // 6 dịp thêm 30/12/2026 (skill seasonal-theme: tools/themes.json)
+            "VALENTINE" => "linear-gradient(135deg,#e11d48,#f9a8d4)", "APPDAY" => "linear-gradient(135deg,#c8102e,#1e3a8a)",
+            "UNION" => "linear-gradient(135deg,#1d4ed8,#dc2626)", "VNWOMEN" => "linear-gradient(135deg,#be185d,#f59e0b)",
+            "MEN" => "linear-gradient(135deg,#1e3a5f,#0ea5e9)", "TEACHER" => "linear-gradient(135deg,#065f46,#facc15)",
+            "CHILDREN" => "linear-gradient(135deg,#f59e0b,#38bdf8)",
             _ => "linear-gradient(135deg,#da251d,#b91c1c)"
         };
     }
@@ -39,6 +44,14 @@ public static class UiThemes
         new("HUNGVUONG", "Giỗ Tổ Hùng Vương (10/3 âm)", "🥁", "Uống nước nhớ nguồn — tưởng nhớ các Vua Hùng!", "Remembering the Hung Kings, founders of Vietnam.", "베트남 건국 시조 훙왕을 기립니다."),
         new("MARTYRS",   "27/7 Thương binh – Liệt sĩ", "🕯️", "Đời đời nhớ ơn các anh hùng liệt sĩ.",         "Honouring Vietnam's war invalids and martyrs.", "나라를 위해 희생한 영웅들을 기억합니다."),
         new("CULTURE",   "24/11 Ngày Văn hoá Việt Nam", "🪷", "Tự hào văn hoá Việt — đậm đà bản sắc dân tộc!", "Celebrating the rich culture of Vietnam!",   "베트남 문화의 날을 축하합니다!"),
+        // 6 dịp thêm 30/12/2026 — hình theme làm bằng skill seasonal-theme (prompt.py <MÃ>), chưa có hình thì đừng đặt lịch
+        new("VALENTINE", "14/2 Valentine",                "💝", "Valentine ngọt ngào — yêu thương lan toả!",           "Happy Valentine's Day!",                      "해피 발렌타인데이!"),
+        new("APPDAY",    "16/4 Sinh nhật app My Samho",   "🎂", "Mừng sinh nhật My Samho — cảm ơn bạn đã đồng hành!", "Happy birthday, My Samho! Thanks for being with us.", "My Samho 생일을 축하합니다!"),
+        new("CHILDREN",  "1/6 Quốc tế Thiếu nhi",        "🎈", "Chúc các bé ngày Quốc tế Thiếu nhi 1/6 thật vui!",   "Happy International Children's Day!",         "세계 어린이날을 축하합니다!"),
+        new("UNION",     "28/7 Thành lập Công đoàn VN",   "🤝", "Chào mừng ngày thành lập Công đoàn Việt Nam 28/7!",   "Happy Vietnam Trade Union Day!",              "베트남 노동조합 창립일을 축하합니다!"),
+        new("VNWOMEN",   "20/10 Phụ nữ Việt Nam",         "🌹", "Chúc mừng ngày Phụ nữ Việt Nam 20/10!",               "Happy Vietnamese Women's Day!",               "베트남 여성의 날을 축하합니다!"),
+        new("MEN",       "19/11 Quốc tế Đàn ông",         "👔", "Chúc mừng ngày Quốc tế Đàn ông 19/11!",               "Happy International Men's Day!",              "세계 남성의 날을 축하합니다!"),
+        new("TEACHER",   "20/11 Nhà giáo Việt Nam",       "📚", "Tri ân thầy cô — ngày Nhà giáo Việt Nam 20/11!",      "Happy Vietnamese Teachers' Day!",             "베트남 스승의 날을 축하합니다!"),
     };
 
     public static Preset? Get(string? code) => All.FirstOrDefault(p => p.Code == code);
@@ -60,6 +73,13 @@ public static class UiThemes
         ["HUNGVUONG"] = new[] { ("Giỗ Tổ Hùng Vương", "MÙNG 10 THÁNG 3 ÂM LỊCH"),       ("Hung Kings' Festival", "10TH DAY OF THE 3RD LUNAR MONTH"), ("훙왕 기념일", "음력 3월 10일") },
         ["MARTYRS"]   = new[] { ("Tri Ân Anh Hùng Liệt Sĩ", "27/7 · NGÀY THƯƠNG BINH LIỆT SĨ"), ("Remembrance Day", "JULY 27 · WAR INVALIDS & MARTYRS"), ("보훈의 날", "7월 27일 · 상이군인·열사의 날") },
         ["CULTURE"]   = new[] { ("Ngày Văn Hoá Việt Nam", "24/11"),                      ("Vietnam Culture Day", "NOVEMBER 24"),                ("베트남 문화의 날", "11월 24일") },
+        ["VALENTINE"] = new[] { ("Happy Valentine", "14/2 · NGÀY LỄ TÌNH NHÂN"),          ("Happy Valentine's Day", "FEBRUARY 14"),              ("해피 발렌타인", "2월 14일") },
+        ["APPDAY"]    = new[] { ("Chúc Mừng Sinh Nhật", "MY SAMHO · 16/4"),  ("Happy Birthday My Samho", "APRIL 16"),               ("My Samho 생일", "4월 16일") },
+        ["CHILDREN"]  = new[] { ("Mừng Ngày 1/6", "QUỐC TẾ THIẾU NHI"),                  ("Happy Children's Day", "JUNE 1"),                    ("어린이날", "6월 1일") },
+        ["UNION"]     = new[] { ("Mừng Ngày Công Đoàn", "28/7 · CÔNG ĐOÀN VIỆT NAM"),      ("Trade Union Day", "JULY 28 · VIETNAM"),              ("노동조합 창립일", "7월 28일") },
+        ["VNWOMEN"]   = new[] { ("Mừng Ngày 20/10", "NGÀY PHỤ NỮ VIỆT NAM"),               ("Vietnamese Women's Day", "OCTOBER 20"),              ("베트남 여성의 날", "10월 20일") },
+        ["MEN"]       = new[] { ("Happy Men's Day", "19/11 · QUỐC TẾ ĐÀN ÔNG"),            ("Happy Men's Day", "NOVEMBER 19"),                    ("세계 남성의 날", "11월 19일") },
+        ["TEACHER"]   = new[] { ("Tri Ân Thầy Cô", "20/11 · NGÀY NHÀ GIÁO VIỆT NAM"),      ("Teachers' Day", "NOVEMBER 20 · VIETNAM"),            ("스승의 날", "11월 20일") },
     };
 
     // Năm âm lịch theo can chi (năm dương của Tết): 2027 -> Đinh Mùi / 정미 / Goat

@@ -429,6 +429,8 @@
         // Câu chúc ngày lễ (theme): chép bản đang có trong menu trái, nằm ngay trên cảnh đáy bảng (14/12/2026)
         var wish = document.querySelector('#hr-sidebar .theme-wish');
         if (wish) sheet.querySelector('.hr-ag-panel').appendChild(wish.cloneNode(true));
+        var themeMascot = document.querySelector('#hr-sidebar .theme-mascot');   // mascot mặc đồ lễ đứng góc cảnh (29/12/2026)
+        if (themeMascot) sheet.querySelector('.hr-ag-panel').appendChild(themeMascot.cloneNode(true));
         document.body.appendChild(sheet);
         sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('.hr-ag-close')) closeAppGrid(); });
         var input = sheet.querySelector('.hr-ag-search input');

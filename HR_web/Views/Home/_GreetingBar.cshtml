@@ -10,12 +10,14 @@
     // Không có theme mùa (26/12/2026, user): khung lời chào trắng trơn khó nhìn -> nền màu nhạt + 1 mascot đang chào,
     // chọn ngẫu nhiên mỗi lần mở trang. 28/12/2026: bộ mascot mới, dáng "ló ra" (peek) cắt phẳng mép phải -> đặt sát mép thẻ.
     var noTheme = string.IsNullOrEmpty(wishTheme?.Code);
-    var mascot = noTheme ? Html.Mascot("peek") : null;
+    // 29/12/2026: có theme mùa -> mascot mặc đồ lễ (assets/img/themes/mascot), theme chưa có hình thì không hiện như trước.
+    var mascot = noTheme ? Html.Mascot("peek") : Html.ThemeMascot(wishTheme!.Code);
+    var mascotCls = mascot == null ? "" : noTheme ? " home-greeting-bar--mascot" : " home-greeting-bar--theme-mascot";
 }
 
 @* Khung lời chào (09/12/2026, user): dòng 1 = "Xin chào 👋" + viên ca làm hôm nay, dòng 2 = câu nhắc.
    Bỏ họ tên — tên đã có ở góc phải header. Viên ca làm nằm trong khung này (không còn partial riêng ở Home). *@
-<div class="home-greeting-bar@(noTheme ? " home-greeting-bar--mascot" : "")">
+<div class="home-greeting-bar@(mascotCls)">
     <div class="home-greeting-top">
         <div class="home-greeting-hi">@hello 👋</div>
         @if (Model.ShowShift)

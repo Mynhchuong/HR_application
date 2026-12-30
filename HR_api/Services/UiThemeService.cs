@@ -18,7 +18,9 @@ public class UiThemeService
     private readonly OracleService _db;
     public UiThemeService(OracleService db) => _db = db;
 
-    public static readonly string[] Codes = { "WINTER", "XMAS", "NEWYEAR", "TET", "WOMEN", "HUNGVUONG", "REUNIFY", "MARTYRS", "NATIONAL", "MIDAUTUMN", "CULTURE" };
+    // 30/12/2026 thêm 6 dịp (VALENTINE…TEACHER) — thiếu ở đây thì HR lưu lịch bị "Theme không hợp lệ". Mã phải khớp HR_web UiThemes.Preset.All
+    public static readonly string[] Codes = { "WINTER", "XMAS", "NEWYEAR", "TET", "WOMEN", "HUNGVUONG", "REUNIFY", "MARTYRS", "NATIONAL", "MIDAUTUMN", "CULTURE",
+                                              "VALENTINE", "APPDAY", "UNION", "VNWOMEN", "MEN", "TEACHER", "CHILDREN" };
 
     // Ngày chính của lễ. Âm lịch: (ngày, tháng âm). Dương lịch: (ngày, tháng). Mùa đông không có -> theme mùa.
     private static readonly Dictionary<string, (int Day, int Month)> LunarAnchor = new()
@@ -26,8 +28,12 @@ public class UiThemeService
     private static readonly Dictionary<string, (int Day, int Month)> SolarAnchor = new()
     {
         ["XMAS"] = (25, 12), ["NEWYEAR"] = (1, 1), ["WOMEN"] = (8, 3), ["REUNIFY"] = (30, 4),
-        ["MARTYRS"] = (27, 7), ["NATIONAL"] = (2, 9), ["CULTURE"] = (24, 11)
+        ["MARTYRS"] = (27, 7), ["NATIONAL"] = (2, 9), ["CULTURE"] = (24, 11),
+        ["VALENTINE"] = (14, 2), ["APPDAY"] = (16, 4), ["UNION"] = (28, 7), ["VNWOMEN"] = (20, 10), ["MEN"] = (19, 11), ["TEACHER"] = (20, 11), ["CHILDREN"] = (1, 6)
     };
+    // Lễ quốc gia: thắng dịp vui (Valentine, sinh nhật app…) cho tới HẾT ngày chính; qua ngày chính thì dịp vui được hiện.
+    // Vd 2027 Giỗ Tổ = 16/4 = sinh nhật app (lịch 15–18/4): 15–16/4 Giỗ Tổ, 17–18/4 sinh nhật app (user chốt 30/12/2026).
+    private static readonly HashSet<string> National = new() { "HUNGVUONG", "REUNIFY", "NATIONAL", "MARTYRS" };
     public static bool IsLunar(string code) => LunarAnchor.ContainsKey(code);
 
     // Ngày lễ (dương) của theme trong năm dương / năm âm y
@@ -89,7 +95,7 @@ public class UiThemeService
 
     private async Task<List<Row>> ListAsync(bool withFx)
         => await _db.ExecuteQueryAsync($@"SELECT ID, THEME_CD, FROM_DT, TO_DT, YEARLY, EFFECT, IS_ACTIVE, GREET_VI, GREET_EN, GREET_KO, UPDT_ID, UPDT_DT{(withFx ? ", FX_SECONDS" : "")}
-                                           FROM HRMS.HR_UI_THEME ORDER BY FROM_DT DESC, ID DESC",
+                                           FROM HRMS.HR_UI_THEME ORDER BY TO_CHAR(FROM_DT, 'MMDD'), ID"   /* thứ tự trong năm (T1 -> T12) cho bảng ở trang HR; Pick tự so từng cặp, không phụ thuộc thứ tự */,
             r => new Row
             {
                 FX_SECONDS = withFx && r["FX_SECONDS"] != DBNull.Value ? Convert.ToInt32(r["FX_SECONDS"]) : null,
@@ -164,6 +170,11 @@ public class UiThemeService
     {
         var ma = MainDay(a.Row.THEME_CD, a.Start, a.End); var mb = MainDay(b.Row.THEME_CD, b.Start, b.End);
         if ((ma == null) != (mb == null)) return ma != null;          // lễ thắng theme mùa (Mùa đông)
+        // Tết luôn thắng (2027 Valentine 13–14/2 rơi vào cuối đợt Tết -> giữ Tết, user chốt 30/12/2026)
+        bool ta = a.Row.THEME_CD == "TET", tb = b.Row.THEME_CD == "TET";
+        if (ta != tb) return ta;
+        bool na = National.Contains(a.Row.THEME_CD) && ma != null && day <= ma, nb = National.Contains(b.Row.THEME_CD) && mb != null && day <= mb;
+        if (na != nb) return na;
         if (ma != null && mb != null && ma != mb)
         {
             bool pa = day > ma, pb = day > mb;                         // đã qua ngày chính?

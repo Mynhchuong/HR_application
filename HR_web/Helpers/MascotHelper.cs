@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Html;
 using Microsoft.AspNetCore.Mvc.Rendering;
+using System.Text.Encodings.Web;
 
 namespace HR_web.Helpers;
 
@@ -23,4 +24,31 @@ public static class MascotHelper
     /// <summary>Thẻ &lt;img&gt; mascot trang trí (alt rỗng, aria-hidden).</summary>
     public static IHtmlContent MascotImg(this IHtmlHelper html, string pose, string? cls = null, string? style = null, bool large = false)
         => new HtmlString($"<img src=\"{html.Mascot(pose, large)}\"{(cls != null ? $" class=\"{cls}\"" : "")}{(style != null ? $" style=\"{style}\"" : "")} alt=\"\" aria-hidden=\"true\" decoding=\"async\">");
+
+    // Mascot mặc đồ lễ (29/12/2026): assets/img/themes/mascot/{ma}-chi.webp + {ma}-a.webp (install_theme.py chép vào).
+    // Trang chủ có 2 chỗ (thẻ Xin chào + đáy menu): chỗ đầu chọn ngẫu nhiên, chỗ sau lấy người CÒN LẠI -> luôn đủ Chi và A.
+    // Theme chưa có đủ 2 hình -> null, giao diện như cũ.
+    private const string ThemeFolder = "/assets/img/themes/mascot/";
+    private const string ThemeItemKey = "ui:theme:mascot";
+
+    /// <summary>Đường dẫn mascot theo theme mùa (kèm ?v= theo ngày sửa file), null = theme chưa có hình.</summary>
+    public static string? ThemeMascot(this IHtmlHelper html, string? themeCode)
+    {
+        if (string.IsNullOrEmpty(themeCode)) return null;
+        var ctx = html.ViewContext.HttpContext;
+        var root = ctx.RequestServices.GetRequiredService<IWebHostEnvironment>().WebRootFileProvider;
+        var code = themeCode.ToLowerInvariant();
+        var chi = root.GetFileInfo($"{ThemeFolder}{code}-chi.webp");
+        var a = root.GetFileInfo($"{ThemeFolder}{code}-a.webp");
+        if (!chi.Exists || !a.Exists) return null;
+        var who = ctx.Items[ThemeItemKey] is string used ? (used == "a" ? "chi" : "a") : (Random.Shared.Next(2) == 0 ? "a" : "chi");
+        ctx.Items[ThemeItemKey] = who;
+        return $"{ctx.Request.PathBase}{ThemeFolder}{code}-{who}.webp?v={(who == "a" ? a : chi).LastModified.ToUnixTimeSeconds()}";
+    }
+
+    /// <summary>Thẻ &lt;img&gt; mascot theo theme; theme chưa có hình thì không in gì.</summary>
+    public static IHtmlContent ThemeMascotImg(this IHtmlHelper html, string? themeCode, string cls)
+        => html.ThemeMascot(themeCode) is { } src
+            ? new HtmlString($"<img src=\"{HtmlEncoder.Default.Encode(src)}\" class=\"{cls}\" alt=\"\" aria-hidden=\"true\" decoding=\"async\">")
+            : HtmlString.Empty;
 }

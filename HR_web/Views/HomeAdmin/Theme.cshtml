@@ -1,6 +1,9 @@
 @using HR_web.Helpers
+@inject IWebHostEnvironment Env
 @{
     ViewData["Title"] = "Giao diện theo mùa";
+    // Dịp mới thêm mã trước, hình làm sau (skill seasonal-theme) — chưa có hình (<ma>-card.svg) thì không cho đặt lịch, kẻo Trang chủ mất màu/cảnh (30/12/2026)
+    bool HasArt(string code) => System.IO.File.Exists(System.IO.Path.Combine(Env.WebRootPath, "assets", "img", "themes", code.ToLowerInvariant() + "-card.svg"));
 }
 @* Giao diện theo mùa (09/12/2026, GM yêu cầu) — HR / CSR / Admin đặt lịch theme (HR_UI_THEME).
    Theme đổi: màu header + thanh dưới, dây trang trí dưới header, logo, hạt rơi (mọi trang sau đăng nhập;
@@ -43,8 +46,15 @@
     <div class="tg-grid">
         @foreach (var p in UiThemes.All)
         {
-            <div class="tg-card" data-code="@p.Code" style="background:@p.Grad">
-                <a class="tg-try" href="@Url.Content("~/Home/Index")?theme=@p.Code" target="_blank" title="Mở Trang chủ với theme này — chỉ bạn thấy">Xem thử ↗</a>
+            <div class="tg-card" data-code="@p.Code" style="background:@p.Grad@(HasArt(p.Code) ? "" : ";opacity:.55")">
+                @if (HasArt(p.Code))
+                {
+                    <a class="tg-try" href="@Url.Content("~/Home/Index")?theme=@p.Code" target="_blank" title="Mở Trang chủ với theme này — chỉ bạn thấy">Xem thử ↗</a>
+                }
+                else
+                {
+                    <span class="tg-try" title="Chưa có hình theme — chưa đặt lịch được">Chưa có hình</span>
+                }
                 <div class="ic">@p.Icon</div>
                 <div class="nm">@p.Name</div>
                 <div class="gr">@p.GreetVi.Replace("{year}", (DateTime.Today.Month == 12 ? DateTime.Today.Year + 1 : DateTime.Today.Year).ToString())</div>
@@ -69,8 +79,9 @@
             <tbody id="tgBody"><tr><td colspan="6" class="text-center text-secondary py-4">Đang tải…</td></tr></tbody>
         </table>
     </div>
-    <div class="text-muted small mt-2">Nhiều lịch trùng ngày: <b>lễ luôn thắng Mùa đông</b>; 2 lễ trùng nhau thì <b>lễ nào tới trước hiện trước</b>,
-        qua ngày lễ đó mới chuyển sang lễ sau (vd Giỗ Tổ 23/4 và 30/4: 20–25/4 hiện Giỗ Tổ, từ 26/4 hiện 30/4).
+    <div class="text-muted small mt-2">Nhiều lịch trùng ngày: <b>lễ luôn thắng Mùa đông</b>; <b>Tết luôn thắng mọi dịp khác</b> (vd Valentine rơi vào đợt Tết thì vẫn hiện Tết);
+        <b>lễ quốc gia</b> (Giỗ Tổ, 30/4, 2/9, 27/7) thắng dịp vui tới hết ngày lễ (vd 2027 Giỗ Tổ = sinh nhật app 16/4: 15–16/4 Giỗ Tổ, 17–18/4 sinh nhật app);
+        còn lại 2 lễ trùng nhau thì <b>lễ nào tới trước hiện trước</b>, qua ngày lễ đó mới chuyển sang lễ sau (vd 19/11 Quốc tế Đàn ông nằm giữa đợt Nhà giáo 16–20/11).
         <b>Tết, Giỗ Tổ, Trung thu tự tính theo âm lịch</b> khi tick "Lặp mỗi năm": hệ thống giữ số ngày trước / sau ngày lễ như lịch đã đặt
         (vd Tết đặt 12 ngày trước mùng 1 tới 8 ngày sau) và tự dời cho các năm sau — không phải đặt lại mỗi năm.</div>
 </div>
@@ -83,7 +94,7 @@
             <input type="hidden" id="fId">
             <label class="lb">Theme</label>
             <select class="form-select form-select-sm mb-3" id="fCode">
-                @foreach (var p in UiThemes.All) { <option value="@p.Code">@p.Icon @p.Name</option> }
+                @foreach (var p in UiThemes.All) { <option value="@p.Code" disabled="@(!HasArt(p.Code))">@p.Icon @p.Name@(HasArt(p.Code) ? "" : " (chưa có hình)")</option> }
             </select>
             <div class="row g-2 mb-3">
                 <div class="col-6"><label class="lb">Từ ngày</label><input type="date" class="form-control form-control-sm" id="fFrom"></div>

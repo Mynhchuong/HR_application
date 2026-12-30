@@ -404,6 +404,7 @@
     <aside id="hr-sidebar" class="sidenav navbar navbar-vertical navbar-expand-xs border-0 fixed-start bg-white">
         @await Html.PartialAsync("_SideNav")
         <partial name="_ThemeWish" model="uiTheme" />
+        @Html.ThemeMascotImg(uiTheme?.Code, "theme-mascot")
     </aside>
 
     <!-- Main Content -->

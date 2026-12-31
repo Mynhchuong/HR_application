@@ -4381,7 +4381,8 @@ END;";
                        EC.LINECD LINE_ID, B.TEAMNM LINE_NAME,
                        EC.WORKCD WORK_ID, B.WORKNM WORK_NAME,
                        L.LEAVE_TYPE, L.SOURCE, L.FROM_DATE, L.TO_DATE, L.TOTAL_DAYS, L.REASON,
-                       R.STATUS, L.CONFIRM_STATUS, R.FINAL_DATE, R.FINAL_APPROVER, R.CREATED_DATE, L.REAPPROVE_UNTIL
+                       R.STATUS, L.CONFIRM_STATUS, R.FINAL_DATE, R.FINAL_APPROVER, R.CREATED_DATE, L.REAPPROVE_UNTIL,
+                       COUNT(*) OVER () TOTAL_CNT
                 FROM HRMS.HR_REQUEST R
                 JOIN HRMS.HR_LEAVE_REQUEST L ON L.REQUEST_ID = R.REQUEST_ID
                 JOIN HRMS.ECM100 EC           ON EC.EMPCD    = L.EMPCD
@@ -4414,14 +4415,8 @@ END;";
                 new OracleParameter("TO_VAL",   (object?)dTo   ?? DBNull.Value),
             };
 
-            var cntRows = await _oracleService.ExecuteQueryAsync(
-                $"SELECT COUNT(*) CNT FROM ({baseSql})",
-                r => Convert.ToInt32(r["CNT"]), MakePs());
-            int total = cntRows.FirstOrDefault();
-
-            if (total == 0)
-                return Ok(new { success = true, total = 0, page, page_size, total_pages = 0, data = Array.Empty<object>() });
-
+            // Tổng số dòng lấy bằng COUNT(*) OVER() ngay trong câu dữ liệu — trước chạy riêng 1 câu COUNT quét lại y hệt (31/12/2026, tăng tốc trang Theo Dõi Yêu Cầu)
+            int total = 0;
             var dataPs = MakePs().ToList();
             dataPs.Add(new OracleParameter("P_END",   page * page_size));
             dataPs.Add(new OracleParameter("P_START", (page - 1) * page_size));
@@ -4434,6 +4429,7 @@ END;";
                 ) WHERE RN > :P_START",
                 r => new
                 {
+                    TOTAL_CNT      = Convert.ToInt32(r["TOTAL_CNT"]),
                     REQUEST_ID     = r["REQUEST_ID"]?.ToString() ?? "",
                     EMPCD          = r["EMPCD"]?.ToString() ?? "",
                     EMP_NAME       = r["EMP_NAME"]?.ToString(),
@@ -4456,6 +4452,9 @@ END;";
                     CREATED_DATE   = r["CREATED_DATE"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["CREATED_DATE"]),
                     REAPPROVE_UNTIL = r["REAPPROVE_UNTIL"] == DBNull.Value ? (DateTime?)null : Convert.ToDateTime(r["REAPPROVE_UNTIL"]),
                 }, dataPs.ToArray());
+            total = rows.FirstOrDefault()?.TOTAL_CNT ?? 0;
+            if (total == 0)
+                return Ok(new { success = true, total = 0, page, page_size, total_pages = 0, data = Array.Empty<object>() });
 
             // Chờ duyệt mà quá hạn ký (ngày nghỉ + khai lùi, hoặc hạn HR mở ký lại đã hết) -> HR bấm "Yêu cầu ký lại"
             var lvRules = await _timeRules.GetAllAsync();

@@ -5,13 +5,35 @@
 
 @section Styles {
 <style>
+    /* 31/12/2026 (HR): khung tiêu đề nền hồng theo tone HR thay vì đen */
+    .amr-pink-head { background:linear-gradient(195deg,#e27aa3,#c2416f); box-shadow:0 4px 14px -4px rgba(194,65,111,.45); }
+    /* 31/12/2026 (HR): 2 tab Nghỉ phép / Ra vào cổng nằm bên phải khung tiêu đề hồng */
+    .amr-head-tabs { gap:6px; border:0; }
+    .amr-head-tabs .nav-link { border:1px solid rgba(255,255,255,.55) !important; border-radius:999px !important; background:transparent !important;
+        color:#fff !important; font-size:.82rem; font-weight:600; padding:4px 14px !important; line-height:1.4; margin:0 !important; box-shadow:none !important; display:inline-flex; align-items:center; }
+    .amr-head-tabs .nav-link:hover { background:rgba(255,255,255,.15) !important; }
+    .amr-head-tabs .nav-link.active { background:#fff !important; color:#c2416f !important; border-color:#fff !important; }
     .warn-banner { background:#fffbeb; border:1px solid #fde68a; border-radius:8px; padding:10px 14px; font-size:.82rem; color:#78350f; display:flex; align-items:flex-start; gap:8px; margin-bottom:1rem; }
     .filter-label { font-size:.78rem; font-weight:600; color:#6b7280; margin-bottom:3px; }
     .sel-bar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
     .tbl-wrap { max-height:520px; overflow-y:auto; }
     table { font-size:.8rem; }
     table thead th { position:sticky; top:0; background:#f8fafc; z-index:1; font-size:.75rem; color:#64748b; font-weight:600; padding:6px 8px; }
+    /* 31/12/2026 (HR báo đè chữ): CSS chung làm nền tiêu đề trong suốt -> cuộn bảng thì chữ tiêu đề đè lên dòng dữ liệu */
+    .tbl-wrap table thead th { background:#f8fafc !important; z-index:3; box-shadow:inset 0 -1px 0 #e2e8f0; }
+    /* Ô tick to hơn, bấm cả ô cũng chọn được */
+    .tbl-wrap td.chk-cell { cursor:pointer; text-align:center; width:44px; }
+    .tbl-wrap td.chk-cell input[type=checkbox] { width:20px; height:20px; cursor:pointer; accent-color:#344767; vertical-align:middle; margin:0; }
+    #lv_chkAll, #gp_chkAll { width:20px; height:20px; cursor:pointer; accent-color:#344767; vertical-align:middle; margin:0; }
+    .tbl-wrap th.chk-cell { text-align:center; }
+    /* Thanh "đã chọn" chỉ hiện khi đã tick */
+    .sel-head { background:#fdf2f7; border-bottom:1px solid #f6d3e1; }
+    .amr-head-xl { border:1px solid #fff !important; background:#fff !important; color:#15803d !important; border-radius:999px !important; font-size:.82rem; font-weight:600;
+        padding:4px 14px !important; line-height:1.4; margin:0 !important; display:inline-flex; align-items:center; box-shadow:none !important; }
+    .amr-head-xl:hover { background:#f0fdf4 !important; }
     table tbody td { padding:5px 8px; vertical-align:middle; }
+    /* Phòng / chuyền / tổ: chữ nhỏ, 1 dòng, dài thì ... (rê chuột xem đủ) */
+    .emp-org { font-size:.66rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:240px; line-height:1.3; }
     .emp-name-cell { font-family:'Vnitbi__',system-ui,sans-serif; font-weight:600; color:#1e293b; font-size:.82rem; }
     .badge-source-self     { background:#dbeafe; color:#1d4ed8; }
     .badge-source-assigned { background:#ede9fe; color:#6d28d9; }
@@ -42,8 +64,26 @@
 <div class="container-fluid py-4">
 <div class="card my-4">
     <div class="card-header p-0 position-relative mt-n4 mx-3 z-index-2">
-        <div class="bg-gradient-dark shadow-dark border-radius-lg pt-3 pb-2 px-3">
-            <h6 class="text-white mb-0"><i class="bi bi-clipboard-check me-1"></i>Theo Dõi Yêu Cầu</h6>
+        <div class="border-radius-lg py-2 px-3 amr-pink-head">
+            <div class="d-flex align-items-center flex-wrap gap-2">
+            <h6 class="text-white mb-0 me-auto"><i class="bi bi-clipboard-check me-1"></i>Theo Dõi Yêu Cầu</h6>
+            <!-- Tabs -->
+            <ul class="nav amr-head-tabs" id="mainTab" role="tablist">
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link active" id="leave-tab" data-bs-toggle="tab" data-bs-target="#leaveTab" type="button" role="tab" onclick="onTabChange('leave')">
+                        <span class="material-symbols-rounded align-middle me-1" style="font-size:1rem;">event_busy</span>
+                        Nghỉ phép
+                    </button>
+                </li>
+                <li class="nav-item" role="presentation">
+                    <button class="nav-link" id="gp-tab" data-bs-toggle="tab" data-bs-target="#gpTab" type="button" role="tab" onclick="onTabChange('gp')">
+                        <span class="material-symbols-rounded align-middle me-1" style="font-size:1rem;">door_front</span>
+                        Ra vào cổng
+                    </button>
+                </li>
+            </ul>
+            <button type="button" class="amr-head-xl" onclick="exportCurrent()"><span class="material-symbols-rounded me-1" style="font-size:1rem;">download</span>Xuất Excel</button>
+            </div>
         </div>
     </div>
     <div class="card-body">
@@ -55,23 +95,6 @@
         Sau khi xóa tại đây, vui lòng vào ERP để xóa thủ công các dữ liệu tương ứng.
     </div>
 </div>
-
-<!-- Tabs -->
-<ul class="nav nav-tabs mb-3" id="mainTab" role="tablist">
-    <li class="nav-item" role="presentation">
-        <button class="nav-link active" id="leave-tab" data-bs-toggle="tab" data-bs-target="#leaveTab" type="button" role="tab" onclick="onTabChange('leave')">
-            <span class="material-symbols-rounded align-middle me-1" style="font-size:1rem;">event_busy</span>
-            Nghỉ phép
-        </button>
-    </li>
-    <li class="nav-item" role="presentation">
-        <button class="nav-link" id="gp-tab" data-bs-toggle="tab" data-bs-target="#gpTab" type="button" role="tab" onclick="onTabChange('gp')">
-            <span class="material-symbols-rounded align-middle me-1" style="font-size:1rem;">door_front</span>
-            Ra vào cổng
-        </button>
-    </li>
-</ul>
-
 <div class="tab-content">
     <!-- ── LEAVE TAB ─────────────────────────────────────────── -->
     <div class="tab-pane fade show active" id="leaveTab" role="tabpanel">
@@ -120,19 +143,12 @@
         </div>
         <!-- Action bar -->
         <div class="card">
-            <div class="card-header py-2">
+            <div class="card-header py-2 sel-head" id="lv_selBar" style="display:none">
                 <div class="sel-bar">
-                    <div class="form-check mb-0">
-                        <input class="form-check-input" type="checkbox" id="lv_chkAll" onchange="lvToggleAll(this)">
-                        <label class="form-check-label" for="lv_chkAll" style="font-size:.82rem;font-weight:600;">Chọn tất cả</label>
-                    </div>
                     <span class="count-badge" id="lv_selCount">0</span>
-                    <span style="font-size:.82rem;color:#64748b;">đã chọn</span>
-                    <span class="ms-auto text-muted" id="lv_totalCount" style="font-size:.78rem;"></span>
-                    <button class="btn btn-success btn-sm py-0 px-3" onclick="exportLeaves()">
-                        <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">download</span>
-                        Xuất Excel
-                    </button>
+                    <span style="font-size:.82rem;color:#64748b;">đơn đã chọn</span>
+                    <button type="button" class="btn btn-link btn-sm p-0 mb-0 text-secondary" style="font-size:.78rem;text-decoration:underline;" onclick="lvClearSel()">Bỏ chọn</button>
+                    <span class="ms-auto"></span>
                     <button class="btn btn-warning btn-sm py-0 px-3" id="lv_btnReapprove" disabled onclick="lvReapprove()" title="Mở 3 ngày cho quản lý ký các đơn chờ duyệt đã quá hạn">
                         <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">history</span>
                         Yêu cầu ký lại
@@ -148,7 +164,7 @@
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                <th style="width:36px;"></th>
+                                <th style="width:44px;" class="chk-cell"><input type="checkbox" id="lv_chkAll" onchange="lvToggleAll(this)" title="Chọn tất cả (theo lọc đang bật)"></th>
                                 <th>Mã NV</th>
                                 <th>Họ tên</th>
                                 <th>Loại phép</th>
@@ -219,19 +235,12 @@
         </div>
         <!-- Action bar -->
         <div class="card">
-            <div class="card-header py-2">
+            <div class="card-header py-2 sel-head" id="gp_selBar" style="display:none">
                 <div class="sel-bar">
-                    <div class="form-check mb-0">
-                        <input class="form-check-input" type="checkbox" id="gp_chkAll" onchange="gpToggleAll(this)">
-                        <label class="form-check-label" for="gp_chkAll" style="font-size:.82rem;font-weight:600;">Chọn tất cả</label>
-                    </div>
                     <span class="count-badge" id="gp_selCount">0</span>
-                    <span style="font-size:.82rem;color:#64748b;">đã chọn</span>
-                    <span class="ms-auto text-muted" id="gp_totalCount" style="font-size:.78rem;"></span>
-                    <button class="btn btn-success btn-sm py-0 px-3" onclick="exportGp()">
-                        <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">download</span>
-                        Xuất Excel
-                    </button>
+                    <span style="font-size:.82rem;color:#64748b;">phiếu đã chọn</span>
+                    <button type="button" class="btn btn-link btn-sm p-0 mb-0 text-secondary" style="font-size:.78rem;text-decoration:underline;" onclick="gpClearSel()">Bỏ chọn</button>
+                    <span class="ms-auto"></span>
                     <button class="btn btn-warning btn-sm py-0 px-3" id="gp_btnReapprove" disabled onclick="gpReapprove()" title="Mở 3 ngày cho quản lý ký các đơn chờ duyệt đã quá hạn">
                         <span class="material-symbols-rounded align-middle me-1" style="font-size:.95rem;">history</span>
                         Yêu cầu ký lại
@@ -247,7 +256,7 @@
                     <table class="table table-hover mb-0">
                         <thead>
                             <tr>
-                                <th style="width:36px;"></th>
+                                <th style="width:44px;" class="chk-cell"><input type="checkbox" id="gp_chkAll" onchange="gpToggleAll(this)" title="Chọn tất cả (theo lọc đang bật)"></th>
                                 <th>Mã NV</th>
                                 <th>Họ tên</th>
                                 <th>Loại</th>
@@ -499,7 +508,8 @@ window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('gp_from').value = monthStart;
     document.getElementById('gp_to').value   = monthEnd;
     markQuick('lv'); markQuick('gp');
-    await loadScope();
+    // Tải danh sách phòng/chuyền/tổ và đơn nghỉ song song (trước chờ scope xong mới tải đơn — chậm thêm ~0,5s)
+    loadScope();
     loadLeaves();
 });
 
@@ -586,9 +596,9 @@ function renderLeaves() {
         const dept = [r.DEPT_NAME, r.LINE_NAME, r.WORK_NAME].filter(Boolean).join(' / ');
         const fmtDate = d => d ? new Date(d).toLocaleDateString('vi-VN') : '—';
         html += `<tr class="${selCls}" style="cursor:pointer;" onclick="openDetail('lv','${r.REQUEST_ID}')" title="Bấm để xem chi tiết">
-            <td onclick="event.stopPropagation()"><input type="checkbox" ${chk} onclick="lvToggle('${r.REQUEST_ID}')"></td>
+            <td class="chk-cell" onclick="event.stopPropagation(); if (event.target.tagName !== 'INPUT') this.querySelector('input').click()"><input type="checkbox" ${chk} onclick="lvToggle('${r.REQUEST_ID}')"></td>
             <td style="font-family:monospace;font-size:.75rem;">${r.EMPCD}</td>
-            <td><div class="emp-name-cell">${r.EMP_NAME || ''}</div><div style="font-size:.7rem;color:#64748b;">${dept}</div></td>
+            <td><div class="emp-name-cell">${r.EMP_NAME || ''}</div><div class="emp-org" title="${escHtml(dept)}">${escHtml(dept)}</div></td>
             <td><span class="badge bg-secondary">${leaveTypeLabel[r.LEAVE_TYPE] || r.LEAVE_TYPE || ''}</span></td>
             <td>${fmtDate(r.FROM_DATE)}</td>
             <td>${fmtDate(r.TO_DATE)}</td>
@@ -632,8 +642,7 @@ function syncLvChkAll(filtered) {
 
 function lvUpdateCounts(filteredTotal) {
     document.getElementById('lv_selCount').textContent  = lvSelected.size;
-    document.getElementById('lv_totalCount').textContent = filteredTotal !== undefined
-        ? `(hiển thị ${filteredTotal} / tổng ${lvData.length})` : '';
+    document.getElementById('lv_selBar').style.display = lvSelected.size ? '' : 'none';
     document.getElementById('lv_btnDelete').disabled = lvSelected.size === 0;
     document.getElementById('lv_btnReapprove').disabled = !lvData.some(r => lvSelected.has(r.REQUEST_ID) && r.APPROVE_EXPIRED);
 }
@@ -787,9 +796,9 @@ function renderGp() {
         const selCls = gpSelected.has(r.REQUEST_ID) ? 'table-primary' : '';
         const dept   = [r.DEPT_NAME, r.LINE_NAME, r.WORK_NAME].filter(Boolean).join(' / ');
         html += `<tr class="${selCls}" style="cursor:pointer;" onclick="openDetail('gp','${r.REQUEST_ID}')" title="Bấm để xem chi tiết">
-            <td onclick="event.stopPropagation()"><input type="checkbox" ${chk} onclick="gpToggle('${r.REQUEST_ID}')"></td>
+            <td class="chk-cell" onclick="event.stopPropagation(); if (event.target.tagName !== 'INPUT') this.querySelector('input').click()"><input type="checkbox" ${chk} onclick="gpToggle('${r.REQUEST_ID}')"></td>
             <td style="font-family:monospace;font-size:.75rem;">${r.EMPCD}</td>
-            <td><div class="emp-name-cell">${r.EMP_NAME || ''}</div><div style="font-size:.7rem;color:#64748b;">${dept}</div></td>
+            <td><div class="emp-name-cell">${r.EMP_NAME || ''}</div><div class="emp-org" title="${escHtml(dept)}">${escHtml(dept)}</div></td>
             <td><span class="badge ${gpBadge[r.GP_TYPE] || 'bg-secondary'}">${gpLabel[r.GP_TYPE] || r.GP_TYPE || ''}</span></td>
             <td style="font-size:.75rem;">${fmtDt(gpRealTime(r.OUT_TIME, r))}</td>
             <td style="font-size:.75rem;">${fmtDt(gpRealTime(r.IN_TIME, r))}</td>
@@ -831,8 +840,7 @@ function syncGpChkAll(filtered) {
 
 function gpUpdateCounts(filteredTotal) {
     document.getElementById('gp_selCount').textContent  = gpSelected.size;
-    document.getElementById('gp_totalCount').textContent = filteredTotal !== undefined
-        ? `(hiển thị ${filteredTotal} / tổng ${gpData.length})` : '';
+    document.getElementById('gp_selBar').style.display = gpSelected.size ? '' : 'none';
     document.getElementById('gp_btnDelete').disabled = gpSelected.size === 0;
     document.getElementById('gp_btnReapprove').disabled = !gpData.some(r => gpSelected.has(r.REQUEST_ID) && r.APPROVE_EXPIRED);
 }
@@ -868,6 +876,10 @@ async function gpDelete(only) {
 }
 
 // ── Export Excel ─────────────────────────────────────────────────────────────
+// Nút Xuất Excel trên khung tiêu đề: xuất theo tab đang mở
+function exportCurrent() { document.getElementById('gp-tab').classList.contains('active') ? exportGp() : exportLeaves(); }
+function lvClearSel() { lvSelected.clear(); renderLeaves(); }
+function gpClearSel() { gpSelected.clear(); renderGp(); }
 function exportLeaves() {
     const filtered = lvFiltered();
 
@@ -942,7 +954,8 @@ function buildParams(prefix) {
     // page_size lớn để hầu hết trường hợp chỉ cần 1 lượt gọi API — tránh fetchAllPages() phải
     // lặp nhiều trang, vì mỗi trang sau đều phải quét lại từ đầu (ROWNUM offset), càng nhiều trang
     // càng chậm dần (gần như bình phương số trang).
-    q.push('page_size=5000');
+    // 31/12/2026: 5000 không đủ (tháng 12 có 9.304 đơn) -> phải gọi 2 lượt nối nhau; nâng lên để 1 lượt là đủ
+    q.push('page_size=50000');
     return q.join('&');
 }
 

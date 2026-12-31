@@ -689,7 +689,7 @@
             modal.show();
 
             try {
-                const url = `${window.OT_LOG_URL || '/OT/GetOtLog'}?empcd=${encodeURIComponent(empcd)}&work_date=${encodeURIComponent(workDate)}`;
+                const url = `${window.OT_LOG_URL || '@Url.Action("GetOtLog", "OT")'}?empcd=${encodeURIComponent(empcd)}&work_date=${encodeURIComponent(workDate)}`;
                 const res  = await fetch(url);
                 const json = await res.json();
                 if (!json.success) {
@@ -771,7 +771,7 @@
             modal.show();
 
             try {
-                const url = `${window.ATT_LOG_URL || '/AttendanceConfirm/GetLog'}?empcd=${encodeURIComponent(empcd)}&work_date=${encodeURIComponent(workDate)}`;
+                const url = `${window.ATT_LOG_URL || '@Url.Action("GetLog", "AttendanceConfirm")'}?empcd=${encodeURIComponent(empcd)}&work_date=${encodeURIComponent(workDate)}`;
                 const res  = await fetch(url);
                 const json = await res.json();
                 if (!json.success) {

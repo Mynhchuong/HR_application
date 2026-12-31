@@ -11,7 +11,9 @@
     var navLang = user?.UiLang == "ko" ? "ko" : "en";   // chuẩn hoá ở UserInfoModel.UiLang
     var navKo   = navLang == "ko";
     Func<string, string, string> T = (en, ko) => navKo ? ko : en;
-    var currentPath = Context.Request.Path.Value?.ToLower().TrimEnd('/') ?? "";
+    // Gồm cả PathBase (/HR_Web trên server): link menu so bằng Url.Content() có PathBase — thiếu nó thì không bao giờ khớp,
+    // rơi về "khớp theo controller" -> mở nhầm nhóm đầu tiên cùng controller (người vừa Quản lý vừa HR bấm mục HR lại mở nhóm Quản lý, 31/12/2026)
+    var currentPath = (Context.Request.PathBase + Context.Request.Path).Value?.ToLower().TrimEnd('/') ?? "";
     var isMobileApp = MobileHelper.IsMobileApp(Context);
     bool isActiveTeacher = false;
     if (user != null)

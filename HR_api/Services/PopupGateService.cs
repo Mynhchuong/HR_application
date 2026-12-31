@@ -17,8 +17,6 @@ public class PopupGateItem
 /// </summary>
 public class PopupGateService
 {
-    // Vừa xác nhận 1 popup ưu tiên cao xong thì chờ 4 tiếng mới nhắc popup thấp hơn (yêu cầu 2026-11-17).
-    private const double CooldownHours = 4;
 
     private readonly OracleService _db;
     private readonly EmpEvalWorkerConfirmService _renew;
@@ -38,9 +36,9 @@ public class PopupGateService
         var leave = await GetPendingLeaveAsync(empcd);
         if (leave != null) return leave;
 
-        if (await AcknowledgedRecentlyAsync(empcd)) return null;
-
-        return await GetUnratedChatAsync(empcd);
+        // 30/12/2026: BỎ popup bắt buộc đánh giá đoạn chat (CHAT_RATING) — công nhân than phiền; đánh giá vẫn có ở trang chat
+        // (EmployeeInquiry/Chat tự mở bảng đánh giá khi hội thoại đóng). Hàm GetUnratedChatAsync đã gỡ.
+        return null;
     }
 
     // NV xác nhận tái ký HĐ (EmpEvalWorkerConfirmService): phiếu PENDING còn hạn, NV còn làm, chưa huỷ.
@@ -105,40 +103,4 @@ public class PopupGateService
         return rows.FirstOrDefault();
     }
 
-    private async Task<bool> AcknowledgedRecentlyAsync(string empcd)
-    {
-        var rows = await _db.ExecuteQueryAsync(@"
-            SELECT COUNT(*) C FROM HRMS.HR_LEAVE_REQUEST
-            WHERE EMPCD = :EMPCD AND SOURCE = 'ASSIGNED'
-              AND CONFIRM_DATE > SYSDATE - :HRS / 24",
-            r => Convert.ToInt32(r["C"]),
-            new OracleParameter("EMPCD", empcd),
-            new OracleParameter("HRS", CooldownHours));
-        return rows.FirstOrDefault() > 0;
-    }
-
-    private async Task<PopupGateItem?> GetUnratedChatAsync(string empcd)
-    {
-        var rows = await _db.ExecuteQueryAsync(@"
-            SELECT * FROM (
-                SELECT i.ID, i.INQUIRY_NO, i.SUBJECT, t.TOPIC_NAME
-                FROM HRMS.HR_INQUIRY i
-                LEFT JOIN HRMS.HR_INQUIRY_TOPIC t ON t.TOPIC_CD = i.TOPIC_CD
-                WHERE i.EMPCD = :EMPCD AND i.STATUS = 'CLOSED' AND i.RATING IS NULL AND NVL(i.MSG_COUNT, 0) > 0
-                ORDER BY i.CLOSED_DT DESC
-            ) WHERE ROWNUM = 1",
-            r => new PopupGateItem
-            {
-                TYPE   = "CHAT_RATING",
-                REF_ID = r["ID"]?.ToString() ?? "",
-                DATA   = new()
-                {
-                    ["inquiryNo"] = r["INQUIRY_NO"] == DBNull.Value ? null : r["INQUIRY_NO"].ToString(),
-                    ["subject"]   = r["SUBJECT"]    == DBNull.Value ? null : r["SUBJECT"].ToString(),
-                    ["topicName"] = r["TOPIC_NAME"] == DBNull.Value ? null : r["TOPIC_NAME"].ToString(),
-                }
-            },
-            new OracleParameter("EMPCD", empcd));
-        return rows.FirstOrDefault();
-    }
 }

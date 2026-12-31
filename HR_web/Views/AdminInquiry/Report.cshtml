@@ -32,9 +32,9 @@
 .pb-tile .rpt-hl { box-shadow: none; border: 1px solid #f1f5f9; padding: .6rem .7rem; }
 .pb-tile .rpt-table-wrap { box-shadow: none; border: 1px solid #f1f5f9; margin: 0 0 .6rem; }
 .pb-tile .rpt-cards { margin-bottom: .6rem; }
-.pb-scroll { max-height: 460px; overflow: auto; border: 1px solid #f1f5f9; border-radius: 6px; }
-.pb-scroll thead th { position: sticky; top: 0; z-index: 1; }
-.pb-scroll tfoot td { position: sticky; bottom: 0; background: #f8fafc; }
+/* 30/12/2026 (CSR/HR: "kéo chuột xem không được"): bỏ khung tự cuộn 460px — trang nhiều khung lồng nhau, con trỏ gần như luôn
+   nằm trên 1 khung nên lăn chuột chỉ cuộn khung, trang đứng yên. Giờ bảng dài theo nội dung, cả trang cuộn một mạch. */
+.pb-scroll { overflow-x: auto; border: 1px solid #f1f5f9; border-radius: 6px; }
 .pb-two { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
 .pb-sub-h { font-size: .74rem; font-weight: 800; color: #64748b; margin: .5rem 0 0; }
 .pb-tile-tools { display: flex; align-items: center; gap: .4rem; flex-wrap: wrap; margin-bottom: .55rem; scroll-margin-top: var(--pb-off, 180px); }
@@ -157,9 +157,11 @@
 .star-row .off { color: #e2e8f0; }
 
 /* Rating detail table */
-.rpt-rating-wrap { max-height: 480px; overflow-y: auto; }
+.rpt-rating-wrap { overflow-x: auto; }   /* trước max-height 480px + cuộn riêng (148 dòng = 13.000px nhốt trong 480px) -> giờ "Xem thêm" */
 .rpt-rating-wrap table { width: 100%; }
-.rpt-rating-wrap thead th { position: sticky; top: 0; z-index: 1; }
+.rpt-more { display: block; margin: .6rem auto 0; border: 1px solid #cbd5e1; background: #fff; color: #334155; font-weight: 700; font-size: .8rem;
+            border-radius: 8px; padding: .4rem 1rem; }
+.rpt-more:hover { background: #f1f5f9; }
 .rpt-note-cell { max-width: 320px; white-space: normal; color: #475569; }
 .rpt-note-empty { color: #cbd5e1; font-style: italic; }
 .rpt-chat-link {
@@ -187,7 +189,7 @@
 .rp-sum .db-bar-name { width: 120px; }
 .rp-sex { display: flex; justify-content: space-between; font-size: .78rem; color: #64748b; margin-top: .15rem; }
 .rpt-table.compact th, .rpt-table.compact td { padding: .45rem .55rem; font-size: .8rem; }
-.rpt-table.compact td:first-child { white-space: nowrap; }
+.rpt-table.compact td:first-child { white-space: normal; min-width: 150px; max-width: 320px; overflow-wrap: anywhere; }   /* trước nowrap: tên chủ đề dài -> bảng rộng 1121px, tràn ở 1280/1366 (30/12/2026) */
 @@media (max-width: 768px) {
     .rpt-cards      { grid-template-columns: repeat(2, 1fr); }
     .rpt-highlights { grid-template-columns: 1fr; }
@@ -503,9 +505,13 @@ async function loadRatingDetail(f, t) {
     }
 }
 
-function renderRatingDetail(rows) {
+// Chi tiết đánh giá: hiện 20 dòng, nút "Xem thêm" mỗi lần +30 (30/12/2026 — trước nhốt trong khung cuộn 480px)
+let ratingRows = [], ratingShown = 20;
+function moreRatings() { ratingShown += 30; renderRatingDetail(ratingRows, true); }
+function renderRatingDetail(rows, keep) {
     const box = document.getElementById('rptRatingBox');
     if (!box) return;
+    ratingRows = rows; if (!keep) ratingShown = 20;
     if (!rows.length) {
         box.innerHTML = `<div class="rpt-empty">Chưa có đánh giá nào trong khoảng thời gian này</div>`;
         return;
@@ -515,7 +521,7 @@ function renderRatingDetail(rows) {
             <th>Ngày đóng</th><th>Nhân viên</th><th>Phòng ban</th><th>Chủ đề</th>
             <th>Người xử lý</th><th>Đánh giá</th><th>Lý do / nhận xét</th><th></th>
         </tr></thead><tbody>`;
-    for (const r of rows) {
+    for (const r of rows.slice(0, ratingShown)) {
         const note = (r.ratingNote ?? '').trim();
         const noteHtml = note ? esc(note) : `<span class="rpt-note-empty">Không có ghi chú</span>`;
         const chatBtn = IS_ADMIN
@@ -535,6 +541,8 @@ function renderRatingDetail(rows) {
         </tr>`;
     }
     html += `</tbody></table></div>`;
+    if (rows.length > ratingShown)
+        html += `<button type="button" class="rpt-more" onclick="moreRatings()">Xem thêm (${Math.min(30, rows.length - ratingShown)} / còn ${rows.length - ratingShown})</button>`;
     box.innerHTML = html;
 }
 
@@ -887,7 +895,10 @@ function buildNav() {
         entries.forEach(en => vis.set(en.target.id, en.isIntersecting));
         const cur = secs.find(x => vis.get(x.id));
         nav.querySelectorAll('a').forEach(a => a.classList.toggle('on', !!cur && a.dataset.sec === cur.id));
-        const on = nav.querySelector('a.on'); if (on) on.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        // chỉ cuộn NGANG thanh mục lục cho mục đang xem lộ ra — scrollIntoView cuộn cả trang, giật ngược khi người dùng đang lăn chuột
+        const on = nav.querySelector('a.on');
+        if (on && (on.offsetLeft < nav.scrollLeft || on.offsetLeft + on.offsetWidth > nav.scrollLeft + nav.clientWidth))
+            nav.scrollTo({ left: on.offsetLeft - 8, behavior: 'smooth' });
     }, { rootMargin: `-${stickyOff()}px 0px -55% 0px` });
     secs.forEach(x => navObs.observe(x));
 }
